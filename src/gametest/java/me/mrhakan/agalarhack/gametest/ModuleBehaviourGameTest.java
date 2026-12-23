@@ -2410,7 +2410,7 @@ public class ModuleBehaviourGameTest implements FabricClientGameTest {
         });
         context.getInput().setCursorPos(spot[0], spot[1]);
         context.waitTicks(2);
-        context.getInput().pressMouse(0);
+        context.getInput().pressMouse(com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT);
         context.waitTicks(1);
 
         int remaining = context.computeOnClient(client -> {
@@ -2627,7 +2627,7 @@ public class ModuleBehaviourGameTest implements FabricClientGameTest {
             var drawn = ChatView.find(client, "kumquat is not a plum");
             if (drawn == null) return "<nothing arrived>";
             StringBuilder gold = new StringBuilder();
-            drawn.visit((style, text) -> {
+            drawn.visitUnbounded((style, text) -> {
                 if (style.getColor() != null
                         && style.getColor().equals(net.minecraft.network.chat.TextColor.fromLegacyFormat(
                                 net.minecraft.ChatFormatting.GOLD))) {

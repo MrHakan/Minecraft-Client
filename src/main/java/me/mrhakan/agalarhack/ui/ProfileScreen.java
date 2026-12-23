@@ -66,7 +66,7 @@ public class ProfileScreen extends Screen implements me.mrhakan.agalarhack.ui.Cl
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+    public void extractBackground(GuiGraphicsExtractor graphics) {
         ClientUiTheme.backdrop(graphics, width, height);
         int panelWidth = Math.min(350, width - 24);
         ClientUiTheme.panel(graphics, (width - panelWidth) / 2, 30, panelWidth, Math.min(220, height - 68), false);
@@ -154,8 +154,8 @@ public class ProfileScreen extends Screen implements me.mrhakan.agalarhack.ui.Cl
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
-        super.extractRenderState(graphics, mouseX, mouseY, delta);
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        super.extractRenderState(graphics);
         graphics.centeredText(font, "PROFILES & PER-SERVER CONFIG", width / 2, 12, ClientUiTheme.TEXT);
         graphics.centeredText(font, serverSummary, width / 2, 184, ClientUiTheme.MUTED);
         graphics.centeredText(font, profileSummary, width / 2, 202, ClientUiTheme.TEXT);

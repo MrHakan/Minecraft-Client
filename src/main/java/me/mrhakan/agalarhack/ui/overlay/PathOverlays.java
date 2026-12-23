@@ -10,7 +10,7 @@ import me.mrhakan.agalarhack.module.render.Waypoints;
 import me.mrhakan.agalarhack.services.projectile.ProjectilePhysics;
 import me.mrhakan.agalarhack.services.projectile.ProjectileSimulator;
 import me.mrhakan.agalarhack.ui.ViewCulling;
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelSubmitContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
@@ -263,7 +263,7 @@ final class PathOverlays {
         }
     }
 
-    static void renderWaypointLabels(LevelRenderContext ctx, Minecraft mc,
+    static void renderWaypointLabels(LevelSubmitContext ctx, Minecraft mc,
             Waypoints module, Vec3 camera) {
         double limit = module.getNumberSetting("renderDistance", 512);
         boolean withDistance = module.getBooleanSetting("distanceInLabel", true);

@@ -60,7 +60,7 @@ public final class ConfirmScreen extends Screen implements me.mrhakan.agalarhack
     @Override public void onClose() { minecraft.gui.setScreen(parent); }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+    public void extractBackground(GuiGraphicsExtractor graphics) {
         ClientUiTheme.backdrop(graphics, width, height);
         int panelWidth = Math.min(320, width - 24);
         ClientUiTheme.panel(graphics, (width - panelWidth) / 2, 34, panelWidth,
@@ -68,8 +68,8 @@ public final class ConfirmScreen extends Screen implements me.mrhakan.agalarhack
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
-        super.extractRenderState(graphics, mouseX, mouseY, delta);
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        super.extractRenderState(graphics);
         graphics.centeredText(font, getTitle(), width / 2, 44, ClientUiTheme.TEXT);
         for (int index = 0; index < detail.size(); index++) {
             graphics.centeredText(font, Component.literal(detail.get(index)), width / 2, 62 + index * 14,

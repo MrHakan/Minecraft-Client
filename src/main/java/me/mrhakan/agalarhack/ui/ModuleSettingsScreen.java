@@ -108,7 +108,7 @@ public class ModuleSettingsScreen extends Screen implements me.mrhakan.agalarhac
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+    public void extractBackground(GuiGraphicsExtractor graphics) {
         ClientUiTheme.backdrop(graphics, width, height);
         for (RowVisual row : rows) ClientUiTheme.panel(graphics, row.x, row.y, row.width, row.height, false);
     }
@@ -136,8 +136,8 @@ public class ModuleSettingsScreen extends Screen implements me.mrhakan.agalarhac
     @Override public void onClose() { minecraft.gui.setScreen(parent); }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
-        super.extractRenderState(graphics, mouseX, mouseY, delta);
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        super.extractRenderState(graphics);
         graphics.centeredText(font, module.getName().toUpperCase() + " SETTINGS", width / 2, 11, ClientUiTheme.TEXT);
         graphics.centeredText(font, ClientUiTheme.truncate(font, module.getDescription(), Math.max(80, width - 32)), width / 2, 27, ClientUiTheme.MUTED);
         int panelX = rows.isEmpty() ? 16 : rows.get(0).x;

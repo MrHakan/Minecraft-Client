@@ -57,6 +57,6 @@ public final class ModuleActionsScreen extends Screen implements me.mrhakan.agal
     }
     public static boolean editable(String key) { return ModuleSettingsClipboard.editable(key); }
     @Override public void onClose(){minecraft.gui.setScreen(parent);}
-    @Override public void extractBackground(GuiGraphicsExtractor g,int x,int y,float d){ClientUiTheme.backdrop(g,width,height);}
-    @Override public void extractRenderState(GuiGraphicsExtractor g,int x,int y,float d){super.extractRenderState(g,x,y,d);g.centeredText(font,module.getName()+" actions",width/2,15,ClientUiTheme.TEXT);g.centeredText(font,font.plainSubstrByWidth(feedback,Math.max(10,width-24)),width/2,height-42,ClientUiTheme.MUTED);}
+    @Override public void extractBackground(GuiGraphicsExtractor g){ClientUiTheme.backdrop(g,width,height);}
+    @Override public void extractRenderState(GuiGraphicsExtractor g){super.extractRenderState(g);g.centeredText(font,module.getName()+" actions",width/2,15,ClientUiTheme.TEXT);g.centeredText(font,font.plainSubstrByWidth(feedback,Math.max(10,width-24)),width/2,height-42,ClientUiTheme.MUTED);}
 }

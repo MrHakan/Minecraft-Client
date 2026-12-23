@@ -433,7 +433,7 @@ final class SurvivalTasks {
             if (weapon >= 0 && !g.inventory.select(OWNER, PRIORITY, weapon, false, true)) return true;
             g.reach.aimAt(target.getBoundingBox().getCenter());
             if (!g.reach.aimedAt(target.getBoundingBox().getCenter()) || g.client.player.getAttackStrengthScale(0.5f) < 1) return true;
-            g.client.gameMode.attack(g.client.player, target); g.client.player.swing(InteractionHand.MAIN_HAND);
+            MeleeSwing.attack(g.client, target);
             return true;
         }
         /** The nearest dropped stack of the hunted item within {@link #LOOT_RADIUS} of where the animal died. */

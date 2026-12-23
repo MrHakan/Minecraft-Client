@@ -57,7 +57,7 @@ public final class ChatHooks {
      */
     private static Component highlight(Component message, java.util.Set<String> terms) {
         MutableComponent rebuilt = Component.empty();
-        message.visit((style, text) -> {
+        message.visitUnbounded((style, text) -> {
             for (var segment : me.mrhakan.agalarhack.services.ChatMatcher.highlight(text, terms)) {
                 MutableComponent part = Component.literal(segment.text()).setStyle(style);
                 if (segment.matched()) {

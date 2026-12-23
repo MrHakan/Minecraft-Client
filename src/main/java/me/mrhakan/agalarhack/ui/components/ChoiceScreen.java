@@ -52,9 +52,9 @@ public final class ChoiceScreen extends Screen implements me.mrhakan.agalarhack.
     }
     private void rebuild(){ clearWidgets();init(); }
     @Override public void onClose(){ minecraft.gui.setScreen(parent); }
-    @Override public void extractBackground(GuiGraphicsExtractor g,int x,int y,float d){ClientUiTheme.backdrop(g,width,height);}
-    @Override public void extractRenderState(GuiGraphicsExtractor g,int x,int y,float d){
-        super.extractRenderState(g,x,y,d);
+    @Override public void extractBackground(GuiGraphicsExtractor g){ClientUiTheme.backdrop(g,width,height);}
+    @Override public void extractRenderState(GuiGraphicsExtractor g){
+        super.extractRenderState(g);
         g.centeredText(font,getTitle(),width/2,14,ClientUiTheme.TEXT);
         String status=choices.isEmpty()?"No choices available":choices.size()+" choices  •  Page "+(page+1)+"/"+pageCount;
         g.centeredText(font,Component.literal(status),width/2,29,ClientUiTheme.MUTED);

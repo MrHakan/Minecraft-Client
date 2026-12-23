@@ -40,7 +40,7 @@ public class Jesus extends Module {
 				// Correct toward the measured fluid surface and damp existing vertical motion. The
 				// small gravity allowance keeps the player near the surface instead of sinking a
 				// fraction of a block between corrections.
-				double correction = Mth.clamp(error * 0.8 - velocity.y * 0.25 + 0.04,
+				double correction = Math.clamp(error * 0.8 - velocity.y * 0.25 + 0.04,
 						-maxCorrection, maxCorrection);
 				mc.player.setDeltaMovement(velocity.x, correction, velocity.z);
 			}

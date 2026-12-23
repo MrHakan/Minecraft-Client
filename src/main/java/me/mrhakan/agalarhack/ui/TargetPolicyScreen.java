@@ -47,7 +47,7 @@ public class TargetPolicyScreen extends Screen implements me.mrhakan.agalarhack.
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+    public void extractBackground(GuiGraphicsExtractor graphics) {
         ClientUiTheme.backdrop(graphics, width, height);
         int panelWidth = Math.min(520, width - 24), panelX = (width - panelWidth) / 2;
         List<SettingSpec> specs = new ArrayList<>(AgalarHackClient.TARGET_POLICY.getSettings().getSpecs());
@@ -64,8 +64,8 @@ public class TargetPolicyScreen extends Screen implements me.mrhakan.agalarhack.
     @Override public void onClose() { minecraft.gui.setScreen(parent); }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
-        super.extractRenderState(graphics, mouseX, mouseY, delta);
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        super.extractRenderState(graphics);
         graphics.centeredText(font, "GLOBAL TARGET POLICY", width / 2, 11, ClientUiTheme.TEXT);
         graphics.centeredText(font, "Shared first-pass filtering before module-specific range / FOV / timing", width / 2, 25, ClientUiTheme.MUTED);
         List<SettingSpec> specs = new ArrayList<>(AgalarHackClient.TARGET_POLICY.getSettings().getSpecs());

@@ -224,7 +224,7 @@ public class ClickGuiScreen extends Screen implements me.mrhakan.agalarhack.ui.C
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+    public void extractBackground(GuiGraphicsExtractor graphics) {
         ClientUiTheme.backdrop(graphics, width, height);
         graphics.fill(0, 2, SIDEBAR_WIDTH, height, ClientUiTheme.SIDEBAR);
         graphics.fill(SIDEBAR_WIDTH, 2, width, HEADER_HEIGHT, ClientUiTheme.SIDEBAR);
@@ -236,8 +236,8 @@ public class ClickGuiScreen extends Screen implements me.mrhakan.agalarhack.ui.C
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
-        super.extractRenderState(graphics, mouseX, mouseY, delta);
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        super.extractRenderState(graphics);
         graphics.text(font, "AGALAR", 16, 14, ClientUiTheme.TEXT, true);
         graphics.text(font, "HACK", 16, 26, ClientUiTheme.ACCENT, true);
         graphics.text(font, "v" + AgalarHackClient.VERSION, 16, 40, ClientUiTheme.MUTED, false);
@@ -277,7 +277,7 @@ public class ClickGuiScreen extends Screen implements me.mrhakan.agalarhack.ui.C
     }
 
     @Override public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event,boolean doubleClick) {
-        if(event.button()==1) for(var row:rowVisuals) if(event.x()>=row.x && event.x()<row.x+row.width && event.y()>=row.y && event.y()<row.y+row.height) {
+        if(event.isRightMouse()) for(var row:rowVisuals) if(event.x()>=row.x && event.x()<row.x+row.width && event.y()>=row.y && event.y()<row.y+row.height) {
             minecraft.gui.setScreen(new ModuleActionsScreen(this,row.module));return true;
         }
         return super.mouseClicked(event,doubleClick);

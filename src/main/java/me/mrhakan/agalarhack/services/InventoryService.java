@@ -117,10 +117,10 @@ public final class InventoryService {
             public boolean physicalUseDown() {
                 var key = net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper.getBoundKeyOf(mc.options.keyUse);
                 if (key.getType() == com.mojang.blaze3d.platform.InputConstants.Type.MOUSE) {
-                    return org.lwjgl.glfw.GLFW.glfwGetMouseButton(mc.getWindow().handle(), key.getValue()) == org.lwjgl.glfw.GLFW.GLFW_PRESS;
+                    return InputStateService.mouseButtonDown(key.getValue());
                 }
-                return key.getType() == com.mojang.blaze3d.platform.InputConstants.Type.KEYSYM && key.getValue() >= 0
-                        && com.mojang.blaze3d.platform.InputConstants.isKeyDown(mc.getWindow(), key.getValue());
+                return key.getType() == com.mojang.blaze3d.platform.InputConstants.Type.KEYBOARD && key.getValue() > 0
+                        && com.mojang.blaze3d.platform.InputConstants.isKeyDown(key.getValue());
             }
         }, actions);
     }

@@ -157,7 +157,7 @@ public class VisualAcceptanceGameTest implements FabricClientGameTest {
         int width = client.getWindow().getGuiScaledWidth(), height = client.getWindow().getGuiScaledHeight();
         List<String> outside = new ArrayList<>();
         for (var child : screen.children()) {
-            if (!(child instanceof AbstractWidget widget) || !widget.visible) continue;
+            if (!(child instanceof AbstractWidget widget) || !widget.isVisible()) continue;
             if (widget.getX() < 0 || widget.getY() < 0 || widget.getRight() > width || widget.getBottom() > height) {
                 outside.add(widget.getMessage().getString() + " " + widget.getX() + "," + widget.getY()
                         + " " + widget.getWidth() + "x" + widget.getHeight());

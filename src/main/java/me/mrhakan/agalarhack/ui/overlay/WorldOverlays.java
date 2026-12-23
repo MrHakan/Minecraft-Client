@@ -7,7 +7,7 @@ import me.mrhakan.agalarhack.services.ClientServices;
 import me.mrhakan.agalarhack.services.OverlayTimings;
 import me.mrhakan.agalarhack.services.RenderService;
 import me.mrhakan.agalarhack.ui.ViewCulling;
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelSubmitContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 
@@ -57,7 +57,7 @@ public final class WorldOverlays {
         return OVERLAYS;
     }
 
-    public static void collect(LevelRenderContext ctx) {
+    public static void collect(LevelSubmitContext ctx) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.level == null) return;
 

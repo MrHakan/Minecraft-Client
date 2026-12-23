@@ -8,7 +8,6 @@ import me.mrhakan.agalarhack.services.TargetService;
 import me.mrhakan.agalarhack.module.Category;
 import me.mrhakan.agalarhack.module.Module;
 import net.minecraft.tags.ItemTags;
-import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.EntityHitResult;
@@ -114,8 +113,7 @@ public class TriggerBot extends Module {
             return;
         }
 
-        mc.gameMode.attack(mc.player, target);
-        mc.player.swing(InteractionHand.MAIN_HAND);
+        me.mrhakan.agalarhack.services.MeleeSwing.attack(mc, target);
         if (!vanillaCooldown) {
             cooldown = (int) Math.round(getNumberSetting("delay", 10.0));
         }

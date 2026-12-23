@@ -10,11 +10,10 @@ import me.mrhakan.agalarhack.module.Module;
 import me.mrhakan.agalarhack.ui.hud.HudInfoProvider;
 import me.mrhakan.agalarhack.ui.hud.HudLine;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElement;
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.util.ARGB;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -298,12 +297,12 @@ public class Hud implements HudElement {
     private final List<HudLine> infoLines = new ArrayList<>();
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || AgalarHackClient.moduleManager == null) {
             return;
         }
-        registry.render(new me.mrhakan.agalarhack.events.ClientEvents.HudRender(graphics,deltaTracker));
+        registry.render(new me.mrhakan.agalarhack.events.ClientEvents.HudRender(graphics));
     }
 
     private void renderBranding(GuiGraphicsExtractor graphics, Minecraft mc) {
@@ -360,12 +359,12 @@ public class Hud implements HudElement {
         var texture = skin.body().texturePath();
         int size = me.mrhakan.agalarhack.ui.hud.PlayerFace.DRAWN_SIZE;
         int patch = me.mrhakan.agalarhack.ui.hud.PlayerFace.PATCH;
-        graphics.blit(RenderPipelines.GUI_TEXTURED, texture, x, y,
+        graphics.blit(GuiPipeline.TEXTURED, texture, x, y,
                 me.mrhakan.agalarhack.ui.hud.PlayerFace.FACE_U, me.mrhakan.agalarhack.ui.hud.PlayerFace.FACE_V,
                 size, size, patch, patch,
                 me.mrhakan.agalarhack.ui.hud.PlayerFace.SKIN_WIDTH, me.mrhakan.agalarhack.ui.hud.PlayerFace.SKIN_HEIGHT,
                 ARGB.white(1.0f));
-        graphics.blit(RenderPipelines.GUI_TEXTURED, texture, x, y,
+        graphics.blit(GuiPipeline.TEXTURED, texture, x, y,
                 me.mrhakan.agalarhack.ui.hud.PlayerFace.HAT_U, me.mrhakan.agalarhack.ui.hud.PlayerFace.HAT_V,
                 size, size, patch, patch,
                 me.mrhakan.agalarhack.ui.hud.PlayerFace.SKIN_WIDTH, me.mrhakan.agalarhack.ui.hud.PlayerFace.SKIN_HEIGHT,
@@ -510,7 +509,7 @@ public class Hud implements HudElement {
         if (!effects.isEmpty()) {
             int effectX = x + 7;
             for (MobEffectInstance effect : effects) {
-                graphics.blitSprite(RenderPipelines.GUI_TEXTURED, net.minecraft.client.gui.Hud.getMobEffectSprite(effect.getEffect()), effectX, cursorY + 1, 18, 18, ARGB.white(1.0f));
+                graphics.blitSprite(GuiPipeline.TEXTURED, net.minecraft.client.gui.Hud.getMobEffectSprite(effect.getEffect()), effectX, cursorY + 1, 18, 18, ARGB.white(1.0f));
                 effectX += 18;
             }
         }

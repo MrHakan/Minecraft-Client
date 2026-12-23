@@ -16,6 +16,6 @@ public final class ValueInputScreen extends Screen implements me.mrhakan.agalarh
         addRenderableWidget(Button.builder(Component.literal("Apply"),b->{try{save.accept(input.getValue());onClose();}catch(IllegalArgumentException failure){error=failure.getMessage();}}).bounds(width/2-90,height/2+20,80,20).build());
         addRenderableWidget(Button.builder(Component.literal("Cancel"),b->onClose()).bounds(width/2+10,height/2+20,80,20).build());}
     @Override public void onClose(){minecraft.gui.setScreen(parent);}
-    @Override public void extractBackground(GuiGraphicsExtractor g,int x,int y,float d){ClientUiTheme.backdrop(g,width,height);}
-    @Override public void extractRenderState(GuiGraphicsExtractor g,int x,int y,float d){super.extractRenderState(g,x,y,d);g.centeredText(font,getTitle(),width/2,height/2-40,ClientUiTheme.TEXT);g.centeredText(font,font.plainSubstrByWidth(error,width-24),width/2,height/2+50,ClientUiTheme.DANGER);}
+    @Override public void extractBackground(GuiGraphicsExtractor g){ClientUiTheme.backdrop(g,width,height);}
+    @Override public void extractRenderState(GuiGraphicsExtractor g){super.extractRenderState(g);g.centeredText(font,getTitle(),width/2,height/2-40,ClientUiTheme.TEXT);g.centeredText(font,font.plainSubstrByWidth(error,width-24),width/2,height/2+50,ClientUiTheme.DANGER);}
 }

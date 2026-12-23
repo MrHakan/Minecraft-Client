@@ -11,6 +11,7 @@ import me.mrhakan.agalarhack.managers.HudLayoutManager.WidgetState;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
@@ -81,7 +82,7 @@ public class HudEditorScreen extends Screen implements me.mrhakan.agalarhack.ui.
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+    public void extractBackground(GuiGraphicsExtractor graphics) {
         graphics.fill(0, 0, width, height, 0xE010141C);
         if (!AgalarHackClient.HUD_LAYOUT.editorOptions().gridVisible) {
             return;
@@ -100,7 +101,7 @@ public class HudEditorScreen extends Screen implements me.mrhakan.agalarhack.ui.
         if (super.mouseClicked(event, doubleClick)) {
             return true;
         }
-        if (event.button() != 0 || event.y() >= toolbarTop - 6) {
+        if (!event.isLeftMouse() || event.y() >= toolbarTop - 6) {
             return false;
         }
 
@@ -109,8 +110,7 @@ public class HudEditorScreen extends Screen implements me.mrhakan.agalarhack.ui.
             String id = widgets().get(i);
             Bounds b = bounds.get(id);
             if (b != null && b.contains(toHud(event.x()), toHud(event.y()))) {
-                boolean shift=me.mrhakan.agalarhack.services.ClientServices.require(me.mrhakan.agalarhack.services.InputStateService.class).keyDown(340)
-                        ||me.mrhakan.agalarhack.services.ClientServices.require(me.mrhakan.agalarhack.services.InputStateService.class).keyDown(344);
+                boolean shift=event.hasShiftDown();
                 selected = id;
                 if(shift){if(!selection.add(id))selection.remove(id);return true;}
                 if(!selection.contains(id)){selection.clear();selection.add(id);}
@@ -129,7 +129,7 @@ public class HudEditorScreen extends Screen implements me.mrhakan.agalarhack.ui.
 
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
-        if (dragging == null || event.button() != 0) {
+        if (dragging == null || !event.isLeftMouse()) {
             return super.mouseDragged(event, dragX, dragY);
         }
         Bounds b = boundsFor(dragging);
@@ -144,7 +144,7 @@ public class HudEditorScreen extends Screen implements me.mrhakan.agalarhack.ui.
 
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
-        if (dragging != null && event.button() == 0) {
+        if (dragging != null && event.isLeftMouse()) {
             Bounds b = boundsFor(dragging);
             Point snapped = snapPosition(dragging,
                     (int) Math.round(toHud(event.x()) - grabX),
@@ -169,8 +169,8 @@ public class HudEditorScreen extends Screen implements me.mrhakan.agalarhack.ui.
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
-        super.extractRenderState(graphics, mouseX, mouseY, delta);
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        super.extractRenderState(graphics);
         updateBounds();
         Set<String> overlaps = overlappingWidgets();
         // Everything from here to the matching pop is drawn in the HUD's own space. An editor that
@@ -246,18 +246,20 @@ public class HudEditorScreen extends Screen implements me.mrhakan.agalarhack.ui.
         }
     }
     @Override public boolean keyPressed(net.minecraft.client.input.KeyEvent event){
-        boolean control=(event.modifiers()&2)!=0;
-        boolean shift=(event.modifiers()&1)!=0;
+        boolean control=event.hasControlDownWithQuirk();
+        boolean shift=event.hasShiftDown();
+        // The letter shortcuts follow the keyboard layout, as vanilla's copy and paste do.
+        boolean z=event.shortcutKey()==InputConstants.KEYCODE_Z;
         // Ctrl+Z and Ctrl+Shift+Z / Ctrl+Y, which is what every editor uses.
-        if(control && event.key()==90 && !shift){ return applyHistory(history.undo(AgalarHackClient.HUD_LAYOUT.snapshot()),"Undo"); }
-        if(control && ((event.key()==90 && shift) || event.key()==89)){
+        if(control && z && !shift){ return applyHistory(history.undo(AgalarHackClient.HUD_LAYOUT.snapshot()),"Undo"); }
+        if(control && ((z && shift) || event.shortcutKey()==InputConstants.KEYCODE_Y)){
             return applyHistory(history.redo(AgalarHackClient.HUD_LAYOUT.snapshot()),"Redo");
         }
-        if(control && event.key()==68){ return duplicateSelection(); }
-        if(control && event.key()>=262 && event.key()<=265){
+        if(control && event.key()==InputConstants.KEY_D){ return duplicateSelection(); }
+        if(control && (event.isLeft() || event.isRight() || event.isUp() || event.isDown())){
             int step=shift?10:1;
             history.record(AgalarHackClient.HUD_LAYOUT.snapshot());
-            moveSelection(event.key()==262?step:event.key()==263?-step:0,event.key()==264?step:event.key()==265?-step:0,false);
+            moveSelection(event.isRight()?step:event.isLeft()?-step:0,event.isDown()?step:event.isUp()?-step:0,false);
             AgalarHackClient.HUD_LAYOUT.save();return true;
         }
         return super.keyPressed(event);

@@ -10,7 +10,7 @@ import me.mrhakan.agalarhack.services.scanning.HoleDetector;
 import me.mrhakan.agalarhack.services.scanning.SpawnLightRules;
 import me.mrhakan.agalarhack.services.scanning.StorageKind;
 import me.mrhakan.agalarhack.ui.ViewCulling;
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelSubmitContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -99,7 +99,7 @@ final class BlockOverlays {
         }
     }
 
-    static void renderStorageLabels(LevelRenderContext ctx, Minecraft mc, StorageESP module, Vec3 camera) {
+    static void renderStorageLabels(LevelSubmitContext ctx, Minecraft mc, StorageESP module, Vec3 camera) {
         PoseStack stack = ctx.poseStack();
         double range = module.getNumberSetting("range", 64.0);
         for (BlockPos pos : module.getCachedPositions()) {

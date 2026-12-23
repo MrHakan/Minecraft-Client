@@ -65,6 +65,6 @@ public final class ThemeScreen extends Screen implements me.mrhakan.agalarhack.u
     @Override public void tick(){if(pendingColor!=null){Runnable next=pendingColor;pendingColor=null;next.run();}}
     private void refresh(){service.preview(editing);clearWidgets();init();}
     @Override public void onClose(){service.preview(original);minecraft.gui.setScreen(parent);}
-    @Override public void extractBackground(GuiGraphicsExtractor g,int x,int y,float d){ClientUiTheme.backdrop(g,width,height);int w=Math.min(296,width-8);ClientUiTheme.panel(g,(width-w)/2,26,w,Math.max(24,height-80),false);}
-    @Override public void extractRenderState(GuiGraphicsExtractor g,int x,int y,float d){super.extractRenderState(g,x,y,d);g.centeredText(font,"THEMES • "+(page+1),width/2,12,ClientUiTheme.TEXT);g.centeredText(font,font.plainSubstrByWidth(feedback,Math.max(1,width-16)),width/2,height-42,ClientUiTheme.MUTED);}
+    @Override public void extractBackground(GuiGraphicsExtractor g){ClientUiTheme.backdrop(g,width,height);int w=Math.min(296,width-8);ClientUiTheme.panel(g,(width-w)/2,26,w,Math.max(24,height-80),false);}
+    @Override public void extractRenderState(GuiGraphicsExtractor g){super.extractRenderState(g);g.centeredText(font,"THEMES • "+(page+1),width/2,12,ClientUiTheme.TEXT);g.centeredText(font,font.plainSubstrByWidth(feedback,Math.max(1,width-16)),width/2,height-42,ClientUiTheme.MUTED);}
 }

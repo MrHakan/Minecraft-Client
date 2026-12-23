@@ -11,7 +11,7 @@ import me.mrhakan.agalarhack.module.render.Nametags;
 import me.mrhakan.agalarhack.module.render.ProjectileESP;
 import me.mrhakan.agalarhack.module.render.Tracers;
 import me.mrhakan.agalarhack.ui.ViewCulling;
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelSubmitContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
@@ -166,7 +166,7 @@ final class EntityOverlays {
      * vanilla allows its own name tags (half a block). Distance and health are formatted without a
      * {@code Formatter}.
      */
-    static void renderEspLabels(LevelRenderContext ctx, Minecraft mc, Module esp, List<LivingEntity> targets, Vec3 camera,
+    static void renderEspLabels(LevelSubmitContext ctx, Minecraft mc, Module esp, List<LivingEntity> targets, Vec3 camera,
             ViewCulling culling) {
         PoseStack stack = ctx.poseStack();
         double labelRange = esp.getNumberSetting("labelRange", 64);
@@ -254,7 +254,7 @@ final class EntityOverlays {
         }
     }
 
-    static void renderNametags(LevelRenderContext ctx, Minecraft mc,
+    static void renderNametags(LevelSubmitContext ctx, Minecraft mc,
             Nametags module, Vec3 camera) {
         PoseStack stack = ctx.poseStack();
         var friends = AgalarHackClient.FRIEND_MANAGER;
@@ -297,7 +297,7 @@ final class EntityOverlays {
         }
     }
 
-    static void renderItemLabels(LevelRenderContext ctx, Minecraft mc,
+    static void renderItemLabels(LevelSubmitContext ctx, Minecraft mc,
             ItemESP module, Vec3 camera) {
         boolean count = module.getBooleanSetting("showCount", true);
         boolean distance = module.getBooleanSetting("showDistance", false);

@@ -1,6 +1,6 @@
 package me.mrhakan.agalarhack.ui;
 
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelSubmitContext;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.AABB;
@@ -32,7 +32,7 @@ public final class ViewCulling {
         this.frustum = frustum;
     }
 
-    public static ViewCulling of(LevelRenderContext context) {
+    public static ViewCulling of(LevelSubmitContext context) {
         var camera = context == null ? null : context.levelState().cameraRenderState;
         return camera == null || camera.cullFrustum == null ? PASS_THROUGH : new ViewCulling(camera.cullFrustum);
     }

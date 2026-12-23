@@ -30,7 +30,6 @@ import net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.resources.Identifier;
-import org.lwjgl.glfw.GLFW;
 
 public class AgalarHackClient implements ClientModInitializer {
 
@@ -90,10 +89,10 @@ public class AgalarHackClient implements ClientModInitializer {
 
     /** The GUI binding is vanilla-configurable and does not require an exact modifier mask. */
     public static boolean conflictsWithGuiKey(me.mrhakan.agalarhack.input.KeyChord chord) {
-        if (clickGuiKey == null || chord.key() == -1) return false;
+        if (clickGuiKey == null || chord.unbound()) return false;
         var key = KeyMappingHelper.getBoundKeyOf(clickGuiKey);
         if (key.getType() == InputConstants.Type.MOUSE) return chord.mouse() && chord.mouseButton() == key.getValue();
-        return key.getType() == InputConstants.Type.KEYSYM && !chord.mouse() && chord.key() == key.getValue();
+        return key.getType() == InputConstants.Type.KEYBOARD && !chord.mouse() && chord.key() == key.getValue();
     }
 
     @Override
@@ -260,8 +259,8 @@ public class AgalarHackClient implements ClientModInitializer {
 
         clickGuiKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.agalarhack.open_gui",
-                InputConstants.Type.KEYSYM,
-                GLFW.GLFW_KEY_RIGHT_SHIFT,
+                InputConstants.Type.KEYBOARD,
+                InputConstants.KEY_RSHIFT,
                 KEY_CATEGORY));
 
         ClientSendMessageEvents.ALLOW_CHAT.register(message -> !CommandManager.handleChat(message));
@@ -301,7 +300,7 @@ public class AgalarHackClient implements ClientModInitializer {
         });
 
         Hud hud = new Hud();
-        EVENTS.subscribe(ClientEvents.HudRender.class, "hud", 0, event -> hud.extractRenderState(event.graphics(), event.delta()));
+        EVENTS.subscribe(ClientEvents.HudRender.class, "hud", 0, event -> hud.extractRenderState(event.graphics()));
         EVENTS.subscribe(ClientEvents.RenderSubmit.class, "world-overlays", 0, event -> WorldOverlays.collect(event.context()));
         FabricEventBridge.register(EVENTS);
     }

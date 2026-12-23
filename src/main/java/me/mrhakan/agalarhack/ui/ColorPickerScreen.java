@@ -45,6 +45,6 @@ public final class ColorPickerScreen extends Screen implements me.mrhakan.agalar
     private void refreshHex(){if(hex!=null)hex.setValue(ColorValue.hex(color));}
     private void rebuild(){clearWidgets();hex=null;init();}
     @Override public void onClose(){minecraft.gui.setScreen(parent);}
-    @Override public void extractBackground(GuiGraphicsExtractor g,int x,int y,float d){ClientUiTheme.backdrop(g,width,height);g.fill(width/2-140,14,width/2+140,32,color);}
-    @Override public void extractRenderState(GuiGraphicsExtractor g,int x,int y,float d){super.extractRenderState(g,x,y,d);if(!error.isBlank())g.centeredText(font,error,width/2,height-42,ClientUiTheme.DANGER);}
+    @Override public void extractBackground(GuiGraphicsExtractor g){ClientUiTheme.backdrop(g,width,height);g.fill(width/2-140,14,width/2+140,32,color);}
+    @Override public void extractRenderState(GuiGraphicsExtractor g){super.extractRenderState(g);if(!error.isBlank())g.centeredText(font,error,width/2,height-42,ClientUiTheme.DANGER);}
 }
