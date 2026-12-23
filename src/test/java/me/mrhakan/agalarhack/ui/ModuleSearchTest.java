@@ -16,6 +16,13 @@ class ModuleSearchTest {
         assertFalse(ModuleSearch.matchesPrepared("movement elytra", prepared));
     }
 
+    @Test void anAbbreviationMustBeOfOneWord() {
+        // Every letter of "coord" is in here, in order, and none of it is about coordinates.
+        assertFalse(ModuleSearch.matches("coord", "AutoEat chooses food or refuses when health drops"));
+        assertTrue(ModuleSearch.matches("coord", "Shows your coordinates"));
+        assertTrue(ModuleSearch.matches("crdnts", "Shows your coordinates"));
+    }
+
     @Test void preparedQueryCanBeReusedAcrossCatalogueEntries() {
         String query = ModuleSearch.prepareQuery("  MOVEMENT   HUNGER ");
         assertEquals("movement   hunger", query);

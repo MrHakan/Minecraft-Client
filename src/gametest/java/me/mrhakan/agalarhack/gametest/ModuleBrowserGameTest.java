@@ -1,0 +1,322 @@
+package me.mrhakan.agalarhack.gametest;
+
+import com.mojang.blaze3d.platform.InputConstants;
+import java.util.ArrayList;
+import java.util.List;
+import me.mrhakan.agalarhack.AgalarHackClient;
+import me.mrhakan.agalarhack.module.Module;
+import me.mrhakan.agalarhack.ui.ClickGuiScreen;
+import me.mrhakan.agalarhack.ui.HudEditorScreen;
+import me.mrhakan.agalarhack.ui.ModuleSettingsScreen;
+import me.mrhakan.agalarhack.ui.PanelsGuiScreen;
+import me.mrhakan.agalarhack.ui.SplitGuiScreen;
+import me.mrhakan.agalarhack.ui.Box;
+import me.mrhakan.agalarhack.config.MenuCodec.Layout;
+import me.mrhakan.agalarhack.module.Category;
+import me.mrhakan.agalarhack.services.ClientServices;
+import me.mrhakan.agalarhack.services.MenuService;
+import me.mrhakan.agalarhack.ui.components.KeyButton;
+import me.mrhakan.agalarhack.ui.components.ModuleCard;
+import me.mrhakan.agalarhack.ui.components.NumberSlider;
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.AbstractWidget;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/**
+ * Uses the module browser the way a player does: with a mouse, a keyboard and nothing else.
+ *
+ * <p>Every step goes in through Minecraft's own input handling, because that is where this client was
+ * most likely to be wrong. Minecraft 26.3 renumbered every key and mouse button, and code that still
+ * asked for button 1 meaning "right" compiled, ran, and opened the settings on a left click.
+ */
+public final class ModuleBrowserGameTest implements FabricClientGameTest {
+    private static final Logger LOGGER = LoggerFactory.getLogger("agalarhack-gametest");
+    private static final String MODULE = "Coordinates";
+
+    @Override
+    public void runTest(ClientGameTestContext context) {
+        try (TestSingleplayerContext world = context.worldBuilder().setUseConsistentSettings(true).create()) {
+            world.getConnection().waitForChunksRender();
+            context.runOnClient(client -> module(MODULE).setToggled(false, false));
+
+            context.getInput().pressKey(InputConstants.KEY_RSHIFT);
+            context.waitForScreen(ClickGuiScreen.class);
+            searchFinds(context);
+            leftClickSwitchesAndRightClickOpens(context);
+            sliderFollowsTheMouse(context);
+            capturedKeyWorksInTheWorld(context);
+            hudWidgetIsDragged(context);
+            panelsLayout(context);
+            splitLayout(context);
+            menuKeyClosesFromAnyScreen(context);
+        }
+        LOGGER.info("Module browser passed: search, left and right click, slider, a key bound in place and used in the world, HUD drag, the menu key, and the Panels and Split layouts");
+    }
+
+    /** The search has the keyboard as soon as the menu opens. */
+    private static void searchFinds(ClientGameTestContext context) {
+        int all = context.computeOnClient(client -> browser(client).listed().size());
+        context.getInput().typeChars("coord");
+        context.waitTicks(2);
+        List<String> found = context.computeOnClient(client -> browser(client).listed().stream().map(Module::getName).toList());
+        require(!found.isEmpty() && found.getFirst().equals(MODULE), "typing \"coord\" listed " + found);
+        require(found.size() < all, "the search did not narrow the list");
+        context.takeScreenshot("visual-browser-search");
+    }
+
+    private static void leftClickSwitchesAndRightClickOpens(ClientGameTestContext context) {
+        pointAt(context, client -> card(client, MODULE), 0.4);
+        context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
+        context.waitTicks(2);
+        require(context.computeOnClient(client -> module(MODULE).isToggled()), "a left click did not switch the module on");
+        require(context.computeOnClient(client -> client.gui.screen() instanceof ClickGuiScreen), "a left click left the browser");
+
+        context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_RIGHT);
+        context.waitForScreen(ModuleSettingsScreen.class);
+        require(context.computeOnClient(client -> module(MODULE).isToggled()), "a right click also switched the module");
+        context.getInput().pressKey(InputConstants.KEY_ESCAPE);
+        context.waitForScreen(ClickGuiScreen.class);
+        require(context.computeOnClient(client -> browser(client).listed().getFirst().getName()).equals(MODULE),
+                "coming back from the settings lost the search");
+
+        // The dots at the edge are the same thing for a one-button mouse.
+        pointAt(context, client -> card(client, MODULE), 0.98);
+        context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
+        context.waitForScreen(ModuleSettingsScreen.class);
+        context.takeScreenshot("visual-browser-settings");
+        context.getInput().pressKey(InputConstants.KEY_ESCAPE);
+        context.waitForScreen(ClickGuiScreen.class);
+    }
+
+    private static void sliderFollowsTheMouse(ClientGameTestContext context) {
+        context.runOnClient(client -> client.gui.setScreen(new ModuleSettingsScreen(client.gui.screen(), module("ESP"))));
+        context.waitTicks(3);
+        var before = context.computeOnClient(client -> module("ESP").getNumberSetting("range", -1));
+        // The first slider is further down than a small window shows, so the wheel has to bring it in.
+        pointAt(context, client -> widgets(client).stream().filter(KeyButton.class::isInstance).findFirst().orElse(null), 0.5);
+        for (int turn = 0; turn < 12 && !context.computeOnClient(client -> widgets(client).stream().anyMatch(NumberSlider.class::isInstance)); turn++) {
+            context.getInput().scroll(-1);
+            context.waitTicks(8);
+        }
+        context.waitTicks(8);
+        pointAt(context, client -> widgets(client).stream().filter(NumberSlider.class::isInstance).findFirst().orElse(null), 1.0);
+        context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
+        context.waitTicks(2);
+        double after = context.computeOnClient(client -> module("ESP").getNumberSetting("range", -1));
+        double maximum = context.computeOnClient(client -> module("ESP").settings.getSpecs().stream()
+                .filter(spec -> spec.getName().equals("range")).findFirst().orElseThrow().getMax());
+        require(after > before && after >= maximum * 0.97, "clicking the end of the range slider moved it from " + before + " to " + after);
+        context.runOnClient(client -> module("ESP").settings.setSetting("range", before));
+        context.getInput().pressKey(InputConstants.KEY_ESCAPE);
+        context.waitForScreen(ClickGuiScreen.class);
+    }
+
+    /** From the key button in the module's own settings to a module switching in the world. */
+    private static void capturedKeyWorksInTheWorld(ClientGameTestContext context) {
+        context.runOnClient(client -> client.gui.setScreen(new ModuleSettingsScreen(client.gui.screen(), module(MODULE))));
+        context.waitTicks(3);
+        pointAt(context, client -> widgets(client).stream().filter(KeyButton.class::isInstance).findFirst().orElse(null), 0.5);
+        context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
+        context.waitTicks(2);
+        context.takeScreenshot("visual-browser-binding");
+        context.getInput().pressKey(InputConstants.KEY_K);
+        context.waitTicks(1);
+        require(context.computeOnClient(client -> client.gui.screen() instanceof ModuleSettingsScreen), "binding a key left the module's settings");
+        String stored = context.computeOnClient(client -> String.valueOf(module(MODULE).settings.getSetting("keybind")));
+        require(stored.equals("key.keyboard.k"), "pressing K stored " + stored);
+
+        // Esc belongs to the capture while there is one, and to the screen otherwise.
+        context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
+        context.waitTicks(1);
+        context.getInput().pressKey(InputConstants.KEY_ESCAPE);
+        context.waitTicks(1);
+        require(context.computeOnClient(client -> client.gui.screen() instanceof ModuleSettingsScreen
+                && module(MODULE).getChord().key() == InputConstants.KEY_K), "Esc during a capture did more than end it");
+
+        context.runOnClient(client -> client.gui.setScreen(null));
+        context.waitTicks(5);
+        boolean on = context.computeOnClient(client -> module(MODULE).isToggled());
+        context.getInput().holdKeyFor(InputConstants.KEY_K, 3);
+        context.waitTicks(3);
+        require(context.computeOnClient(client -> module(MODULE).isToggled()) != on, "K did not switch the module it is bound to");
+
+        // The same key as a 26.2 client saved it. This is what an existing player's file holds.
+        context.runOnClient(client -> module(MODULE).settings.setSetting("keybind", "75"));
+        context.getInput().holdKeyFor(InputConstants.KEY_K, 3);
+        context.waitTicks(3);
+        require(context.computeOnClient(client -> module(MODULE).isToggled()) == on, "a bind stored as GLFW's number for K no longer answers to K");
+        context.runOnClient(client -> module(MODULE).settings.setSetting("keybind", "none"));
+    }
+
+    private static void hudWidgetIsDragged(ClientGameTestContext context) {
+        context.runOnClient(client -> {
+            AgalarHackClient.HUD_LAYOUT.editorOptions().snapping = false;
+            client.gui.setScreen(new HudEditorScreen(null));
+        });
+        context.waitTicks(3);
+        int[] before = widget(context);
+        double scale = context.computeOnClient(client -> (double) client.getWindow().getGuiScale());
+        context.getInput().setCursorPos((before[0] + 6) * scale, (before[1] + 5) * scale);
+        context.waitTicks(1);
+        context.getInput().holdMouse(InputConstants.MOUSE_BUTTON_LEFT);
+        context.waitTicks(1);
+        context.getInput().moveCursor(30 * scale, 20 * scale);
+        context.waitTicks(2);
+        context.takeScreenshot("visual-browser-hud-editor");
+        context.getInput().releaseMouse(InputConstants.MOUSE_BUTTON_LEFT);
+        context.waitTicks(1);
+        int[] after = widget(context);
+        require(Math.abs(after[0] - before[0] - 30) <= 1 && Math.abs(after[1] - before[1] - 20) <= 1,
+                "dragging Branding by 30, 20 moved it by " + (after[0] - before[0]) + ", " + (after[1] - before[1]));
+        context.runOnClient(client -> {
+            AgalarHackClient.HUD_LAYOUT.reset("branding");
+            AgalarHackClient.HUD_LAYOUT.editorOptions().snapping = true;
+        });
+    }
+
+    /** The columns: switch, unfold, bind and drag, and the arrangement survives reopening the menu. */
+    private static void panelsLayout(ClientGameTestContext context) {
+        openLayout(context, Layout.PANELS, PanelsGuiScreen.class);
+        java.util.function.Function<Minecraft, Box> line = client -> ((PanelsGuiScreen) client.gui.screen()).lineOf(module("Fullbright"));
+        boolean on = context.computeOnClient(client -> module("Fullbright").isToggled());
+        click(context, line, InputConstants.MOUSE_BUTTON_LEFT);
+        require(context.computeOnClient(client -> module("Fullbright").isToggled()) != on, "Panels: a left click did not switch the module");
+        click(context, line, InputConstants.MOUSE_BUTTON_LEFT);
+
+        int before = context.computeOnClient(client -> client.gui.screen().children().size());
+        click(context, line, InputConstants.MOUSE_BUTTON_RIGHT);
+        require(context.computeOnClient(client -> client.gui.screen().children().size()) > before, "Panels: a right click unfolded nothing");
+        context.takeScreenshot("visual-browser-panels");
+
+        click(context, line, InputConstants.MOUSE_BUTTON_MIDDLE);
+        context.getInput().pressKey(InputConstants.KEY_J);
+        context.waitTicks(1);
+        require(context.computeOnClient(client -> module("Fullbright").getChord().key()) == InputConstants.KEY_J, "Panels: the middle button did not bind the module");
+        context.runOnClient(client -> module("Fullbright").settings.setSetting("keybind", "none"));
+        click(context, line, InputConstants.MOUSE_BUTTON_RIGHT);
+
+        double scale = context.computeOnClient(client -> (double) client.getWindow().getGuiScale());
+        java.util.function.Function<Minecraft, Box> title = client -> ((PanelsGuiScreen) client.gui.screen()).titleOf(Category.WORLD);
+        Box from = context.computeOnClient(title::apply);
+        context.getInput().setCursorPos((from.x() + 30) * scale, (from.y() + 6) * scale);
+        context.waitTicks(1);
+        context.getInput().holdMouse(InputConstants.MOUSE_BUTTON_LEFT);
+        context.waitTicks(1);
+        context.getInput().moveCursor(-20 * scale, 60 * scale);
+        context.waitTicks(1);
+        context.getInput().releaseMouse(InputConstants.MOUSE_BUTTON_LEFT);
+        context.waitTicks(1);
+        openLayout(context, Layout.PANELS, PanelsGuiScreen.class);
+        Box to = context.computeOnClient(title::apply);
+        require(Math.abs(to.x() - from.x() + 20) <= 1 && Math.abs(to.y() - from.y() - 60) <= 1, "Panels: dragged from " + from + ", reopened at " + to);
+        context.runOnClient(client -> ClientServices.require(MenuService.class).forgetPanels());
+    }
+
+    private static void splitLayout(ClientGameTestContext context) {
+        openLayout(context, Layout.SPLIT, SplitGuiScreen.class);
+        java.util.function.Function<Minecraft, Box> line = client -> ((SplitGuiScreen) client.gui.screen()).lineOf(module("Aura"));
+        boolean on = context.computeOnClient(client -> module("Aura").isToggled());
+        click(context, line, InputConstants.MOUSE_BUTTON_LEFT);
+        require(context.computeOnClient(client -> ((SplitGuiScreen) client.gui.screen()).shown().getName()).equals("Aura"), "Split: a click did not select the module");
+        require(context.computeOnClient(client -> module("Aura").isToggled()) == on, "Split: selecting a module also switched it");
+        context.takeScreenshot("visual-browser-split");
+        click(context, line, InputConstants.MOUSE_BUTTON_RIGHT);
+        require(context.computeOnClient(client -> module("Aura").isToggled()) != on, "Split: a right click did not switch the module");
+        click(context, line, InputConstants.MOUSE_BUTTON_RIGHT);
+        context.runOnClient(client -> ClientServices.require(MenuService.class).choose(Layout.WINDOW));
+    }
+
+    /** Chosen, closed, and opened with the menu key like a player would. */
+    private static void openLayout(ClientGameTestContext context, Layout layout, Class<? extends net.minecraft.client.gui.screens.Screen> screen) {
+        context.runOnClient(client -> {
+            ClientServices.require(MenuService.class).choose(layout);
+            client.gui.setScreen(null);
+        });
+        context.waitTicks(3);
+        context.getInput().pressKey(InputConstants.KEY_RSHIFT);
+        context.waitForScreen(screen);
+        context.waitTicks(2);
+    }
+
+    private static void click(ClientGameTestContext context, java.util.function.Function<Minecraft, Box> box, int button) {
+        double[] spot = context.computeOnClient(client -> {
+            Box at = box.apply(client);
+            double scale = client.getWindow().getGuiScale();
+            return at == null ? null : new double[] {(at.x() + at.width() / 2.0) * scale, (at.y() + at.height() / 2.0) * scale};
+        });
+        require(spot != null, "the line to click is not on the screen");
+        context.getInput().setCursorPos(spot[0], spot[1]);
+        context.waitTicks(1);
+        context.getInput().pressMouse(button);
+        context.waitTicks(2);
+    }
+
+    /** Minecraft reports no key mappings while a screen is open, so each screen has to ask. */
+    private static void menuKeyClosesFromAnyScreen(ClientGameTestContext context) {
+        context.runOnClient(client -> client.gui.setScreen(new ModuleSettingsScreen(new ClickGuiScreen(), module(MODULE))));
+        context.waitTicks(2);
+        context.getInput().pressKey(InputConstants.KEY_RSHIFT);
+        context.waitTicks(3);
+        String open = context.computeOnClient(client -> client.gui.screen() == null ? "" : client.gui.screen().getClass().getSimpleName());
+        require(open.isEmpty(), "the menu key left " + open + " open");
+
+        // What the menu looks like in use, over a world, for the person reviewing the frames.
+        context.runOnClient(client -> {
+            for (String name : List.of(MODULE, "Aura", "Sprint", "AutoTotem", "ESP", "Fullbright")) module(name).setToggled(true, false);
+            client.gui.setScreen(new ClickGuiScreen());
+        });
+        context.waitTicks(20);
+        context.takeScreenshot("visual-browser-world");
+        context.runOnClient(client -> client.gui.setScreen(null));
+        context.waitTicks(20);
+        context.takeScreenshot("visual-browser-hud");
+        context.runOnClient(client -> {
+            for (String name : List.of(MODULE, "Aura", "Sprint", "AutoTotem", "ESP", "Fullbright")) module(name).setToggled(false, false);
+        });
+    }
+
+    // ---------------------------------------------------------------- helpers
+
+    private interface Finder { AbstractWidget find(Minecraft client); }
+
+    private static void pointAt(ClientGameTestContext context, Finder finder, double across) {
+        double[] spot = context.computeOnClient(client -> {
+            AbstractWidget widget = finder.find(client);
+            if (widget == null) return null;
+            double scale = client.getWindow().getGuiScale();
+            return new double[] {(widget.getX() + (widget.getWidth() - 1) * across) * scale, (widget.getY() + widget.getHeight() / 2.0) * scale};
+        });
+        require(spot != null, "the widget to click is not on the screen");
+        context.getInput().setCursorPos(spot[0], spot[1]);
+        context.waitTicks(2);
+    }
+
+    private static List<AbstractWidget> widgets(Minecraft client) {
+        List<AbstractWidget> widgets = new ArrayList<>();
+        for (var child : client.gui.screen().children()) if (child instanceof AbstractWidget widget && widget.isVisible()) widgets.add(widget);
+        return widgets;
+    }
+
+    private static AbstractWidget card(Minecraft client, String name) {
+        return widgets(client).stream().filter(widget -> widget instanceof ModuleCard card && card.module().getName().equals(name))
+                .findFirst().orElse(null);
+    }
+
+    private static int[] widget(ClientGameTestContext context) {
+        return context.computeOnClient(client -> new int[] {
+                AgalarHackClient.HUD_LAYOUT.resolveX("branding", client.getWindow().getGuiScaledWidth(), 0),
+                AgalarHackClient.HUD_LAYOUT.resolveY("branding", client.getWindow().getGuiScaledHeight(), 0)});
+    }
+
+    private static ClickGuiScreen browser(Minecraft client) { return (ClickGuiScreen) client.gui.screen(); }
+
+    private static Module module(String name) { return AgalarHackClient.moduleManager.getModule(name); }
+
+    private static void require(boolean condition, String message) {
+        if (!condition) throw new AssertionError("Module browser: " + message);
+    }
+}

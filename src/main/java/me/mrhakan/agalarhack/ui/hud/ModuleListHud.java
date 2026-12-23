@@ -101,10 +101,10 @@ public final class ModuleListHud {
             int color;
             if (overflow) color = ClientUiTheme.MUTED;
             else if (theme.highContrast) color = ClientUiTheme.ACCENT;
-            else color = switch (options.getStringSetting("colorMode", "Rainbow")) {
+            else color = switch (options.getStringSetting("colorMode", "Category")) {
                 case "Accent" -> ClientUiTheme.ACCENT;
-                case "Category" -> categoryColor(row.category());
-                default -> Hud.rainbow(++rainbowIndex * 300, theme);
+                case "Rainbow" -> Hud.rainbow(++rainbowIndex * 300, theme);
+                default -> ClientUiTheme.category(row.category());
             };
 
             var motion = motionById.get(row.id());
@@ -199,16 +199,5 @@ public final class ModuleListHud {
     private static int fade(int argb, int alpha) {
         int existing = (argb >>> 24) == 0 ? 255 : argb >>> 24;
         return ((existing * Math.max(0, Math.min(255, alpha)) / 255) << 24) | (argb & 0x00FFFFFF);
-    }
-
-    private static int categoryColor(String category) {
-        return switch (category) {
-            case "Combat" -> 0xffff8989;
-            case "Movement" -> 0xff80c8ff;
-            case "Render" -> 0xffc8a0ff;
-            case "World" -> 0xff83dab6;
-            case "Misc" -> 0xffffd487;
-            default -> ClientUiTheme.ACCENT;
-        };
     }
 }

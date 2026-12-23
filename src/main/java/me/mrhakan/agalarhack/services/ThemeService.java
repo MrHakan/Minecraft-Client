@@ -7,12 +7,18 @@ import net.fabricmc.loader.api.FabricLoader;
 
 /** Visual preferences are stored separately from gameplay profiles. */
 public final class ThemeService {
-    public static final List<String> PRESETS=List.of("Default Dark","AMOLED","Light","Ocean","Crimson","Purple",
-            "Colorblind Warm","Colorblind Cool");
+    /**
+     * Named after the tiles of Iznik, whose glazes it is mixed from: a cobalt ground, tin-white text,
+     * turquoise for what is live and bole red for what is dangerous.
+     */
+    public static final String DEFAULT = "Iznik";
+    public static final List<String> PRESETS = List.of(DEFAULT, "Default Dark", "AMOLED", "Light", "Ocean", "Crimson",
+            "Purple", "Colorblind Warm", "Colorblind Cool");
     public static final class Theme {
         public int schemaVersion=1;
-        public String name="Default Dark";
-        public int background=0xff0b1017,panel=0xff16202d,accent=0xff58a6ff,text=0xfff0f5fa,muted=0xff8fa3b8,on=0xff62d68b,off=0xff526379;
+        public String name = DEFAULT;
+        public int background = 0xff0e1433, panel = 0xff182150, accent = 0xff3fd0c0, text = 0xfff6f0e2,
+                muted = 0xffa3aed2, on = 0xff55d6b0, off = 0xff5a659a;
         public double panelOpacity=0.92,animationSpeed=1;
         /**
          * How large the mod's own HUD overlay draws, independent of Minecraft's GUI scale.
@@ -21,7 +27,8 @@ public final class ThemeService {
          * and which a second control here would merely duplicate.
          */
         public double hudScale=HudScale.DEFAULT;
-        public int cornerRadius=4;
+        /** In pixels, cut rather than curved: 2 takes one pixel off each corner. */
+        public int cornerRadius = 2;
         public boolean shadows=true,uiAnimations=true;
         public boolean reducedMotion=false,highContrast=false;
         /**
@@ -66,11 +73,14 @@ public final class ThemeService {
     public Theme preset(String name){
         Theme theme=new Theme();theme.name=name;
         switch(name){
-            case "AMOLED"->{theme.background=0xff000000;theme.panel=0xff080808;theme.accent=0xffeeeeee;}
-            case "Light"->{theme.background=0xffedf1f6;theme.panel=0xffffffff;theme.text=0xff122030;theme.muted=0xff4c6074;theme.accent=0xff1764bc;theme.on=0xff17734a;theme.off=0xff647080;}
-            case "Ocean"->{theme.background=0xff061a24;theme.panel=0xff102d3b;theme.accent=0xff38d3d9;}
-            case "Crimson"->{theme.background=0xff1b0c13;theme.panel=0xff301620;theme.accent=0xffff5277;}
-            case "Purple"->{theme.background=0xff140e24;theme.panel=0xff24183d;theme.accent=0xffb391ff;}
+            // What the client looked like before 2.1, for whoever wants it back.
+            case "Default Dark"->palette(theme,0xff0b1017,0xff16202d,0xff58a6ff,0xfff0f5fa,0xff8fa3b8,0xff62d68b,0xff526379);
+            case "AMOLED"->palette(theme,0xff000000,0xff0a0a0a,0xffeeeeee,0xfff2f2f2,0xff9a9a9a,0xff62d68b,0xff4c4c4c);
+            // The same tile in daylight: unglazed white, cobalt lettering, a deeper turquoise.
+            case "Light"->palette(theme,0xffece6d6,0xfffbf8ef,0xff0f7f78,0xff18214f,0xff535c85,0xff17734a,0xff8f93a8);
+            case "Ocean"->palette(theme,0xff061a24,0xff102d3b,0xff38d3d9,0xffecf6f7,0xff8fb1bd,0xff62d6a4,0xff4a6b78);
+            case "Crimson"->palette(theme,0xff1b0c13,0xff301620,0xffff5277,0xfffaeef1,0xffc299a5,0xff7fd19a,0xff7a4f5c);
+            case "Purple"->palette(theme,0xff140e24,0xff24183d,0xffb391ff,0xfff4effc,0xffab9dc7,0xff7dd6a5,0xff64568a);
             // Red and green are the pair most often confused, so the on/off and accent colours are
             // separated by lightness and by blue/orange rather than by hue alone.
             case "Colorblind Warm"->{
@@ -83,5 +93,15 @@ public final class ThemeService {
             }
         }
         return theme;
+    }
+
+    private static void palette(Theme theme, int background, int panel, int accent, int text, int muted, int on, int off) {
+        theme.background = background;
+        theme.panel = panel;
+        theme.accent = accent;
+        theme.text = text;
+        theme.muted = muted;
+        theme.on = on;
+        theme.off = off;
     }
 }

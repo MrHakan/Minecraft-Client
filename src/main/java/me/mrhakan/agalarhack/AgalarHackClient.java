@@ -65,7 +65,6 @@ public class AgalarHackClient implements ClientModInitializer {
     private static final KeyMapping.Category KEY_CATEGORY = KeyMapping.Category.register(
             Identifier.fromNamespaceAndPath(MOD_ID, "client"));
     private static KeyMapping clickGuiKey;
-    private static boolean capturedScreenInput;
     public static final me.mrhakan.agalarhack.ui.state.UiSession<Screen> UI_SESSION =
             new me.mrhakan.agalarhack.ui.state.UiSession<>(
                     screen -> screen instanceof me.mrhakan.agalarhack.ui.ClientScreen client ? client.parentScreen() : null,
@@ -85,6 +84,16 @@ public class AgalarHackClient implements ClientModInitializer {
         } catch (RuntimeException unavailable) {
             return "dev";
         }
+    }
+
+    /**
+     * Whether a key pressed in one of this client's screens is the one that opened them.
+     *
+     * <p>Minecraft does not report key mappings while a screen is open, so the screens ask. With a
+     * text field focused only a key that types nothing counts, or the menu would close on a letter.
+     */
+    public static boolean closesMenu(net.minecraft.client.input.KeyEvent event, boolean typing) {
+        return clickGuiKey != null && clickGuiKey.matches(event) && !(typing && event.keycode() > 31 && event.keycode() < 0x40000000);
     }
 
     /** The GUI binding is vanilla-configurable and does not require an exact modifier mask. */
@@ -170,6 +179,7 @@ public class AgalarHackClient implements ClientModInitializer {
         EVENTS.subscribe(ClientEvents.WorldChanged.class, "module-lifecycle", 0, event -> moduleManager.onWorldChanged(event.ready()));
         EVENTS.subscribe(ClientEvents.Disconnected.class, "server-context", 110, event -> context.disconnected());
         services.register(me.mrhakan.agalarhack.services.RenderService.class, new me.mrhakan.agalarhack.services.RenderService());
+        services.register(me.mrhakan.agalarhack.services.MenuService.class, new me.mrhakan.agalarhack.services.MenuService()).load();
         var themes=services.register(me.mrhakan.agalarhack.services.ThemeService.class,new me.mrhakan.agalarhack.services.ThemeService());
         var waypoints = services.register(me.mrhakan.agalarhack.services.WaypointService.class,
                 new me.mrhakan.agalarhack.services.WaypointService());
@@ -276,27 +286,15 @@ public class AgalarHackClient implements ClientModInitializer {
         EVENTS.subscribe(ClientEvents.ClientTick.class, "profiles", 80, event -> PROFILES.tick(event.client()));
         EVENTS.subscribe(ClientEvents.ClientTick.class, "keybinds", 60, event -> KeybindManager.tick(event.client()));
         EVENTS.subscribe(ClientEvents.ClientTick.class, "modules", 40, event -> moduleManager.tick(event.client()));
-        EVENTS.subscribe(ClientEvents.ScreenKeyInput.class, "gui-key-capture", 100, event -> {
-            if (event.screen() instanceof me.mrhakan.agalarhack.ui.KeybindCaptureScreen) capturedScreenInput = true;
-        });
         EVENTS.subscribe(ClientEvents.ClientTick.class, "gui-key", 0, event -> {
             var client = event.client();
 
             while (clickGuiKey.consumeClick()) {
-                if (client.player == null || capturedScreenInput) {
+                if (client.player == null) {
                     continue;
                 }
-                Screen current = client.gui.screen();
-                if (current instanceof me.mrhakan.agalarhack.ui.KeybindCaptureScreen) {
-                    continue;
-                } else if (current instanceof me.mrhakan.agalarhack.ui.ClientScreen) {
-                    UI_SESSION.transition(null);
-                    client.gui.setScreen(null);
-                } else if (current == null) {
-                    client.gui.setScreen(new ClickGuiScreen());
-                }
+                if (client.gui.screen() == null) client.gui.setScreen(me.mrhakan.agalarhack.ui.MenuTools.menu());
             }
-            capturedScreenInput = false;
         });
 
         Hud hud = new Hud();

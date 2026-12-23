@@ -46,13 +46,13 @@ public final class NotificationHud {
             int offset = module.getBooleanSetting("animations", true) && theme.motionEnabled() ? (int)((1 - progress) * 20) : 0;
             int x = baseX + (left ? -offset : offset);
             int color = switch (notice.type()) {
-                case INFO -> 0xff65adff; case SUCCESS -> 0xff67d9a2; case WARNING -> 0xffffc466; case ERROR -> 0xffff6b7a;
+                case INFO -> ClientUiTheme.ACCENT; case SUCCESS -> ClientUiTheme.SUCCESS; case WARNING -> ClientUiTheme.WARNING; case ERROR -> ClientUiTheme.DANGER;
             };
-            graphics.fill(x, y, x + bounds.width(), y + bounds.rowHeight(), ClientUiTheme.PANEL);
-            graphics.fill(x, y, x + 3, y + bounds.rowHeight(), color);
-            graphics.text(font, HudText.fitWithEllipsis(notice.text(), Math.max(1, bounds.width() - 14), value -> font.width(value),
+            ClientUiTheme.surface(graphics, x, y, bounds.width(), bounds.rowHeight(), ClientUiTheme.PANEL, ClientUiTheme.BORDER);
+            ClientUiTheme.star(graphics, x + 11, y + bounds.rowHeight() / 2, 5, color);
+            graphics.text(font, HudText.fitWithEllipsis(notice.text(), Math.max(1, bounds.width() - 28), value -> font.width(value),
                         (value, width) -> font.plainSubstrByWidth(value, width)),
-                    x + 8, y + 8, ClientUiTheme.TEXT, true);
+                    x + 21, y + 8, ClientUiTheme.TEXT, false);
         }
     }
 }

@@ -40,31 +40,31 @@ public class Hud implements HudElement {
                 me.mrhakan.agalarhack.services.ClientServices.require(me.mrhakan.agalarhack.services.ModuleTimings.class),
                 me.mrhakan.agalarhack.services.ClientServices.require(me.mrhakan.agalarhack.services.OverlayTimings.class),
                 AgalarHackClient.HUD_LAYOUT).register(registry);
-        register("branding","Branding",()->Minecraft.getInstance().font.width(AgalarHackClient.NAME+" "+AgalarHackClient.VERSION)+5,()->Minecraft.getInstance().font.lineHeight,this::renderBranding);
+        register("branding","Branding",Hud::brandingWidth,()->BRANDING_HEIGHT,this::renderBranding);
         var moduleList = new me.mrhakan.agalarhack.ui.hud.ModuleListHud();
         register("modules", "Module List", moduleList::width, moduleList::height, moduleList::render);
         register("info","Info",()->infoWidth,()->infoHeight,this::renderInfo);
         register("target","Target HUD",()->targetWidth,()->targetHeight,this::renderTarget);
-        textComponent("fps","FPS",()->"FPS "+Minecraft.getInstance().getFps());
-        textComponent("memory","Memory",()->"Memory "+(Runtime.getRuntime().totalMemory()-Runtime.getRuntime().freeMemory())/(1024*1024)+" MiB");
-        textComponent("server","Server",()->me.mrhakan.agalarhack.services.ClientServices.require(me.mrhakan.agalarhack.services.ServerContextService.class).address(Minecraft.getInstance()));
-        textComponent("speed","Speed",Hud::speedLine);
+        textComponent("fps","FPS","FPS",()->"FPS "+Minecraft.getInstance().getFps());
+        textComponent("memory","Memory","Memory",()->"Memory "+(Runtime.getRuntime().totalMemory()-Runtime.getRuntime().freeMemory())/(1024*1024)+" MiB");
+        textComponent("server","Server","",()->me.mrhakan.agalarhack.services.ClientServices.require(me.mrhakan.agalarhack.services.ServerContextService.class).address(Minecraft.getInstance()));
+        textComponent("speed","Speed","Speed",Hud::speedLine);
         // Registered with its own hidden default rather than relying on one existing: this is the
         // widget whose missing default crashed startup before get() was made total.
         registry.register(new me.mrhakan.agalarhack.ui.hud.HudRegistry.Component("movement","Movement Stats",
                         ()->movementWidth,()->movementHeight,event->renderMovementStats(event.graphics(),Minecraft.getInstance())),
                 new me.mrhakan.agalarhack.managers.HudLayoutManager.WidgetState(
                         me.mrhakan.agalarhack.managers.HudLayoutManager.Anchor.TOP_LEFT,8,190,false));
-        textComponent("waypoint","Waypoint",()->nearestWaypointLine());
-        textComponent("tps","TPS (estimate)",()->serverInfoLine());
-        textComponent("crit","Attack Charge",Hud::critLine);
-        textComponent("packets","Packet Rate",Hud::packetLine);
-        textComponent("time","Time (overworld)",Hud::timeLine);
-        textComponent("biome","Biome",Hud::biomeLine);
-        textComponent("light","Light Level",Hud::lightLine);
+        textComponent("waypoint","Waypoint","Waypoint",()->nearestWaypointLine());
+        textComponent("tps","TPS (estimate)","TPS",()->serverInfoLine());
+        textComponent("crit","Attack Charge","Crit",Hud::critLine);
+        textComponent("packets","Packet Rate","Packets",Hud::packetLine);
+        textComponent("time","Time (overworld)","Time",Hud::timeLine);
+        textComponent("biome","Biome","Biome",Hud::biomeLine);
+        textComponent("light","Light Level","Light",Hud::lightLine);
         registry.register(new me.mrhakan.agalarhack.ui.hud.HudRegistry.Component("ping_graph","Ping Graph",()->104,()->34,event->renderPingGraph(event.graphics())),
                 new me.mrhakan.agalarhack.managers.HudLayoutManager.WidgetState(me.mrhakan.agalarhack.managers.HudLayoutManager.Anchor.TOP_LEFT,8,150,false));
-        textComponent("direction","Direction",()->Minecraft.getInstance().player==null?"Facing --":"Facing "+Minecraft.getInstance().player.getDirection());
+        textComponent("direction","Direction","Facing",()->Minecraft.getInstance().player==null?"Facing --":"Facing "+Minecraft.getInstance().player.getDirection());
         registry.register(new me.mrhakan.agalarhack.ui.hud.HudRegistry.Component(
                         "inventory", "Inventory", () -> INVENTORY_WIDTH, () -> INVENTORY_HEIGHT,
                         event -> renderInventory(event.graphics(), Minecraft.getInstance())),
@@ -106,7 +106,7 @@ public class Hud implements HudElement {
         if (client.player == null) return;
         int x = AgalarHackClient.HUD_LAYOUT.resolveX("inventory", g.guiWidth(), INVENTORY_WIDTH);
         int y = AgalarHackClient.HUD_LAYOUT.resolveY("inventory", g.guiHeight(), INVENTORY_HEIGHT);
-        g.fill(x, y, x + INVENTORY_WIDTH, y + INVENTORY_HEIGHT, 0xC8101620);
+        ClientUiTheme.surface(g, x, y, INVENTORY_WIDTH, INVENTORY_HEIGHT, ClientUiTheme.PANEL, ClientUiTheme.BORDER);
 
         int wornY = y + 4;
         for (int index = 0; index < WORN.length; index++) {
@@ -114,7 +114,7 @@ public class Hud implements HudElement {
         }
         // Separator rather than a gap: without it the equipment row reads as part of the storage grid.
         int ruleY = wornY + SLOT + 2;
-        g.fill(x + 4, ruleY, x + INVENTORY_WIDTH - 4, ruleY + 1, 0x40FFFFFF);
+        g.fill(x + 4, ruleY, x + INVENTORY_WIDTH - 4, ruleY + 1, ClientUiTheme.BORDER);
 
         int storageY = ruleY + 4;
         for (int index = 9; index < 36; index++) {
@@ -125,7 +125,7 @@ public class Hud implements HudElement {
 
     /** An empty slot still gets its outline, so the grid stays readable when the pack is half full. */
     private void slot(GuiGraphicsExtractor g, Minecraft client, ItemStack item, int x, int y) {
-        g.fill(x, y, x + SLOT - 2, y + SLOT - 2, 0x30FFFFFF);
+        g.fill(x, y, x + SLOT - 2, y + SLOT - 2, ClientUiTheme.withAlpha(ClientUiTheme.TEXT, 0x1C));
         if (item.isEmpty()) return;
         g.item(item, x, y);
         g.itemDecorations(client.font, item, x, y);
@@ -219,7 +219,7 @@ public class Hud implements HudElement {
         movementWidth=width; movementHeight=height;
         int x=AgalarHackClient.HUD_LAYOUT.resolveX("movement",g.guiWidth(),width);
         int y=AgalarHackClient.HUD_LAYOUT.resolveY("movement",g.guiHeight(),height);
-        g.fill(x,y,x+width,y+height,ClientUiTheme.PANEL);
+        ClientUiTheme.surface(g,x,y,width,height,ClientUiTheme.PANEL,ClientUiTheme.BORDER);
         for(int index=0;index<lines.size();index++){
             g.text(font,lines.get(index),x+5,y+3+index*(font.lineHeight+2),ClientUiTheme.TEXT,true);
         }
@@ -242,7 +242,7 @@ public class Hud implements HudElement {
         var info=serverInfo();
         int x=AgalarHackClient.HUD_LAYOUT.resolveX("ping_graph",g.guiWidth(),104);
         int y=AgalarHackClient.HUD_LAYOUT.resolveY("ping_graph",g.guiHeight(),34);
-        g.fill(x,y,x+104,y+34,0xc8101620);
+        ClientUiTheme.surface(g,x,y,104,34,ClientUiTheme.PANEL,ClientUiTheme.BORDER);
         var mc=Minecraft.getInstance();
         if(info==null){g.text(mc.font,"Ping --",x+4,y+4,ClientUiTheme.TEXT,true);return;}
         var samples=info.pingSamples().snapshot();
@@ -254,7 +254,7 @@ public class Hud implements HudElement {
         for(int i=0;i<columns;i++){
             double value=samples[samples.length-columns+i];
             int height=(int)Math.round((plotBottom-plotTop)*Math.min(1.0,value/maximum));
-            int color=value>300?0xffff5555:value>150?0xffffcc55:0xff55ff88;
+            int color=value>300?ClientUiTheme.DANGER:value>150?ClientUiTheme.WARNING:ClientUiTheme.SUCCESS;
             g.fill(x+2+i,plotBottom-height,x+3+i,plotBottom,color);
         }
         g.text(mc.font,String.format(Locale.ROOT,"Ping %d ms",Math.round(info.pingSamples().latest())),x+4,y+3,ClientUiTheme.TEXT,true);
@@ -287,10 +287,18 @@ public class Hud implements HudElement {
     private void register(String id,String title,java.util.function.IntSupplier width,java.util.function.IntSupplier height,java.util.function.BiConsumer<GuiGraphicsExtractor,Minecraft> render) {
         registry.register(new me.mrhakan.agalarhack.ui.hud.HudRegistry.Component(id,title,width,height,event->render.accept(event.graphics(),Minecraft.getInstance())),AgalarHackClient.HUD_LAYOUT.get(id).copy());
     }
-    private void textComponent(String id,String title,java.util.function.Supplier<String> text) {
+    /** @param label the word the text starts with, which is drawn quieter so the reading stands out */
+    private void textComponent(String id,String title,String label,java.util.function.Supplier<String> text) {
         registry.register(new me.mrhakan.agalarhack.ui.hud.HudRegistry.Component(id,title,()->Minecraft.getInstance().font.width(text.get()),()->Minecraft.getInstance().font.lineHeight,event->{
             var g=event.graphics();var font=Minecraft.getInstance().font;String value=text.get();
-            g.text(font,value,AgalarHackClient.HUD_LAYOUT.resolveX(id,g.guiWidth(),font.width(value)),AgalarHackClient.HUD_LAYOUT.resolveY(id,g.guiHeight(),font.lineHeight),ClientUiTheme.TEXT,true);
+            int x=AgalarHackClient.HUD_LAYOUT.resolveX(id,g.guiWidth(),font.width(value));
+            int y=AgalarHackClient.HUD_LAYOUT.resolveY(id,g.guiHeight(),font.lineHeight);
+            if(!label.isEmpty()&&value.startsWith(label+" ")){
+                g.text(font,label,x,y,ClientUiTheme.MUTED,true);
+                x+=font.width(label+" ");
+                value=value.substring(label.length()+1);
+            }
+            g.text(font,value,x,y,ClientUiTheme.TEXT,true);
         }),new me.mrhakan.agalarhack.managers.HudLayoutManager.WidgetState(me.mrhakan.agalarhack.managers.HudLayoutManager.Anchor.TOP_LEFT,8,90+registry.ids().size()*12,false));
     }
 
@@ -308,11 +316,20 @@ public class Hud implements HudElement {
     private void renderBranding(GuiGraphicsExtractor graphics, Minecraft mc) {
         if (!AgalarHackClient.HUD_LAYOUT.get("branding").visible) return;
         Font font = mc.font;
-        String text = AgalarHackClient.NAME + " " + AgalarHackClient.VERSION;
-        int x = AgalarHackClient.HUD_LAYOUT.resolveX("branding", graphics.guiWidth(), font.width(text));
-        int y = AgalarHackClient.HUD_LAYOUT.resolveY("branding", graphics.guiHeight(), font.lineHeight);
-        graphics.text(font, AgalarHackClient.NAME, x, y, rainbow(0), true);
-        graphics.text(font, AgalarHackClient.VERSION, x + font.width(AgalarHackClient.NAME) + 5, y, 0xFFFFFACD, true);
+        int x = AgalarHackClient.HUD_LAYOUT.resolveX("branding", graphics.guiWidth(), brandingWidth());
+        int y = AgalarHackClient.HUD_LAYOUT.resolveY("branding", graphics.guiHeight(), BRANDING_HEIGHT);
+        // The same star one pixel down and right, which is how the font draws its own shadow.
+        ClientUiTheme.star(graphics, x + 6, y + 6, 5, ClientUiTheme.withAlpha(0, 0x80));
+        ClientUiTheme.mark(graphics, x + 5, y + 5, 5);
+        graphics.text(font, AgalarHackClient.NAME, x + 15, y + 2, ClientUiTheme.TEXT, true);
+        graphics.text(font, AgalarHackClient.VERSION, x + 20 + font.width(AgalarHackClient.NAME), y + 2, ClientUiTheme.MUTED, true);
+    }
+
+    private static final int BRANDING_HEIGHT = 12;
+
+    private static int brandingWidth() {
+        Font font = Minecraft.getInstance().font;
+        return 20 + font.width(AgalarHackClient.NAME) + font.width(AgalarHackClient.VERSION);
     }
 
 
@@ -465,13 +482,14 @@ public class Hud implements HudElement {
         targetWidth = boxWidth; targetHeight = boxHeight;
         int x = AgalarHackClient.HUD_LAYOUT.resolveX("target", graphics.guiWidth(), boxWidth);
         int y = AgalarHackClient.HUD_LAYOUT.resolveY("target", graphics.guiHeight(), boxHeight);
-        graphics.fill(x, y, x + boxWidth, y + boxHeight, 0xB0101010);
-        graphics.fill(x, y, x + 3, y + boxHeight, 0xFF55AAFF);
+        int state = friend ? ClientUiTheme.SUCCESS : ClientUiTheme.category("combat");
+        ClientUiTheme.surface(graphics, x, y, boxWidth, boxHeight, ClientUiTheme.PANEL, ClientUiTheme.BORDER);
+        graphics.fill(x + 1, y + 4, x + 3, y + boxHeight - 4, state);
 
         int cursorY = y + 5;
         if (showFace) renderFace(graphics, (net.minecraft.client.player.AbstractClientPlayer) target, x + 7, cursorY);
         for (int i = 0; i < lines.size(); i++) {
-            graphics.text(font, lines.get(i), x + 7 + indent, cursorY, i == 0 ? 0xFFFFFFFF : 0xFFDDDDDD, true);
+            graphics.text(font, lines.get(i), x + 7 + indent, cursorY, i == 0 ? ClientUiTheme.TEXT : ClientUiTheme.MUTED, true);
             cursorY += font.lineHeight;
         }
         // The bar and icons below start under whichever is taller, the text or the face.
@@ -493,7 +511,7 @@ public class Hud implements HudElement {
                     targetHud.getNumberSetting("animationSpeed", 0.25), animate);
             int barX = x + 7;
             int barWidth = boxWidth - 14;
-            graphics.fill(barX, cursorY + 1, barX + barWidth, cursorY + 5, 0xFF333333);
+            graphics.fill(barX, cursorY + 1, barX + barWidth, cursorY + 5, ClientUiTheme.FIELD);
             int filled = (int) Math.round(barWidth * displayedHealth);
             int barColor = me.mrhakan.agalarhack.ui.hud.TargetHudModel.barColor(actual, model.hurt());
             if (filled > 0) {
@@ -527,7 +545,7 @@ public class Hud implements HudElement {
     public static int rainbow(int delay, me.mrhakan.agalarhack.services.ThemeService.Theme theme) {
         if (theme != null && (!theme.motionEnabled() || theme.highContrast)) return ClientUiTheme.ACCENT;
         double rainbowState = Math.ceil((System.currentTimeMillis() + delay) / 25.0) % 360;
-        // HSBtoRGB already sets full alpha, exactly as Color.getRGB() did.
-        return Color.HSBtoRGB((float) (rainbowState / 360.0f), 1f, 1f);
+        // Glazed rather than neon: full saturation is painful to read against a bright sky.
+        return Color.HSBtoRGB((float) (rainbowState / 360.0f), 0.55f, 1f);
     }
 }

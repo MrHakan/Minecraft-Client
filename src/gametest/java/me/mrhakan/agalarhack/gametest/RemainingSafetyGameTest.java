@@ -70,12 +70,16 @@ public final class RemainingSafetyGameTest implements FabricClientGameTest {
             for (int depth = 0; depth < 8; depth++)
                 level.setBlockAndUpdate(deep.above(depth), Blocks.WATER.defaultBlockState());
         });
+        // The client has to have heard about the water before it can measure it.
+        world.getConnection().waitForClientboundPackets();
         world.getConnection().waitForChunksRender();
 
         double shallowSurface = context.computeOnClient(client -> Jesus.waterSurfaceY(client.level, shallow));
         double deepSurface = context.computeOnClient(client -> Jesus.waterSurfaceY(client.level, deep));
-        if (Math.abs(shallowSurface - (shallow.getY() + 2.0)) > 0.001
-                || Math.abs(deepSurface - (deep.getY() + 8.0)) > 0.001) {
+        // Asked as "is it close" rather than "is it far": no water measures NaN, which is neither, and
+        // this check used to pass on it.
+        if (!(Math.abs(shallowSurface - (shallow.getY() + 1.0 + Blocks.WATER.defaultBlockState().getFluidState().getOwnHeight())) <= 0.001)
+                || !(Math.abs(deepSurface - (deep.getY() + 7.0 + Blocks.WATER.defaultBlockState().getFluidState().getOwnHeight())) <= 0.001)) {
             throw new AssertionError("Jesus did not derive both water surfaces from live fluid states: shallow="
                     + shallowSurface + " deep=" + deepSurface);
         }

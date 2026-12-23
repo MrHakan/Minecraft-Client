@@ -607,9 +607,9 @@ Style, sort and align the enabled-module HUD
 | `sorting` | `Width` | `Width\|Name\|Category` | Stable order for enabled modules |
 | `letterCase` | `Normal` | `Normal\|Upper\|Lower` | Display capitalization |
 | `displayMode` | `Display` | `Display\|Name\|Category` | Display name includes module-provided suffixes |
-| `colorMode` | `Rainbow` | `Rainbow\|Accent\|Category` | High contrast and reduced motion override animated colors |
+| `colorMode` | `Category` | `Category\|Accent\|Rainbow` | Category matches the stars in the module browser; high contrast and reduced motion override Rainbow |
 | `background` | `false` | `true/false or on/off` | Draw the theme panel behind each row |
-| `sideBar` | `false` | `true/false or on/off` | Draw an accent strip on the aligned edge |
+| `sideBar` | `true` | `true/false or on/off` | Draw an accent strip on the aligned edge |
 | `textShadow` | `true` | `true/false or on/off` | Draw a shadow behind module names |
 | `showCount` | `false` | `true/false or on/off` | Show a compact visible/total module count above the list |
 | `rowGap` | `0` | `0..6` | Extra vertical spacing between module rows |

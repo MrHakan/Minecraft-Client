@@ -1,29 +1,72 @@
 package me.mrhakan.agalarhack.ui.components;
 
 import java.util.function.DoubleConsumer;
+import me.mrhakan.agalarhack.ui.ClientUiTheme;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.network.chat.Component;
 
-/** Uses vanilla keyboard focus/narration and drag semantics; persistence belongs to the enclosing screen. */
+/**
+ * A track with a star on it. Keyboard focus, narration and dragging are vanilla's; showing the number
+ * and saving it belong to whoever owns the slider.
+ */
 public final class NumberSlider extends AbstractSliderButton {
+    public static final int HEIGHT = 16;
+    private static final int KNOB = 5;
     private final String label;
     private final double minimum, maximum;
     private final DoubleConsumer changed;
-    private final StringBuilder message = new StringBuilder(32);
-    public NumberSlider(int x,int y,int width,String label,double minimum,double maximum,double initial,DoubleConsumer changed) {
-        super(x,y,width,20,Component.literal(label),maximum<=minimum?0:Math.max(0,Math.min(1,(initial-minimum)/(maximum-minimum))));
-        this.label=label;this.minimum=minimum;this.maximum=maximum;this.changed=changed;updateMessage();
+
+    public NumberSlider(int x, int y, int width, String label, double minimum, double maximum, double initial,
+                        DoubleConsumer changed) {
+        super(x, y, width, HEIGHT, Component.literal(label), fraction(minimum, maximum, initial));
+        this.label = label;
+        this.minimum = minimum;
+        this.maximum = maximum;
+        this.changed = changed;
+        updateMessage();
     }
-    private double actual(){return Math.round((minimum+value*(maximum-minimum))*10000.0)/10000.0;}
-    @Override protected void updateMessage(){
-        double current=actual();
-        message.setLength(0);
-        message.append(label).append(": ");
-        // Keep useful precision for small ranges without the Formatter allocation incurred on every drag step.
-        double rounded2=Math.round(current*100.0)/100.0;
-        if(Math.abs(current-rounded2)<0.0000001) message.append(rounded2);
-        else message.append(current);
-        setMessage(Component.literal(message.toString()));
+
+    private static double fraction(double minimum, double maximum, double value) {
+        return maximum <= minimum ? 0 : Math.clamp((value - minimum) / (maximum - minimum), 0, 1);
     }
-    @Override protected void applyValue(){changed.accept(actual());}
+
+    /** Moves the knob to a value that came from somewhere else, without reporting it back. */
+    public void show(double value) {
+        this.value = fraction(minimum, maximum, value);
+        updateMessage();
+    }
+
+    public double actual() { return round(minimum + value * (maximum - minimum), maximum - minimum); }
+
+    /**
+     * Rounds to what a drag can meaningfully choose: whole numbers across a wide range, hundredths
+     * across a narrow one. A slider that lands on 37.4183 is offering precision nobody asked for.
+     */
+    static double round(double value, double range) {
+        double step = range >= 200 ? 1 : range >= 20 ? 0.1 : range >= 1 ? 0.01 : 0.0001;
+        return Math.round(Math.round(value / step) * step * 10000.0) / 10000.0;
+    }
+
+    /** "3" rather than "3.0", and no trailing zeros. */
+    public static String format(double value) {
+        if (value == Math.rint(value) && Math.abs(value) < 1e15) return Long.toString((long) value);
+        return new java.math.BigDecimal(Double.toString(value)).stripTrailingZeros().toPlainString();
+    }
+
+    @Override protected void updateMessage() { setMessage(Component.literal(label + ": " + format(actual()))); }
+    @Override protected void applyValue() { changed.accept(actual()); }
+
+    @Override
+    public void extractWidgetRenderState(GuiGraphicsExtractor g) {
+        boolean hot = isHovered() || isFocused();
+        int middle = getY() + getHeight() / 2;
+        int left = getX() + 4, right = getRight() - 5;
+        int knob = (int) Math.round(left + (right - left) * value);
+        g.fill(getX(), middle - 1, getRight(), middle + 2, ClientUiTheme.BORDER);
+        g.fill(getX(), middle - 1, knob, middle + 2, ClientUiTheme.ACCENT);
+        ClientUiTheme.star(g, knob, middle, KNOB + 1, ClientUiTheme.BACKGROUND);
+        ClientUiTheme.star(g, knob, middle, KNOB, hot ? ClientUiTheme.TEXT : ClientUiTheme.ACCENT);
+        handleCursor(g);
+    }
 }

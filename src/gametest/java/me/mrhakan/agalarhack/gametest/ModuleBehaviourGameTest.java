@@ -2405,7 +2405,7 @@ public class ModuleBehaviourGameTest implements FabricClientGameTest {
         double[] spot = context.computeOnClient(client -> {
             var screen = (me.mrhakan.agalarhack.ui.ClickGuiScreen) client.gui.screen();
             double scale = client.getWindow().getGuiScale();
-            return new double[]{50 * scale,
+            return new double[]{screen.categoryRowX() * scale,
                     (screen.categoryRowY(category) + screen.categoryRowHeight() / 2.0) * scale};
         });
         context.getInput().setCursorPos(spot[0], spot[1]);

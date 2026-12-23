@@ -1,41 +1,79 @@
 package me.mrhakan.agalarhack.ui;
 
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import java.util.Locale;
+import me.mrhakan.agalarhack.AgalarHackClient;
+import me.mrhakan.agalarhack.services.ContrastRules;
+import me.mrhakan.agalarhack.services.ThemeService;
 import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 
-/** Shared lightweight visual language for first-party client screens. */
+/**
+ * The client's visual language: the colours a theme resolves to and the few shapes built from them.
+ *
+ * <p>A theme names seven colours. Everything else here - hover, borders, input wells, the tint of an
+ * enabled card - is mixed from those seven, so a theme somebody else wrote gets a complete and
+ * consistent set of states without having to know they exist.
+ *
+ * <p>Minecraft draws on a coarse pixel grid with a pixel font, so shapes are made of whole pixels
+ * and nothing is antialiased. The mark is an eight-pointed star, the Seljuk star of Anatolian
+ * tilework: a square laid over the same square turned 45 degrees, which happens to be a shape that
+ * grid draws perfectly. It is the logo, the lamp on a module that is on, and the knob of a switch.
+ */
 public final class ClientUiTheme {
-    public static int BACKGROUND = 0xF20B1017;
-    public static int SIDEBAR = 0xF70E151F;
-    public static int PANEL = 0xE816202D;
-    public static int PANEL_HOVER = 0xEF1E2A39;
-    public static int BORDER = 0xFF2B3B4E;
-    public static int ACCENT = 0xFF58A6FF;
-    public static int TEXT = 0xFFF0F5FA;
-    public static int MUTED = 0xFF8FA3B8;
-    public static int SUCCESS = 0xFF62D68B;
-    public static int DANGER = 0xFFFF6B78;
+    public static int BACKGROUND, SIDEBAR, PANEL, PANEL_HOVER, FIELD, BORDER, ACCENT, ON_ACCENT, TEXT, MUTED,
+            SUCCESS, WARNING, DANGER, OFF;
 
-    private static int radius=4;
-    private static boolean shadows=true;
-    public static void apply(me.mrhakan.agalarhack.services.ThemeService.Theme theme) {
-        BACKGROUND=theme.background; SIDEBAR=theme.background; PANEL=((int)(theme.panelOpacity*255)<<24)|(theme.panel&0xffffff);
-        PANEL_HOVER=PANEL;BORDER=theme.off;ACCENT=theme.accent;TEXT=theme.text;MUTED=theme.muted;SUCCESS=theme.on;
-        radius=theme.cornerRadius;shadows=theme.shadows;
+    private static int radius;
+    private static boolean shadows;
+    private static boolean highContrast;
+
+    static { resolve(new ThemeService.Theme()); }
+
+    private ClientUiTheme() { }
+
+    public static void apply(ThemeService.Theme theme) {
+        resolve(theme);
         // The HUD scale lives on the theme but is used by the layout, so applying a theme is where
         // the two are kept in step - including a preview, so the editor shows the size being tried.
-        if (me.mrhakan.agalarhack.AgalarHackClient.HUD_LAYOUT != null) {
-            me.mrhakan.agalarhack.AgalarHackClient.HUD_LAYOUT.setScale(theme.hudScale);
+        if (AgalarHackClient.HUD_LAYOUT != null) AgalarHackClient.HUD_LAYOUT.setScale(theme.hudScale);
+    }
+
+    /** Works out every colour from the theme's seven, and nothing else. */
+    private static void resolve(ThemeService.Theme theme) {
+        highContrast = theme.highContrast;
+        radius = theme.cornerRadius;
+        shadows = theme.shadows && !highContrast;
+
+        if (highContrast) {
+            BACKGROUND = SIDEBAR = PANEL = PANEL_HOVER = FIELD = ON_ACCENT = 0xFF000000;
+            TEXT = MUTED = BORDER = 0xFFFFFFFF;
+            ACCENT = WARNING = 0xFFFFFF00;
+            SUCCESS = 0xFF64C8FF;
+            DANGER = 0xFFFFA64D;
+            OFF = 0xFFFFFFFF;
+            return;
         }
-        if (theme.highContrast) {
-            BACKGROUND=SIDEBAR=PANEL=PANEL_HOVER=0xff000000;
-            TEXT=MUTED=BORDER=0xffffffff;
-            ACCENT=0xffffff00; SUCCESS=0xff64c8ff; DANGER=0xffffa64d;
-            shadows=false;
-        } else {
-            DANGER=0xffff6b78;
-            if (theme.enforceContrast) enforceContrast();
-        }
+
+        int ground = opaque(theme.background), panel = opaque(theme.panel);
+        boolean light = ContrastRules.relativeLuminance(panel) > 0.4;
+        TEXT = opaque(theme.text);
+        MUTED = opaque(theme.muted);
+        ACCENT = opaque(theme.accent);
+        SUCCESS = opaque(theme.on);
+        OFF = opaque(theme.off);
+        WARNING = light ? 0xFF9A5B00 : 0xFFF2B84B;
+        DANGER = light ? 0xFFB5301F : 0xFFF26B54;
+
+        BACKGROUND = ground;
+        SIDEBAR = mix(ground, 0xFF000000, light ? 0.05 : 0.28);
+        FIELD = light ? mix(panel, TEXT, 0.07) : mix(ground, 0xFF000000, 0.35);
+        BORDER = mix(panel, TEXT, 0.17);
+        int panelAlpha = (int) Math.round(theme.panelOpacity * 255);
+        PANEL = withAlpha(panel, panelAlpha);
+        PANEL_HOVER = withAlpha(mix(panel, TEXT, 0.08), panelAlpha);
+        if (theme.enforceContrast) enforceContrast(panel);
+        ON_ACCENT = ContrastRules.contrastRatio(0x000000, ACCENT) >= ContrastRules.contrastRatio(0xFFFFFF, ACCENT)
+                ? mix(ground, 0xFF000000, light ? 1 : 0.4) : 0xFFFFFFFF;
     }
 
     /**
@@ -45,24 +83,138 @@ public final class ClientUiTheme {
      * actually happens is a picked or imported theme whose muted text disappears into its panel.
      * Text is measured against the panel, since that is what it is drawn on almost everywhere.
      *
-     * <p>The accent is held to the gentler large-text ratio because it is used for headings, stripes
-     * and borders rather than body copy, and forcing it to 4.5 would flatten every theme's identity.
+     * <p>The accent is held to the gentler large-text ratio because it is used for marks, tracks and
+     * borders rather than body copy, and forcing it to 4.5 would flatten every theme's identity.
      */
-    private static void enforceContrast() {
-        int surface = 0xFF000000 | (PANEL & 0x00FFFFFF);
-        TEXT = me.mrhakan.agalarhack.services.ContrastRules.ensureReadable(TEXT, surface,
-                me.mrhakan.agalarhack.services.ContrastRules.MINIMUM_RATIO);
-        MUTED = me.mrhakan.agalarhack.services.ContrastRules.ensureReadable(MUTED, surface,
-                me.mrhakan.agalarhack.services.ContrastRules.MINIMUM_RATIO);
-        ACCENT = me.mrhakan.agalarhack.services.ContrastRules.ensureReadable(ACCENT, surface,
-                me.mrhakan.agalarhack.services.ContrastRules.LARGE_TEXT_RATIO);
-        SUCCESS = me.mrhakan.agalarhack.services.ContrastRules.ensureReadable(SUCCESS, surface,
-                me.mrhakan.agalarhack.services.ContrastRules.LARGE_TEXT_RATIO);
-        DANGER = me.mrhakan.agalarhack.services.ContrastRules.ensureReadable(DANGER, surface,
-                me.mrhakan.agalarhack.services.ContrastRules.LARGE_TEXT_RATIO);
+    private static void enforceContrast(int surface) {
+        TEXT = ContrastRules.ensureReadable(TEXT, surface, ContrastRules.MINIMUM_RATIO);
+        MUTED = ContrastRules.ensureReadable(MUTED, surface, ContrastRules.MINIMUM_RATIO);
+        SUCCESS = ContrastRules.ensureReadable(SUCCESS, surface, ContrastRules.MINIMUM_RATIO);
+        WARNING = ContrastRules.ensureReadable(WARNING, surface, ContrastRules.MINIMUM_RATIO);
+        DANGER = ContrastRules.ensureReadable(DANGER, surface, ContrastRules.MINIMUM_RATIO);
+        ACCENT = ContrastRules.ensureReadable(ACCENT, surface, ContrastRules.LARGE_TEXT_RATIO);
     }
-    private ClientUiTheme() {
+
+    // ------------------------------------------------------------------------------------- colours
+
+    public static boolean isHighContrast() { return highContrast; }
+
+    /**
+     * The glaze a category is painted in: its star in the browser, its rows in the module list.
+     *
+     * <p>Seven hues at one lightness, so no category reads as more important than another, and kept
+     * readable on whatever panel the theme has.
+     */
+    public static int category(String name) {
+        if (highContrast) return ACCENT;
+        int glaze = switch (name == null ? "" : name.toLowerCase(Locale.ROOT)) {
+            case "combat" -> 0xFFF2705B;
+            case "exploits" -> 0xFFF0A347;
+            case "movement" -> 0xFF62B5F5;
+            case "player" -> 0xFF7FCB84;
+            case "render" -> 0xFFBFA3F5;
+            case "world" -> 0xFF4FD1BC;
+            case "misc" -> 0xFFE2C878;
+            default -> ACCENT;
+        };
+        return ContrastRules.ensureReadable(glaze, PANEL, ContrastRules.LARGE_TEXT_RATIO);
     }
+
+    /** Blends the colour and keeps the first one's alpha. */
+    public static int mix(int from, int to, double amount) {
+        return (from & 0xFF000000) | ContrastRules.blend(from, to, amount);
+    }
+
+    public static int withAlpha(int color, int alpha) {
+        return Math.clamp(alpha, 0, 255) << 24 | color & 0xFFFFFF;
+    }
+
+    private static int opaque(int color) { return color | 0xFF000000; }
+
+    // -------------------------------------------------------------------------------------- shapes
+
+    /**
+     * A filled shape with cut corners and a one-pixel border.
+     *
+     * <p>Every pixel is covered exactly once. Panels are translucent over the world, and two
+     * overlapping fills of a translucent colour show as a visibly darker band where they meet.
+     */
+    public static void surface(GuiGraphicsExtractor g, int x, int y, int width, int height, int fill, int border) {
+        if (width <= 0 || height <= 0) return;
+        int r = Math.min(radius, Math.min(width, height) / 2);
+        int right = x + width, bottom = y + height;
+        int edge = Math.max(1, r);
+        for (int row = 0; row < edge; row++) {
+            int inset = PixelShapes.cornerInset(r, row);
+            int inner = row == 0 ? Integer.MAX_VALUE : Math.max(inset + 1, PixelShapes.cornerInset(r, row - 1));
+            edgeRow(g, x, right, y + row, inset, inner, fill, border);
+            if (bottom - 1 - row > y + row) edgeRow(g, x, right, bottom - 1 - row, inset, inner, fill, border);
+        }
+        int top = y + edge, base = bottom - edge;
+        if (top >= base) return;
+        g.fill(x, top, x + 1, base, border);
+        if (width > 2) g.fill(x + 1, top, right - 1, base, fill);
+        if (width > 1) g.fill(right - 1, top, right, base, border);
+    }
+
+    private static void edgeRow(GuiGraphicsExtractor g, int left, int right, int y, int inset, int inner, int fill, int border) {
+        if (inner >= (right - left) / 2) {
+            g.fill(left + inset, y, right - inset, y + 1, border);
+            return;
+        }
+        g.fill(left + inset, y, left + inner, y + 1, border);
+        g.fill(left + inner, y, right - inner, y + 1, fill);
+        g.fill(right - inner, y, right - inset, y + 1, border);
+    }
+
+    /** A card in the theme's panel colour. */
+    public static void panel(GuiGraphicsExtractor g, int x, int y, int width, int height, boolean highlighted) {
+        surface(g, x, y, width, height, highlighted ? PANEL_HOVER : PANEL, highlighted ? ACCENT : BORDER);
+    }
+
+    /** The floating window every screen of this client is drawn in. */
+    public static void window(GuiGraphicsExtractor g, Box box) {
+        if (shadows) {
+            for (int ring = 3; ring >= 1; ring--) {
+                frame(g, box.x() - ring, box.y() - ring + 1, box.width() + ring * 2, box.height() + ring * 2, 0x48000000 / ring & 0xFF000000);
+            }
+        }
+        surface(g, box.x(), box.y(), box.width(), box.height(), BACKGROUND, BORDER);
+    }
+
+    private static void frame(GuiGraphicsExtractor g, int x, int y, int width, int height, int color) {
+        g.fill(x + 1, y, x + width - 1, y + 1, color);
+        g.fill(x + 1, y + height - 1, x + width - 1, y + height, color);
+        g.fill(x, y + 1, x + 1, y + height - 1, color);
+        g.fill(x + width - 1, y + 1, x + width, y + height - 1, color);
+    }
+
+    /** Darkens the world behind a window without hiding it. */
+    public static void dim(GuiGraphicsExtractor g, int width, int height) {
+        g.fillGradient(0, 0, width, height, withAlpha(SIDEBAR, 0x70), withAlpha(SIDEBAR, 0xB4));
+    }
+
+    /** The mark, {@code size * 2 + 1} pixels across, centred on the pixel at {@code cx, cy}. */
+    public static void star(GuiGraphicsExtractor g, int cx, int cy, int size, int color) {
+        int start = -size;
+        while (start <= size) {
+            int half = PixelShapes.starHalfWidth(size, start), end = start;
+            while (end < size && PixelShapes.starHalfWidth(size, end + 1) == half) end++;
+            g.fill(cx - half, cy + start, cx + half + 1, cy + end + 1, color);
+            start = end + 1;
+        }
+    }
+
+    /** The logo: a star with a smaller one set into it. */
+    public static void mark(GuiGraphicsExtractor g, int cx, int cy, int size) {
+        star(g, cx, cy, size, ACCENT);
+        star(g, cx, cy, size > 6 ? 3 : 2, highContrast ? BACKGROUND : DANGER);
+    }
+
+    // ---------------------------------------------------------------------------------------- text
+
+    /** Vertically centres one line of text in a box, by the height of its capitals. */
+    public static int textY(int top, int height) { return top + (height - 8) / 2 + (height % 2 == 0 ? 0 : 1); }
 
     /**
      * Truncates at a code-point boundary with logarithmic width checks.
@@ -86,24 +238,6 @@ public final class ClientUiTheme {
             if (font.width(text.substring(0, end)) + suffixWidth <= maxWidth) low = mid;
             else high = mid - 1;
         }
-        return text.substring(0, text.offsetByCodePoints(0, low)) + suffix;
-    }
-
-    public static void backdrop(GuiGraphicsExtractor g, int width, int height) {
-        g.fill(0, 0, width, height, BACKGROUND);
-        g.fill(0, 0, width, 2, ACCENT);
-    }
-
-    public static void panel(GuiGraphicsExtractor g, int x, int y, int width, int height, boolean highlighted) {
-        int r=Math.min(radius,Math.max(0,Math.min(width,height)/2));
-        if(shadows)g.fill(x+2,y+3,x+width+2,y+height+3,0x30000000);
-        g.fill(x+r,y,x+width-r,y+height,highlighted?PANEL_HOVER:PANEL);
-        g.fill(x,y+r,x+width,y+height-r,highlighted?PANEL_HOVER:PANEL);
-        for(int row=0;row<r;row++){
-            int inset=(int)Math.ceil(r-Math.sqrt(Math.max(0,r*r-(r-row)*(r-row))));
-            g.fill(x+inset,y+row,x+width-inset,y+row+1,PANEL);
-            g.fill(x+inset,y+height-row-1,x+width-inset,y+height-row,PANEL);
-        }
-        g.fill(x+r,y,x+width-r,y+1,highlighted?ACCENT:BORDER);
+        return text.substring(0, text.offsetByCodePoints(0, low)).stripTrailing() + suffix;
     }
 }
