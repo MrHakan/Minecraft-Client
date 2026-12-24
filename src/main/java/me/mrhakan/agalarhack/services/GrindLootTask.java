@@ -26,7 +26,7 @@ final class GrindLootTask implements TaskRunner.Task {
     private static final int RADIUS = 800, SPACING = 160;
 
     private final GrindExecutor g;
-    private final String item;
+    final String item;
     private final Set<BlockPos> done = new HashSet<>();
     private final Set<Long> seen = new HashSet<>();
     private BlockPos chest, bastion;
@@ -58,7 +58,7 @@ final class GrindLootTask implements TaskRunner.Task {
         if (chest == null) chest = nextChest();
         if (chest != null) { rummage(); return true; }
         if (g.stations.closeOwnedStationMenu()) return true;
-        if (--look <= 0) { look = 20; survey(); }
+        if (bastion == null && --look <= 0) { look = 20; survey(); }
         if (bastion != null) {
             // Its chests are only known once the parts of it they are in are loaded.
             if (!g.client.player.blockPosition().closerThan(bastion, 24) && g.travel.moveBeside(bastion, 12)) return true;

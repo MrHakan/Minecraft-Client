@@ -21,19 +21,21 @@ final class GrindRevival {
     /** Ticks on the death screen, ticks without a drop in sight before leaving, and the most to spend on it all. */
     private static final int LIE_DOWN = 20, NOTHING_LEFT = 40, GIVE_UP = 20 * 60 * 5;
 
-    private enum Stage { NONE, DEAD, FETCHING }
+    private enum Stage { NONE, DEAD, CROSSING, FETCHING }
 
     private final GrindExecutor g;
     private Stage stage = Stage.NONE;
     private BlockPos where;
     private net.minecraft.resources.ResourceKey<Level> dimension;
     private int deaths, waited, empty;
+    /** Through the portal, back to where it happened. */
+    private TaskRunner.Task crossing;
 
     GrindRevival(GrindExecutor g) { this.g = g; }
 
     boolean active() { return stage != Stage.NONE; }
     int deaths() { return deaths; }
-    String doing() { return stage == Stage.DEAD ? "getting up again" : "fetching what was dropped at " + GrindExecutor.coordinates(where); }
+    String doing() { return stage == Stage.DEAD ? "getting up again" : stage == Stage.CROSSING ? "going back through the portal for what was dropped" : "fetching what was dropped at " + GrindExecutor.coordinates(where); }
 
     void reset() { stage = Stage.NONE; deaths = 0; }
 
@@ -72,6 +74,13 @@ final class GrindRevival {
             stage = Stage.FETCHING;
             waited = empty = 0;
             boolean carried = !player.getInventory().isEmpty();
+            // What is dropped keeps for as long as nobody is near, so there is time to go through the portal.
+            crossing = carried || !g.autoTravel || g.client.level.dimension() == dimension ? null : g.wayInto(dimension, where, TOO_FAR);
+            if (crossing != null) {
+                say("Died. Going back through the portal for what was dropped.");
+                stage = Stage.CROSSING;
+                return true;
+            }
             double far = Math.sqrt(player.blockPosition().distSqr(where));
             if (carried || g.client.level.dimension() != dimension || far > TOO_FAR || !g.autoTravel) {
                 say(carried ? "Died, and kept everything. Carrying on." : "Died. What was dropped is out of reach; starting over with what there is.");
@@ -80,6 +89,13 @@ final class GrindRevival {
             say(String.format(Locale.ROOT, "Died. Going back %.0f blocks for what was dropped.", far));
         }
         if (!player.isAlive()) { stage = Stage.NONE; return begin(); }
+        if (stage == Stage.CROSSING) {
+            if (crossing.satisfied()) { stage = Stage.FETCHING; waited = empty = 0; crossing = null; return true; }
+            if (g.guard.tick()) return true;
+            crossing.tick();
+            if (crossing.blockedReason() != null || ++waited > GIVE_UP) { crossing.cancel(); return finish(); }
+            return true;
+        }
         if (g.guard.tick()) return true;
         if (++waited > GIVE_UP) return finish();
         BlockPos next = nearestDrop();

@@ -225,9 +225,15 @@ public final class Harvester {
 
     private boolean takeable(BlockPos pos) {
         if (givenUp.contains(pos.asLong()) || leave.test(pos)) return false;
-        // Whatever is next to lava stays where it is.
-        for (Direction side : Direction.values()) if (mc.level.getFluidState(pos.relative(side)).is(FluidTags.LAVA)) return false;
-        return !sunken(pos);
+        return !holdsLava(pos) && !sunken(pos);
+    }
+
+    /** Whatever is next to lava stays where it is, and so does what holds up gravel with lava on it. */
+    private boolean holdsLava(BlockPos pos) {
+        for (Direction side : Direction.values()) if (mc.level.getFluidState(pos.relative(side)).is(FluidTags.LAVA)) return true;
+        BlockPos above = pos.above();
+        for (int up = 0; up < 12 && mc.level.getBlockState(above).getBlock() instanceof net.minecraft.world.level.block.FallingBlock; up++) above = above.above();
+        return mc.level.getFluidState(above).is(FluidTags.LAVA);
     }
 
     /** At the bottom of deep water, where digging takes five times as long and there is no air for it. */
@@ -263,9 +269,15 @@ public final class Harvester {
                 target = glance(hands);
                 glance = target == null ? 10 : 0;
             }
+            BlockPos dangerous = null;
             for (BlockPos pos : target == null ? known : List.<BlockPos>of()) {
-                if (hands.inReach(pos) && hands.visible(pos) != null) { target = pos; break; }
+                if (!hands.inReach(pos) || hands.visible(pos) == null) continue;
+                // It ran in after this was found.
+                if (holdsLava(pos)) { dangerous = pos; continue; }
+                target = pos;
+                break;
             }
+            if (dangerous != null) forget(dangerous);
             if (target == null) return false;
             noticeRefusal(target);
             navigator.cancel(owner);

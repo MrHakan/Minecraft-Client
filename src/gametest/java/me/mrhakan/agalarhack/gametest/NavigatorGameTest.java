@@ -134,9 +134,10 @@ public final class NavigatorGameTest implements FabricClientGameTest {
             }
         }, () -> to(18, 1, 2));
 
-        course("opens a wooden door", 140, () -> {
+        // Shut, a door is a sheet along the side it was placed from. From behind, that is the far side of its block.
+        for (Direction facing : new Direction[] { Direction.EAST, Direction.WEST }) course("opens a wooden door " + (facing == Direction.EAST ? "from the front" : "from behind"), 140, () -> {
             box(6, 1, -WIDTH, 6, 3, WIDTH, Blocks.BEDROCK);
-            BlockState door = Blocks.OAK_DOOR.defaultBlockState().setValue(DoorBlock.FACING, Direction.EAST);
+            BlockState door = Blocks.OAK_DOOR.defaultBlockState().setValue(DoorBlock.FACING, facing);
             set(6, 1, 0, door);
             set(6, 2, 0, door.setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER));
         }, () -> to(12, 1, 0));

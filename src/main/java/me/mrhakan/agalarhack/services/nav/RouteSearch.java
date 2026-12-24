@@ -367,14 +367,20 @@ public final class RouteSearch {
         int cell = terrain.at(x, y, z);
         if (open(cell)) return 0;
         if (!rules.dig() || (cell & (KEEP | UNSAFE)) != 0) return Costs.INFINITE;
-        // Taking away what holds a liquid back lets it in.
+        if (holdsBack(terrain, x, y, z, LAVA | WATER)) return Costs.INFINITE;
         int above = terrain.at(x, y + 1, z);
-        int around = above | terrain.at(x + 1, y, z) | terrain.at(x - 1, y, z) | terrain.at(x, y, z + 1) | terrain.at(x, y, z - 1);
-        if ((around & (LAVA | WATER)) != 0) return Costs.INFINITE;
         double cost = terrain.digTicks(x, y, z);
         // Gravel and sand come down into the hole, one after another.
         for (int up = 1; up <= 12 && (above & FALLS) != 0; above = terrain.at(x, y + ++up, z)) cost += terrain.digTicks(x, y + up, z) + 4;
         return cost;
+    }
+
+    /** Whether a liquid would come in if this block were taken away: from beside it, from above, or after the gravel and sand above has come down. */
+    static boolean holdsBack(Terrain terrain, int x, int y, int z, int liquids) {
+        int around = terrain.at(x + 1, y, z) | terrain.at(x - 1, y, z) | terrain.at(x, y, z + 1) | terrain.at(x, y, z - 1);
+        int above = terrain.at(x, y + 1, z);
+        for (int up = 1; up <= 12 && (above & FALLS) != 0; ) above = terrain.at(x, y + ++up, z);
+        return ((around | above) & liquids) != 0;
     }
 
     private double door(int cell, int axis) {

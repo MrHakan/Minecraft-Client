@@ -2,7 +2,7 @@
 
 > **2.1.00'da ne çıktı (2026-12-24).** Kapsam, sahibinin isteğiyle bu planın dışına genişledi:
 > Minecraft 26.4.1'e geçiş, baştan çizilen arayüz ve üç menü düzeni, 37 yeni modül ve Baritone'un
-> yerini alan kendi yol bulucumuz. Bu plandan **A4** tamamlandı. **B (Addon API 2) bu sürüme girmedi**
+> yerini alan kendi yol bulucumuz. Bu plandan **A4** tamamlandı. **B (Addon API 2) 2.2.00'da geldi**
 > ve kuralda yazdığı gibi bir sonraki major'a kaydı; addon API'si hâlâ sürüm 1 ve provisional.
 
 Bu plan, 2.x.yy şemasındaki ilk büyük sürüm olan **2.1.00**'ın kapsamını tanımlıyor. Kısa vadeli
@@ -60,7 +60,7 @@ etiketli tek bir release üretir ve notu CHANGELOG'dan gelir.
 okunamazsa iş duruyor, böylece belirsiz bir durumda yinelenen release çıkmıyor. Etiketler
 `v2.x.yy` biçiminde ve doğrudan derlenen commit'e konuyor. `release.yml` kaldırıldı.
 
-### B. Addon API 2 — L
+### B. Addon API 2 — L (2.2.00'da yapıldı, 5. madde hariç)
 
 Amaç: addon'ların bugün yalnızca modül ve komut ekleyebildiği yüzeyi, en çok istenecek üç alanla
 genişletmek ve sürümü kararlı hâle getirmek.

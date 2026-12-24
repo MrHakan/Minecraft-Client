@@ -43,6 +43,8 @@ public final class NetherCampaignGameTest implements FabricClientGameTest {
             world.getServer().runOnServer(server -> {
                 server.getGameRules().set(GameRules.ADVANCE_TIME, false, server);
                 var player = world.getConnection().getServerPlayer();
+                // Where one spawns is up to chance, and not every such place has room for a portal.
+                player.teleportTo(-103.5, player.level().getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, -104, 1), 1.5);
                 player.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.DIAMOND_HELMET));
                 player.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.DIAMOND_CHESTPLATE));
                 player.setItemSlot(EquipmentSlot.LEGS, new ItemStack(Items.DIAMOND_LEGGINGS));
@@ -60,7 +62,7 @@ public final class NetherCampaignGameTest implements FabricClientGameTest {
             if (started != GrindExecutor.StartResult.STARTED) throw new AssertionError("could not start: " + started);
             String last = "";
             boolean bastion = false;
-            int tick = 0, paused = 0;
+            int tick = 0, paused = 0, burnt = -1000;
             for (; tick < budget; tick++) {
                 context.waitTick();
                 TaskRunner.State state = context.computeOnClient(client -> grind.state());
@@ -72,6 +74,9 @@ public final class NetherCampaignGameTest implements FabricClientGameTest {
                     LOGGER.info("  through the portal after {} ticks", tick);
                     placeBastion(context, world);
                 }
+                String burning = context.computeOnClient(client -> client.player == null || !client.player.isAlive() || !client.player.isInLava() ? null : lavaAround(client));
+                if (burning != null && tick - burnt > 100) LOGGER.info("  [{}] IN LAVA | {} | {}", tick, where(context, grind), burning);
+                if (burning != null) burnt = tick;
                 String now = context.computeOnClient(client -> client.player == null ? "between worlds" : grind.completed() + "/" + grind.total() + " " + (state == TaskRunner.State.NEEDS_MOVEMENT ? "PAUSED " + grind.blockedReason() : grind.currentTask()));
                 if (!now.replaceAll("[0-9]+", "").equals(last.replaceAll("[0-9]+", "")) || tick % 1000 == 999) LOGGER.info("  [{}] {} | {}", tick, now, where(context, grind));
                 last = now;
@@ -109,6 +114,24 @@ public final class NetherCampaignGameTest implements FabricClientGameTest {
     private static String where(ClientGameTestContext context, GrindExecutor grind) {
         return context.computeOnClient(client -> client.player == null ? "" : String.format(Locale.ROOT, "%s in %s hp %.0f food %d, %s %s%s", client.player.blockPosition().toShortString(), client.level.dimension().identifier().getPath(), client.player.getHealth(),
                 client.player.getFoodData().getFoodLevel(), grind.navigator.state(), grind.navigator.problem(), grind.harvester.active() ? ", " + grind.harvester.describe() : ""));
+    }
+
+    /** Five by five around the player, from the ground up: how it came to be standing in lava. */
+    private static String lavaAround(net.minecraft.client.Minecraft client) {
+        StringBuilder map = new StringBuilder();
+        BlockPos at = client.player.blockPosition();
+        for (int y = -1; y <= 3; y++) {
+            map.append(" y").append(at.getY() + y).append(':');
+            for (int z = -3; z <= 3; z++) {
+                map.append(' ');
+                for (int x = -3; x <= 3; x++) {
+                    var state = client.level.getBlockState(at.offset(x, y, z));
+                    var fluid = state.getFluidState();
+                    map.append(!fluid.isEmpty() ? fluid.isSource() ? 'S' : 'f' : state.isAir() ? '.' : state.is(net.minecraft.world.level.block.Blocks.ANCIENT_DEBRIS) ? 'D' : state.getBlock() instanceof net.minecraft.world.level.block.FallingBlock ? 'g' : '#');
+                }
+            }
+        }
+        return map.toString();
     }
 
     private static boolean around(net.minecraft.client.Minecraft client) {

@@ -92,6 +92,16 @@ class RouteSearchTest {
         }
     }
 
+    @Test void leavesTheGravelAloneThatHoldsLavaUp() {
+        for (char above : new char[] { 'L', '.' }) {
+            Sketch world = room().box(5, 1, -5, 5, 3, 5, 'B').box(5, 1, 0, 5, 3, 0, 'v').set(5, 4, 0, above);
+            var search = new RouteSearch(world, Goal.at(9, 1, 0), DIG, 0, 1, 0, 0);
+            var state = RouteSearch.Status.RUNNING;
+            while (state == RouteSearch.Status.RUNNING) state = search.advance(50_000_000);
+            assertEquals(above == '.', state == RouteSearch.Status.FOUND, "with " + above + " on top of the gravel it ended " + state);
+        }
+    }
+
     @Test void climbsAStaircaseAndStepsDownAgain() {
         Sketch world = plain();
         for (int i = 1; i <= 3; i++) world.box(4 + i, 1, -20, 4 + i, i, 20, '#');

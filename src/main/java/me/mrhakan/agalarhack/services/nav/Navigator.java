@@ -111,6 +111,7 @@ public final class Navigator {
     public void placed(java.util.function.Consumer<BlockPos> placed) { hands.placed(placed); }
     /** The block to be used up first for bridges and the like, or null when none is to spare. */
     public net.minecraft.world.item.Item spare() { return tools.spare(); }
+    public int spareBlocks() { return tools.spareBlocks(); }
     /** A point on a block that can be seen from here and is in reach, or null. */
     public Vec3 visible(BlockPos pos) { return hands.visible(pos); }
 
@@ -194,6 +195,26 @@ public final class Navigator {
             if (to.distanceToSqr(from) > furthest) { furthest = to.distanceToSqr(from); best = to; }
         }
         if (best != null) press(Hands.yaw(best.x - at.x, best.z - at.z), true);
+    }
+
+    /**
+     * One tick of getting out of lava: up, and towards the nearest place to stand that is clear of it.
+     * There is no time to plan a way, since it kills in a few seconds.
+     */
+    public void outOfLava() {
+        if (mc.player == null || mc.level == null) return;
+        LiveTerrain look = look();
+        BlockPos at = mc.player.blockPosition(), best = null;
+        double least = Double.MAX_VALUE;
+        for (BlockPos cell : BlockPos.betweenClosed(at.offset(-5, -1, -5), at.offset(5, 3, 5))) {
+            int x = cell.getX(), y = cell.getY(), z = cell.getZ();
+            if (RouteSearch.stand(look, x, y, z) < 0 || !Terrain.open(look.at(x, y + 1, z))) continue;
+            // Next to the lava is only where it will be next.
+            double cost = Math.sqrt(cell.distToCenterSqr(mc.player.position())) + (RouteSearch.holdsBack(look, x, y, z, Terrain.LAVA) ? 4 : 0) + Math.max(0, y - at.getY());
+            if (cost < least) { least = cost; best = cell.immutable(); }
+        }
+        PlayerInputOverrides.hold(Key.JUMP);
+        if (best != null) press(Hands.yaw(best.getX() + 0.5 - mc.player.getX(), best.getZ() + 0.5 - mc.player.getZ()), false);
     }
 
     /**
@@ -709,6 +730,8 @@ public final class Navigator {
         int cell = now.at(x, y, z);
         if (Terrain.open(cell)) return true;
         if ((cell & (Terrain.KEEP | Terrain.UNSAFE)) != 0 || !preferences.dig()) { retry(route.steps().get(Math.min(index, route.steps().size() - 1))); return false; }
+        // It may have run in since the way was planned.
+        if (RouteSearch.holdsBack(now, x, y, z, Terrain.LAVA)) { retry(route.steps().get(Math.min(index, route.steps().size() - 1))); return false; }
         BlockPos pos = new BlockPos(x, y, z);
         if (mc.player.isInWater()) PlayerInputOverrides.hold(Key.JUMP);
         if (hands.dig(pos, now) == Hands.Dig.BLOCKED) {

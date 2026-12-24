@@ -115,7 +115,7 @@ Profiles store complete module state/settings/keybinds, Global Target Policy and
 | `.gui [window|panels|split]` | Opens the menu, or changes its layout |
 | `.panic` | Stops AutoGrind, building and all travelling where you are, and disables every module |
 
-See [AutoGrind](docs/AUTOGRIND.md) for setup, progression, inventory-pressure recovery and limits. It is made to be left alone: it travels, gathers, defends itself, heals, and comes back for its things after a death. The menu has a screen for it under **AutoGrind**. Start in the Overworld; the first Netherite Upgrade template requires player looting, and enchantments use vanilla level-30 offers.
+See [AutoGrind](docs/AUTOGRIND.md) for setup, progression, inventory-pressure recovery and limits. It is made to be left alone: it travels, gathers, defends itself, heals, and comes back for its things after a death. The menu has a screen for it under **AutoGrind**. Start in the Overworld. After diamond it goes through a portal of its own, digs ancient debris, and looks for a bastion with an upgrade template in it; enchantments use vanilla level-30 offers.
 
 ## Getting around
 

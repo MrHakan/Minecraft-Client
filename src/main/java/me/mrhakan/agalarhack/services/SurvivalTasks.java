@@ -963,7 +963,7 @@ final class SurvivalTasks {
         final GrindExecutor g; final int wanted;
         ItemGoalTask supplies; PlaceTask place; OpenTask open; String blocked; int wait;
         final GrindLootTask loot;
-        TemplateTask(GrindExecutor g, int wanted) { this.g = g; this.wanted = wanted; loot = new GrindLootTask(g, TEMPLATE); }
+        TemplateTask(GrindExecutor g, int wanted) { this.g = g; this.wanted = wanted; loot = g.loot(TEMPLATE); }
         public String name() { return g.items.count(TEMPLATE) == 0 && g.autoTravel ? loot.name() : "duplicate upgrade templates " + g.items.count(TEMPLATE) + "/" + wanted; }
         public boolean satisfied() { return g.items.count(TEMPLATE) >= wanted && !g.inventory.transfers().owns(OWNER); }
         public int budgetTicks() { return 180_000; }
@@ -1082,10 +1082,14 @@ final class SurvivalTasks {
             BlockPos portal = entering ? base.offset(SurvivalBlueprint.PORTAL_X + 1, 1, 0) : netherEntry;
             if (portal == null) { blocked = "Locate a return portal and enter it, then .grind resume."; return true; }
             if (grind.client.player.isOnPortalCooldown()) return true;
-            if (!grind.travel.moveTo(portal)) blocked = grind.travel.movementProblem("Enter the portal at " + GrindExecutor.coordinates(portal) + ", then .grind resume.");
-            if (++wait > 600 && grind.client.player.blockPosition().closerThan(portal, 2)) {
-                blocked = "Stand inside the portal until the dimension changes, then .grind resume."; wait = 0;
+            // In it, all there is to do is to stand still until it takes one along.
+            if (grind.client.level.getBlockState(grind.client.player.blockPosition()).is(Blocks.NETHER_PORTAL)) {
+                grind.travel.cancelMovement();
+                if (++wait > 600) { blocked = "Stand inside the portal until the dimension changes, then .grind resume."; wait = 0; }
+                return true;
             }
+            wait = 0;
+            if (!grind.travel.moveTo(portal)) blocked = grind.travel.movementProblem("Enter the portal at " + GrindExecutor.coordinates(portal) + ", then .grind resume.");
             return true;
         }
         public String blockedReason() { return blocked; }

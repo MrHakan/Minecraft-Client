@@ -39,6 +39,8 @@ publishes the section as the GitHub release notes.
 - `.follow <player> [distance]` stays close to somebody. `.patrol <waypoint> <waypoint> ...` does a round.
 - `.clear` digs out a box and `.tunnel` a tunnel. Chests and the like stay where they are.
 - A bridge started from the back edge of a block no longer stops there.
+- A shut door is opened from behind as well. It used to stand in front of one for ever when the door
+  lay along the far side of its block.
 
 ### Schematics
 - `.build <file>` loads a `.schem`, `.litematic` or `.nbt` file from the `schematics` folder, where you
@@ -57,6 +59,17 @@ publishes the section as the GitHub release notes.
   AutoFarm now takes nether wart and sugar cane as well.
 - **AutoTrade** sells and buys what is on its lists as soon as a villager is open, enchanted books by
   enchantment included. `.trade` calls on every villager around.
+
+### AutoGrind after diamond
+- `.grind survival max` finds the netherite upgrade template by itself: it looks for a bastion, goes
+  through its chests until one has it, and copies it. Before, it stopped and asked you to get one.
+- It fights piglin brutes, hoglins, ravagers and vindicators from three blocks up, where they cannot reach
+  it, leaves piglins alone that leave it alone, and gets out of lava before anything else.
+- After dying in the Nether it goes back through its portal for what it dropped.
+- It no longer digs away what holds lava back when the lava arrived after the way was planned, nor gravel
+  with lava on top of it.
+- It no longer digs up the last block it has just placed, clears the opening of its portal before
+  lighting it, and waits in the portal instead of asking for help.
 
 ### Addons: API 2
 - Addons can listen to events, put widgets on the HUD that you can move in the editor, and show

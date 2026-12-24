@@ -38,15 +38,21 @@ A run is meant to be left alone. What used to stop it is now dealt with:
 - **Attacked.** `GrindGuard` drops the work and fights anything hostile that comes within reach, goes for
   an archer that has hit it, and steps back from a creeper that has started to blow. It leaves alone what
   is not hostile until it is, and does not go looking for fights.
+- **Outmatched.** Piglin brutes, hoglins, ravagers and vindicators win against anybody who stands on the
+  same floor. As soon as it sees one coming it puts three blocks under its feet, which none of them can
+  reach up to, and fights from there. That takes three spare blocks and room overhead.
 - **Hurt.** At seven health points or fewer it gets away from what is near, eats, and waits until it has
   fifteen again. Without food it goes to find some first, since nothing heals without.
 - **Lag.** When dug blocks come back it waits longer between them, and what a late correction leaves on
   the cursor is put back into the pack.
+- **In lava.** It drops everything and makes for the nearest dry spot. It never digs away what holds lava back,
+  gravel with lava on top of it included, and looks again right before every dig.
 - **In the water.** It dives no further than one breath lasts, comes up when it runs short, leaves ore
   at the bottom of deep water alone, and waits to heal on dry land.
 - **Killed.** `GrindRevival` respawns, walks back, picks up what was dropped, and plans the rest again from
-  what it then carries. It leaves drops alone that are in another dimension or further than 900 blocks,
-  and gives up after dying more than four times.
+  what it then carries. After a death in the Nether it goes back through its own portal: what is dropped
+  keeps while nobody is near. It leaves drops alone that are further than 900 blocks, and gives up after
+  dying more than four times.
 - **Hungry.** It eats before it gets slow, and hunts when the food is gone, whichever animal is nearest.
 - **Full.** With a chest at home it takes the surplus there. Before there is one it throws away what a
   campaign never needs, such as andesite, seeds and rotten flesh. Food, ore, tools, named and enchanted
@@ -82,12 +88,13 @@ whichever wood there is most of. Transfers use captured menu ownership, one clic
 recovery; full chests pause, and so does a plot with something built on it. Gathering leaves everything the campaign placed alone; cobblestone comes from natural stone and deepslate and logs from trees, never from a house, and portal/enchanting obsidian is collected together before building the portal. A build requests small batches of
 materials rather than filling inventory with an entire house at once.
 
-The max campaign gathers spare diamonds for copying templates before entering the Nether. **The
-first Netherite Upgrade template must be looted from a bastion by the player.** This is a
-deliberate, permanent limit (decided for 2.1.00): bastions are generated, guarded and hard to reach,
-and no deterministic test world can prove a route into one, so automating it would ship behaviour
-nothing verifies. AutoGrind pauses
-there and duplicates the remaining templates using the vanilla seven-diamond/netherrack recipe.
+The max campaign gathers spare diamonds for copying templates before entering the Nether. The first
+Netherite Upgrade template comes out of a bastion chest, and until 2.1.00 that was left to the player.
+Now `GrindLootTask` looks for a bastion along a widening square, tells one by its bricks in the loaded
+chunks, and goes through its chests, nearest first, until one has a template; chests among other blocks
+are left alone. `NetherCampaignGameTest` puts a bastion near the portal and plays this through to a
+netherite pickaxe. A natural one may be a long way off, and after 800 blocks in every direction it says
+so and stops. The remaining templates are copied with the vanilla seven-diamond/netherrack recipe.
 Smithing uses the real template/base/ingot menu slots. The Nether portal is built and lit with
 vanilla interactions, and campaign-controlled dimension transitions preserve the runner. Other
 world changes, death and disconnect cancel work.
