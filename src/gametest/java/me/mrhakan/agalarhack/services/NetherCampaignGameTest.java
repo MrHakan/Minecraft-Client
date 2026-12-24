@@ -25,7 +25,8 @@ import org.slf4j.LoggerFactory;
 /**
  * The part of AutoGrind that comes after diamond, in a generated world: builds and lights a portal, goes
  * through, digs up ancient debris, finds a bastion and the template in it, copies that, comes home and
- * smiths. It starts with what the earlier stages would have left it with.
+ * smiths. It starts with what the earlier stages would have left it with. Eight of debris and of gold are
+ * one load of a furnace, which is the least it smelts.
  *
  * <p>The bastion is put near the portal, on the side away from a fortress that is there, since a natural
  * one may be a thousand blocks off. Its chests are
@@ -58,15 +59,15 @@ public final class NetherCampaignGameTest implements FabricClientGameTest {
                 player.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
                 for (ItemStack stack : new ItemStack[] { new ItemStack(Items.DIAMOND_SWORD), new ItemStack(Items.DIAMOND_PICKAXE), new ItemStack(Items.DIAMOND_AXE), new ItemStack(Items.DIAMOND_SHOVEL),
                         new ItemStack(Items.COOKED_BEEF, 48), new ItemStack(Items.COBBLESTONE, 64), new ItemStack(Items.OBSIDIAN, 14), new ItemStack(Items.FLINT_AND_STEEL), new ItemStack(Items.DIAMOND, 7),
-                        new ItemStack(Items.RAW_GOLD, 4), new ItemStack(Items.COAL, 16), new ItemStack(Items.OAK_PLANKS, 32), new ItemStack(Items.STICK, 8), new ItemStack(Items.CRAFTING_TABLE), new ItemStack(Items.FURNACE), new ItemStack(Items.SMITHING_TABLE) }) player.addItem(stack);
+                        new ItemStack(Items.RAW_GOLD, 8), new ItemStack(Items.COAL, 16), new ItemStack(Items.OAK_PLANKS, 32), new ItemStack(Items.STICK, 8), new ItemStack(Items.CRAFTING_TABLE), new ItemStack(Items.FURNACE), new ItemStack(Items.SMITHING_TABLE) }) player.addItem(stack);
                 // For working on the bastion without digging for debris first: -Dagalarhack.nether=bastion.
-                if (System.getProperty("agalarhack.nether", "").contains("bastion")) player.addItem(new ItemStack(Items.ANCIENT_DEBRIS, 4));
+                if (System.getProperty("agalarhack.nether", "").contains("bastion")) player.addItem(new ItemStack(Items.ANCIENT_DEBRIS, 8));
                 player.inventoryMenu.broadcastChanges();
             });
             context.waitTicks(10);
             GrindExecutor grind = context.computeOnClient(client -> ClientServices.require(GrindExecutor.class));
             var started = context.computeOnClient(client -> grind.startSurvival(SurvivalProgression.Tier.MAX, List.of(new Goal(Kind.PORTAL, "Nether portal", 1), new Goal(Kind.NETHER, "enter Nether", 1),
-                    new Goal(Kind.ITEM, "ancient_debris", 4), new Goal(Kind.ITEM, TEMPLATE, 2), new Goal(Kind.OVERWORLD, "return home", 1), new Goal(Kind.ITEM, "netherite_pickaxe", 1))));
+                    new Goal(Kind.ITEM, "ancient_debris", 8), new Goal(Kind.ITEM, TEMPLATE, 2), new Goal(Kind.OVERWORLD, "return home", 1), new Goal(Kind.ITEM, "netherite_pickaxe", 1))));
             if (started != GrindExecutor.StartResult.STARTED) throw new AssertionError("could not start: " + started);
             String last = "";
             boolean bastion = false, standing = true;

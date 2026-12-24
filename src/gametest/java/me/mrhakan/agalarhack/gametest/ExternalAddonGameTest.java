@@ -158,6 +158,24 @@ public class ExternalAddonGameTest implements FabricClientGameTest {
      */
     private void whatApi2AddsWorks(ClientGameTestContext context) {
         if (recordsFor(context, GOOD_ID).get(0).widgets() != 1) throw new AssertionError("the external addon's widget was not recorded");
+        // An addon's notices are switched off along with the client's own, and an earlier test may have done that.
+        boolean notices = context.computeOnClient(client -> AgalarHackClient.moduleManager.getModule("Notifications").isToggled());
+        context.runOnClient(client -> AgalarHackClient.moduleManager.getModule("Notifications").setToggled(true, false));
+        int[] before = counts(fixture(context, ""));
+        try (var world = context.worldBuilder().setUseConsistentSettings(true).create()) {
+            world.getConnection().waitForChunksRender();
+            context.waitTicks(10);
+            came(context, before, 1, 0, "after joining a world");
+            world.getServer().runOnServer(server -> {
+                var player = server.getPlayerList().getPlayers().getFirst();
+                player.teleportTo(server.getLevel(net.minecraft.world.level.Level.NETHER), 0.5, 80, 0.5, java.util.Set.of(), 0, 0, true);
+            });
+            context.waitFor(client -> client.level != null && client.level.dimension() == net.minecraft.world.level.Level.NETHER && client.player != null, 1200);
+            context.waitTicks(10);
+            came(context, before, 2, 1, "after going to the Nether");
+        }
+        context.waitTicks(5);
+        came(context, before, 2, 2, "after leaving the world");
         try (var world = context.worldBuilder().setUseConsistentSettings(true).create()) {
             world.getConnection().waitForChunksRender();
             context.waitTicks(20);
@@ -165,8 +183,8 @@ public class ExternalAddonGameTest implements FabricClientGameTest {
             context.waitTicks(10);
             var said = fixture(context, "");
             LOGGER.info("    {}", said);
-            var counts = java.util.regex.Pattern.compile("fixture: (\\d+) ticks, 1 joined, 0 left, heard 1, drawn (\\d+)").matcher(said);
-            if (!counts.matches() || Integer.parseInt(counts.group(1)) < 20 || Integer.parseInt(counts.group(2)) < 5) throw new AssertionError("the external addon heard and drew this: " + said);
+            int[] now = counts(said);
+            if (now[0] - before[0] < 40 || now[3] - before[3] != 1 || now[4] - before[4] < 5) throw new AssertionError("the external addon heard and drew this: " + said);
             boolean shown = context.computeOnClient(client -> ChatView.contains(client, "fixture-hide"));
             if (shown) throw new AssertionError("a message the addon hid was shown");
             // Moved where the player put it, and drawn from its own corner.
@@ -184,7 +202,23 @@ public class ExternalAddonGameTest implements FabricClientGameTest {
             if (!after.equals(later)) throw new AssertionError("an addon that was switched off still counts: " + after + " and then " + later);
             if (greenAt(context.takeScreenshot("visual-addon-widget-gone"), context, 110, 95)) throw new AssertionError("an addon that was switched off still draws");
             LOGGER.info("    switched off after it threw: {}", record.failure());
+        } finally {
+            context.runOnClient(client -> AgalarHackClient.moduleManager.getModule("Notifications").setToggled(notices, false));
         }
+    }
+
+    /** Ticks, worlds joined, worlds left, messages heard and frames drawn. */
+    private static int[] counts(String said) {
+        var found = java.util.regex.Pattern.compile("fixture: (\\d+) ticks, (\\d+) joined, (\\d+) left, heard (\\d+), drawn (\\d+)").matcher(said);
+        if (!found.matches()) throw new AssertionError("the external addon answered: " + said);
+        return java.util.stream.IntStream.rangeClosed(1, 5).map(group -> Integer.parseInt(found.group(group))).toArray();
+    }
+
+    private void came(ClientGameTestContext context, int[] before, int joined, int left, String when) {
+        String said = fixture(context, "");
+        int[] now = counts(said);
+        if (now[1] - before[1] != joined || now[2] - before[2] != left) throw new AssertionError(when + " the external addon should have seen " + joined + " joined and " + left + " left, but went from "
+                + before[1] + " and " + before[2] + " to: " + said);
     }
 
     /** Runs the fixture's command and gives back the notice it answers with. */

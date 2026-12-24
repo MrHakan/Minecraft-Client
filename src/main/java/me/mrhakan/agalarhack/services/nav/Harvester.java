@@ -227,6 +227,8 @@ public final class Harvester {
 
     private boolean takeable(BlockPos pos) {
         if (givenUp.contains(pos.asLong()) || leave.test(pos)) return false;
+        // Nor is a portal taken apart for its obsidian.
+        for (Direction side : Direction.values()) if (mc.level.getBlockState(pos.relative(side)).is(net.minecraft.world.level.block.Blocks.NETHER_PORTAL)) return false;
         return !holdsLava(pos) && !sunken(pos);
     }
 

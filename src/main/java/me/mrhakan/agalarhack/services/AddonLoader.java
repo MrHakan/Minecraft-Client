@@ -38,6 +38,9 @@ public final class AddonLoader {
         public boolean ok() { return failure == null; }
     }
 
+    /** Below everything the client does itself, so that an addon sees the outcome of it. A world is left before the next is joined. */
+    private static final int LEFT = -99, JOINED = -100;
+
     private final List<Loaded> loaded = new ArrayList<>();
     private boolean ran;
 
@@ -158,11 +161,27 @@ public final class AddonLoader {
             return listen(ClientEvents.ClientTick.class, event -> { if (event.client().player != null && event.client().level != null) listener.run(); }, listener);
         }
         @Override public Subscription onWorldJoined(Runnable listener) {
-            return listen(ClientEvents.WorldChanged.class, event -> { if (event.ready()) listener.run(); }, listener);
+            // The client also says so after a death. The world is the same one then.
+            Object[] in = new Object[1];
+            return both(listen(ClientEvents.WorldChanged.class, JOINED, event -> {
+                if (!event.ready() || event.level() == in[0]) return;
+                in[0] = event.level();
+                listener.run();
+            }, listener), listen(ClientEvents.Disconnected.class, JOINED, event -> in[0] = null, listener));
         }
         @Override public Subscription onWorldLeft(Runnable listener) {
-            return listen(ClientEvents.WorldChanged.class, event -> { if (!event.ready()) listener.run(); }, listener);
+            Object[] in = new Object[1];
+            return both(listen(ClientEvents.WorldChanged.class, LEFT, event -> {
+                boolean gone = in[0] != null && event.level() != in[0];
+                if (event.level() != in[0]) in[0] = event.ready() ? event.level() : null;
+                if (gone) listener.run();
+            }, listener), listen(ClientEvents.Disconnected.class, LEFT, event -> {
+                boolean gone = in[0] != null;
+                in[0] = null;
+                if (gone) listener.run();
+            }, listener));
         }
+        private Subscription both(Subscription one, Subscription other) { return () -> { one.close(); other.close(); }; }
         @Override public Subscription onChat(Consumer<Chat> listener) {
             return listen(ClientEvents.ChatReceived.class, event -> listener.accept(new Chat() {
                 @Override public String text() { return event.message(); }
@@ -171,10 +190,11 @@ public final class AddonLoader {
             }), listener);
         }
 
-        private <T> Subscription listen(Class<T> type, Consumer<T> callback, Object listener) {
+        private <T> Subscription listen(Class<T> type, Consumer<T> callback, Object listener) { return listen(type, JOINED, callback, listener); }
+
+        private <T> Subscription listen(Class<T> type, int priority, Consumer<T> callback, Object listener) {
             if (listener == null) throw new IllegalArgumentException("Addon " + id + " added a null listener");
-            // Below everything the client does itself, so that an addon sees the outcome of it.
-            var subscription = ClientServices.require(EventBus.class).subscribe(type, "addon " + id, -100, event -> {
+            var subscription = ClientServices.require(EventBus.class).subscribe(type, "addon " + id, priority, event -> {
                 if (shut) return;
                 try { callback.accept(event); }
                 catch (RuntimeException | LinkageError failure) { fail(failure); }

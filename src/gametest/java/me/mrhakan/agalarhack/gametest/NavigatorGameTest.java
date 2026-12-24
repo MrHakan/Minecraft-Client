@@ -260,6 +260,35 @@ public final class NavigatorGameTest implements FabricClientGameTest {
             box(-5, 5, -WIDTH - 1, 6, 5, WIDTH + 1, Blocks.BEDROCK);
         }, () -> to(12, 1, 0));
 
+        guarded("gets into a portal from above and leaves its frame whole", () -> {
+            reset();
+            box(6, 1, 0, 6, 5, 3, Blocks.OBSIDIAN);
+            // Steps down beside it, which are the longer way and the only right one.
+            box(5, 1, 4, 7, 3, 4, Blocks.STONE);
+            box(5, 1, 5, 7, 1, 5, Blocks.STONE);
+            onServer(player -> {
+                var lit = Blocks.NETHER_PORTAL.defaultBlockState().setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_AXIS, Direction.Axis.Z);
+                for (int z = 1; z <= 2; z++) for (int y = 2; y <= 4; y++) player.level().setBlock(base.offset(6, y, z), lit, net.minecraft.world.level.block.Block.UPDATE_CLIENTS | net.minecraft.world.level.block.Block.UPDATE_KNOWN_SHAPE);
+                player.teleportTo(base.getX() + 6.5, base.getY() + 6, base.getZ() + 1.5);
+            });
+            give(Items.DIAMOND_PICKAXE, 1);
+            settle();
+            context.waitTicks(5);
+            Goal inside = to(6, 2, 1);
+            context.runOnClient(client -> navigator().go("test", inside));
+            int tick = 0;
+            while (tick++ < 400 && context.computeOnClient(client -> navigator().active())) context.waitTick();
+            Navigator.State state = context.computeOnClient(client -> navigator().state());
+            context.runOnClient(client -> navigator().stop());
+            int frame = world.getServer().computeOnServer(server -> {
+                int count = 0;
+                for (BlockPos pos : BlockPos.betweenClosed(base.offset(6, 1, 0), base.offset(6, 5, 3))) if (level().getBlockState(pos).is(Blocks.OBSIDIAN)) count++;
+                return count;
+            });
+            LOGGER.info("    gets into a portal from above: {} in {} ticks, {} of 14 blocks of its frame", state, tick, frame);
+            return frame == 14 && state == Navigator.State.ARRIVED ? null : state + " with " + frame + " of 14 blocks of the frame left";
+        });
+
         refused("leaves an iron door and a house alone", () -> {
             box(-5, 1, -WIDTH - 1, 6, 4, WIDTH + 1, Blocks.OAK_PLANKS);
             box(-4, 1, -WIDTH, 5, 3, WIDTH, Blocks.AIR);

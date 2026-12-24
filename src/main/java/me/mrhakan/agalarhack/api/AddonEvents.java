@@ -26,10 +26,10 @@ public interface AddonEvents {
     /** After every client tick with a world and a player in it. */
     Subscription onTick(Runnable listener);
 
-    /** A world is there to be played in: after joining, and after every change of dimension. */
+    /** A world is there to be played in: after joining, and after every change of dimension. Not after a death. */
     Subscription onWorldJoined(Runnable listener);
 
-    /** The world is gone: before a change of dimension, and after leaving a server. */
+    /** The world is gone: after leaving a server, and after a change of dimension, right before the next one is joined. */
     Subscription onWorldLeft(Runnable listener);
 
     Subscription onChat(Consumer<Chat> listener);

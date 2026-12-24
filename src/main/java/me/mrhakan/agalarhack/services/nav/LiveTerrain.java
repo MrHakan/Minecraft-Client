@@ -78,6 +78,15 @@ final class LiveTerrain implements Terrain {
         return last;
     }
 
+    /** One block out of its frame and the whole portal is gone, and with it the way home. */
+    private boolean framesPortal(int x, int y, int z) {
+        for (net.minecraft.core.Direction side : net.minecraft.core.Direction.values()) {
+            BlockState beside = state(x + side.getStepX(), y + side.getStepY(), z + side.getStepZ());
+            if (beside != null && beside.is(net.minecraft.world.level.block.Blocks.NETHER_PORTAL)) return true;
+        }
+        return false;
+    }
+
     private int read(int x, int y, int z) {
         if (y < bottom) return HURTS;
         if (y > top) return 0;
@@ -85,6 +94,7 @@ final class LiveTerrain implements Terrain {
         if (state == null) return UNKNOWN | KEEP;
         int traits = BlockTraits.of(state);
         if ((traits & BlockTraits.BUILT) != 0 && !breakBuilt) traits |= KEEP;
+        if (state.is(net.minecraft.world.level.block.Blocks.OBSIDIAN) && framesPortal(x, y, z)) traits |= KEEP;
         if ((traits & KEEP) == 0 && Terrain.top(traits) > 0 && keep.test(new BlockPos(x, y, z))) traits |= KEEP;
         return traits;
     }
