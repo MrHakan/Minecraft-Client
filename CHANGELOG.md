@@ -47,8 +47,8 @@ publishes the section as the GitHub release notes.
 - It has a screen of its own in the menu: campaigns and every item it can get, what each would still
   take, and the plan with the step it is on while it works.
 - It walks, digs and gathers for itself, wherever that takes it.
-- It fights off what attacks it, steps back from a creeper about to blow, and once badly hurt gets away,
-  eats and waits until it has healed.
+- It fights off what attacks it, runs archers down, steps back from a creeper about to blow, and once
+  badly hurt gets away, eats and waits until it has healed.
 - When it dies it gets up again, goes back for what it dropped, and carries on.
 - A campaign no longer needs a level field. Without one it takes the spot with the least to dig away and
   clears it, trees included. It still never touches what somebody built.
@@ -76,6 +76,8 @@ publishes the section as the GitHub release notes.
   off a tick after it began, so the server was told start, stop and then finished.
 - AutoEat and whatever else uses an item for you no longer opens the furnace, chest or door you happen
   to be looking at. It sneaks first.
+- A stack that a slow server leaves on the cursor goes back into the inventory. Until now it stopped
+  every module that moves items until you opened the inventory yourself.
 
 ### Internal
 - Digging, bridging and travelling are covered by obstacle courses and by journeys across generated

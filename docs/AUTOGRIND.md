@@ -40,6 +40,8 @@ A run is meant to be left alone. What used to stop it is now dealt with:
   is not hostile until it is, and does not go looking for fights.
 - **Hurt.** At seven health points or fewer it gets away from what is near, eats, and waits until it has
   fifteen again. Without food it goes to find some first, since nothing heals without.
+- **Lag.** When dug blocks come back it waits longer between them, and what a late correction leaves on
+  the cursor is put back into the pack.
 - **In the water.** It dives no further than one breath lasts, comes up when it runs short, leaves ore
   at the bottom of deep water alone, and waits to heal on dry land.
 - **Killed.** `GrindRevival` respawns, walks back, picks up what was dropped, and plans the rest again from
