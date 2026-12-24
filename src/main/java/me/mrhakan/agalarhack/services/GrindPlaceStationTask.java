@@ -44,7 +44,7 @@ final class GrindPlaceStationTask implements TaskRunner.Task {
         for (BlockPos pos : BlockPos.betweenClosed(feet.offset(-7, -9, -7), feet.offset(7, 3, 7))) {
             if (best != null && pos.distSqr(feet) >= best.distSqr(feet) || tried.contains(pos) || !g.loaded(pos)) continue;
             var ground = g.client.level.getBlockState(pos.below());
-            if (!g.client.level.getBlockState(pos).isAir() || !g.client.level.getBlockState(pos.above()).isAir()
+            if (!g.client.level.getBlockState(pos).isAir() || !g.client.level.getBlockState(pos.above()).isAir() || !vacant(pos)
                     || !ground.isCollisionShapeFullBlock(g.client.level, pos.below()) || ground.is(net.minecraft.tags.BlockTags.LEAVES)) continue;
             best = pos.immutable();
         }
@@ -226,6 +226,11 @@ final class GrindPlaceStationTask implements TaskRunner.Task {
         return true;
     }
 
+    /** Nothing alive is in the cell, not even the elbow of a player standing at the edge of the next one. */
+    private boolean vacant(BlockPos pos) {
+        return g.client.level.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class, new net.minecraft.world.phys.AABB(pos)).isEmpty();
+    }
+
     private BlockPos placementCandidate(int index) {
         Direction[] sides = {Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST};
         BlockPos feet = g.client.player.blockPosition();
@@ -234,7 +239,7 @@ final class GrindPlaceStationTask implements TaskRunner.Task {
             BlockPos support = pos.below();
             LevelChunk chunk = g.scanner.loadedChunk(pos.getX() >> 4, pos.getZ() >> 4);
             if (chunk == null || !chunk.getBlockState(pos).isAir()) continue;
-            if (g.client.level.getBlockState(support).getCollisionShape(g.client.level, support).isEmpty()) continue;
+            if (g.client.level.getBlockState(support).getCollisionShape(g.client.level, support).isEmpty() || !vacant(pos)) continue;
             if (g.reach.withinReach(support)) return pos.immutable();
         }
         return null;

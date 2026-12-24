@@ -76,10 +76,10 @@ public final class WildCampaignGameTest implements FabricClientGameTest {
         return context.computeOnClient(client -> {
             StringBuilder carried = new StringBuilder();
             GrindExecutor grind = ClientServices.require(GrindExecutor.class);
-            for (String item : new String[] { "log", "planks", "cobblestone", "coal", "raw_iron", "iron_ingot", "beef", "porkchop", "mutton", "chicken", "diamond" }) {
-                int count = grind.items.count(item);
-                if (count > 0) carried.append(' ').append(item).append(' ').append(count);
-            }
+            grind.items.carried().forEach((item, count) -> carried.append(' ').append(item).append(' ').append(count));
+            var cursor = client.player.containerMenu.getCarried();
+            if (!cursor.isEmpty()) carried.append(" | on the cursor ").append(cursor);
+            if (client.gui.screen() != null) carried.append(" | ").append(client.gui.screen().getClass().getSimpleName());
             var way = grind.navigator.remaining();
             carried.append(" | ").append(grind.navigator.state()).append(grind.navigator.problem() == null ? "" : " (" + grind.navigator.problem() + ")")
                     .append(way.size() < 2 ? "" : ", " + (way.size() - 1) + " left, " + way.get(1).move() + " to " + way.get(1).x() + " " + way.get(1).y() + " " + way.get(1).z())

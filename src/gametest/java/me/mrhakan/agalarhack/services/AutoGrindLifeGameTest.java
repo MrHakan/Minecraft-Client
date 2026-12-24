@@ -64,6 +64,7 @@ public final class AutoGrindLifeGameTest implements FabricClientGameTest {
             check("makes what it needs with a full pack", this::fullPack);
             check("makes a new table rather than walking far back to one", this::farTable);
             check("eats in front of a furnace without opening it", this::eatsAtTheFurnace);
+            check("puts a table down without standing in its way", this::atTheEdge);
             check("puts back what was left on the cursor", this::strandedCursor);
             check("gets out of the water to heal", this::drowning);
             check("clears the plot and nothing somebody built", this::clears);
@@ -160,6 +161,17 @@ public final class AutoGrindLifeGameTest implements FabricClientGameTest {
         context.runOnClient(client -> { grind.inventory.release(GrindExecutor.OWNER); client.gui.setScreen(null); });
         int food = context.computeOnClient(client -> client.player.getFoodData().getFoodLevel());
         return opened ? "opened the furnace" : food < 16 ? "ate up to " + food + " only" : null;
+    }
+
+    /** At the edge of a block the player takes up some of the next one as well, and nothing can be put there. */
+    private String atTheEdge() {
+        // North is tried first, so that is the side to lean out of.
+        onServer(player -> { player.teleportTo(base.getX() + 0.5, base.getY(), base.getZ() + 0.1); player.addItem(new ItemStack(Items.OAK_PLANKS, 5)); player.addItem(new ItemStack(Items.STICK, 2)); player.addItem(new ItemStack(Items.CRAFTING_TABLE)); });
+        context.waitFor(client -> client.player.getZ() - base.getZ() < 0.2, 60);
+        int[] ticks = new int[1];
+        run("wooden_pickaxe", 1);
+        String end = finish(400, () -> { ticks[0]++; return true; });
+        return end != null ? end : ticks[0] > 60 ? "took " + ticks[0] + " ticks over it" : null;
     }
 
     /** What a late correction from a slow server leaves behind. Nothing can be moved until it is gone. */
