@@ -171,8 +171,10 @@ public final class AutoGrindLifeGameTest implements FabricClientGameTest {
             }
             Mob husk = EntityTypes.HUSK.spawn(player.level(), base.offset(0, -3, -2), EntitySpawnReason.COMMAND);
             husk.setPersistenceRequired();
-            // Left to itself it walks about down there, and may never be seen at all.
+            // Left to itself it walks about down there, and a small one does not look over the edge. Neither would ever be seen.
             husk.setNoAi(true);
+            husk.setBaby(false);
+            husk.stopRiding();
         });
         context.waitTicks(5);
         run("cobblestone", 6);
