@@ -25,8 +25,13 @@ public final class RouteSearch {
      *
      * @param blocks  how many blocks may be placed; 0 for none
      * @param maxDrop furthest fall onto solid ground, in blocks
+     * @param breath  how long the head may be under water at a stretch, in ticks
      */
-    public record Rules(boolean dig, int blocks, int maxDrop, boolean leap) {
+    public record Rules(boolean dig, int blocks, int maxDrop, boolean leap, int breath) {
+        /** A third of what there is: as much again to come back the same way, and the rest for whatever holds one up. */
+        static final int BREATH = 110;
+        public Rules(boolean dig, int blocks, int maxDrop, boolean leap) { this(dig, blocks, maxDrop, leap, BREATH); }
+        Rules holding(int breath) { return new Rules(dig, blocks, maxDrop, leap, breath); }
         public static final Rules WALK_ONLY = new Rules(false, 0, 3, false);
     }
 
@@ -72,6 +77,8 @@ public final class RouteSearch {
     private byte[] move = new byte[4096], rise = new byte[4096];
     private short[] placed = new short[4096];
     private double[] spent = new double[4096], left = new double[4096];
+    /** Ticks since the last breath. */
+    private float[] held = new float[4096];
     private int[] table = new int[16384];
     private int[] heap = new int[4096];
     private int heaped;
@@ -168,7 +175,7 @@ public final class RouteSearch {
             for (int[] corner : CORNERS) diagonal(x, y, z, h, corner[0], corner[1], headroom);
         }
         if (water) {
-            if ((above & WATER) != 0) offer(Move.SWIM, x, y + 1, z, 0, Costs.SWIM, 0);
+            if ((above & WATER) != 0) offer(Move.SWIM, x, y + 1, z, 0, Costs.SWIM + ((terrain.at(x, y + 2, z) & WATER) != 0 ? Costs.UNDERWATER : 0), 0);
             else if ((above & CLIMB) != 0) offer(Move.CLIMB, x, y + 1, z, 0, Costs.CLIMB_UP, 0);
             if ((terrain.at(x, y - 1, z) & WATER) != 0) offer(Move.SWIM, x, y - 1, z, 0, Costs.SWIM + Costs.UNDERWATER, 0);
         } else if (climb) {
@@ -239,7 +246,7 @@ public final class RouteSearch {
         if (dig == Costs.INFINITE) return;
         int stand = dig > 0 ? floor(terrain.at(tx, y - 2, tz)) ? 0 : NONE : stand(tx, y - 1, tz);
         if (stand != NONE) {
-            offer(Move.DROP, tx, y - 1, tz, stand, pace(tx, y - 1, tz, 0) + Costs.fall(1) + through + dig, 0);
+            offer(Move.DROP, tx, y - 1, tz, stand, pace(tx, y - 1, tz, terrain.at(tx, y - 1, tz) & WATER) + Costs.fall(1) + through + dig, 0);
             return;
         }
         if (dig == 0) fall(Move.DROP, x, y, z, h, tx, tz, y - 2, Costs.WALK + through);
@@ -271,7 +278,9 @@ public final class RouteSearch {
 
     /** Across a gap of one to three blocks, onto ground level with this or one lower. */
     private void leap(int x, int y, int z, int[] side) {
-        for (int far = 2; far <= 4; far++) {
+        // The longest ones need a run, and there is none with a wall in the back.
+        int longest = open(terrain.at(x - side[0], y, z - side[1])) && open(terrain.at(x - side[0], y + 1, z - side[1])) ? 4 : 3;
+        for (int far = 2; far <= longest; far++) {
             int tx = x + side[0] * far, tz = z + side[1] * far, over = far - 1;
             int ox = x + side[0] * over, oz = z + side[1] * over;
             // The whole arc has to be open, a block higher than walking would need.
@@ -309,7 +318,7 @@ public final class RouteSearch {
             }
             if (open(feet)) {
                 int lower = stand(tx, y - 1, tz);
-                if (lower != NONE) offer(Move.DROP, tx, y - 1, tz, lower, pace(tx, y - 1, tz, 0) * Costs.DIAGONAL + Costs.fall(1), 0);
+                if (lower != NONE) offer(Move.DROP, tx, y - 1, tz, lower, pace(tx, y - 1, tz, terrain.at(tx, y - 1, tz) & WATER) * Costs.DIAGONAL + Costs.fall(1), 0);
                 return;
             }
         }
@@ -392,11 +401,17 @@ public final class RouteSearch {
 
     private void offer(Move how, int x, int y, int z, int height, double cost, int blocks) {
         if (cost == Costs.INFINITE || Double.isNaN(cost)) return;
-        double total = (from == NONE ? 0 : spent[from]) + cost;
+        double total = (from == NONE ? 0 : spent[from]) + cost, breath = 0;
+        if (from != NONE && (terrain.at(x, y + 1, z) & WATER) != 0) {
+            // The time it takes, without what was put on top to make a dive unattractive.
+            breath = held[from] + (cost > Costs.UNDERWATER ? Math.max(Costs.SWIM_DEEP, cost - Costs.UNDERWATER) : cost);
+            if (breath > rules.breath()) return;
+        }
         int node = find(x, y, z);
         if (node == NONE) node = add(x, y, z);
         else if (total >= spent[node] - 1e-9) return;
         spent[node] = total;
+        held[node] = (float) breath;
         parent[node] = from;
         move[node] = (byte) how.ordinal();
         rise[node] = (byte) height;
@@ -438,7 +453,7 @@ public final class RouteSearch {
         nx = Arrays.copyOf(nx, size); ny = Arrays.copyOf(ny, size); nz = Arrays.copyOf(nz, size);
         parent = Arrays.copyOf(parent, size); slot = Arrays.copyOf(slot, size);
         move = Arrays.copyOf(move, size); rise = Arrays.copyOf(rise, size); placed = Arrays.copyOf(placed, size);
-        spent = Arrays.copyOf(spent, size); left = Arrays.copyOf(left, size);
+        spent = Arrays.copyOf(spent, size); left = Arrays.copyOf(left, size); held = Arrays.copyOf(held, size);
         table = new int[size * 4];
         Arrays.fill(table, NONE);
         for (int node = 0; node < count; node++) insert(node);

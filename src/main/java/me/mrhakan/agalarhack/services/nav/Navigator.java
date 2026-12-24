@@ -15,6 +15,8 @@ import me.mrhakan.agalarhack.services.nav.Route.Step;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
+import net.minecraft.tags.FluidTags;
+import net.minecraft.world.effect.MobEffectUtil;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.state.BlockState;
@@ -82,6 +84,9 @@ public final class Navigator {
     private boolean linedUp;
     /** Out of breath, and staying at the surface until it is back. */
     private boolean winded;
+    /** Nearly out of breath under water, and leaving the route to come up for it. */
+    private boolean gasping;
+    private int gaspAgain;
     private final Map<Long, Double> blamed = new HashMap<>();
     /** The world as it is this tick. */
     private LiveTerrain now;
@@ -116,6 +121,8 @@ public final class Navigator {
         if (active() && owner.equals(this.owner) && goal.equals(this.goal)) return true;
         halt();
         blamed.clear();
+        gasping = false;
+        gaspAgain = 0;
         this.owner = owner;
         this.goal = goal;
         world = mc.level;
@@ -239,6 +246,7 @@ public final class Navigator {
         hands.beginTick();
         try {
             now = look();
+            if (gasp()) return;
             if (route == null) think();
             else follow();
         } catch (RuntimeException failure) {
@@ -255,7 +263,61 @@ public final class Navigator {
     private RouteSearch.Rules rules() {
         int spare = preferences.build() ? Math.min(tools.spareBlocks(), 256) : 0;
         boolean canSprint = mc.player.getFoodData().getFoodLevel() > 6 || mc.player.getAbilities().mayfly;
-        return new RouteSearch.Rules(preferences.dig(), spare, preferences.maxDrop(), preferences.leap() && canSprint);
+        RouteSearch.Rules rules = new RouteSearch.Rules(preferences.dig(), spare, preferences.maxDrop(), preferences.leap() && canSprint);
+        // Whoever is after air already goes for the nearest there is, however far.
+        return gasping || needsNoAir() ? rules.holding(Integer.MAX_VALUE) : rules;
+    }
+
+    private boolean needsNoAir() { return mc.player.canBreatheUnderwater() || MobEffectUtil.hasWaterBreathing(mc.player) || mc.player.getAbilities().invulnerable; }
+
+    /** Whether it is time to come up: the deeper the water overhead, the sooner. */
+    boolean outOfBreath() {
+        if (!mc.player.isUnderWater() || needsNoAir()) return false;
+        BlockPos.MutableBlockPos eye = BlockPos.containing(mc.player.getEyePosition()).mutable();
+        int deep = 0;
+        while (deep < 20 && mc.level.getFluidState(eye).is(FluidTags.WATER)) { eye.move(0, 1, 0); deep++; }
+        // A ceiling of rock means finding a way round it first.
+        if (!mc.level.getBlockState(eye).getCollisionShape(mc.level, eye).isEmpty()) deep += 8;
+        return mc.player.getAirSupply() < Math.min(50 + 10 * deep, 200);
+    }
+
+    /** Goes wherever there is air to breathe, and stays there until out of breath no longer. */
+    void breathe(String owner) { go(owner, air(look())); }
+
+    /** Goes to the nearest dry place there is to stand on. */
+    public void ashore(String owner) {
+        LiveTerrain look = look();
+        go(owner, nearest((x, y, z) -> ((look.at(x, y, z) | look.at(x, y + 1, z)) & Terrain.WATER) == 0 && RouteSearch.stand(look, x, y, z) >= 0));
+    }
+
+    private static Goal air(Terrain look) { return nearest((x, y, z) -> (look.at(x, y + 1, z) & Terrain.WATER) == 0); }
+
+    private interface Place { boolean suits(int x, int y, int z); }
+
+    /** With no idea where to look, everything around is looked at in order of how long it takes to get there. */
+    private static Goal nearest(Place place) {
+        return new Goal() {
+            @Override public boolean reached(int x, int y, int z) { return place.suits(x, y, z); }
+            @Override public double estimate(int x, int y, int z) { return 0; }
+        };
+    }
+
+    /** True while coming up for air is all there is time for. */
+    private boolean gasp() {
+        if (gaspAgain > 0) gaspAgain--;
+        if (!gasping) {
+            if (gaspAgain > 0 || !outOfBreath()) return false;
+            gasping = true;
+            hands.stopDigging();
+            replan();
+            return false;
+        }
+        if (mc.player.isUnderWater()) return false;
+        if (mc.player.isInWater()) PlayerInputOverrides.hold(Key.JUMP);
+        if (mc.player.getAirSupply() < mc.player.getMaxAirSupply() - 10) return true;
+        gasping = false;
+        retry(null);
+        return !active();
     }
 
     private LiveTerrain survey() { return new LiveTerrain(mc, tools, keep, preferences.breakBuilt(), preferences.avoidMobs(), blamed); }
@@ -268,11 +330,18 @@ public final class Navigator {
                 if (++waited > (start == null ? 200 : MAX_WAIT)) end(State.FAILED, start == null ? "there is nothing here to stand on" : "the world around you has not loaded");
                 return;
             }
-            search = new RouteSearch(survey(), goal, rules(), start.getX(), start.getY(), start.getZ(), Math.max(0, RouteSearch.stand(now, start.getX(), start.getY(), start.getZ())));
+            LiveTerrain ground = survey();
+            search = new RouteSearch(ground, gasping ? air(ground) : goal, rules(), start.getX(), start.getY(), start.getZ(), Math.max(0, RouteSearch.stand(now, start.getX(), start.getY(), start.getZ())));
         }
         switch (search.advance(STANDING_SLICE)) {
             case RUNNING -> { }
-            case UNREACHABLE -> end(State.FAILED, retries == 0 ? "there is no way there" : "every way there turned out to be blocked");
+            case UNREACHABLE -> {
+                if (!gasping) { end(State.FAILED, retries == 0 ? "there is no way there" : "every way there turned out to be blocked"); return; }
+                // Nothing to breathe anywhere near. Then the goal is as good a direction as any.
+                gasping = false;
+                gaspAgain = 200;
+                replan();
+            }
             case FOUND, PARTIAL -> {
                 route = search.route();
                 search = null;
@@ -369,6 +438,12 @@ public final class Navigator {
     }
 
     private void finish(Step end) {
+        if (gasping) {
+            // Right under the surface. Up the last bit, which is not a step of its own.
+            PlayerInputOverrides.hold(Key.JUMP);
+            if (++stepTicks > 40) retry(null);
+            return;
+        }
         if (!route.complete()) {
             // The rest was not ready in time. Plan again from here.
             replan();
@@ -577,7 +652,8 @@ public final class Navigator {
         double across = Math.abs((mc.player.getX() - from.x() - 0.5) * dz) + Math.abs((mc.player.getZ() - from.z() - 0.5) * dx);
         if (!linedUp) {
             // Back to the near edge for a run at the long ones, and facing the right way for all of them.
-            double back = far == 2 ? 0 : 0.35;
+            boolean wall = !Terrain.open(now.at(from.x() - dx, from.y(), from.z() - dz)) || !Terrain.open(now.at(from.x() - dx, from.y() + 1, from.z() - dz));
+            double back = far == 2 ? 0 : wall ? 0.1 : 0.35;
             boolean there = approach(from.x() + 0.5 - dx * back, from.z() + 0.5 - dz * back, 0.14);
             float turn = hands.turn(Hands.yaw(dx, dz));
             hands.look(Hands.yaw(dx, dz), 12, 45);

@@ -111,6 +111,15 @@ public final class NavigatorGameTest implements FabricClientGameTest {
             box(10, 5, -WIDTH, 12, 5, WIDTH, Blocks.OAK_SLAB);
         }, () -> to(14, 5, 3));
 
+        for (int gap = 1; gap <= 2; gap++) {
+            int wide = gap;
+            course("leaps a gap of " + gap + " with a wall in the back", 160, () -> {
+                box(1, -DEPTH, -WIDTH, wide, 0, WIDTH, Blocks.AIR);
+                box(-1, 1, -1, -1, 3, 1, Blocks.STONE);
+                box(0, 1, -1, 0, 3, -1, Blocks.STONE);
+                box(0, 1, 1, 0, 3, 1, Blocks.STONE);
+            }, () -> to(10, 1, 0));
+        }
         for (int gap = 1; gap <= 3; gap++) {
             int wide = gap;
             course("leaps a gap of " + gap, 160, () -> box(8, -DEPTH, -WIDTH, 7 + wide, 0, WIDTH, Blocks.AIR), () -> to(16, 1, 0));
@@ -206,6 +215,20 @@ public final class NavigatorGameTest implements FabricClientGameTest {
             box(4, -4, -WIDTH, 38, 0, WIDTH, Blocks.WATER);
             box(4, -5, -WIDTH, 38, -5, WIDTH, Blocks.BEDROCK);
         }, () -> to(41, 1, 0));
+
+        refused("does not dive for what is too deep for one breath", () -> {
+            box(5, -23, -2, 9, 0, 2, Blocks.BEDROCK);
+            box(6, -22, -1, 8, 0, 1, Blocks.WATER);
+        }, () -> to(7, -22, 0));
+
+        course("comes up for air before going on", 420, () -> {
+            box(-3, -14, -3, 12, 0, 3, Blocks.BEDROCK);
+            box(-2, -13, -2, 11, 0, 2, Blocks.WATER);
+            onServer(player -> {
+                player.teleportTo(base.getX() + 0.5, base.getY() - 13, base.getZ() + 0.5);
+                player.setAirSupply(120);
+            });
+        }, () -> to(20, 1, 0));
 
         course("jumps down twenty blocks into water", 260, () -> {
             box(5, -DEPTH, -WIDTH, LENGTH, 0, WIDTH, Blocks.AIR);

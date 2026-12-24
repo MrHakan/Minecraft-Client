@@ -65,6 +65,11 @@ final class GrindGuard {
         if (threat != null && (player.distanceTo(threat) <= CLOSE || !resting)) { fight(threat); return true; }
         if (fighting) { fighting = false; g.travel.cancelMovement(); g.rotations.release(GrindExecutor.OWNER); g.inventory.release(GrindExecutor.OWNER); }
         if (resting) return rest(health);
+        if (player.isUnderWater() && player.getAirSupply() < 120 && !g.navigator.active() && !g.harvester.active()) {
+            doing = "coming up for air";
+            g.navigator.ashore(GrindExecutor.OWNER);
+            return true;
+        }
         doing = null;
         return false;
     }
@@ -137,6 +142,13 @@ final class GrindGuard {
             BlockPos to = length < 0.1 ? player.blockPosition().offset(24, 0, 0)
                     : BlockPos.containing(player.getX() + way.x / length * 24, player.getY(), player.getZ() + way.z / length * 24);
             if (!g.navigator.active()) g.navigator.go(GrindExecutor.OWNER, Goal.column(to.getX(), to.getZ()));
+            return true;
+        }
+        if (player.isInWater()) {
+            doing = "getting out of the water to recover";
+            PlayerInputOverrides.hold(PlayerInputOverrides.Key.JUMP);
+            // Where there is no shore to get to, floating has to do.
+            if (!g.navigator.active() && rested % 100 == 1) g.navigator.ashore(GrindExecutor.OWNER);
             return true;
         }
         doing = "recovering, " + Math.round(health) + " of " + Math.round(player.getMaxHealth()) + " health";

@@ -134,6 +134,31 @@ class RouteSearchTest {
         assertTrue(route.steps().stream().filter(step -> step.move() == Move.SWIM).allMatch(step -> step.y() == 0));
     }
 
+    @Test void divesNoDeeperThanABreathLasts() {
+        // A shaft of water with something at the bottom of it.
+        for (int deep : new int[] { 8, 30 }) {
+            Sketch world = Sketch.inTheAir().box(-3, 60, -1, 3, 60, 1, '#').box(0, 60 - deep, 0, 0, 60, 0, '~').box(0, 59 - deep, 0, 0, 59 - deep, 0, '#');
+            assertEquals(deep < 10 ? Status.FOUND : Status.UNREACHABLE, search(world, Goal.at(0, 60 - deep, 0), WALK, 2, 61, 0).status(), deep + " deep");
+            assertEquals(Status.FOUND, search(world, Goal.at(0, 60 - deep, 0), WALK.holding(Integer.MAX_VALUE), 2, 61, 0).status(), deep + " deep with gills");
+        }
+    }
+
+    @Test void goingDownIntoWaterIsSwimmingNotFalling() {
+        // Three deep all the way: along the top is quickest, whatever a step down looks like it costs.
+        Sketch world = plain().box(5, -2, -20, 25, 0, 20, '~').box(5, -3, -20, 25, -3, 20, '#');
+        Route route = route(world, Goal.at(30, 1, 0), WALK, 0, 1, 0);
+        assertTrue(route.steps().stream().allMatch(step -> step.y() >= 0), "went under for nothing");
+    }
+
+    @Test void aPocketOfAirIsAsGoodAsTheSurface() {
+        // Thirty blocks of flooded tunnel, two high, with and without room for the head halfway.
+        for (boolean pocket : new boolean[] { false, true }) {
+            Sketch world = Sketch.inTheAir().box(-6, 0, -2, 45, 6, 2, '#').box(-5, 2, 0, 40, 3, 0, '.').box(4, 1, 0, 34, 3, 0, '~');
+            if (pocket) world.box(19, 3, 0, 19, 4, 0, '.');
+            assertEquals(pocket ? Status.FOUND : Status.UNREACHABLE, search(world, Goal.at(38, 2, 0), WALK, 0, 2, 0).status(), "a pocket of air: " + pocket);
+        }
+    }
+
     @Test void climbsALadder() {
         Sketch world = plain().box(5, 1, -20, 5, 6, 20, '#').box(4, 1, 0, 4, 6, 0, 'H');
         Route route = route(world, Goal.at(5, 7, 0), WALK, 0, 1, 0);
@@ -175,6 +200,14 @@ class RouteSearchTest {
             RouteSearch search = search(world, Goal.at(6 + gap, 11, 0), LEAP, 0, 11, 0);
             assertEquals(gap <= 3 ? Status.FOUND : Status.UNREACHABLE, search.status(), "a gap of " + gap);
             if (gap <= 3) assertEquals(1, count(search.route(), Move.LEAP));
+        }
+    }
+
+    @Test void leapsTheWidestOnlyWithRoomForARun() {
+        for (int gap = 1; gap <= 3; gap++) {
+            // Standing on one block with a wall in the back.
+            Sketch world = Sketch.inTheAir().box(0, 10, 0, 0, 10, 0, '#').box(-1, 10, 0, -1, 14, 0, '#').box(1 + gap, 10, 0, 6 + gap, 10, 0, '#');
+            assertEquals(gap <= 2 ? Status.FOUND : Status.UNREACHABLE, search(world, Goal.at(3 + gap, 11, 0), LEAP, 0, 11, 0).status(), "a gap of " + gap);
         }
     }
 

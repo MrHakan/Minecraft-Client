@@ -33,6 +33,8 @@ public final class Harvester {
     private static final int SCAN_SLICE = 2_000_000;
     /** Ticks a drop is given to appear, and to be reached. */
     private static final int SETTLE = 12, CHASE = 300;
+    /** Blocks of water overhead from which on something at the bottom is left alone. */
+    private static final int DEEP = 5;
     private static final double LOOT_RANGE = 12;
     private static final int EXPLORE = 80, MAX_LEGS = 24;
 
@@ -63,6 +65,8 @@ public final class Harvester {
     /** Given exact blocks to remove, it looks for no others. */
     private boolean given;
     private int glance;
+    /** Gone up for air, and not digging until it is back. */
+    private boolean surfacing;
     /** When each block was last dug, to notice the ones that come back. */
     private final Map<Long, Integer> dugAt = new HashMap<>();
     /** How often that has happened lately, and the ticks to wait before the next dig because of it. */
@@ -107,6 +111,7 @@ public final class Harvester {
         known = new ArrayList<>();
         centre = null;
         givenUp.clear();
+        surfacing = false;
         dugAt.clear();
         refused = breather = 0;
         lootGivenUp.clear();
@@ -182,6 +187,11 @@ public final class Harvester {
         // Somebody else took the wheel. This is theirs now.
         if (navigator.active() && !navigator.owns(owner)) { end("something else started travelling"); return; }
         clock++;
+        if (surfacing) {
+            if (navigator.active()) return;
+            surfacing = false;
+            navigator.cancel(owner);
+        }
         try {
             search();
             if (target == null && enoughLying() && collect()) return;
@@ -217,6 +227,13 @@ public final class Harvester {
         if (givenUp.contains(pos.asLong()) || leave.test(pos)) return false;
         // Whatever is next to lava stays where it is.
         for (Direction side : Direction.values()) if (mc.level.getFluidState(pos.relative(side)).is(FluidTags.LAVA)) return false;
+        return !sunken(pos);
+    }
+
+    /** At the bottom of deep water, where digging takes five times as long and there is no air for it. */
+    private boolean sunken(BlockPos pos) {
+        if (!mc.level.getFluidState(pos.above()).is(FluidTags.WATER)) return false;
+        for (int up = 2; up <= DEEP; up++) if (!mc.level.getFluidState(pos.above(up)).is(FluidTags.WATER)) return false;
         return true;
     }
 
@@ -254,6 +271,15 @@ public final class Harvester {
             navigator.cancel(owner);
             leg = null;
             digging = 0;
+        }
+        if (navigator.outOfBreath()) {
+            // Not done in one breath, and it would not be in the next either: a dig begins anew every time.
+            forget(target);
+            hands.stopDigging();
+            target = null;
+            surfacing = true;
+            navigator.breathe(owner);
+            return true;
         }
         LiveTerrain now = navigator.look();
         if (++digging > 40 + 4 * Math.min(2000, now.digTicks(target.getX(), target.getY(), target.getZ())) || !hands.inReach(target)

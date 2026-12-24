@@ -62,6 +62,7 @@ public final class AutoGrindLifeGameTest implements FabricClientGameTest {
             check("gets up again and fetches what it dropped", this::revives);
             check("throws away what a campaign has no use for", this::throwsAway);
             check("makes what it needs with a full pack", this::fullPack);
+            check("gets out of the water to heal", this::drowning);
             check("clears the plot and nothing somebody built", this::clears);
             check("takes ore that is at hand", this::takesOre);
             check("goes on by itself when a screen closes", this::triesAgain);
@@ -136,6 +137,23 @@ public final class AutoGrindLifeGameTest implements FabricClientGameTest {
         for (int tick = 0; tick < 100; tick++) { context.runOnClient(client -> tasks.maintain()); context.waitTick(); }
         int free = context.computeOnClient(client -> { int n = 0; for (int i = 0; i < 36; i++) if (client.player.getInventory().getItem(i).isEmpty()) n++; return n; });
         return free < 2 ? "only " + free + " slots free" : count(Items.RAW_IRON) != 20 || count(Items.COOKED_BEEF) != 8 || count(Items.STONE_PICKAXE) != 1 ? "threw away something it needs" : null;
+    }
+
+    /** Hurt and at the bottom of a pool: standing still to heal there is how one drowns. */
+    private String drowning() {
+        onServer(player -> {
+            for (BlockPos pos : BlockPos.betweenClosed(base.offset(-4, -10, -4), base.offset(4, -1, 4))) {
+                boolean wall = Math.abs(pos.getX() - base.getX()) == 4 || Math.abs(pos.getZ() - base.getZ()) == 4 || pos.getY() == base.getY() - 10;
+                player.level().setBlockAndUpdate(pos, (wall ? net.minecraft.world.level.block.Blocks.STONE : net.minecraft.world.level.block.Blocks.WATER).defaultBlockState());
+            }
+            player.teleportTo(base.getX() + 0.5, base.getY() - 9, base.getZ() + 0.5);
+            player.setAirSupply(200);
+            player.setHealth(6);
+            player.addItem(new ItemStack(Items.COOKED_BEEF, 8));
+        });
+        run("stick", 4);
+        String end = finish(2400, () -> true);
+        return end != null ? end : world.getServer().computeOnServer(server -> serverPlayer().getHealth()) >= 15 ? null : "did not heal";
     }
 
     /** Every hotbar slot taken and one slot free: what is made has to be fetched out of the pack to be used. */

@@ -32,10 +32,13 @@ publishes the section as the GitHub release notes.
 ### Getting around: a pathfinder of our own
 - `.goto <x> <z>`, `.goto <x> <y> <z>` and `.goto <waypoint>` walk you there without any other mod.
   The way is worked out by the client itself: it runs, jumps, swims, climbs ladders, opens doors and
-  gates, leaps gaps of up to three blocks, sprint-swims through deep water, digs through stone, bridges gaps and lava, and pillars up
-  out of holes. It keeps away from lava and monsters, never digs where a liquid would come in, and
-  leaves chests, doors and anything somebody built standing unless you allow it.
+  gates, leaps gaps of up to three blocks, sprint-swims through deep water, digs through stone,
+  bridges gaps and lava, and pillars up out of holes. It keeps away from lava and monsters, dives no
+  further than one breath lasts, never digs where a liquid would come in, and leaves chests, doors and
+  anything somebody built standing unless you allow it.
 - `.mine <block> [count]` finds, walks to, digs and picks up blocks: `.mine diamond 8`, `.mine log 32`.
+  A big vein is worth a longer walk to it than a single block next door.
+- `.panic` stops all travelling, mining and AutoGrind, besides disabling every module.
 - Baritone is no longer needed and no longer used.
 - The new **Pathfinder** module draws the way ahead and holds the settings: digging, building, leaping,
   sprinting, avoiding monsters, and the furthest fall.
@@ -51,6 +54,8 @@ publishes the section as the GitHub release notes.
   clears it, trees included. It still never touches what somebody built.
 - Each stage starts with one trip for everything raw it is going to need, instead of one for every item,
   and useful ore within reach is taken along the way.
+- Wood is cut before going underground, a new crafting table is made rather than walking far back to
+  the old one, and the stone a furnace or a house needs is not used up on bridges.
 - It hunts whichever animal is nearest, makes doors of whichever wood there is, and throws away what a
   campaign has no use for when there is no chest yet.
 - A pause is tried again by itself, and only one that keeps coming back waits for you. New: `.grind pause`.
