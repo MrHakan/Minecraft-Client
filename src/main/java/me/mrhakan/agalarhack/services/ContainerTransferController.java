@@ -51,6 +51,9 @@ public final class ContainerTransferController {
      * a few empty-cursor observations so a late server correction can still enter safe recovery.
      */
     private static final int SERVER_CONFIRM_TICKS = 3;
+    /** How long a stack may lie on the cursor with nobody to answer for it: long enough for a click under way to land. */
+    private static final int STRANDED_TICKS = 10;
+    private static final String STRANDED = "stranded cursor";
 
     /** A vanilla PICKUP click. Button 0 takes/places a stack; button 1 places one item. */
     public record Click(int menuSlot, int button) {
@@ -81,6 +84,7 @@ public final class ContainerTransferController {
     private boolean recoveryBlocked;
     // Ownership may end or change after a click; neither gives the current tick another click.
     private boolean clickedThisTick;
+    private int strandedTicks;
 
     public ContainerTransferController(Controls controls, UtilityActionManager actions) {
         this.controls = Objects.requireNonNull(controls);
@@ -170,7 +174,7 @@ public final class ContainerTransferController {
     /** Starts the click budget and advances a plan. Call once per client tick, before modules. */
     public void tick() {
         clickedThisTick = false;
-        if (owner == null) return;
+        if (owner == null && !pickUpWhatIsStranded()) return;
         if (!controls.ready(containerId)) {
             // Drop the untrusted remainder and recover only after the ordinary player menu returns.
             plan = new Click[0];
@@ -211,6 +215,23 @@ public final class ContainerTransferController {
         }
         if (awaitingConfirmation && ++emptyConfirmTicks < SERVER_CONFIRM_TICKS) return;
         finish();
+    }
+
+    /**
+     * A server that runs behind can correct a click long after its plan was done, and leaves a stack on
+     * the cursor that nobody owns. Every plan starts with an empty cursor, so nothing would ever move
+     * again. With no screen open the player cannot be holding it either: it goes back into the pack.
+     */
+    private boolean pickUpWhatIsStranded() {
+        if (!controls.ready(-1) || controls.cursorEmpty(-1)) { strandedTicks = 0; return false; }
+        if (++strandedTicks < STRANDED_TICKS) return false;
+        strandedTicks = 0;
+        owner = STRANDED;
+        priority = Integer.MAX_VALUE;
+        planDelay = 1;
+        confirmServer = true;
+        recovering = true;
+        return true;
     }
 
     public boolean recovering() { return recovering; }

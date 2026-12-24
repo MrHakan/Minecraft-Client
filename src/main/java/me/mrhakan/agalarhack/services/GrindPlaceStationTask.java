@@ -122,6 +122,7 @@ final class GrindPlaceStationTask implements TaskRunner.Task {
                 placementConfirmTicks = 1;
                 return true;
             }
+            GrindExecutor.LOGGER.info("AutoGrind's {} did not stay where it was put: {}", station.item, placementDiagnostic);
             awaitingPlacement = false;
             placementWaitTicks = 0;
             attempt++;
@@ -135,7 +136,12 @@ final class GrindPlaceStationTask implements TaskRunner.Task {
         }
         if (retryWait > 0) { retryWait--; return true; }
         if (attempt >= 4) {
-            failureReason = "could not place " + station.item + " on a nearby clear solid surface";
+            BlockPos spot = nearbyGround();
+            if (spot != null) {
+                elsewhere = new SurvivalTasks.PlaceTask(g, spot, station.item);
+                return true;
+            }
+            failureReason = "could not place " + station.item + " on a nearby clear solid surface; last placement: " + placementDiagnostic;
             return false;
         }
         int hotbar = g.items.prepareHotbarItem(station.item);

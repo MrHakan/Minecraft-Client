@@ -64,6 +64,7 @@ public final class AutoGrindLifeGameTest implements FabricClientGameTest {
             check("makes what it needs with a full pack", this::fullPack);
             check("makes a new table rather than walking far back to one", this::farTable);
             check("eats in front of a furnace without opening it", this::eatsAtTheFurnace);
+            check("puts back what was left on the cursor", this::strandedCursor);
             check("gets out of the water to heal", this::drowning);
             check("clears the plot and nothing somebody built", this::clears);
             check("takes ore that is at hand", this::takesOre);
@@ -159,6 +160,18 @@ public final class AutoGrindLifeGameTest implements FabricClientGameTest {
         context.runOnClient(client -> { grind.inventory.release(GrindExecutor.OWNER); client.gui.setScreen(null); });
         int food = context.computeOnClient(client -> client.player.getFoodData().getFoodLevel());
         return opened ? "opened the furnace" : food < 16 ? "ate up to " + food + " only" : null;
+    }
+
+    /** What a late correction from a slow server leaves behind. Nothing can be moved until it is gone. */
+    private String strandedCursor() {
+        onServer(player -> {
+            player.inventoryMenu.setCarried(new ItemStack(Items.OAK_LOG, 2));
+            player.inventoryMenu.broadcastFullState();
+        });
+        context.waitFor(client -> !client.player.inventoryMenu.getCarried().isEmpty(), 60);
+        run("stick", 4);
+        String end = finish(400, () -> true);
+        return end != null ? end : count(Items.STICK) >= 4 ? null : "said it was done with " + count(Items.STICK) + " sticks";
     }
 
     private String farTable() {

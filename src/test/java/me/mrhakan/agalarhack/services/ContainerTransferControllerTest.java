@@ -65,6 +65,32 @@ class ContainerTransferControllerTest {
         assertFalse(controller.busy());
     }
 
+    @Test void aStackLeftOnTheCursorByNobodyGoesBackIntoThePack() {
+        var controls = new FakeControls();
+        var controller = controller(controls);
+        controls.cursorEmpty = false;
+        assertFalse(controller.begin("autoarmor", 50, InventoryTransfers.equipPlan(10, 6)));
+        for (int tick = 0; tick < 9; tick++) controller.tick();
+        assertEquals(List.of(), controls.clicks, "a click may still be under way");
+        controller.tick();
+        assertEquals(List.of("pickup:30"), controls.clicks);
+        assertTrue(controller.busy());
+        controls.cursorEmpty = true;
+        for (int tick = 0; tick < 8; tick++) controller.tick();
+        assertFalse(controller.busy());
+        assertTrue(controller.begin("autoarmor", 50, InventoryTransfers.equipPlan(10, 6)));
+    }
+
+    @Test void whatThePlayerHoldsInAnOpenScreenIsTheirs() {
+        var controls = new FakeControls();
+        var controller = controller(controls);
+        controls.cursorEmpty = false;
+        controls.ready = false;
+        for (int tick = 0; tick < 50; tick++) controller.tick();
+        assertEquals(List.of(), controls.clicks);
+        assertFalse(controller.busy());
+    }
+
     @Test void lateRecipeCursorCorrectionIsRecoveredBeforeOwnershipReleases() {
         var controls = new FakeControls();
         var controller = controller(controls);
