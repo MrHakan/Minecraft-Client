@@ -322,9 +322,9 @@ public final class Harvester {
         if (navigator.state() == Navigator.State.FAILED && navigator.owns(owner)) {
             // No standing where it lies, as with something that fell into a crack. Beside it, then, or not at all.
             navigator.cancel(owner);
-            if (besideIt) leaveLoot();
-            besideIt = !besideIt;
-            return false;
+            if (besideIt) { leaveLoot(); return false; }
+            besideIt = true;
+            return true;
         }
         if (goal.reached(mc.player.getBlockX(), mc.player.getBlockY(), mc.player.getBlockZ())) {
             // In a niche beside the player, it can be just too far to go in by itself.

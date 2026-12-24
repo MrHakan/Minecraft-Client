@@ -21,7 +21,7 @@ final class GrindTravel {
     private static final double WANDER = 3;
     private static final int TRIES = 4;
     /** Of something not needed yet, this much is enough to stop picking it up along the way. */
-    private static final int PLENTY = 24;
+    private static final int PLENTY = 16;
 
     private final GrindExecutor g;
     private BlockPos target;

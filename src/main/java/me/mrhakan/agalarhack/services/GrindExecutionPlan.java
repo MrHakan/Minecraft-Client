@@ -26,7 +26,24 @@ public final class GrindExecutionPlan {
         Builder builder = new Builder(new LinkedHashMap<>(have == null ? Map.of() : have),
                 nearbyCraftingTable, nearbyFurnace);
         builder.compileGoal(target, wanted);
-        return List.copyOf(builder.steps);
+        return woodFirst(builder.steps);
+    }
+
+    /**
+     * All the wood there is to cut, before anything else. Nothing is needed to cut it with, and the trees
+     * are up here: a plan that finds out it is a stick short at the bottom of a mine climbs out for it.
+     */
+    private static List<Step> woodFirst(List<Step> steps) {
+        Map<String, Integer> wood = new LinkedHashMap<>();
+        List<Step> rest = new ArrayList<>();
+        for (Step step : steps) {
+            if (step.action() == Action.GATHER && step.item().endsWith("log")) wood.merge(step.item(), step.count(), Integer::sum);
+            else rest.add(step);
+        }
+        List<Step> ordered = new ArrayList<>();
+        wood.forEach((item, count) -> ordered.add(new Step(Action.GATHER, item, count, false)));
+        ordered.addAll(rest);
+        return List.copyOf(ordered);
     }
 
     private static final class Builder {
