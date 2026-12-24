@@ -61,6 +61,7 @@ public final class AutoGrindLifeGameTest implements FabricClientGameTest {
             check("runs down an archer that keeps its distance", this::archer);
             check("fights from above what is stronger", this::brute);
             check("gets out of lava that ran in", this::lava);
+            check("finds the way out of a pool of lava between walls", this::pool);
             check("stops until it has healed", this::heals);
             check("gets up again and fetches what it dropped", this::revives);
             check("throws away what a campaign has no use for", this::throwsAway);
@@ -177,6 +178,29 @@ public final class AutoGrindLifeGameTest implements FabricClientGameTest {
         boolean[] died = new boolean[1];
         String end = finish(3000, () -> { died[0] |= grind.revival.active(); return true; });
         return end != null ? end : died[0] ? "burned to death" : null;
+    }
+
+    /** Two deep, with walls round it and dry ground right behind them. The only way out is at the far end. */
+    private String pool() {
+        stone(3);
+        give(new ItemStack(Items.STONE_PICKAXE), new ItemStack(Items.COOKED_BEEF, 16));
+        onServer(player -> {
+            player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.DIAMOND_HELMET));
+            player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.DIAMOND_CHESTPLATE));
+            player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new ItemStack(Items.DIAMOND_LEGGINGS));
+            player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(Items.DIAMOND_BOOTS));
+            for (int x = 3; x <= 9; x++) for (int z = 5; z <= 7; z++) for (int y = -2; y <= 3; y++)
+                put(base.offset(x, y, z), x == 9 ? y < 0 ? Blocks.DIRT : Blocks.AIR : x == 3 || z != 6 ? Blocks.STONE_BRICKS : y < 0 ? Blocks.LAVA : Blocks.AIR);
+        });
+        run("cobblestone", 3);
+        context.waitTicks(10);
+        onServer(player -> player.teleportTo(base.getX() + 4.5, base.getY() - 1.5, base.getZ() + 6.5));
+        context.waitFor(client -> client.player.isInLava(), 60);
+        int ticks = 0;
+        while (ticks++ < 200 && context.computeOnClient(client -> client.player.isInLava())) context.waitTick();
+        float health = context.computeOnClient(client -> client.player.getHealth());
+        LOGGER.info("    out of the pool after {} ticks with {} health", ticks, health);
+        return ticks >= 200 || health <= 0 ? "never got out" : null;
     }
 
     private String heals() {

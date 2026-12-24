@@ -30,6 +30,8 @@ final class GrindRevival {
     private int deaths, waited, empty;
     /** Through the portal, back to where it happened. */
     private TaskRunner.Task crossing;
+    /** Whether anything has been picked up again since. */
+    private boolean carrying;
 
     GrindRevival(GrindExecutor g) { this.g = g; }
 
@@ -43,14 +45,24 @@ final class GrindRevival {
     boolean begin() {
         var player = g.client.player;
         if (active() || player == null || g.client.level == null || player.isAlive() || g.client.level != g.ownerLevel() || !g.runnerActive()) return false;
+        return again();
+    }
+
+    /** Once more, wherever that was. On the way back it may have been in another dimension than the run was last in. */
+    private boolean again() {
+        var player = g.client.player;
         if (deaths >= MOST_DEATHS) {
             say("Died " + (deaths + 1) + " times. That is enough; AutoGrind has stopped.");
             return false;
         }
         deaths++;
+        // Killed on the way there with nothing on, there is nothing here. It still lies where it did.
+        if (stage == Stage.NONE || carrying) {
+            where = player.blockPosition().immutable();
+            dimension = g.client.level.dimension();
+        }
+        carrying = false;
         stage = Stage.DEAD;
-        where = player.blockPosition().immutable();
-        dimension = g.client.level.dimension();
         waited = 0;
         g.guard.reset();
         g.travel.cancelAutomation();
@@ -88,7 +100,13 @@ final class GrindRevival {
             }
             say(String.format(Locale.ROOT, "Died. Going back %.0f blocks for what was dropped.", far));
         }
-        if (!player.isAlive()) { stage = Stage.NONE; return begin(); }
+        if (!player.isAlive()) {
+            if (crossing != null) { crossing.cancel(); crossing = null; }
+            if (again()) return true;
+            g.stop();
+            return false;
+        }
+        carrying |= !player.getInventory().isEmpty();
         if (stage == Stage.CROSSING) {
             if (crossing.satisfied()) { stage = Stage.FETCHING; waited = empty = 0; crossing = null; return true; }
             if (g.guard.tick()) return true;

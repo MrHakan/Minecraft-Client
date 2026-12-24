@@ -198,23 +198,35 @@ public final class Navigator {
     }
 
     /**
-     * One tick of getting out of lava: up, and towards the nearest place to stand that is clear of it.
-     * There is no time to plan a way, since it kills in a few seconds.
+     * One tick of getting out of lava: up, and along the shortest way through it to somewhere to stand.
+     * It kills in a few seconds, so there is no time for a proper search.
      */
     public void outOfLava() {
         if (mc.player == null || mc.level == null) return;
         LiveTerrain look = look();
-        BlockPos at = mc.player.blockPosition(), best = null;
-        double least = Double.MAX_VALUE;
-        for (BlockPos cell : BlockPos.betweenClosed(at.offset(-5, -1, -5), at.offset(5, 3, 5))) {
-            int x = cell.getX(), y = cell.getY(), z = cell.getZ();
-            if (RouteSearch.stand(look, x, y, z) < 0 || !Terrain.open(look.at(x, y + 1, z))) continue;
-            // Next to the lava is only where it will be next.
-            double cost = Math.sqrt(cell.distToCenterSqr(mc.player.position())) + (RouteSearch.holdsBack(look, x, y, z, Terrain.LAVA) ? 4 : 0) + Math.max(0, y - at.getY());
-            if (cost < least) { least = cost; best = cell.immutable(); }
+        BlockPos start = mc.player.blockPosition(), dry = null;
+        var queue = new java.util.ArrayDeque<BlockPos>(List.of(start));
+        var from = new java.util.HashMap<BlockPos, BlockPos>();
+        from.put(start, start);
+        while (dry == null && !queue.isEmpty() && from.size() < 1500) {
+            BlockPos at = queue.poll();
+            boolean swims = (look.at(at.getX(), at.getY(), at.getZ()) & Terrain.LAVA) != 0;
+            if (!swims && RouteSearch.stand(look, at.getX(), at.getY(), at.getZ()) >= 0 && Terrain.open(look.at(at.getX(), at.getY() + 1, at.getZ()))) { dry = at; break; }
+            // Out of the lava one gets no higher than just above it.
+            if (!swims && (look.at(at.getX(), at.getY() - 1, at.getZ()) & Terrain.LAVA) == 0) continue;
+            for (net.minecraft.core.Direction side : net.minecraft.core.Direction.values()) {
+                if (side == net.minecraft.core.Direction.UP && !swims) continue;
+                BlockPos next = at.relative(side);
+                int cell = look.at(next.getX(), next.getY(), next.getZ());
+                if ((cell & Terrain.LAVA) == 0 && !Terrain.open(cell) || from.putIfAbsent(next, at) != null) continue;
+                queue.add(next);
+            }
         }
         PlayerInputOverrides.hold(Key.JUMP);
-        if (best != null) press(Hands.yaw(best.getX() + 0.5 - mc.player.getX(), best.getZ() + 0.5 - mc.player.getZ()), false);
+        if (dry == null) return;
+        BlockPos next = dry;
+        for (BlockPos back = dry; !back.equals(start); back = from.get(back)) if (back.getX() != start.getX() || back.getZ() != start.getZ()) next = back;
+        press(Hands.yaw(next.getX() + 0.5 - mc.player.getX(), next.getZ() + 0.5 - mc.player.getZ()), false);
     }
 
     /**

@@ -27,7 +27,8 @@ import org.slf4j.LoggerFactory;
  * through, digs up ancient debris, finds a bastion and the template in it, copies that, comes home and
  * smiths. It starts with what the earlier stages would have left it with.
  *
- * <p>The bastion is put near the portal, since a natural one may be a thousand blocks off. Its chests are
+ * <p>The bastion is put near the portal, on the side away from a fortress that is there, since a natural
+ * one may be a thousand blocks off. Its chests are
  * the game's own but for one, which is sure to have the template.
  */
 public final class NetherCampaignGameTest implements FabricClientGameTest {
@@ -36,7 +37,9 @@ public final class NetherCampaignGameTest implements FabricClientGameTest {
 
     @Override public void runTest(ClientGameTestContext context) {
         int budget = Integer.getInteger("agalarhack.campaignTicks", 40_000), view = context.computeOnClient(client -> client.options.renderDistance().get());
-        context.runOnClient(client -> client.options.renderDistance().set(6));
+        int width = context.computeOnClient(client -> client.getWindow().getScreenWidth()), height = context.computeOnClient(client -> client.getWindow().getScreenHeight());
+        // Nobody looks at this one, and a small picture is drawn several times as fast.
+        context.runOnClient(client -> { client.options.renderDistance().set(6); client.getWindow().setWindowed(320, 240); });
         try (TestSingleplayerContext world = context.worldBuilder().setUseConsistentSettings(false).adjustSettings(NetherCampaignGameTest::wild).create()) {
             context.waitFor(client -> client.level != null && client.player != null && around(client), 6000);
             context.waitTicks(40);
@@ -53,6 +56,8 @@ public final class NetherCampaignGameTest implements FabricClientGameTest {
                 for (ItemStack stack : new ItemStack[] { new ItemStack(Items.DIAMOND_SWORD), new ItemStack(Items.DIAMOND_PICKAXE), new ItemStack(Items.DIAMOND_AXE), new ItemStack(Items.DIAMOND_SHOVEL),
                         new ItemStack(Items.COOKED_BEEF, 48), new ItemStack(Items.COBBLESTONE, 64), new ItemStack(Items.OBSIDIAN, 14), new ItemStack(Items.FLINT_AND_STEEL), new ItemStack(Items.DIAMOND, 7),
                         new ItemStack(Items.RAW_GOLD, 4), new ItemStack(Items.COAL, 16), new ItemStack(Items.OAK_PLANKS, 32), new ItemStack(Items.STICK, 8), new ItemStack(Items.CRAFTING_TABLE), new ItemStack(Items.FURNACE), new ItemStack(Items.SMITHING_TABLE) }) player.addItem(stack);
+                // For working on the bastion without digging for debris first: -Dagalarhack.nether=bastion.
+                if (System.getProperty("agalarhack.nether", "").equals("bastion")) player.addItem(new ItemStack(Items.ANCIENT_DEBRIS, 4));
                 player.inventoryMenu.broadcastChanges();
             });
             context.waitTicks(10);
@@ -88,14 +93,14 @@ public final class NetherCampaignGameTest implements FabricClientGameTest {
             context.runOnClient(client -> grind.stop());
             if (end != TaskRunner.State.DONE || !smithed) throw new AssertionError("ended " + end + " after " + tick + " of " + budget + " ticks at " + last + ": " + why);
         } finally {
-            context.runOnClient(client -> client.options.renderDistance().set(view));
+            context.runOnClient(client -> { client.options.renderDistance().set(view); client.getWindow().setWindowed(width, height); });
         }
     }
 
     private static void placeBastion(ClientGameTestContext context, TestSingleplayerContext world) {
         String placed = world.getServer().computeOnServer(server -> {
             ServerLevel nether = server.getLevel(Level.NETHER);
-            BlockPos at = world.getConnection().getServerPlayer().blockPosition().offset(110, 0, 40);
+            BlockPos at = world.getConnection().getServerPlayer().blockPosition().offset(-130, 0, -20);
             for (int x = -8; x <= 8; x++) for (int z = -8; z <= 8; z++) nether.getChunk((at.getX() >> 4) + x, (at.getZ() >> 4) + z);
             var source = server.createCommandSourceStack().withLevel(nether).withSuppressedOutput();
             server.getCommands().performPrefixedCommand(source, "place structure minecraft:bastion_remnant " + at.getX() + " " + at.getY() + " " + at.getZ());
