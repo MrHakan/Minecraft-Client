@@ -3090,12 +3090,31 @@ public class ModuleBehaviourGameTest implements FabricClientGameTest {
         LOGGER.info("  AutoGrind survival armor, shield, diamond tools, food cooking and smithing scenarios passed");
     }
 
+    /**
+     * Waits until the client carries what the server says it does. A plan is made from what the client
+     * sees, and on a machine that lags behind the packet can take longer than any fixed wait.
+     */
+    private static void awaitWhatWasGiven(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+        context.waitTicks(10);
+        for (int tick = 0; ; tick++) {
+            String given = singleplayer.getServer().computeOnServer(server -> carried(singleplayer.getConnection().getServerPlayer().getInventory()));
+            String seen = context.computeOnClient(client -> carried(client.player.getInventory()));
+            if (given.equals(seen)) return;
+            if (tick == 240) throw new AssertionError("the client never saw what it was given: " + given + ", but " + seen);
+            context.waitTick();
+        }
+    }
+
+    private static String carried(net.minecraft.world.entity.player.Inventory inventory) {
+        StringBuilder all = new StringBuilder();
+        for (int slot = 0; slot < inventory.getContainerSize(); slot++) all.append(inventory.getItem(slot)).append(' ');
+        return all.toString();
+    }
+
     private static void runGrindUntilResolved(ClientGameTestContext context,
             TestSingleplayerContext singleplayer, String request,
             Predicate<Minecraft> result, int budget) {
-        // Server-side inventory fixtures broadcast immediately; let the integrated connection
-        // deliver that packet before the command takes its live planning snapshot.
-        context.waitTicks(10);
+        awaitWhatWasGiven(context, singleplayer);
         String startingInventory = context.computeOnClient(ModuleBehaviourGameTest::inventoryContents);
         LOGGER.info("  AutoGrind {} starts with inventory {}", request, startingInventory);
         context.runOnClient(client -> me.mrhakan.agalarhack.managers.CommandManager.handleChat(
@@ -3196,9 +3215,7 @@ public class ModuleBehaviourGameTest implements FabricClientGameTest {
     private static void runGrindGatherUntilResolved(ClientGameTestContext context,
             TestSingleplayerContext singleplayer, String request, BlockPos source,
             net.minecraft.world.item.Item drop, Predicate<Minecraft> result, int budget) {
-        // Server-side inventory fixtures broadcast immediately; let the integrated connection
-        // deliver that packet before the command takes its live planning snapshot.
-        context.waitTicks(10);
+        awaitWhatWasGiven(context, singleplayer);
         context.runOnClient(client -> me.mrhakan.agalarhack.managers.CommandManager.handleChat(
                 me.mrhakan.agalarhack.AgalarHackClient.prefix + "grind run " + request));
         Predicate<Minecraft> terminal = client -> {
