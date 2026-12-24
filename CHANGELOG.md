@@ -70,6 +70,8 @@ publishes the section as the GitHub release notes.
 - It fights piglin brutes, hoglins, ravagers and vindicators from three blocks up, where they cannot reach
   it, leaves piglins alone that leave it alone, and gets out of lava before anything else.
 - After dying in the Nether it goes back through its portal for what it dropped.
+- A monster that sees it but cannot get to it, as from down a pit or over a gap, no longer keeps it from
+  its work for ever. It waited for the monster to come, and the monster could not.
 - It no longer digs away what holds lava back when the lava arrived after the way was planned, nor gravel
   with lava on top of it.
 - It no longer digs up the last block it has just placed, clears the opening of its portal before

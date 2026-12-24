@@ -114,8 +114,9 @@ final class GrindRevival {
             if (crossing.blockedReason() != null || ++waited > GIVE_UP) { crossing.cancel(); return finish(); }
             return true;
         }
-        if (g.guard.tick()) return true;
+        // Whatever it is spent on. What lies there does not wait for a fight to end either.
         if (++waited > GIVE_UP) return finish();
+        if (g.guard.tick()) return true;
         BlockPos next = nearestDrop();
         if (next != null) empty = 0;
         else if (player.blockPosition().closerThan(where, 3)) { if (++empty > NOTHING_LEFT) return finish(); return true; }

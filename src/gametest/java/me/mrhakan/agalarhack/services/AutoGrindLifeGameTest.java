@@ -60,6 +60,7 @@ public final class AutoGrindLifeGameTest implements FabricClientGameTest {
             check("fights off what attacks it and goes on", this::fights);
             check("runs down an archer that keeps its distance", this::archer);
             check("fights from above what is stronger", this::brute);
+            check("does not wait for what cannot get to it", this::standoff);
             check("gets out of lava that ran in", this::lava);
             check("finds the way out of a pool of lava between walls", this::pool);
             check("stops until it has healed", this::heals);
@@ -155,6 +156,26 @@ public final class AutoGrindLifeGameTest implements FabricClientGameTest {
         int left = world.getServer().computeOnServer(server -> level().getEntitiesOfClass(Mob.class, serverPlayer().getBoundingBox().inflate(40)).size());
         LOGGER.info("    two piglin brutes: {} left, never below {} health", left, least[0]);
         return died[0] ? "was killed" : end != null ? end : !above[0] ? "never tried to get out of reach" : left > 0 ? "finished with " + left + " of them still alive" : null;
+    }
+
+    /** Down a pit beside the work, in plain sight, too far down to be hit and with no way up. */
+    private String standoff() {
+        stone(6);
+        give(new ItemStack(Items.STONE_PICKAXE), new ItemStack(Items.STONE_SWORD));
+        onServer(player -> {
+            for (int x = -1; x <= 2; x++) {
+                put(base.offset(x, -1, -1), Blocks.AIR);
+                for (int down = 1; down <= 3; down++) put(base.offset(x, -down, -2), Blocks.AIR);
+            }
+            Mob husk = EntityTypes.HUSK.spawn(player.level(), base.offset(0, -3, -2), EntitySpawnReason.COMMAND);
+            husk.setPersistenceRequired();
+            husk.setTarget(player);
+        });
+        context.waitTicks(5);
+        run("cobblestone", 6);
+        boolean[] seen = new boolean[1];
+        String end = finish(1600, () -> { seen[0] |= String.valueOf(grind.currentTask()).startsWith("fighting"); return true; });
+        return end != null ? end : !seen[0] ? "never took notice of it, which proves nothing" : null;
     }
 
     /** A pocket of it let in over the player's feet while it works, as happens underground. */

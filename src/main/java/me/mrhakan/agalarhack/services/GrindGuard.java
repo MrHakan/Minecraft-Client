@@ -37,6 +37,11 @@ final class GrindGuard {
     private static final double SAFE = 16;
     /** A minute and a half. Healing from hurt with a full stomach takes well under a minute. */
     private static final int LONGEST_REST = 1800;
+    /**
+     * Ticks to wait for something that does not come any nearer, and how long it is left alone after that.
+     * Next to something stronger there is no going back to work until it has been tried from above once more.
+     */
+    private static final int STANDOFF = 100, STANDOFF_STRONGER = 1000, LET_BE = 600;
 
     private final GrindExecutor g;
     private boolean fighting, resting;
@@ -47,6 +52,9 @@ final class GrindGuard {
     /** Where the column stands that is climbed to be out of reach, and for how many ticks not to try that again. */
     private BlockPos perch;
     private int climbs, climbing, onTheGround, upThere, calm;
+    private int clock, standoff;
+    /** What sees one and cannot get here, by its id, and until when it is no concern. */
+    private final java.util.Map<Integer, Integer> letBe = new java.util.HashMap<>();
 
     GrindGuard(GrindExecutor g) { this.g = g; }
 
@@ -56,7 +64,8 @@ final class GrindGuard {
     void reset() {
         if (fighting || resting) g.travel.cancelMovement();
         fighting = resting = false;
-        rested = climbs = onTheGround = 0;
+        rested = climbs = onTheGround = standoff = 0;
+        letBe.clear();
         perch = null;
         hurtAgo = sinceLava = 1000;
         doing = null;
@@ -69,6 +78,8 @@ final class GrindGuard {
         hurtAgo = health < lastHealth - 0.01f ? 0 : Math.min(1000, hurtAgo + 1);
         lastHealth = health;
         if (onTheGround > 0) onTheGround--;
+        clock++;
+        letBe.values().removeIf(until -> until <= clock);
         // Before anything else. It leaves a few seconds, whatever one wears.
         // At its surface one bobs up out of it and down again. Out is on the ground.
         sinceLava = player.isInLava() ? 0 : player.onGround() || player.isInWater() ? 1000 : sinceLava + 1;
@@ -90,7 +101,7 @@ final class GrindGuard {
         if (threat != null && (player.distanceTo(threat) <= CLOSE || !resting || perch != null || stronger(threat))) { fight(threat); return true; }
         // Not down again the moment nothing is in sight. What was after one is around some corner.
         if (perch != null && ++calm < 80) { doing = "keeping watch from above"; if (health < HEALED) g.eat(20); return true; }
-        if (fighting) { fighting = false; perch = null; climbs = 0; g.travel.cancelMovement(); g.rotations.release(GrindExecutor.OWNER); g.inventory.release(GrindExecutor.OWNER); }
+        if (fighting) { fighting = false; perch = null; climbs = standoff = 0; g.travel.cancelMovement(); g.rotations.release(GrindExecutor.OWNER); g.inventory.release(GrindExecutor.OWNER); }
         if (resting) return rest(health);
         if (player.isUnderWater() && player.getAirSupply() < 120 && !g.navigator.active() && !g.harvester.active()) {
             doing = "coming up for air";
@@ -126,7 +137,13 @@ final class GrindGuard {
             if (running) g.travel.cancelMovement();
             else if (!near) { g.travel.moveNear(threat.blockPosition()); return; }
         } else g.travel.cancelMovement();
-        if (!near) { g.reach.aimAt(threat.getBoundingBox().getCenter()); return; }
+        if (!near) {
+            g.reach.aimAt(threat.getBoundingBox().getCenter());
+            // Down a pit, over a gap or behind bars it does not come, and both would stand there for ever.
+            if (++standoff > (stronger(threat) ? STANDOFF_STRONGER : STANDOFF)) { letBe.put(threat.getId(), clock + LET_BE); standoff = 0; }
+            return;
+        }
+        standoff = 0;
         int weapon = g.inventory.findBestWeapon(InventoryService.familyOf(threat), 0.5, 1);
         if (weapon >= 0 && !g.inventory.select(GrindExecutor.OWNER, GrindExecutor.PRIORITY, weapon, false, true)) return;
         Vec3 middle = threat.getBoundingBox().getCenter();
@@ -215,7 +232,7 @@ final class GrindGuard {
         if (!player.isWithinEntityInteractionRange(threat, 0)) return;
         int weapon = g.inventory.findBestWeapon(InventoryService.familyOf(threat), 0.5, 1);
         if (weapon >= 0 && !g.inventory.select(GrindExecutor.OWNER, GrindExecutor.PRIORITY, weapon, false, true)) return;
-        upThere = 0;
+        upThere = standoff = 0;
         if (g.reach.aimedAt(nearest) && player.getAttackStrengthScale(0.5f) >= 0.95f) MeleeSwing.attack(g.client, threat);
     }
 
@@ -225,6 +242,7 @@ final class GrindGuard {
         return StreamSupport.stream(g.client.level.entitiesForRendering().spliterator(), false)
                 .filter(entity -> entity instanceof Enemy && entity instanceof LivingEntity living && living.isAlive())
                 .map(LivingEntity.class::cast)
+                .filter(mob -> !letBe.containsKey(mob.getId()) || player.distanceTo(mob) <= REACH)
                 .filter(mob -> !(mob instanceof NeutralMob) || mob instanceof Mob angry && angry.isAggressive())
                 // Piglins mind their own business until somebody hits one, and then all of them come.
                 .filter(mob -> !(mob instanceof Piglin piglin) || piglin.isAggressive() || hurtAgo < 60)
