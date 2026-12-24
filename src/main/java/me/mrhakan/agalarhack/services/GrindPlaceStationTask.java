@@ -35,7 +35,7 @@ final class GrindPlaceStationTask implements TaskRunner.Task {
         this.g = g;
         this.station = station;
     }
-    @Override public String name() { return "place " + station.item; }
+    @Override public String name() { return elsewhere != null ? elsewhere.name() : "place " + station.item; }
 
     /** The nearest open cell on solid ground that has not been tried, or null. */
     private BlockPos nearbyGround() {
@@ -85,6 +85,7 @@ final class GrindPlaceStationTask implements TaskRunner.Task {
             boolean going = elsewhere.tick();
             failureReason = elsewhere.failureReason();
             if (elsewhere.blockedReason() != null) {
+                GrindExecutor.LOGGER.info("AutoGrind could not put its {} at {}: {}", station.item, GrindExecutor.coordinates(elsewhere.pos), elsewhere.blockedReason());
                 tried.add(elsewhere.pos);
                 elsewhere.cancel();
                 elsewhere = null;
@@ -98,6 +99,7 @@ final class GrindPlaceStationTask implements TaskRunner.Task {
             // from advancing into a block that a late server correction has already rejected.
             if (++placementConfirmTicks >= PLACEMENT_CONFIRM_TICKS) {
                 placementConfirmed = true;
+                g.protect(observed);
                 g.inventory.release(GrindExecutor.OWNER);
                 g.rotations.release(GrindExecutor.OWNER);
             }

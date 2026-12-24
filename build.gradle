@@ -251,6 +251,38 @@ tasks.matching { it.name == 'runClientGameTest' }.configureEach {
     }
 }
 
+// The client game tests in groups that can run side by side, each in its own client: -PgameTests=travel.
+// Without it they all run, one after another. Every test has to be in exactly one group; the last one
+// reads the log the run wrote, so it ends every group.
+def gameTestGroups = [
+        client : ['ClientScreensGameTest', 'ModuleLifecycleGameTest', 'RemainingSafetyGameTest', 'InventoryRecoveryGameTest',
+                  'WorldTransitionGameTest', 'InventoryContentionGameTest', 'ProfileBindingGameTest', 'ExternalAddonGameTest',
+                  'VisualAcceptanceGameTest', 'ModuleBrowserGameTest', 'DedicatedServerGameTest'],
+        modules: ['ModuleBehaviourGameTest', 'NewModulesGameTest'],
+        travel : ['NavigatorGameTest', 'JourneyGameTest', 'TravelCampaignGameTest'],
+        grind  : ['SurvivalTasksGameTest', 'AutoGrindLifeGameTest', 'WildCampaignGameTest'],
+]
+tasks.named('processGametestResources') {
+    def group = project.findProperty('gameTests')
+    inputs.property 'gameTests', group ?: ''
+    doLast {
+        def metadata = new File(destinationDir, 'fabric.mod.json')
+        def json = new groovy.json.JsonSlurper().parse(metadata)
+        List<String> all = json.entrypoints['fabric-client-gametest']
+        def last = all.last(), simple = { String name -> name.substring(name.lastIndexOf('.') + 1) }
+        def grouped = gameTestGroups.values().flatten()
+        if (all.size() - 1 != grouped.size() || all.dropRight(1).any { !grouped.contains(simple(it)) }) {
+            throw new GradleException("Every client game test belongs in exactly one group of build.gradle; without one: "
+                    + "${all.dropRight(1).collect(simple) - grouped}, unknown: ${grouped - all.collect(simple)}")
+        }
+        if (!group) return
+        def chosen = gameTestGroups[group]
+        if (chosen == null) throw new GradleException("There is no game test group ${group}, only ${gameTestGroups.keySet()}")
+        json.entrypoints['fabric-client-gametest'] = all.findAll { chosen.contains(simple(it)) } + [last]
+        metadata.text = groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(json))
+    }
+}
+
 java {
     withSourcesJar()
     sourceCompatibility = JavaVersion.VERSION_25

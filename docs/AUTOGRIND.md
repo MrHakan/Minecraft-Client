@@ -162,6 +162,5 @@ generated world and digs there for coal and iron. The regular client
 suite also exercises pressure storage, full-chest stack merging and near-broken tool replacement. A complete randomly generated survival world from empty
 inventory through the Nether and all enchants is not a deterministic integration-test fixture.
 Terrain access, animal/resource availability and server interaction rules
-can require manual intervention. Existing blocks are never removed: rough ground with no level plot
-in reach pauses the campaign at its start rather than later at a blocked placement. Full chests, unrelated station contents, and server-rejected placements remain resumable
+can require manual intervention. Full chests, unrelated station contents, and server-rejected placements remain resumable
 pauses or specific failures. Eight-item smelting batches can exceed the requested minimum.

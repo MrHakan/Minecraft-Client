@@ -14,6 +14,7 @@ final class GrindCraftTask implements TaskRunner.Task {
     private boolean resultClickQueued;
     private int resultWaitTicks;
     private int outputCountBeforeClick;
+    private GrindOpenStationTask reopen;
     private String movementReason;
     private String failureReason;
 
@@ -46,6 +47,14 @@ final class GrindCraftTask implements TaskRunner.Task {
         boolean tableMenu = g.client.player.containerMenu instanceof CraftingMenu;
         if (requiresTable && !tableMenu) {
             if (g.stations.closeOwnedStationMenu()) return true;
+            if (g.autoTravel) {
+                if (reopen == null) reopen = new GrindOpenStationTask(g, GrindExecutor.Station.TABLE);
+                if (reopen.satisfied()) { reopen = null; return true; }
+                boolean going = reopen.tick();
+                movementReason = reopen.blockedReason();
+                failureReason = reopen.failureReason();
+                return going;
+            }
             movementReason = "Open the nearby crafting table and run .grind resume.";
             return true;
         }

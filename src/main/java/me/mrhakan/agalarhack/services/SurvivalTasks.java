@@ -251,7 +251,9 @@ final class SurvivalTasks {
             if (work.state() == TaskRunner.State.NEEDS_MOVEMENT) blocked = work.blockedReason();
             if (work.state() == TaskRunner.State.FAILED) {
                 failure = work.failure();
-                if (failure != null && failure.contains("no carried pickaxe") && ++replans <= 3) {
+                // The world changed under the plan. A new one from what is carried now usually works.
+                if (g.autoTravel && failure != null && ++replans <= 3 || failure != null && failure.contains("no carried pickaxe") && ++replans <= 3) {
+                    GrindExecutor.LOGGER.info("AutoGrind plans {} again: {}", item, failure);
                     work.cancel(); work = null; failure = null; return true;
                 }
                 return false;
@@ -447,17 +449,80 @@ final class SurvivalTasks {
         public void cancel() { g.travel.cancelAutomation(); cells = null; }
     }
 
+    /**
+     * So many meals: hunts whatever animal is nearest until there is meat enough, and then cooks all of
+     * it, each kind in one go.
+     */
     static final class FoodTask implements TaskRunner.Task {
+        static final List<String> MEATS = List.of("beef", "porkchop", "mutton", "chicken");
         final GrindExecutor g; final int wanted;
-        ItemGoalTask work; String raw = "beef"; int looked;
+        HuntTask hunt; ItemGoalTask supply; TaskRunner cooking; int looked; String blocked, failure;
+        FoodTask(GrindExecutor g, int wanted) { this.g = g; this.wanted = wanted; }
+        int foodCount() { int n = 0; for (int i = 0; i < 36; i++) {
+            ItemStack s = g.inventory.stackAt(i); if (safeFood(id(s))) n += s.getCount();
+        } return n; }
+        private int raw() { return MEATS.stream().mapToInt(g.items::count).sum(); }
+        public String name() {
+            String step = supply != null ? supply.name() : cooking != null ? cooking.currentTask() : hunt != null ? hunt.name() : null;
+            return "food reserve " + foodCount() + "/" + wanted + (step == null ? "" : ": " + step);
+        }
+        public boolean satisfied() {
+            if (foodCount() < wanted || g.inventory.transfers().owns(OWNER)) return false;
+            stop();
+            return true;
+        }
+        public int budgetTicks() { return 70_000; }
+        public boolean tick() {
+            blocked = null;
+            if (supply != null) {
+                if (supply.satisfied()) { supply = null; return true; }
+                boolean going = supply.tick(); blocked = supply.blockedReason(); failure = supply.failureReason(); return going;
+            }
+            if (cooking != null) return cook();
+            if (foodCount() + raw() >= wanted) { startCooking(); return true; }
+            int bread = g.items.count("wheat") / 3;
+            if (bread > 0) { supply = new ItemGoalTask(g, "bread", g.items.count("bread") + Math.min(bread, wanted - foodCount()), false); return true; }
+            return hunt();
+        }
+        private boolean hunt() {
+            // One animal at a time, and always the nearest, so a pig on the way to the cows is not walked past.
+            if (hunt == null || hunt.satisfied() || ++looked % 40 == 0 && hunt.drop == null) {
+                String near = nearestMeat(), meat = near != null ? near : hunt != null ? hunt.item : "beef";
+                if (hunt == null || hunt.satisfied() || !hunt.item.equals(meat) && !inSight(hunt.item)) {
+                    if (hunt != null) hunt.cancel();
+                    hunt = new HuntTask(g, meat, g.items.count(meat) + 1);
+                }
+            }
+            boolean going = hunt.tick();
+            blocked = hunt.blockedReason();
+            return going;
+        }
+        private void startCooking() {
+            if (hunt != null) { hunt.cancel(); hunt = null; }
+            for (String meat : MEATS) {
+                int count = g.items.count(meat), coal = Math.ceilDiv(count, 8);
+                if (count == 0) continue;
+                if (g.items.count(GrindBook.COAL) < coal) { supply = new ItemGoalTask(g, GrindBook.COAL, coal, false); return; }
+                cooking = new TaskRunner();
+                cooking.start(List.of(new GrindOffhandTask(g, Set.of(GrindBook.COAL)), new GrindOpenStationTask(g, GrindExecutor.Station.FURNACE),
+                        new GrindSmeltTask(g, "cooked_" + meat, g.items.count("cooked_" + meat) + count, count, coal)));
+                return;
+            }
+        }
+        private boolean cook() {
+            if (cooking.state() == TaskRunner.State.NEEDS_MOVEMENT) cooking.resume();
+            cooking.tick();
+            if (cooking.state() == TaskRunner.State.NEEDS_MOVEMENT) blocked = cooking.blockedReason();
+            if (cooking.state() == TaskRunner.State.DONE) { cooking = null; g.stations.closeOwnedStationMenu(); }
+            else if (cooking.state() == TaskRunner.State.FAILED) { failure = cooking.failure(); cooking = null; return false; }
+            return true;
+        }
         /** What the nearest animal in sight is made of, or null when there is none. */
         private String nearestMeat() {
             String best = null; double nearest = HuntTask.SIGHT * HuntTask.SIGHT;
             for (var entity : g.client.level.entitiesForRendering()) if (entity instanceof LivingEntity animal) {
-                for (String meat : List.of("beef", "porkchop", "mutton", "chicken")) {
-                    double far = animal.distanceToSqr(g.client.player);
-                    if (far < nearest && HuntTask.gives(animal, meat)) { nearest = far; best = meat; }
-                }
+                double far = animal.distanceToSqr(g.client.player);
+                for (String meat : MEATS) if (far < nearest && HuntTask.gives(animal, meat)) { nearest = far; best = meat; }
             }
             return best;
         }
@@ -466,30 +531,15 @@ final class SurvivalTasks {
                 if (entity instanceof LivingEntity animal && animal.distanceToSqr(g.client.player) < HuntTask.SIGHT * HuntTask.SIGHT && HuntTask.gives(animal, meat)) return true;
             return false;
         }
-        FoodTask(GrindExecutor g, int wanted) { this.g = g; this.wanted = wanted; }
-        int foodCount() { int n = 0; for (int i = 0; i < 36; i++) {
-            ItemStack s = g.inventory.stackAt(i); if (safeFood(id(s))) n += s.getCount();
-        } return n; }
-        public String name() { return "food reserve " + foodCount() + "/" + wanted + (work == null ? "" : " — " + work.name()); }
-        public boolean satisfied() { boolean done = foodCount() >= wanted && !g.inventory.transfers().owns(OWNER); if (done && work != null) { work.cancel(); work = null; } return done; }
-        public int budgetTicks() { return 70_000; }
-        public boolean tick() {
-            if (work != null && ++looked % 40 == 0) {
-                // Looking for a cow and there is a pig standing there: pork it is.
-                String near = nearestMeat();
-                if (near != null && !near.equals(raw) && g.items.count(raw) == 0 && !inSight(raw)) { work.cancel(); work = null; }
-            }
-            if (work == null || work.satisfied()) {
-                raw = java.util.Objects.requireNonNullElse(nearestMeat(), "beef");
-                for (String food : List.of("beef", "porkchop", "mutton", "chicken")) if (g.items.count(food) > 0) { raw = food; break; }
-                if (g.items.count("wheat") >= 3) work = new ItemGoalTask(g, "bread", g.items.count("bread") + wanted - foodCount(), false);
-                else work = new ItemGoalTask(g, "cooked_" + raw, g.items.count("cooked_" + raw) + wanted - foodCount(), false);
-            }
-            return work.tick();
+        private void stop() {
+            if (supply != null) supply.cancel();
+            if (hunt != null) hunt.cancel();
+            if (cooking != null) { cooking.cancel(); g.stations.closeOwnedStationMenu(); }
+            supply = null; hunt = null; cooking = null;
         }
-        public String blockedReason() { return work == null ? null : work.blockedReason(); }
-        public String failureReason() { return work == null ? null : work.failureReason(); }
-        public void cancel() { if (work != null) work.cancel(); }
+        public String blockedReason() { return blocked; }
+        public String failureReason() { return failure; }
+        public void cancel() { stop(); }
     }
 
     static final class HuntTask implements TaskRunner.Task {

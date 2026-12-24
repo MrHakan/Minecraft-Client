@@ -29,6 +29,17 @@ request. Sections below this one describe 26.2 and Baritone where they mention t
 - Everything that digs from a tick handler goes through `BlockDigging`, or vanilla aborts the dig on the
   server every tick.
 
+**AutoGrind** (docs/AUTOGRIND.md)
+- `GrindExecutor.tick` asks in this order: `GrindRevival` (dead or fetching), `GrindGuard` (threat or low
+  health), `SurvivalTasks.maintain` (hunger, room), and only then the task runner. Each says what it is
+  doing through `currentTask()`.
+- A paused run is retried from `tryAgain()`; `hold()` is the player's own pause and is not.
+- After a death `planAgain()` builds the whole plan anew. Tasks must therefore judge what is done from the
+  world and the inventory, never from what they remember having done.
+- `WildCampaignGameTest` starts bare-handed in a generated world and touches nothing. Run a whole
+  campaign with `-Dagalarhack.campaign=survival+iron -Dagalarhack.campaignTicks=60000`; it shows what no
+  built scene does.
+
 **Modules**
 - A new module needs: registration in `ModuleManager`, a Turkish description in `tr_tr.json`, a scenario
   in `NewModulesGameTest` (or `markExperimental()`), and a rerun of `ModuleDocsTest`, which rewrites

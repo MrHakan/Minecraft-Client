@@ -32,14 +32,29 @@ publishes the section as the GitHub release notes.
 ### Getting around: a pathfinder of our own
 - `.goto <x> <z>`, `.goto <x> <y> <z>` and `.goto <waypoint>` walk you there without any other mod.
   The way is worked out by the client itself: it runs, jumps, swims, climbs ladders, opens doors and
-  gates, leaps gaps of up to three blocks, digs through stone, bridges gaps and lava, and pillars up
+  gates, leaps gaps of up to three blocks, sprint-swims through deep water, digs through stone, bridges gaps and lava, and pillars up
   out of holes. It keeps away from lava and monsters, never digs where a liquid would come in, and
   leaves chests, doors and anything somebody built standing unless you allow it.
 - `.mine <block> [count]` finds, walks to, digs and picks up blocks: `.mine diamond 8`, `.mine log 32`.
-- AutoGrind uses it for all travelling and gathering. Baritone is no longer needed and no longer used.
-  `.grind travel off` makes AutoGrind stay where it is and ask you to move, as it did without Baritone.
+- Baritone is no longer needed and no longer used.
 - The new **Pathfinder** module draws the way ahead and holds the settings: digging, building, leaping,
   sprinting, avoiding monsters, and the furthest fall.
+
+### AutoGrind can be left alone
+- It has a screen of its own in the menu: campaigns and every item it can get, what each would still
+  take, and the plan with the step it is on while it works.
+- It walks, digs and gathers for itself, wherever that takes it.
+- It fights off what attacks it, steps back from a creeper about to blow, and once badly hurt gets away,
+  eats and waits until it has healed.
+- When it dies it gets up again, goes back for what it dropped, and carries on.
+- A campaign no longer needs a level field. Without one it takes the spot with the least to dig away and
+  clears it, trees included. It still never touches what somebody built.
+- Each stage starts with one trip for everything raw it is going to need, instead of one for every item,
+  and useful ore within reach is taken along the way.
+- It hunts whichever animal is nearest, makes doors of whichever wood there is, and throws away what a
+  campaign has no use for when there is no chest yet.
+- A pause is tried again by itself, and only one that keeps coming back waits for you. New: `.grind pause`.
+- `.grind travel off` makes it stay where it is and ask you to move.
 
 ### 37 new modules
 - Combat: AutoClicker, BowRelease, Velocity.

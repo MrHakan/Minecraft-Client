@@ -183,6 +183,14 @@ public final class ModuleBrowserGameTest implements FabricClientGameTest {
     private static void panelsLayout(ClientGameTestContext context) {
         openLayout(context, Layout.PANELS, PanelsGuiScreen.class);
         java.util.function.Function<Minecraft, Box> line = client -> ((PanelsGuiScreen) client.gui.screen()).lineOf(module("Fullbright"));
+        // The panel holds more than it shows in a window this small, so it is scrolled to, as a player would.
+        for (int turn = 0; turn < 40 && context.computeOnClient(line::apply) == null; turn++) {
+            double scale = context.computeOnClient(client -> (double) client.getWindow().getGuiScale());
+            Box title = context.computeOnClient(client -> ((PanelsGuiScreen) client.gui.screen()).titleOf(Category.RENDER));
+            context.getInput().setCursorPos((title.x() + title.width() / 2.0) * scale, (title.bottom() + 5) * scale);
+            context.getInput().scroll(-1);
+            context.waitTicks(4);
+        }
         boolean on = context.computeOnClient(client -> module("Fullbright").isToggled());
         click(context, line, InputConstants.MOUSE_BUTTON_LEFT);
         require(context.computeOnClient(client -> module("Fullbright").isToggled()) != on, "Panels: a left click did not switch the module");
@@ -242,6 +250,7 @@ public final class ModuleBrowserGameTest implements FabricClientGameTest {
         context.takeScreenshot("visual-browser-grind");
         clickLabel(context, "Start stone pickaxe");
         require(context.computeOnClient(client -> grind.running()), "AutoGrind did not start");
+        context.takeScreenshot("visual-browser-grind-plan");
         clickLabel(context, "Pause");
         require(!context.computeOnClient(client -> grind.running()), "AutoGrind did not pause");
         clickLabel(context, "Go on");

@@ -10,6 +10,8 @@ import java.util.Set;
 import me.mrhakan.agalarhack.services.nav.Harvester;
 import me.mrhakan.agalarhack.services.nav.Navigator;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
@@ -86,6 +88,9 @@ public final class GrindExecutor {
     private int retryIn, fruitless;
     private String lastPause;
     private boolean held;
+    /** How often a campaign has been begun again without getting further than before. */
+    private int startedOver, furthest;
+    private static final int MAX_STARTED_OVER = 3;
 
     public GrindExecutor(Minecraft client, InventoryService inventory, ScannerService scanner,
             RotationService rotations, Navigator navigator, Harvester harvester) {
@@ -276,12 +281,20 @@ public final class GrindExecutor {
             tryAgain();
             return;
         }
+        // With a menu or the chat open the player has the keyboard. That is no reason to stop, only to wait.
+        // A station's own screen is part of the work.
+        var screen = client.gui.screen();
+        if (screen != null && !(screen instanceof AbstractContainerScreen<?> station && !(station instanceof InventoryScreen))) {
+            navigator.hold();
+            return;
+        }
         if (guard.tick()) return;
         if (survival && survivalTasks.maintain()) return;
         String previousTask = runner.currentTask();
         int done = runner.completed();
         runner.tick();
         if (runner.completed() > done) fruitless = 0;
+        if (runner.completed() > furthest) { furthest = runner.completed(); startedOver = 0; }
         String nextTask = runner.currentTask();
         TaskRunner.State state = runner.state();
         if (!java.util.Objects.equals(previousTask, nextTask) || state == TaskRunner.State.NEEDS_MOVEMENT
@@ -289,7 +302,15 @@ public final class GrindExecutor {
         if (state == TaskRunner.State.NEEDS_MOVEMENT) {
             // A paused task owns no player controls. The player needs to be free to move and look.
             rotations.release(OWNER);
+        } else if (state == TaskRunner.State.FAILED && survival && autoTravel && ++startedOver <= MAX_STARTED_OVER) {
+            // A campaign judges by what there is, not by what it did, so it can always be begun again.
+            LOGGER.info("AutoGrind begins the campaign again from what is carried: {}", runner.failure());
+            travel.cancelAutomation();
+            stations.closeOwnedStationMenu();
+            planAgain();
         } else if (state == TaskRunner.State.DONE || state == TaskRunner.State.FAILED) {
+            if (state == TaskRunner.State.DONE) tell(NotificationService.Type.SUCCESS, survival ? "The " + survivalTier() + " campaign is done" : "Got " + (runWanted > 1 ? runWanted + " " : "") + GrindBook.title(runTarget).toLowerCase(java.util.Locale.ROOT));
+            else tell(NotificationService.Type.ERROR, "AutoGrind gave up: " + runner.failure());
             inventory.transfers().release(OWNER);
             travel.cancelAutomation();
             stations.closeOwnedStationMenu();
@@ -311,7 +332,14 @@ public final class GrindExecutor {
         if (--retryIn > 0) return;
         retryIn = RETRY_TICKS;
         fruitless++;
-        goOn();
+        if (retries()) goOn();
+        else tell(NotificationService.Type.WARNING, "AutoGrind needs you: " + reason);
+    }
+
+    /** A run may take an hour, and nobody watches it for that. */
+    private static void tell(NotificationService.Type type, String what) {
+        LOGGER.info("AutoGrind: {}", what);
+        ClientServices.registry().find(NotificationService.class).ifPresent(notes -> notes.publish(type, what));
     }
 
     /** Starts whatever was running again from what is carried now. For after a death. */
@@ -383,6 +411,7 @@ public final class GrindExecutor {
         revival.reset();
         guard.reset();
         fruitless = 0;
+        startedOver = furthest = 0;
         held = false;
         lastPause = null;
         runner.cancel();

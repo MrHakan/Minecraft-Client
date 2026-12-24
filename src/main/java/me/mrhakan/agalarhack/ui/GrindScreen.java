@@ -15,7 +15,9 @@ import me.mrhakan.agalarhack.ui.components.GoalRow;
 import me.mrhakan.agalarhack.ui.components.UiButton;
 import me.mrhakan.agalarhack.ui.components.UiField;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
 
 /**
  * AutoGrind's own screen: while it is idle, what it can be sent for and what that takes; while it
@@ -33,7 +35,7 @@ public final class GrindScreen extends WindowScreen {
     private final GrindExecutor grind = ClientServices.require(GrindExecutor.class);
     private String typed = "";
     private int count = 1;
-    private Choice chosen;
+    private Choice chosen = campaigns().getFirst();
     private boolean wasBusy;
     private int completed = -1;
 
@@ -64,6 +66,7 @@ public final class GrindScreen extends WindowScreen {
         int right = window.right() - PAD, top = window.y() + HEADER;
         UiField amount = new UiField(font, right - 46, top, 46, UiButton.HEIGHT, "How many");
         amount.setMaxLength(3);
+        amount.setTooltip(Tooltip.create(Component.literal("How many of an item to get. A campaign takes no number.")));
         amount.setValue(Integer.toString(count));
         amount.setResponder(text -> { count = whole(text); });
         amount.onCommit(text -> refresh());
@@ -88,13 +91,12 @@ public final class GrindScreen extends WindowScreen {
             if (!item.contains(wanted) || wanted.isEmpty() && (item.endsWith("_door") || item.endsWith("_planks"))) continue;
             choice(new Choice(item, GrindBook.title(item), takes(item, have), null));
         }
-        if (chosen == null) return;
         action(UiButton.primary(chosen.tier() == null && count > 1 ? "Get " + count + " " + chosen.title().toLowerCase(Locale.ROOT) : "Start " + chosen.title().toLowerCase(Locale.ROOT), this::start));
     }
 
     private void choice(Choice choice) {
         rows.fullRow(box -> List.of(new GoalRow(box.x(), 0, box.width(), box.height(), choice.title(), choice.note(),
-                () -> chosen != null && chosen.id().equals(choice.id()), () -> { chosen = choice; refresh(); }, () -> { chosen = choice; start(); })));
+                () -> chosen.id().equals(choice.id()), () -> { chosen = choice; refresh(); }, () -> { chosen = choice; start(); })));
     }
 
     /** The raw materials still missing for an item, or that there are none. */
@@ -133,13 +135,24 @@ public final class GrindScreen extends WindowScreen {
             GrindExecutor.PlanLine line = plan.get(i);
             // What is done scrolls out of the way: the one being worked on is at most two lines down.
             if (line.done() && i + 2 < firstOpen(plan)) continue;
-            rows.fullRow(box -> List.of(new GoalRow(box.x(), 0, box.width(), box.height(), line.title(),
-                    () -> line.current() ? now() : line.done() ? "done" : "",
+            // One item's plan is full of small steps nobody needs to read about before they happen.
+            if (!grind.campaign() && !line.current() && (line.title().startsWith("prepare ") || line.title().startsWith("open "))) continue;
+            // Its counters change as it goes, so they are read live and not written into the title.
+            int bracket = grind.campaign() ? -1 : line.title().indexOf(" (");
+            String title = bracket < 0 ? line.title() : line.title().substring(0, bracket);
+            rows.fullRow(box -> List.of(new GoalRow(box.x(), 0, box.width(), box.height(), GrindBook.title(title),
+                    () -> line.current() ? grind.campaign() ? now() : counter(now()) : line.done() ? "done" : "",
                     () -> line.done() ? GoalRow.Lamp.DONE : line.current() ? GoalRow.Lamp.NOW : GoalRow.Lamp.OFF, null, null)));
         }
         action(UiButton.danger("Stop", () -> { grind.stop(); say("Stopped", true); refresh(); }));
         if (grind.running()) action(UiButton.plain("Pause", () -> { grind.hold(); refresh(); }));
         else action(UiButton.primary("Go on", () -> { grind.resume(); refresh(); }));
+    }
+
+    /** "3/8" out of "gather log (3/8)". */
+    private static String counter(String task) {
+        int from = task.indexOf(" (");
+        return from < 0 ? "" : task.substring(from + 2).replace(")", "");
     }
 
     private static int firstOpen(List<GrindExecutor.PlanLine> plan) {

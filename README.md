@@ -99,13 +99,13 @@ Profiles store complete module state/settings/keybinds, Global Target Policy and
 | `.grind survival [tier]` | Runs live survival milestones: `iron`, `diamond`, or `max` (default), including food, equipment, a starter house, storage annex, Netherite and enchanting |
 | `.grind run <item> [count]` | Executes a supported item goal with gathering, tool/station preparation, crafting, cooking or smithing |
 | `.grind travel on` / `.grind travel off` | Lets AutoGrind walk, dig and gather by itself, or has it say where to go; survival campaigns switch it on |
-| `.grind resume` / `.grind stop` / `.grind status` | Resumes after resolving a pause, cancels a run, or reports the current milestone and pause reason |
+| `.grind pause` / `.grind resume` / `.grind stop` / `.grind status` | Waits, goes on, gives up, or says what it is doing |
 | `.goto <x> <z>` / `.goto <x> <y> <z>` / `.goto <waypoint>` / `.goto stop` | Walks you there: digging, bridging, climbing, swimming and opening doors on the way |
 | `.mine <block> [count]` / `.mine stop` | Finds, digs and picks up blocks, e.g. `.mine diamond 8` or `.mine log 32` |
 | `.gui [window|panels|split]` | Opens the menu, or changes its layout |
 | `.panic` | Disables all active modules |
 
-See [AutoGrind](docs/AUTOGRIND.md) for setup, progression, inventory-pressure recovery and limits. Start on a flat, clear Overworld plot. It travels and gathers by itself; the first Netherite Upgrade template requires player looting, and enchantments use vanilla level-30 offers.
+See [AutoGrind](docs/AUTOGRIND.md) for setup, progression, inventory-pressure recovery and limits. It is made to be left alone: it travels, gathers, defends itself, heals, and comes back for its things after a death. The menu has a screen for it under **AutoGrind**. Start in the Overworld; the first Netherite Upgrade template requires player looting, and enchantments use vanilla level-30 offers.
 
 ## Getting around
 

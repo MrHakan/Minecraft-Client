@@ -70,8 +70,15 @@ if [ "${AGALARHACK_ACCEPT_SERVER_EULA:-}" = "true" ]; then
     EULA_FLAG=(-PacceptServerEula=true)
 fi
 
+# One group of the tests, as CI runs them side by side; see gameTestGroups in build.gradle.
+GROUP_FLAG=()
+if [ -n "${SMOKE_GROUP:-}" ]; then
+    echo "Only the ${SMOKE_GROUP} group"
+    GROUP_FLAG=(-PgameTests="$SMOKE_GROUP")
+fi
+
 timeout "$TIMEOUT" xvfb-run -a --server-args="-screen 0 1280x720x24" \
-    ./gradlew runClientGameTest --init-script "$INIT_SCRIPT" "${EULA_FLAG[@]+"${EULA_FLAG[@]}"}" > "$LOG" 2>&1
+    ./gradlew runClientGameTest --init-script "$INIT_SCRIPT" "${EULA_FLAG[@]+"${EULA_FLAG[@]}"}" "${GROUP_FLAG[@]+"${GROUP_FLAG[@]}"}" > "$LOG" 2>&1
 status=$?
 
 failed=0

@@ -193,6 +193,9 @@ public final class Navigator {
         problem = null;
     }
 
+    /** Lets go of whatever was being dug, without giving up the journey. */
+    public void hold() { hands.stopDigging(); }
+
     public void worldChanged() { stop(); BlockTraits.forget(); }
 
     private void halt() {

@@ -19,7 +19,7 @@ import net.minecraft.world.phys.Vec3;
 final class GrindTravel {
     /** How far something may wander before the way to it is worked out again. */
     private static final double WANDER = 3;
-    private static final int TRIES = 3;
+    private static final int TRIES = 4;
 
     private final GrindExecutor g;
     private BlockPos target;
@@ -44,7 +44,9 @@ final class GrindTravel {
 
     /** Right up to something, for picking it up or hitting it: closer than a block needs to be to be touched. */
     boolean moveBeside(BlockPos to, int radius) {
-        return travel(to, radius > 1 ? WANDER : 0, () -> g.loaded(to) ? Goal.near(to.getX(), to.getY(), to.getZ(), radius) : Goal.column(to.getX(), to.getZ()));
+        return travel(to, radius > 1 ? WANDER : 0, () ->
+                // Near enough and still not there means something stands between. Closer, then.
+                g.loaded(to) ? Goal.near(to.getX(), to.getY(), to.getZ(), Math.max(0, radius - tries)) : Goal.column(to.getX(), to.getZ()));
     }
 
     /** Towards a column wherever its ground turns out to be, for looking around rather than reaching a block. */
