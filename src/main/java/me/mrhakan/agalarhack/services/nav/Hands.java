@@ -1,6 +1,7 @@
 package me.mrhakan.agalarhack.services.nav;
 
 import me.mrhakan.agalarhack.services.BlockDigging;
+import me.mrhakan.agalarhack.services.PlayerInputOverrides;
 import me.mrhakan.agalarhack.services.RotationService;
 import me.mrhakan.agalarhack.services.WorldActions;
 import net.minecraft.client.Minecraft;
@@ -163,6 +164,11 @@ final class Hands {
         if (!tools.readyToBuild()) return Place.WORKING;
         BlockHitResult hit = crosshair();
         if (!puts(hit, cell)) return Place.WORKING;
+        // Using a block on a furnace or a door works the furnace or the door, unless one is sneaking.
+        if (!Navigator.isNatural(mc.level.getBlockState(hit.getBlockPos()))) {
+            PlayerInputOverrides.hold(PlayerInputOverrides.Key.SNEAK);
+            if (!mc.player.isShiftKeyDown()) return Place.WORKING;
+        }
         WorldActions.use(mc, hit);
         return Place.DONE;
     }

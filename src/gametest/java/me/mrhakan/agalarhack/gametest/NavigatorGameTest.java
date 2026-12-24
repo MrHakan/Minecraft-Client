@@ -173,6 +173,20 @@ public final class NavigatorGameTest implements FabricClientGameTest {
             give(Items.DIRT, 32);
         }, () -> to(18, 1, 0));
 
+        course("pillars up from on top of a furnace without opening it", 460, () -> {
+            box(5, 1, -WIDTH, LENGTH, 7, WIDTH, Blocks.BEDROCK);
+            box(1, 1, -1, 4, 6, 1, Blocks.BEDROCK);
+            box(1, 2, 0, 1, 6, 0, Blocks.AIR);
+            set(1, 1, 0, Blocks.FURNACE.defaultBlockState());
+            box(-1, 1, -1, 0, 1, 1, Blocks.BEDROCK);
+            box(-1, 2, -1, -1, 5, 1, Blocks.BEDROCK);
+            box(0, 2, -1, 0, 5, -1, Blocks.BEDROCK);
+            box(0, 2, 1, 0, 5, 1, Blocks.BEDROCK);
+            onServer(player -> player.teleportTo(base.getX() + 0.5, base.getY() + 2, base.getZ() + 0.5));
+            box(0, 1, 0, 0, 1, 0, Blocks.FURNACE);
+            give(Items.COBBLESTONE, 32);
+        }, () -> to(7, 8, 0));
+
         course("pillars up out of a pit", 460, () -> {
             box(5, 1, -WIDTH, LENGTH, 6, WIDTH, Blocks.BEDROCK);
             give(Items.COBBLESTONE, 32);
