@@ -105,20 +105,20 @@ public final class PanelLine extends AbstractButton {
         int ground = module == null ? ClientUiTheme.FIELD : ClientUiTheme.PANEL | 0xFF000000;
         if (module != null && on) ground = ClientUiTheme.mix(ground, glaze, ClientUiTheme.isHighContrast() ? 0 : 0.28);
         if (chosen) ground = ClientUiTheme.mix(ground, ClientUiTheme.ACCENT, 0.25);
-        if (hot) ground = ClientUiTheme.mix(ground, ClientUiTheme.TEXT, 0.1);
+        if (hot) ground = ClientUiTheme.hovered(ground);
         g.fill(getX(), getY(), right, getBottom(), ground);
         if (module != null && on || chosen) g.fill(getX(), getY(), getX() + 2, getBottom(), on ? glaze : ClientUiTheme.ACCENT);
 
         int end = right - 4;
         if (fold > 0) {
             int cx = right - 7, cy = getY() + getHeight() / 2;
-            g.fill(cx - 2, cy, cx + 3, cy + 1, ClientUiTheme.MUTED);
-            if (fold == 1) g.fill(cx, cy - 2, cx + 1, cy + 3, ClientUiTheme.MUTED);
+            g.fill(cx - 2, cy, cx + 3, cy + 1, ClientUiTheme.muted(hot));
+            if (fold == 1) g.fill(cx, cy - 2, cx + 1, cy + 3, ClientUiTheme.muted(hot));
             end = right - 13;
         }
         if (module == null && lamp != null) {
             int cx = right - 8, cy = getY() + getHeight() / 2;
-            ClientUiTheme.star(g, cx, cy, 5, on ? ClientUiTheme.ACCENT : ClientUiTheme.MUTED);
+            ClientUiTheme.star(g, cx, cy, 5, on ? ClientUiTheme.accent(hot) : ClientUiTheme.muted(hot));
             if (!on) ClientUiTheme.star(g, cx, cy, 3, ground);
             end = right - 16;
         }
@@ -126,10 +126,10 @@ public final class PanelLine extends AbstractButton {
         String name = label.get(), shown = value == null ? "" : value.get();
         if (!shown.isEmpty()) {
             shown = ClientUiTheme.truncate(font, shown, Math.max(20, end - x - Math.min(font.width(name), (end - x) / 2) - 5));
-            g.text(font, shown, end - font.width(shown), y, ClientUiTheme.ACCENT, false);
+            g.text(font, shown, end - font.width(shown), y, ClientUiTheme.accent(hot), false);
             end -= font.width(shown) + 5;
         }
-        g.text(font, ClientUiTheme.truncate(font, name, end - x), x, y, module == null && !hot ? ClientUiTheme.MUTED : ClientUiTheme.TEXT, false);
+        g.text(font, ClientUiTheme.truncate(font, name, end - x), x, y, module == null && !hot ? ClientUiTheme.MUTED : ClientUiTheme.text(hot), false);
     }
 
     @Override protected void updateWidgetNarration(NarrationElementOutput output) {

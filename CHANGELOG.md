@@ -4,6 +4,33 @@ Releases are numbered **2.x.yy**: `x` is the major version and `yy` a two-digit 
 [Versioning](README.md#versioning)). Every version needs a section here before it can be merged; CI
 publishes the section as the GitHub release notes.
 
+## [2.3.00] - 2026-12-25
+
+### The REDACTED theme
+- **REDACTED** is a new theme under **Theme**, in the style of the game of that name: torn black tape, sheets
+  of paper on black card, red labels, ink, and nothing that lies quite straight. The menus, the settings
+  and the client's HUD all wear it, and any other palette can be put on the style with **Style**.
+- It dresses Minecraft too, once you save it: the title screen with a drawing behind it, every menu, button,
+  slider and tab, containers in paper and ink, tooltips, toasts, boss bars and the font. Screens carry a label with
+  their name and a barcode. **Minecraft too** in the theme switches that off and leaves the client dressed alone.
+- Hearts, drumsticks and the hotbar are gone while it is on. In their place are numbers on strips of tape, a
+  green cross with 13/20 and so on, for health, armour, hunger, air and the animal you ride, and a card of its own for
+  every slot, the chosen one white and lifted. Health turns red and restless when it is low, and shows
+  poison, withering and frost in their colours.
+- Taking the theme off takes all of it off. It is not added to your resource packs, and those stay as they were.
+- All of it is drawn for this client, by scripts that come with it, and nothing is taken from REDACTED. The pictures of containers
+  are recoloured from your own copy of the game while it runs.
+
+### The pathfinder in running water
+- The pathfinder gets out at a doorway that water comes in at. It used to hang on the door jamb for ever, or
+  try to swim up into the lintel. It swims into a current by as much as the current carries it aside, sprints
+  against it where the water is deep enough, and goes another way when running water makes that the quicker one.
+
+### AutoGrind
+- When a creeper takes the furnace and the crafting table along in the middle of smelting, it makes new
+  ones and goes on. It used to stand at the new crafting table for good, waiting for you to close a screen
+  it had opened itself, and would then have left the new furnace without fuel.
+
 ## [2.2.00] - 2026-12-24
 
 ### Crystal PvP

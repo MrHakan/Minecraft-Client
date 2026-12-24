@@ -50,6 +50,18 @@ class ThemeCodecTest {
         }
     }
 
+    /** A theme from before there were styles is made of tiles, and one with a style nobody knows is not a theme. */
+    @Test void theStyleIsOptionalAndHasToBeAKnownOne() {
+        var old = ThemeCodec.decode("{\"name\":\"Legacy\"}");
+        assertEquals(me.mrhakan.agalarhack.services.ThemeService.Style.TILE, old.style);
+        assertTrue(old.dressGame);
+        var theme = ThemeCodec.decode("{\"style\":\"REDACTED\",\"dressGame\":false}");
+        assertEquals(me.mrhakan.agalarhack.services.ThemeService.Style.REDACTED, ThemeCodec.copy(theme).style);
+        assertFalse(ThemeCodec.copy(theme).dressGame);
+        for (String raw : new String[] { "{\"style\":\"redacted\"}", "{\"style\":3}", "{\"style\":null}", "{\"dressGame\":1}" })
+            assertThrows(RuntimeException.class, () -> ThemeCodec.decode(raw), raw);
+    }
+
     @Test void multibyteImportsRespectByteLimit() {
         assertThrows(IllegalArgumentException.class, () -> ThemeCodec.decode("{\"name\":\"" + "界".repeat(6000) + "\"}"));
     }

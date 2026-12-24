@@ -1,6 +1,34 @@
 # Agalar Hack — AI agent handover
 
-## CURRENT STATE — 2.2.00 (2026-12-24)
+## CURRENT STATE — 2.3.00 (2026-12-25)
+
+On top of 2.2.00, which has a section of its own below: the REDACTED theme for the client and for Minecraft
+itself, the pathfinder in running water, and AutoGrind getting over a lost furnace.
+
+- **Styles**: `Theme.style` says what shapes are made of, `ClientUiTheme` draws them, `RedactedStyle` holds the
+  pieces. Text needs the colour for where it stands: `TEXT` on a card, `HEADING`/`ASIDE`/`MARKING` on the window itself,
+  `text(hot)`/`muted(hot)`/`accent(hot)` on what can be pointed at. With one of the usual themes they are all the
+  same and a mistake does not show; with REDACTED the window is pale and the cards are black.
+- **The skin of the game** is `skin/`: `GameSkin` decides, `SkinPack` is a resource pack that exists only while it is
+  worn, `GameDress` answers the mixins, `GameHud` stands in for hearts and hotbar through Fabric's `HudElementRegistry`.
+  It goes on in `ThemeService.save`, not in `preview`, because the game loads its pictures anew for it.
+- Pictures come out of `tools/redacted`; do not edit them by hand. `SkinFilesTest` notices when Minecraft renames one.
+- **Running water** pushes a player by 0.014 blocks a tick against 0.0196 of their own, and what is left under
+  0.003 is rounded to nothing: head on that is 0.02 to 0.03 blocks a tick, at an angle nothing at all.
+  `Navigator.heading` turns every stroke into the current, `shoulders` lines up before a door jamb, and `dash`
+  sprints where the eyes are under water. With the head out, bobbing on top avoids most of the push.
+- `Terrain.FLOWS` and the three bits of `COURSE` tell `RouteSearch` which way water runs; `Costs.upstream` prices
+  swimming against it. Going with it is not counted as a gain. In a `Sketch`, `>` and `<` are running water.
+- A course with real currents has to place its water with `setBlockAndUpdate` and wait for it to run; see `sea`
+  in `NavigatorGameTest`.
+- **Tasks within tasks and screens**: `GrindSmeltTask` and `GrindCraftTask` get a lost station back through a
+  nested `reopen` task, which may open screens of its own, such as the table a new furnace is made at. While
+  there is one, the outer task must not call `closeOwnedStationMenu()`: it closed the table as soon as it was open.
+  And once the menu is open, `reopen.satisfied()` has to be asked again, because that is what records the
+  screen as AutoGrind's. Left out, nobody closes it, and the next task waits for the player to.
+- Coal spent in a furnace that is gone is not in the new one. `GrindSmeltTask` looks at whether the furnace is lit.
+
+## 2.2.00 (2026-12-24)
 
 Seven things the owner asked for in one go, on top of 2.1.00: crystal PvP, elytra travel, base hunting,
 schematics, more pathfinder commands, AutoGrind past diamond, and Addon API 2.
@@ -32,6 +60,7 @@ schematics, more pathfinder commands, AutoGrind past diamond, and Addon API 2.
   every setting it depends on; a count of ticks fails as soon as the machine is busy.
   So does what a scenario did to the ground around it: grass a bed had set on fire gave light for minutes and
   kept AutoTorch from placing anything. Put what was seen into the failure message before guessing.
+- `EntityTypes.X.spawn` rolls dice: one zombie or husk in twenty is a baby. Where size matters, `setBaby(false)`.
 - Farmland is 15/16 high. Whoever stands on it counts as one cell down, and what lies on its rim one cell up:
   go for things with `Goal.lying`. Water beside farmland is expensive for routes, because climbing out tramples it.
 

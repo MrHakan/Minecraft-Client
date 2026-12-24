@@ -14,6 +14,7 @@ import me.mrhakan.agalarhack.ui.components.ColorSwatch;
 import me.mrhakan.agalarhack.ui.components.ThemeTile;
 import me.mrhakan.agalarhack.ui.components.RowPane;
 import me.mrhakan.agalarhack.ui.components.UiButton;
+import me.mrhakan.agalarhack.ui.components.UiChoice;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.screens.Screen;
 
@@ -54,6 +55,15 @@ public final class ThemeScreen extends WindowScreen {
         color("Off", "Disabled modules", () -> editing.off, value -> editing.off = value);
 
         rows.heading("Shape");
+        rows.row("Style", "Tiles, or tape and torn paper", box -> List.of(new UiChoice(box.x(), RowPane.CONTROL_Y, box.width(), RowPane.CONTROL, "Style",
+                List.of("Tile", "REDACTED"), () -> editing.style == ThemeService.Style.REDACTED ? "REDACTED" : "Tile", chosen -> {
+                    editing.style = chosen.equals("REDACTED") ? ThemeService.Style.REDACTED : ThemeService.Style.TILE;
+                    applied();
+                    refresh();
+                })));
+        if (editing.style == ThemeService.Style.REDACTED) {
+            switchRow("Minecraft too", "Its menus, HUD and font, once this is saved", editing.dressGame, value -> editing.dressGame = value);
+        }
         slider("Panel opacity", "How much of the world shows through", 0.2, 1, editing.panelOpacity, value -> editing.panelOpacity = value);
         slider("Corner cut", "0 is square", 0, 12, editing.cornerRadius, value -> editing.cornerRadius = (int) Math.round(value));
         slider("HUD scale", "On top of Minecraft's own GUI scale", HudScale.MINIMUM, HudScale.MAXIMUM, editing.hudScale,

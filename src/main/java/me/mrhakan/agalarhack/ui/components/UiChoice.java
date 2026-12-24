@@ -74,14 +74,14 @@ public final class UiChoice extends AbstractButton {
         int x = getX() + 6, room = getWidth() - 20;
         String current = value.get();
         if (labelled && font.width(name) + 5 + font.width(current) <= room) {
-            g.text(font, name, x, y, ClientUiTheme.MUTED, false);
+            g.text(font, name, x, y, ClientUiTheme.muted(hot), false);
             x += font.width(name) + 5;
             room -= font.width(name) + 5;
         }
-        g.text(font, ClientUiTheme.truncate(font, current, room), x, y, ClientUiTheme.TEXT, false);
+        g.text(font, ClientUiTheme.truncate(font, current, room), x, y, ClientUiTheme.text(hot), false);
         // Two chevrons, stacked: the sign for "there are more of these".
         int cx = getRight() - 8, cy = getY() + getHeight() / 2;
-        int ink = hot ? ClientUiTheme.ACCENT : ClientUiTheme.MUTED;
+        int ink = hot ? ClientUiTheme.HOT_ACCENT : ClientUiTheme.MUTED;
         for (int i = 0; i < 3; i++) {
             g.fill(cx - i, cy - 4 + i, cx - i + 1, cy - 3 + i, ink);
             g.fill(cx + i, cy - 4 + i, cx + i + 1, cy - 3 + i, ink);

@@ -39,7 +39,7 @@ public final class KeyButton extends AbstractButton {
         var font = Minecraft.getInstance().font;
         String label = ClientUiTheme.truncate(font, KeyCapture.label(module), getWidth() - 6);
         g.text(font, label, getX() + (getWidth() - font.width(label) + 1) / 2, ClientUiTheme.textY(top, cap),
-                waiting ? ClientUiTheme.ACCENT : module.getChord().unbound() ? ClientUiTheme.MUTED : ClientUiTheme.TEXT, false);
+                waiting ? ClientUiTheme.HOT_ACCENT : module.getChord().unbound() ? ClientUiTheme.muted(hot) : ClientUiTheme.text(hot), false);
     }
 
     @Override protected void updateWidgetNarration(NarrationElementOutput output) { defaultButtonNarrationText(output); }

@@ -190,14 +190,14 @@ public final class SplitGuiScreen extends Screen implements ClientScreen {
         g.fill(window.x() + 1, window.bottom() - STRIP, window.right() - 1, window.bottom() - STRIP + 1, ClientUiTheme.BORDER);
 
         Module module = selected();
-        ClientUiTheme.star(g, pane.x() + 6, window.y() + 14, 6, module.isToggled() ? ClientUiTheme.category(module.getCategory().name) : ClientUiTheme.OFF);
-        g.text(font, module.getName(), pane.x() + 18, window.y() + 10, ClientUiTheme.TEXT, false);
-        int note = pane.x() + 26 + font.width(module.getName());
+        ClientUiTheme.title(g, font, module.getName(), pane.x(), window.y() + 14, pane.width() - 40,
+                module.isToggled() ? ClientUiTheme.category(module.getCategory().name) : ClientUiTheme.OFF);
+        int note = pane.x() + 30 + font.width(ClientUiTheme.label(module.getName()));
         String aside = feedback.isBlank() ? module.getCategory().name : feedback;
         g.text(font, ClientUiTheme.truncate(font, aside, pane.right() - note), note, window.y() + 10,
-                feedback.isBlank() ? ClientUiTheme.MUTED : good ? ClientUiTheme.SUCCESS : ClientUiTheme.DANGER, false);
+                ClientUiTheme.onGround(feedback.isBlank() ? ClientUiTheme.MUTED : good ? ClientUiTheme.SUCCESS : ClientUiTheme.DANGER), false);
         for (int i = 0; i < description.size(); i++) {
-            g.text(font, description.get(i), pane.x(), window.y() + 25 + i * 10, ClientUiTheme.MUTED, false);
+            g.text(font, description.get(i), pane.x(), window.y() + 25 + i * 10, ClientUiTheme.ASIDE, false);
         }
         super.extractRenderState(g);
         rows.draw(g);
@@ -218,12 +218,12 @@ public final class SplitGuiScreen extends Screen implements ClientScreen {
             if (y + PanelLine.HEIGHT <= list.y() || y >= list.bottom()) continue;
             int glaze = ClientUiTheme.category(entry.category.name);
             ClientUiTheme.star(g, list.x() + 3, y + 8, 3, glaze);
-            g.text(font, entry.category.name, list.x() + 11, y + 4, glaze, false);
+            g.text(font, ClientUiTheme.label(entry.category.name), list.x() + 11, y + 4, ClientUiTheme.onGround(glaze), false);
         }
-        if (entries.isEmpty()) g.text(font, ClientUiTheme.truncate(font, "No module matches", list.width()), list.x() + 2, list.y() + 6, ClientUiTheme.MUTED, false);
+        if (entries.isEmpty()) g.text(font, ClientUiTheme.truncate(font, "No module matches", list.width()), list.x() + 2, list.y() + 6, ClientUiTheme.ASIDE, false);
         g.disableScissor();
         int[] thumb = scroll.thumb(list.height(), 14, UiMotion.now());
-        if (thumb != null) g.fill(list.right() + 2, list.y() + thumb[0], list.right() + 4, list.y() + thumb[0] + thumb[1], draggingBar ? ClientUiTheme.ACCENT : ClientUiTheme.MUTED);
+        if (thumb != null) g.fill(list.right() + 2, list.y() + thumb[0], list.right() + 4, list.y() + thumb[0] + thumb[1], draggingBar ? ClientUiTheme.MARKING : ClientUiTheme.ASIDE);
     }
 
     // --------------------------------------------------------------------------------------- input

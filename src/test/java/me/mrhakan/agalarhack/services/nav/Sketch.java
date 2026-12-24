@@ -12,7 +12,7 @@ import java.util.Map;
  * =  a chest        s  bottom slab    H  ladder        f  fence
  * D  shut door across the x axis      I  the same in iron
  * v  sand           *  fire           ?  not loaded
- * B  bedrock
+ * B  bedrock        >  water running east, and < west
  * </pre>
  */
 final class Sketch implements Terrain {
@@ -55,6 +55,8 @@ final class Sketch implements Terrain {
             case 'B' -> FULL | KEEP;
             case '.' -> REPLACEABLE;
             case '~' -> WATER | REPLACEABLE;
+            case '>' -> WATER | REPLACEABLE | Terrain.flowing(1, 0);
+            case '<' -> WATER | REPLACEABLE | Terrain.flowing(-1, 0);
             case 'L' -> LAVA | REPLACEABLE;
             case '=' -> 14 | KEEP;
             case 's' -> 8 | KEEP;

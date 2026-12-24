@@ -20,7 +20,7 @@ public final class LayoutScreen extends WindowScreen {
     @Override
     protected void drawBanner(GuiGraphicsExtractor g, Box banner) {
         g.text(font, ClientUiTheme.truncate(font, menus.layout().description, banner.width()), banner.x(),
-                banner.y() + TILE_HEIGHT + 5, ClientUiTheme.MUTED, false);
+                banner.y() + TILE_HEIGHT + 5, ClientUiTheme.ASIDE, false);
     }
 
     @Override
