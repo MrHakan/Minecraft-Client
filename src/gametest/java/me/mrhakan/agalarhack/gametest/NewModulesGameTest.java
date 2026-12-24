@@ -173,6 +173,7 @@ public final class NewModulesGameTest implements FabricClientGameTest {
             give(Items.WHEAT_SEEDS, 20);
             chat("farm 14");
             double farthest = 0;
+            String ground = "";
             int tick = 0, bare = 99, ripe = 99;
             while (tick++ < 1600 && (bare > 0 || ripe > 0 || stored(5, 0, 6, Items.WHEAT) < 40)) {
                 context.waitTicks(10);
@@ -184,14 +185,15 @@ public final class NewModulesGameTest implements FabricClientGameTest {
                 for (int x = -3; x <= 3; x++) for (int z = 2; z <= 12; z++) {
                     if (x == 0 && z % 4 == 3) continue;
                     BlockState state = block(x, 0, z);
-                    if (!(state.getBlock() instanceof CropBlock crop)) bare++; else if (crop.isMaxAge(state)) ripe++;
+                    if (!(state.getBlock() instanceof CropBlock crop)) { bare++; ground = x + " " + z + " is " + net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(block(x, -1, z).getBlock()).getPath(); }
+                    else if (crop.isMaxAge(state)) ripe++;
                 }
             }
             chat("farm stop");
             int wheat = stored(5, 0, 6, Items.WHEAT), seeds = carried(Items.WHEAT_SEEDS);
             LOGGER.info("    farming, {} ticks: {} bare, {} ripe, {} wheat in the chest, {} seeds left to plant, never more than {} blocks away", tick, bare, ripe, wheat, seeds, Math.round(farthest));
             if (farthest > 24) return "wandered " + Math.round(farthest) + " blocks away from its field";
-            return bare == 0 && ripe == 0 && wheat >= 40 ? null : bare + " places bare, " + ripe + " still ripe and " + wheat + " wheat in the chest after " + tick + " ticks";
+            return bare == 0 && ripe == 0 && wheat >= 40 ? null : bare + " places bare, of which " + ground + ", " + ripe + " still ripe and " + wheat + " wheat in the chest after " + tick + " ticks";
         });
 
         guarded("kit", () -> {

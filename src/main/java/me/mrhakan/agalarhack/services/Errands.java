@@ -272,7 +272,9 @@ public final class Errands {
                     if (loot != fetching) chasing = 0;
                     fetching = loot;
                     lay = loot.blockPosition();
-                    navigator.go(OWNER, Goal.lying(loot.getBlockX(), loot.getBlockY(), loot.getBlockZ()));
+                    // Out of the hole that waters a field from beside it. Climbing out again ends in a hop, and that tramples what it lands on.
+                    navigator.go(OWNER, loot.isInWater() && chasing < 100 ? Goal.near(loot.getBlockX(), loot.getBlockY(), loot.getBlockZ(), 1)
+                            : Goal.lying(loot.getBlockX(), loot.getBlockY(), loot.getBlockZ()));
                     wait = 4;
                     return true;
                 }
