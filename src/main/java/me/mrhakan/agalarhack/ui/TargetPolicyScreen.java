@@ -15,7 +15,7 @@ public final class TargetPolicyScreen extends WindowScreen {
     @Override
     protected void drawBanner(GuiGraphicsExtractor g, Box banner) {
         g.text(font, ClientUiTheme.truncate(font, "Who every module may target, before its own range and view limits.",
-                banner.width()), banner.x(), banner.y() + 1, ClientUiTheme.MUTED, false);
+                banner.width()), banner.x(), banner.y() + 1, ClientUiTheme.ASIDE, false);
     }
 
     @Override

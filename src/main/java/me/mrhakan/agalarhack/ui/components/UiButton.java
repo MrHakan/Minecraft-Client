@@ -42,7 +42,7 @@ public final class UiButton extends AbstractButton {
     public static UiButton quiet(String label, Runnable action) { return new UiButton(label, Style.QUIET, action); }
 
     private static int preferredWidth(String label) {
-        return Minecraft.getInstance().font.width(label) + PADDING * 2;
+        return Minecraft.getInstance().font.width(ClientUiTheme.label(label)) + PADDING * 2;
     }
 
     public UiButton bounds(int x, int y, int width, int height) {
@@ -90,18 +90,18 @@ public final class UiButton extends AbstractButton {
             case QUIET -> {
                 fill = hot ? ClientUiTheme.PANEL_HOVER : 0;
                 border = hot ? ClientUiTheme.ACCENT : 0;
-                ink = hot ? ClientUiTheme.TEXT : ClientUiTheme.MUTED;
+                ink = hot ? ClientUiTheme.HOT_TEXT : ClientUiTheme.ASIDE;
             }
             default -> {
                 fill = hot ? ClientUiTheme.PANEL_HOVER : ClientUiTheme.PANEL;
                 border = hot ? ClientUiTheme.ACCENT : ClientUiTheme.BORDER;
-                ink = ClientUiTheme.TEXT;
+                ink = ClientUiTheme.text(hot);
             }
         }
         if (!active) ink = ClientUiTheme.mix(ClientUiTheme.PANEL | 0xFF000000, ClientUiTheme.MUTED, 0.55);
         if (fill != 0) ClientUiTheme.surface(g, getX(), getY(), getWidth(), getHeight(), fill, border);
         var font = Minecraft.getInstance().font;
-        String label = ClientUiTheme.truncate(font, getMessage().getString(), getWidth() - 6);
+        String label = ClientUiTheme.label(font, getMessage().getString(), getWidth() - 6);
         g.text(font, label, getX() + (getWidth() - font.width(label) + 1) / 2, ClientUiTheme.textY(getY(), getHeight()), ink, false);
     }
 

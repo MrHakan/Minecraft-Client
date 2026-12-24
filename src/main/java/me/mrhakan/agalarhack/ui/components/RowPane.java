@@ -217,13 +217,10 @@ public final class RowPane {
             Row row = rows.get(index);
             switch (row.kind) {
                 case NOTE -> {
-                    g.text(font, ClientUiTheme.truncate(font, row.title, view.width()), view.x(), top + 4, ClientUiTheme.TEXT, false);
-                    g.text(font, ClientUiTheme.truncate(font, row.detail, view.width()), view.x(), top + 15, ClientUiTheme.MUTED, false);
+                    g.text(font, ClientUiTheme.truncate(font, row.title, view.width()), view.x(), top + 4, ClientUiTheme.HEADING, false);
+                    g.text(font, ClientUiTheme.truncate(font, row.detail, view.width()), view.x(), top + 15, ClientUiTheme.ASIDE, false);
                 }
-                case HEADING -> {
-                    g.text(font, row.title, view.x() + 1, top + 12, ClientUiTheme.ACCENT, false);
-                    g.fill(view.x() + font.width(row.title) + 8, top + 16, view.right(), top + 17, ClientUiTheme.BORDER);
-                }
+                case HEADING -> ClientUiTheme.section(g, font, row.title, view.x(), top + 12, view.right());
                 case CONTROL_ROW -> { if (!row.title.isEmpty()) drawLabel(g, row, top); }
             }
             for (AbstractWidget widget : row.widgets) widget.extractRenderState(g);
@@ -249,7 +246,7 @@ public final class RowPane {
         if (thumb == null) return;
         g.fill(bar.x() + 2, bar.y(), bar.x() + 3, bar.bottom(), ClientUiTheme.BORDER);
         boolean hot = draggingBar || bar.contains(g.mouseX(), g.mouseY());
-        g.fill(bar.x() + 1, bar.y() + thumb[0], bar.x() + 4, bar.y() + thumb[0] + thumb[1], hot ? ClientUiTheme.ACCENT : ClientUiTheme.MUTED);
+        g.fill(bar.x() + 1, bar.y() + thumb[0], bar.x() + 4, bar.y() + thumb[0] + thumb[1], hot ? ClientUiTheme.MARKING : ClientUiTheme.ASIDE);
     }
 
     // --------------------------------------------------------------------------------------- input

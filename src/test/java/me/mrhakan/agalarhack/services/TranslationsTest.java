@@ -19,4 +19,12 @@ class TranslationsTest {
         assertThrows(IllegalArgumentException.class, () -> Translations.keyOf(""));
         assertThrows(IllegalArgumentException.class, () -> Translations.keyOf("   "));
     }
+
+    /** English capitals make "GERI" out of "Geri", which is another word. */
+    @Test void capitalsFollowTheLanguageOfTheGame() {
+        assertEquals("GERİ", Translations.capitals("Geri", "tr_tr"));
+        assertEquals("GERI", Translations.capitals("Geri", "en_us"));
+        assertEquals("IŞIK", Translations.capitals("ışık", "tr_tr"));
+        assertEquals("OPTIONS...", Translations.capitals("Options...", null));
+    }
 }

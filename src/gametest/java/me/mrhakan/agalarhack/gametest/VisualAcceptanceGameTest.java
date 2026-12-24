@@ -53,7 +53,7 @@ import org.slf4j.LoggerFactory;
  */
 public class VisualAcceptanceGameTest implements FabricClientGameTest {
     private static final Logger LOGGER = LoggerFactory.getLogger("agalarhack-gametest");
-    private static final String[] THEMES = { ThemeService.DEFAULT, "AMOLED", "Light", "High contrast" };
+    private static final String[] THEMES = { ThemeService.DEFAULT, "AMOLED", "Light", "High contrast", ThemeService.REDACTED };
     private static final int[] SCALES = { 1, 2, 3, 4 };
     /** Large enough for every GUI scale: vanilla needs 320x240 of scaled space per step. */
     private static final int SCALED_WIDTH = 1280, SCALED_HEIGHT = 960;

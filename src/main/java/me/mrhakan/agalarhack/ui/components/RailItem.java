@@ -33,7 +33,8 @@ public final class RailItem extends AbstractButton {
     protected void extractContents(GuiGraphicsExtractor g) {
         boolean chosen = selected.getAsBoolean(), hot = isHighlighted() || isFocused();
         int middle = getY() + getHeight() / 2, y = ClientUiTheme.textY(getY(), getHeight());
-        int ink = chosen || hot ? ClientUiTheme.TEXT : ClientUiTheme.MUTED;
+        // The chosen one lies on a card of its own; the others are written on the rail.
+        int ink = chosen ? ClientUiTheme.TEXT : hot ? ClientUiTheme.HEADING : ClientUiTheme.ASIDE;
         int textX = getX() + 7;
         if (category != null) {
             ClientUiTheme.star(g, getX() + 9, middle, 3, category.isEmpty() ? ClientUiTheme.ACCENT : ClientUiTheme.category(category));
@@ -43,8 +44,8 @@ public final class RailItem extends AbstractButton {
         int on = count.getAsInt();
         String number = on == 0 ? "" : Integer.toString(on);
         int numberWidth = font.width(number);
-        g.text(font, ClientUiTheme.truncate(font, getMessage().getString(), getRight() - 6 - numberWidth - textX), textX, y, ink, false);
-        if (on > 0) g.text(font, number, getRight() - 5 - numberWidth, y, ClientUiTheme.MUTED, false);
+        g.text(font, ClientUiTheme.label(font, getMessage().getString(), getRight() - 6 - numberWidth - textX), textX, y, ink, false);
+        if (on > 0) g.text(font, number, getRight() - 5 - numberWidth, y, chosen ? ClientUiTheme.MUTED : ClientUiTheme.ASIDE, false);
         if (hot && !chosen) g.fill(getX() + 7, getBottom() - 1, getRight() - 5, getBottom(), ClientUiTheme.BORDER);
     }
 

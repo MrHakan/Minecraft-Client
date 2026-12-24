@@ -169,7 +169,7 @@ public class HudEditorScreen extends Screen implements me.mrhakan.agalarhack.ui.
     public void extractBackground(GuiGraphicsExtractor graphics) {
         // Most of the world stays visible: where a widget should go depends on what is behind it.
         if (minecraft.level == null) super.extractBackground(graphics);
-        graphics.fill(0, 0, width, height, ClientUiTheme.withAlpha(ClientUiTheme.SIDEBAR, 0x90));
+        graphics.fill(0, 0, width, height, ClientUiTheme.withAlpha(ClientUiTheme.isRedacted() ? RedactedStyle.INK : ClientUiTheme.SIDEBAR, 0x90));
         if (!AgalarHackClient.HUD_LAYOUT.editorOptions().gridVisible) {
             return;
         }
@@ -317,7 +317,7 @@ public class HudEditorScreen extends Screen implements me.mrhakan.agalarhack.ui.
         ClientUiTheme.window(graphics, panel);
         ClientUiTheme.star(graphics, panel.x() + 14, panel.y() + 11, 6, ClientUiTheme.ACCENT);
         String name = title(selected) + (selection.size() > 1 ? " and " + (selection.size() - 1) + " more" : "");
-        graphics.text(font, ClientUiTheme.truncate(font, name, panel.width() - 70), panel.x() + 24, panel.y() + 7, ClientUiTheme.TEXT, false);
+        graphics.text(font, ClientUiTheme.truncate(font, name, panel.width() - 70), panel.x() + 24, panel.y() + 7, ClientUiTheme.HEADING, false);
         graphics.fill(panel.x() + 1, panel.y() + TITLE - 1, panel.right() - 1, panel.y() + TITLE, ClientUiTheme.BORDER);
 
         WidgetState state = AgalarHackClient.HUD_LAYOUT.get(selected);
@@ -325,10 +325,10 @@ public class HudEditorScreen extends Screen implements me.mrhakan.agalarhack.ui.
         String status = clash ? "Overlapping: " + String.join(", ", overlaps.stream().map(this::title).toList())
                 : state.offsetX + " across, " + state.offsetY + " down from the " + corner(state.anchor);
         graphics.text(font, ClientUiTheme.truncate(font, status, panel.width() - 16), panel.x() + 8, panel.y() + TITLE + 3,
-                clash ? ClientUiTheme.DANGER : ClientUiTheme.MUTED, false);
+                clash ? ClientUiTheme.onGround(ClientUiTheme.DANGER) : ClientUiTheme.ASIDE, false);
         int y = panel.bottom() - 4 - hints.size() * 10;
         for (var line : hints) {
-            graphics.text(font, line, panel.x() + 8, y, ClientUiTheme.MUTED, false);
+            graphics.text(font, line, panel.x() + 8, y, ClientUiTheme.ASIDE, false);
             y += 10;
         }
     }

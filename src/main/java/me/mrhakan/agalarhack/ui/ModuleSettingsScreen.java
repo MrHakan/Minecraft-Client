@@ -33,7 +33,7 @@ public final class ModuleSettingsScreen extends WindowScreen {
     @Override
     protected void drawBanner(GuiGraphicsExtractor g, Box banner) {
         for (int line = 0; line < description.size(); line++) {
-            g.text(font, description.get(line), banner.x(), banner.y() + 1 + line * 10, ClientUiTheme.MUTED, false);
+            g.text(font, description.get(line), banner.x(), banner.y() + 1 + line * 10, ClientUiTheme.ASIDE, false);
         }
     }
 

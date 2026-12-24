@@ -68,7 +68,7 @@ public final class ClickGuiScreen extends Screen implements ClientScreen {
         int visible = Math.max(1, (most.height() - HEADER - PAD + GAP) / PITCH);
         int fitted = Math.min(most.height(), HEADER + visible * PITCH - GAP + PAD);
         window = new Box(most.x(), most.y() + (most.height() - fitted) / 2, most.width(), fitted);
-        rail = new Box(window.x(), window.y(), window.width() >= 440 ? 106 : 80, window.height());
+        rail = new Box(window.x(), window.y(), window.width() >= 440 ? 106 : narrowRail(), window.height());
         int left = rail.right() + PAD, right = window.right() - PAD;
 
         int chip = right - left >= 340 ? 88 : 54;
@@ -230,6 +230,13 @@ public final class ClickGuiScreen extends Screen implements ClientScreen {
     /** The modules currently listed, in order. */
     public List<Module> listed() { return cards.stream().map(ModuleCard::module).toList(); }
 
+    /** On a small screen the rail is as wide as its longest name and a number behind it, which depends on the font. */
+    private int narrowRail() {
+        int widest = 0;
+        for (Category category : Category.values()) widest = Math.max(widest, font.width(category.name));
+        return Math.clamp(widest + 38, 80, 100);
+    }
+
     private double progress() { return ScreenTransition.progress(UiMotion.now() - changedAt, UiMotion.duration()); }
 
     // ------------------------------------------------------------------------------------- drawing
@@ -260,7 +267,7 @@ public final class ClickGuiScreen extends Screen implements ClientScreen {
             String line = ClientUiTheme.truncate(font, reason, view.width());
             int x = view.x() + (view.width() - font.width(line)) / 2;
             ClientUiTheme.star(g, view.x() + view.width() / 2, view.y() + 24, 7, ClientUiTheme.FIELD);
-            g.text(font, line, x, view.y() + 40, ClientUiTheme.MUTED, false);
+            g.text(font, line, x, view.y() + 40, ClientUiTheme.ASIDE, false);
         }
     }
 
@@ -272,8 +279,8 @@ public final class ClickGuiScreen extends Screen implements ClientScreen {
         g.fill(rail.right() - 1, rail.y() + 1, rail.right(), rail.bottom() - 1, ClientUiTheme.BORDER);
 
         ClientUiTheme.mark(g, rail.x() + 17, rail.y() + 18, 8);
-        g.text(font, "Agalar", rail.x() + 31, rail.y() + 9, ClientUiTheme.TEXT, false);
-        g.text(font, ClientUiTheme.truncate(font, AgalarHackClient.VERSION, rail.width() - 35), rail.x() + 31, rail.y() + 20, ClientUiTheme.MUTED, false);
+        g.text(font, ClientUiTheme.label("Agalar"), rail.x() + 31, rail.y() + 9, ClientUiTheme.HEADING, false);
+        g.text(font, ClientUiTheme.truncate(font, AgalarHackClient.VERSION, rail.width() - 35), rail.x() + 31, rail.y() + 20, ClientUiTheme.ASIDE, false);
 
         int y = stripeY();
         ClientUiTheme.surface(g, rail.x() + 5, y, rail.width() - 10, stripeHeight, ClientUiTheme.PANEL, ClientUiTheme.BORDER);
@@ -288,7 +295,7 @@ public final class ClickGuiScreen extends Screen implements ClientScreen {
         if (thumb == null) return;
         g.fill(bar.x() + 2, bar.y(), bar.x() + 3, bar.bottom(), ClientUiTheme.BORDER);
         g.fill(bar.x() + 1, bar.y() + thumb[0], bar.x() + 4, bar.y() + thumb[0] + thumb[1],
-                draggingBar || bar.contains(g.mouseX(), g.mouseY()) ? ClientUiTheme.ACCENT : ClientUiTheme.MUTED);
+                draggingBar || bar.contains(g.mouseX(), g.mouseY()) ? ClientUiTheme.MARKING : ClientUiTheme.ASIDE);
     }
 
     // --------------------------------------------------------------------------------------- input

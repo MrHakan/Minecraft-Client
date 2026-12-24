@@ -23,6 +23,7 @@
       "me.mrhakan.agalarhack.gametest.ExternalAddonGameTest",
       "me.mrhakan.agalarhack.gametest.VisualAcceptanceGameTest",
       "me.mrhakan.agalarhack.gametest.ModuleBrowserGameTest",
+      "me.mrhakan.agalarhack.gametest.SkinGameTest",
       "me.mrhakan.agalarhack.gametest.NewModulesGameTest",
       "me.mrhakan.agalarhack.gametest.NavigatorGameTest",
       "me.mrhakan.agalarhack.gametest.JourneyGameTest",

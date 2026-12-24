@@ -71,7 +71,7 @@ public final class LayoutTile extends AbstractButton {
         var font = Minecraft.getInstance().font;
         ClientUiTheme.star(g, getX() + 10, getBottom() - 10, 3, chosen ? ClientUiTheme.ACCENT : ClientUiTheme.OFF);
         g.text(font, ClientUiTheme.truncate(font, layout.title, getWidth() - 24), getX() + 18, getBottom() - 14,
-                chosen ? ClientUiTheme.TEXT : ClientUiTheme.MUTED, false);
+                hot ? ClientUiTheme.HOT_TEXT : chosen ? ClientUiTheme.TEXT : ClientUiTheme.MUTED, false);
     }
 
     private static void block(GuiGraphicsExtractor g, int x, int y, int width, int height, int color) {

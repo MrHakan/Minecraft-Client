@@ -12,11 +12,20 @@ public final class ThemeService {
      * turquoise for what is live and bole red for what is dangerous.
      */
     public static final String DEFAULT = "Iznik";
-    public static final List<String> PRESETS = List.of(DEFAULT, "Default Dark", "AMOLED", "Light", "Ocean", "Crimson",
+    /** After the game of that name: black tape and torn paper on grey, and as much ink on it as it takes. */
+    public static final String REDACTED = "REDACTED";
+    public static final List<String> PRESETS = List.of(DEFAULT, REDACTED, "Default Dark", "AMOLED", "Light", "Ocean", "Crimson",
             "Purple", "Colorblind Warm", "Colorblind Cool");
+
+    /** What the shapes are made of, whatever their colours. */
+    public enum Style { TILE, REDACTED }
+
     public static final class Theme {
         public int schemaVersion=1;
         public String name = DEFAULT;
+        public Style style = Style.TILE;
+        /** Whether a style that has a skin for Minecraft's own interface puts it on. */
+        public boolean dressGame = true;
         public int background = 0xff0e1433, panel = 0xff182150, accent = 0xff3fd0c0, text = 0xfff6f0e2,
                 muted = 0xffa3aed2, on = 0xff55d6b0, off = 0xff5a659a;
         public double panelOpacity=0.92,animationSpeed=1;
@@ -51,6 +60,7 @@ public final class ThemeService {
     public Theme copy() { return me.mrhakan.agalarhack.config.ThemeCodec.copy(current); }
     public Theme parse(String json) { return me.mrhakan.agalarhack.config.ThemeCodec.decode(json); }
     public String export(Theme value) { return me.mrhakan.agalarhack.config.ThemeCodec.encode(value); }
+    /** Shows a theme. Minecraft's own interface waits until it is kept, because changing that takes a moment. */
     public void preview(Theme value) { current = value; ClientUiTheme.apply(value); }
     public void load() {
         try { file.load().ifPresent(value -> current = value); }
@@ -60,9 +70,14 @@ public final class ThemeService {
                     notifications.publish(NotificationService.Type.WARNING, "Unreadable theme retained; using current palette"));
         }
         preview(current);
+        me.mrhakan.agalarhack.skin.GameSkin.follow(current);
     }
     public boolean save() {
-        try { file.save(current); return true; }
+        try {
+            file.save(current);
+            me.mrhakan.agalarhack.skin.GameSkin.follow(current);
+            return true;
+        }
         catch (java.io.IOException | IllegalArgumentException failure) {
             AgalarHackClient.LOGGER.error("Could not save theme", failure);
             ClientServices.registry().find(NotificationService.class).ifPresent(notifications ->
@@ -73,6 +88,11 @@ public final class ThemeService {
     public Theme preset(String name){
         Theme theme=new Theme();theme.name=name;
         switch(name){
+            case REDACTED -> {
+                palette(theme, 0xffb8baab, 0xff0f0f10, 0xffe0424a, 0xfff4f3ec, 0xffaaaaa3, 0xff5cd63e, 0xff5e5e60);
+                theme.style = Style.REDACTED;
+                theme.panelOpacity = 1;
+            }
             // What the client looked like before 2.1, for whoever wants it back.
             case "Default Dark"->palette(theme,0xff0b1017,0xff16202d,0xff58a6ff,0xfff0f5fa,0xff8fa3b8,0xff62d68b,0xff526379);
             case "AMOLED"->palette(theme,0xff000000,0xff0a0a0a,0xffeeeeee,0xfff2f2f2,0xff9a9a9a,0xff62d68b,0xff4c4c4c);

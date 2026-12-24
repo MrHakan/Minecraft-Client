@@ -347,6 +347,7 @@ public class Hud implements HudElement {
             var g=event.graphics();var font=Minecraft.getInstance().font;String value=text.get();
             int x=AgalarHackClient.HUD_LAYOUT.resolveX(id,g.guiWidth(),font.width(value));
             int y=AgalarHackClient.HUD_LAYOUT.resolveY(id,g.guiHeight(),font.lineHeight);
+            if(ClientUiTheme.isRedacted())ClientUiTheme.surface(g,x-5,y-2,font.width(value)+10,font.lineHeight+3,ClientUiTheme.PANEL,ClientUiTheme.BORDER);
             if(!label.isEmpty()&&value.startsWith(label+" ")){
                 g.text(font,label,x,y,ClientUiTheme.MUTED,true);
                 x+=font.width(label+" ");
@@ -372,6 +373,13 @@ public class Hud implements HudElement {
         Font font = mc.font;
         int x = AgalarHackClient.HUD_LAYOUT.resolveX("branding", graphics.guiWidth(), brandingWidth());
         int y = AgalarHackClient.HUD_LAYOUT.resolveY("branding", graphics.guiHeight(), BRANDING_HEIGHT);
+        if (ClientUiTheme.isRedacted()) {
+            String name = ClientUiTheme.label(AgalarHackClient.NAME);
+            ClientUiTheme.surface(graphics, x - 3, y - 3, font.width(name + " " + AgalarHackClient.VERSION) + 14, BRANDING_HEIGHT + 4, ClientUiTheme.PANEL, ClientUiTheme.BORDER);
+            graphics.text(font, name, x + 5, y + 1, ClientUiTheme.ACCENT, false);
+            graphics.text(font, AgalarHackClient.VERSION, x + 5 + font.width(name + " "), y + 1, ClientUiTheme.TEXT, false);
+            return;
+        }
         // The same star one pixel down and right, which is how the font draws its own shadow.
         ClientUiTheme.star(graphics, x + 6, y + 6, 5, ClientUiTheme.withAlpha(0, 0x80));
         ClientUiTheme.mark(graphics, x + 5, y + 5, 5);

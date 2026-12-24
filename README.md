@@ -61,6 +61,10 @@ module's settings and press the new one: Escape cancels, Delete unbinds. Typing 
 names, descriptions and settings. Themes, HUD, profiles and the target policy are reached from the
 menu too; a theme is seven colours, and everything on screen is derived from them.
 
+**REDACTED** is more than colours: torn tape, paper and ink in the style of the game of that name, for the
+client and, once the theme is saved, for Minecraft itself. Its menus, containers and font change, and hearts
+and hotbar make way for numbers on strips of tape. **Minecraft too** under **Theme** leaves the game as it is.
+
 ## HUD editor
 
 Open **HUD** from the menu. Branding, Module List, Info, Target HUD, Radar, Keystrokes and the rest are
