@@ -14,7 +14,8 @@ public final class MenuTools {
     private MenuTools() { }
 
     public static List<Tool> from(Screen menu) {
-        return List.of(tool("gui.targets", "Targets", new Opener(() -> new TargetPolicyScreen(menu))),
+        return List.of(tool("gui.grind", "AutoGrind", new Opener(() -> new GrindScreen(menu))),
+                tool("gui.targets", "Targets", new Opener(() -> new TargetPolicyScreen(menu))),
                 tool("gui.hud", "HUD", new Opener(() -> new HudEditorScreen(menu))),
                 tool("gui.profiles", "Profiles", new Opener(() -> new ProfileScreen(menu))),
                 tool("gui.themes", "Theme", new Opener(() -> new ThemeScreen(menu))),

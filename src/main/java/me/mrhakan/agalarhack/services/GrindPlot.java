@@ -41,6 +41,8 @@ final class GrindPlot {
         int top(int x, int z);
         /** Whether that block can be built on: it has a collision shape and is not a fluid. */
         boolean solid(int x, int z);
+        /** Whether everything from this height up to the top may be dug away: ground and trees, not a building or a lake. */
+        default boolean diggable(int x, int z, int from) { return false; }
     }
 
     /** The base corner: the floor of every building is laid at {@code y}. */
@@ -65,6 +67,46 @@ final class GrindPlot {
             if (floor != null) return new Plot(x, floor, z);
         }
         return null;
+    }
+
+    /** Most a column may be cut down or stand below the floor, and the most digging a plot may need, in blocks. */
+    static final int MAX_CUT = 8, MAX_HOLLOW = 3, MAX_WORK = 260;
+
+    /**
+     * The plot that needs the least digging, for ground where none is level: the hill inside it gets
+     * cut away, and the floor bridges hollows. A block further away counts as much as a block to dig.
+     *
+     * @return the plot, or {@code null} when everything around is water, buildings or cliffs
+     */
+    static Plot chooseRough(Terrain terrain, List<SurvivalBlueprint.Column> footprint, int defaultX, int feetY, int defaultZ) {
+        Plot best = null;
+        double least = Double.MAX_VALUE;
+        for (int dx = -SEARCH_RADIUS; dx <= SEARCH_RADIUS; dx++) for (int dz = -SEARCH_RADIUS; dz <= SEARCH_RADIUS; dz++) {
+            double away = Math.hypot(dx, dz);
+            int x = defaultX + dx, z = defaultZ + dz, corner = terrain.top(x, z);
+            if (corner == UNKNOWN) continue;
+            // The floor may also go a little into the slope or stand a little over it.
+            for (int floor = corner; floor <= corner + 2; floor++) {
+                if (floor < feetY + LOWEST_FLOOR || floor > feetY + HIGHEST_FLOOR) continue;
+                int work = work(terrain, footprint, x, floor, z);
+                if (work >= 0 && work + away < least) { least = work + away; best = new Plot(x, floor, z); }
+            }
+        }
+        return best;
+    }
+
+    /** Blocks to dig for a floor at this height, hollows counted double, or -1 when it cannot be made to fit. */
+    static int work(Terrain terrain, List<SurvivalBlueprint.Column> footprint, int x, int floor, int z) {
+        int work = 0, supported = 0;
+        for (SurvivalBlueprint.Column column : footprint) {
+            int cx = x + column.x(), cz = z + column.z(), top = terrain.top(cx, cz);
+            if (top == UNKNOWN || top - floor + 1 > MAX_CUT || floor - 1 - top > MAX_HOLLOW) return -1;
+            if (top >= floor ? !terrain.diggable(cx, cz, floor) : !terrain.solid(cx, cz)) return -1;
+            if (top >= floor - 1) supported++;
+            work += top >= floor ? top - floor + 1 : 2 * (floor - 1 - top);
+        }
+        // A floor has to start from something.
+        return supported * 2 < footprint.size() || work > MAX_WORK ? -1 : work;
     }
 
     /** The floor level a plot with its corner at this column would have, or {@code null} if it does not fit. */

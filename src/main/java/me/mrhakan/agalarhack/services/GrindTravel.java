@@ -1,7 +1,7 @@
 package me.mrhakan.agalarhack.services;
 
-import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Supplier;
 import me.mrhakan.agalarhack.services.nav.Goal;
 import me.mrhakan.agalarhack.services.nav.Harvester;
@@ -42,6 +42,11 @@ final class GrindTravel {
         });
     }
 
+    /** Right up to something, for picking it up or hitting it: closer than a block needs to be to be touched. */
+    boolean moveBeside(BlockPos to, int radius) {
+        return travel(to, radius > 1 ? WANDER : 0, () -> g.loaded(to) ? Goal.near(to.getX(), to.getY(), to.getZ(), radius) : Goal.column(to.getX(), to.getZ()));
+    }
+
     /** Towards a column wherever its ground turns out to be, for looking around rather than reaching a block. */
     boolean moveToColumn(int x, int z) { return travel(new BlockPos(x, 0, z), 0, () -> Goal.column(x, z)); }
 
@@ -64,6 +69,7 @@ final class GrindTravel {
                 return false;
             }
             // Arrived, and the task still asks: it is not where it needs to be. Once more, and then the player's help.
+            if (!to.equals(target)) tries = 0;
             if (++tries >= TRIES) {
                 problem = "Got to " + GrindExecutor.coordinates(to) + " and still could not reach it; clear the way, then .grind resume.";
                 cancelMovement();
@@ -84,7 +90,7 @@ final class GrindTravel {
     }
 
     /** Has the harvester bring in a resource. False when something else has the wheel. */
-    boolean gather(String resource) {
+    boolean gather(String resource, int goal) {
         problem = null;
         if (g.harvester.owns(GrindExecutor.OWNER)) return true;
         if (g.harvester.problem() != null && resource.equals(gathering)) {
@@ -100,12 +106,29 @@ final class GrindTravel {
         g.rotations.release(GrindExecutor.OWNER);
         g.inventory.release(GrindExecutor.OWNER);
         gathering = resource;
-        return g.harvester.start(GrindExecutor.OWNER, state -> GrindExecutor.isSource(resource, state), stack -> GrindItems.countStack(stack, resource) > 0, 0);
+        if (!g.harvester.start(GrindExecutor.OWNER, state -> GrindExecutor.isSource(resource, state), stack -> GrindItems.countStack(stack, resource) > 0, 0)) return false;
+        g.harvester.needing(() -> goal - g.items.count(resource));
+        Set<String> later = g.wantedLater();
+        g.harvester.alsoTake(state -> later.stream().anyMatch(item -> GrindExecutor.isSource(item, state)),
+                stack -> later.stream().anyMatch(item -> GrindItems.countStack(stack, item) > 0));
+        return true;
     }
+
+    /** Has these blocks removed. True once that is done or given up on. */
+    boolean clear(List<BlockPos> blocks) {
+        if (g.harvester.owns(GrindExecutor.OWNER)) return false;
+        if (clearing) { clearing = false; return true; }
+        cancelAutomation();
+        clearing = g.harvester.clear(GrindExecutor.OWNER, blocks);
+        return !clearing;
+    }
+    private boolean clearing;
+
     private String gathering;
 
     void cancelGathering() {
         gathering = null;
+        clearing = false;
         g.harvester.cancel(GrindExecutor.OWNER);
     }
 

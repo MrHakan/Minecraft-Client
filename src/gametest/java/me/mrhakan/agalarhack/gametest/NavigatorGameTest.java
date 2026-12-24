@@ -187,6 +187,12 @@ public final class NavigatorGameTest implements FabricClientGameTest {
             box(6, -4, -WIDTH, 14, -4, WIDTH, Blocks.BEDROCK);
         }, () -> to(20, 1, 0));
 
+        // At the surface this much water takes three hundred ticks.
+        course("swims a lake under water, and fast", 270, () -> {
+            box(4, -4, -WIDTH, 38, 0, WIDTH, Blocks.WATER);
+            box(4, -5, -WIDTH, 38, -5, WIDTH, Blocks.BEDROCK);
+        }, () -> to(41, 1, 0));
+
         course("jumps down twenty blocks into water", 260, () -> {
             box(5, -DEPTH, -WIDTH, LENGTH, 0, WIDTH, Blocks.AIR);
             box(3, -22, -WIDTH, 20, -22, WIDTH, Blocks.BEDROCK);

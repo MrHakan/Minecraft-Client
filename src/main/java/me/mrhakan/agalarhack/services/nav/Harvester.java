@@ -6,7 +6,9 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.IntSupplier;
 import java.util.function.Predicate;
+import me.mrhakan.agalarhack.services.WorldActions;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
@@ -56,6 +58,13 @@ public final class Harvester {
     private Goal leg;
     private int legs, heading = -1;
     private int limit, dug;
+    /** Blocks worth taking when they happen to be in reach, though not worth a detour. */
+    private Predicate<BlockState> onTheWay = state -> false;
+    /** Given exact blocks to remove, it looks for no others. */
+    private boolean given;
+    private int glance;
+    /** How many more items are wanted, so that digging stops once enough is lying about. */
+    private IntSupplier needed = () -> Integer.MAX_VALUE;
     private Listener listener = (owner, dug, problem) -> { };
 
     public Harvester(Minecraft mc, Navigator navigator) {
@@ -81,6 +90,9 @@ public final class Harvester {
     public boolean start(String owner, Predicate<BlockState> wanted, Predicate<ItemStack> drops, int limit) {
         if (mc.player == null || mc.level == null) return false;
         stop();
+        given = false;
+        onTheWay = state -> false;
+        needed = () -> Integer.MAX_VALUE;
         this.owner = owner;
         this.wanted = wanted;
         this.drops = drops;
@@ -98,8 +110,38 @@ public final class Harvester {
         return true;
     }
 
+    /** Also takes these when they can be touched from where the player is standing anyway, and picks up what they drop. */
+    public void alsoTake(Predicate<BlockState> blocks, Predicate<ItemStack> items) {
+        onTheWay = blocks;
+        Predicate<ItemStack> asked = drops;
+        drops = stack -> asked.test(stack) || items.test(stack);
+    }
+
+    /** Tells it how many items are still missing. It digs no more than that ahead of picking them up. */
+    public void needing(IntSupplier needed) { this.needed = needed; }
+
+    /** Removes exactly these blocks, whatever they are made of by the time it gets to them. Ends when none is left. */
+    public boolean clear(String owner, List<BlockPos> blocks) {
+        if (!start(owner, state -> !state.canBeReplaced(), stack -> false, 0)) return false;
+        given = true;
+        known = new ArrayList<>(blocks);
+        centre = mc.player.blockPosition();
+        return true;
+    }
+
+    /** Blocks that turned out to be out of reach. */
+    public int givenUp() { return givenUp.size(); }
+
     public boolean active() { return wanted != null; }
     public boolean owns(String owner) { return active() && owner.equals(this.owner); }
+    /** What it is up to, for a log or a failing test. */
+    public String describe() {
+        if (!active()) return problem == null ? "idle" : "stopped: " + problem;
+        return "known " + known.size() + ", given up " + givenUp.size() + ", dug " + dug + ", target " + (target == null ? "none" : target.toShortString() + " for " + digging)
+                + ", loot " + (loot == null ? "none" : loot.getItem() + " at " + loot.blockPosition().toShortString() + " for " + chasing) + ", settling " + settle
+                + ", " + (leg != null ? "exploring" : "gathering") + ", navigator " + navigator.state() + " " + navigator.problem();
+    }
+
     /** Why it stopped by itself, or null. */
     public String problem() { return problem; }
 
@@ -135,6 +177,7 @@ public final class Harvester {
         if (navigator.active() && !navigator.owns(owner)) { end("something else started travelling"); return; }
         try {
             search();
+            if (target == null && enoughLying() && collect()) return;
             if (dig() || collect()) return;
             if (limit > 0 && dug >= limit) end(null);
             else travel();
@@ -148,6 +191,7 @@ public final class Harvester {
     // ---------------------------------------------------------------- finding
 
     private void search() {
+        if (given) return;
         if (finder == null) {
             boolean moved = centre == null || centre.distSqr(mc.player.blockPosition()) > 32 * 32;
             if (!known.isEmpty() && !moved && ++age < LOOK_AGAIN) return;
@@ -176,7 +220,7 @@ public final class Harvester {
     /** Digs whatever can be reached from here. False when there is nothing. */
     private boolean dig() {
         Hands hands = navigator.hands();
-        if (target != null && !still(target)) {
+        if (target != null && !still(target) && !onTheWay.test(mc.level.getBlockState(target))) {
             known.remove(target);
             target = null;
             digging = 0;
@@ -189,6 +233,7 @@ public final class Harvester {
             for (BlockPos pos : known) {
                 if (hands.inReach(pos) && hands.visible(pos) != null) { target = pos; break; }
             }
+            if (target == null && ++glance % 8 == 0) target = glance(hands);
             if (target == null) return false;
             navigator.cancel(owner);
             leg = null;
@@ -203,6 +248,15 @@ public final class Harvester {
             target = null;
         }
         return true;
+    }
+
+    /** Something useful within arm's length that nobody asked for by name. */
+    private BlockPos glance(Hands hands) {
+        for (BlockPos pos : WorldActions.nearest(mc.player.getEyePosition(), hands.reach())) {
+            BlockState state = mc.level.getBlockState(pos);
+            if (onTheWay.test(state) && takeable(pos) && navigator.tools().canHarvest(state) && hands.visible(pos) != null) return pos;
+        }
+        return null;
     }
 
     /** Not in the middle of a move that has to be finished first. */
@@ -243,6 +297,25 @@ public final class Harvester {
         return true;
     }
 
+    /**
+     * Whether to go and pick up before digging on. What falls at the player's feet is picked up without
+     * asking, so it is only worth it once what lies around is all that is wanted, or a few things have
+     * rolled away.
+     */
+    private boolean enoughLying() {
+        int lying = 0, away = 0;
+        Vec3 at = mc.player.position();
+        for (var entity : mc.level.entitiesForRendering()) {
+            if (!(entity instanceof ItemEntity item) || !item.isAlive() || !drops.test(item.getItem()) || lootGivenUp.contains(item.getId())) continue;
+            double far = item.position().distanceTo(at);
+            if (far > LOOT_RANGE) continue;
+            lying += item.getItem().getCount();
+            if (far > 2) away++;
+        }
+        // The last block dug has not dropped anything yet for as long as this is settling.
+        return lying + (settle > 0 ? 1 : 0) >= needed.getAsInt() || away >= 5;
+    }
+
     private ItemEntity nearestLoot() {
         ItemEntity best = null;
         double nearest = LOOT_RANGE * LOOT_RANGE;
@@ -274,6 +347,7 @@ public final class Harvester {
             return;
         }
         if (finder != null) return;
+        if (given) { end(null); return; }
         explore();
     }
 

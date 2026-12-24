@@ -12,6 +12,7 @@
       "me.mrhakan.agalarhack.gametest.ModuleBehaviourGameTest",
       "me.mrhakan.agalarhack.services.SurvivalTasksGameTest",
       "me.mrhakan.agalarhack.services.TravelCampaignGameTest",
+      "me.mrhakan.agalarhack.services.AutoGrindLifeGameTest",
       "me.mrhakan.agalarhack.gametest.RemainingSafetyGameTest",
       "me.mrhakan.agalarhack.gametest.InventoryRecoveryGameTest",
       "me.mrhakan.agalarhack.gametest.WorldTransitionGameTest",

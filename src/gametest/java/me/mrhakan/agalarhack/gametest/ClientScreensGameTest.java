@@ -42,6 +42,7 @@ public class ClientScreensGameTest implements FabricClientGameTest {
         show(context, "Panels menu", me.mrhakan.agalarhack.ui.PanelsGuiScreen::new);
         show(context, "Split menu", me.mrhakan.agalarhack.ui.SplitGuiScreen::new);
         show(context, "Menu layout", () -> new LayoutScreen(null));
+        show(context, "AutoGrind", () -> new me.mrhakan.agalarhack.ui.GrindScreen(null));
         show(context, "HUD editor", () -> new HudEditorScreen(null));
         show(context, "Profiles", () -> new ProfileScreen(null));
         show(context, "Target policy", () -> new TargetPolicyScreen(null));

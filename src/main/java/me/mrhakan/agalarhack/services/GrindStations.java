@@ -22,6 +22,7 @@ final class GrindStations {
         this.g = g;
     }
 
+    boolean ownsMenu() { return ownedStationMenuId >= 0; }
     void ownMenu() { ownedStationMenuId = g.client.player.containerMenu.containerId; }
 
     /** A bounded, loaded-chunk-only lookup for existing stations close enough to reuse. */

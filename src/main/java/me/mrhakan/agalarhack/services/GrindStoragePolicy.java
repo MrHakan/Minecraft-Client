@@ -14,6 +14,13 @@ public final class GrindStoragePolicy {
                 || item.startsWith("raw_") || item.equals("lapis_lazuli") || item.equals("ancient_debris")) return 1;
         return 2;
     }
+    /** Things a campaign never needs, so the first to go when there is no room. */
+    static boolean worthless(String item) {
+        return Set.of("dirt", "coarse_dirt", "gravel", "sand", "red_sand", "andesite", "diorite", "granite", "tuff", "calcite", "clay_ball",
+                "rotten_flesh", "spider_eye", "bone", "string", "gunpowder", "wheat_seeds", "beetroot_seeds", "stick", "feather", "white_wool",
+                "poisonous_potato", "arrow", "raw_copper", "redstone", "leaf_litter", "moss_block", "pointed_dripstone", "dripstone_block", "mud").contains(item)
+                || item.endsWith("_sapling") || item.endsWith("_wool") || item.endsWith("_dye") || item.endsWith("_leaves");
+    }
     public static int reserve(String item) {
         if (item.endsWith("_pickaxe") || item.endsWith("_axe") || item.endsWith("_shovel") || item.endsWith("_sword")
                 || item.endsWith("_helmet") || item.endsWith("_chestplate") || item.endsWith("_leggings") || item.endsWith("_boots")

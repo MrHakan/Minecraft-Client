@@ -35,7 +35,7 @@ import org.slf4j.LoggerFactory;
 public final class JourneyGameTest implements FabricClientGameTest {
     private static final Logger LOGGER = LoggerFactory.getLogger("agalarhack-gametest");
     private static final String SEED = "agalar";
-    private static final int LEG = 160;
+    private static final int LEG = 160, VIEW = 6;
     /** Ticks a block may take on average. Sprinting over a plain takes under four. */
     private static final double TICKS_A_BLOCK = 14;
 
@@ -46,10 +46,12 @@ public final class JourneyGameTest implements FabricClientGameTest {
     @Override
     public void runTest(ClientGameTestContext context) {
         this.context = context;
+        // Making new country is by far the slowest part, so no more of it than the navigator needs to see.
+        int before = context.computeOnClient(client -> client.options.renderDistance().get());
+        context.runOnClient(client -> client.options.renderDistance().set(VIEW));
         try (TestSingleplayerContext opened = context.worldBuilder().setUseConsistentSettings(false).adjustSettings(JourneyGameTest::ordinary).create()) {
             world = opened;
-            context.runOnClient(client -> client.options.renderDistance().set(8));
-            world.getConnection().waitForChunksRender();
+            context.waitFor(client -> client.level != null && client.player != null && loadedAround(client, 3), 6000);
             onServer(player -> {
                 var server = player.level().getServer();
                 server.getGameRules().set(GameRules.ADVANCE_TIME, false, server);
@@ -67,9 +69,19 @@ public final class JourneyGameTest implements FabricClientGameTest {
             dig("coal", 6, 3000);
             dig("iron", 3, 4000);
             journey("back up and away", start.getX() - LEG / 2, start.getZ() - LEG / 2);
+        } finally {
+            context.runOnClient(client -> client.options.renderDistance().set(before));
         }
         if (!failures.isEmpty()) throw new AssertionError("Journeys that did not work out:\n  " + String.join("\n  ", failures));
         LOGGER.info("Navigator crossed generated country and came back up from digging");
+    }
+
+    private static boolean loadedAround(net.minecraft.client.Minecraft client, int chunks) {
+        int x = client.player.getBlockX() >> 4, z = client.player.getBlockZ() >> 4;
+        for (int dx = -chunks; dx <= chunks; dx++) for (int dz = -chunks; dz <= chunks; dz++) {
+            if (client.level.getChunkSource().getChunkNow(x + dx, z + dz) == null) return false;
+        }
+        return true;
     }
 
     private static void ordinary(WorldCreationUiState settings) {

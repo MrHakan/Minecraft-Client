@@ -377,7 +377,8 @@ public final class RouteSearch {
     private double pace(int x, int y, int z, int cell) {
         double ticks;
         if ((cell & WATER) != 0) {
-            ticks = Costs.SWIM + ((terrain.at(x, y + 1, z) & WATER) != 0 ? Costs.UNDERWATER : 0);
+            boolean deep = (terrain.at(x, y - 1, z) & WATER) != 0;
+            ticks = (deep ? Costs.SWIM_DEEP : Costs.SWIM) + ((terrain.at(x, y + 1, z) & WATER) != 0 ? Costs.UNDERWATER : 0);
         } else {
             ticks = Costs.SPRINT * (((cell | terrain.at(x, y - 1, z)) & SLOW) != 0 ? 2.5 : 1);
         }

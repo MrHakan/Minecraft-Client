@@ -52,9 +52,10 @@ public final class ModuleBrowserGameTest implements FabricClientGameTest {
             hudWidgetIsDragged(context);
             panelsLayout(context);
             splitLayout(context);
+            autoGrindIsStartedAndStopped(context);
             menuKeyClosesFromAnyScreen(context);
         }
-        LOGGER.info("Module browser passed: search, left and right click, slider, a key bound in place and used in the world, HUD drag, the menu key, and the Panels and Split layouts");
+        LOGGER.info("Module browser passed: search, left and right click, slider, a key bound in place and used in the world, HUD drag, the menu key, the Panels and Split layouts, and AutoGrind started and stopped from its screen");
     }
 
     /** The search has the keyboard as soon as the menu opens. */
@@ -228,6 +229,32 @@ public final class ModuleBrowserGameTest implements FabricClientGameTest {
         require(context.computeOnClient(client -> module("Aura").isToggled()) != on, "Split: a right click did not switch the module");
         click(context, line, InputConstants.MOUSE_BUTTON_RIGHT);
         context.runOnClient(client -> ClientServices.require(MenuService.class).choose(Layout.WINDOW));
+    }
+
+    /** Typed for, picked, started, watched and stopped, all with the mouse and keyboard. */
+    private static void autoGrindIsStartedAndStopped(ClientGameTestContext context) {
+        var grind = ClientServices.require(me.mrhakan.agalarhack.services.GrindExecutor.class);
+        context.runOnClient(client -> client.gui.setScreen(new me.mrhakan.agalarhack.ui.GrindScreen(null)));
+        context.waitTicks(2);
+        context.getInput().typeChars("stone pick");
+        context.waitTicks(2);
+        clickLabel(context, "Stone pickaxe");
+        context.takeScreenshot("visual-browser-grind");
+        clickLabel(context, "Start stone pickaxe");
+        require(context.computeOnClient(client -> grind.running()), "AutoGrind did not start");
+        clickLabel(context, "Pause");
+        require(!context.computeOnClient(client -> grind.running()), "AutoGrind did not pause");
+        clickLabel(context, "Go on");
+        require(context.computeOnClient(client -> grind.running()), "AutoGrind did not go on");
+        clickLabel(context, "Stop");
+        require(!context.computeOnClient(client -> grind.running()) && grind.state() == me.mrhakan.agalarhack.services.TaskRunner.State.IDLE, "AutoGrind did not stop");
+        context.runOnClient(client -> client.gui.setScreen(null));
+    }
+
+    private static void clickLabel(ClientGameTestContext context, String label) {
+        pointAt(context, client -> widgets(client).stream().filter(widget -> widget.getMessage().getString().equals(label)).findFirst().orElse(null), 0.5);
+        context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
+        context.waitTicks(3);
     }
 
     /** Chosen, closed, and opened with the menu key like a player would. */

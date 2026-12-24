@@ -1,6 +1,7 @@
 package me.mrhakan.agalarhack.services;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
@@ -36,6 +37,17 @@ public final class GrindBook {
     public static boolean smithing(String item) { return item != null && item.startsWith("netherite_")
             && !item.equals("netherite_ingot") && !item.equals("netherite_scrap")
             && !item.equals("netherite_upgrade_smithing_template"); }
+
+    /** Trees whose planks are not interchangeable where it matters, which is doors. */
+    static final java.util.List<String> WOODS = java.util.List.of("oak", "spruce", "birch", "jungle", "acacia", "dark_oak", "mangrove", "cherry", "pale_oak", "poplar");
+
+    /** The wood an exact log, plank or door is of, or null for anything else. */
+    static String wood(String item) {
+        for (String kind : new String[] { "_log", "_planks", "_door" }) {
+            if (item.endsWith(kind) && WOODS.contains(item.substring(0, item.length() - kind.length()))) return item.substring(0, item.length() - kind.length());
+        }
+        return null;
+    }
 
     private static final Map<String, CraftingPlan.Recipe> RECIPES = build();
 
@@ -76,9 +88,11 @@ public final class GrindBook {
         book.put("bucket", new CraftingPlan.Recipe("bucket", 1, Map.of(IRON_INGOT, 3), true));
         book.put("torch", new CraftingPlan.Recipe("torch", 4, Map.of(COAL, 1, STICK, 1), false));
         book.put("chest", new CraftingPlan.Recipe("chest", 1, Map.of(PLANKS, 8), true));
-        book.put("oak_door", new CraftingPlan.Recipe("oak_door", 3, Map.of("oak_planks", 6), true));
         // Generic planks can be mixed for tools/chests, but a wood-specific door cannot.
-        book.put("oak_planks", new CraftingPlan.Recipe("oak_planks", 4, Map.of("oak_log", 1), false));
+        for (String wood : WOODS) {
+            book.put(wood + "_planks", new CraftingPlan.Recipe(wood + "_planks", 4, Map.of(wood + "_log", 1), false));
+            book.put(wood + "_door", new CraftingPlan.Recipe(wood + "_door", 3, Map.of(wood + "_planks", 6), true));
+        }
         book.put("bread", new CraftingPlan.Recipe("bread", 1, Map.of("wheat", 3), true));
         book.put("paper", new CraftingPlan.Recipe("paper", 3, Map.of("sugar_cane", 3), true));
         book.put("book", new CraftingPlan.Recipe("book", 1, Map.of("paper", 3, "leather", 1), false));
@@ -100,6 +114,23 @@ public final class GrindBook {
         return Map.copyOf(book);
     }
 
+    /** Every goal there is, made and gathered, in the order somebody would come to need them. */
+    static List<String> all() {
+        List<String> order = List.of("log", "planks", "stick", "crafting_table", "torch", "chest", "cobblestone", "coal", "furnace", "bucket", "shield");
+        List<String> names = new java.util.ArrayList<>(order);
+        for (String material : List.of("wooden", "stone", "iron", "diamond", "netherite")) {
+            RECIPES.keySet().stream().filter(name -> name.startsWith(material + "_")).sorted().forEach(names::add);
+        }
+        java.util.stream.Stream.concat(RECIPES.keySet().stream(), RAW.stream()).sorted().filter(name -> !names.contains(name)).forEach(names::add);
+        return List.copyOf(names);
+    }
+
+    /** An item as a player would write it: {@code iron_pickaxe} is "Iron pickaxe". */
+    public static String title(String item) {
+        String words = item.replace('_', ' ');
+        return words.isEmpty() ? "" : Character.toUpperCase(words.charAt(0)) + words.substring(1);
+    }
+
     /** The recipe book, for {@link CraftingPlan#plan}. */
     public static Map<String, CraftingPlan.Recipe> recipes() {
         return RECIPES;
@@ -111,7 +142,7 @@ public final class GrindBook {
 
     /** Names with no recipe that a grind can still be asked for, so a typo is still refused. */
     private static boolean isRaw(String name) {
-        return RAW.contains(name) || "oak_log".equals(name);
+        return RAW.contains(name) || wood(name) != null && name.endsWith("_log");
     }
 
     /**

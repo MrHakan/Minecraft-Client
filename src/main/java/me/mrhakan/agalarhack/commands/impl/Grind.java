@@ -37,7 +37,7 @@ public class Grind extends Command {
 
     public Grind() {
         super("grind", "Plans or executes a bounded resource grind",
-                "grind survival [iron|diamond|max] | grind run <item> [count] | grind travel on|off | grind resume|stop|status", "plan");
+                "grind survival [iron|diamond|max] | grind run <item> [count] | grind travel on|off | grind pause|resume|stop|status", "plan");
     }
 
     @Override
@@ -77,6 +77,12 @@ public class Grind extends Command {
         }
         if ("status".equals(selector)) {
             status();
+            return;
+        }
+        if ("pause".equals(selector) || "hold".equals(selector)) {
+            boolean held = ClientServices.require(GrindExecutor.class).hold();
+            MessageManager.sendMessagePrefix(held ? ChatFormatting.GREEN + "AutoGrind waits where it is. " + ChatFormatting.GRAY + ".grind resume goes on."
+                    : ChatFormatting.GRAY + "AutoGrind is not running.");
             return;
         }
         if ("resume".equals(selector)) {

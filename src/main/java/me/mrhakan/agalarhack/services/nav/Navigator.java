@@ -17,6 +17,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -55,6 +56,8 @@ public final class Navigator {
     /** Blocks from the end of an unfinished route at which working out the rest begins. */
     private static final double LOOK_AHEAD = 24;
     private static final int MAX_RETRIES = 8;
+    /** Ticks to give a slow server to send the ground the player is about to walk on. */
+    private static final int MAX_WAIT = 1200;
     private static final int LONGEST_SHORTCUT = 12;
 
     private final Minecraft mc;
@@ -77,6 +80,8 @@ public final class Navigator {
     private int index;
     private int stepTicks, waited, retries, farthest;
     private boolean linedUp;
+    /** Out of breath, and staying at the surface until it is back. */
+    private boolean winded;
     private final Map<Long, Double> blamed = new HashMap<>();
     /** The world as it is this tick. */
     private LiveTerrain now;
@@ -152,6 +157,31 @@ public final class Navigator {
         return places.isEmpty() ? Goal.touching(block.getX(), block.getY(), block.getZ()) : Goal.any(places);
     }
 
+    /**
+     * One tick of getting away from a point, for when there is no time to plan: whichever way leads
+     * furthest from it over ground that can be walked on. Does nothing when there is none.
+     */
+    public void backAway(Vec3 from) {
+        if (mc.player == null || mc.level == null) return;
+        LiveTerrain look = look();
+        Vec3 at = mc.player.position();
+        double furthest = at.distanceToSqr(from);
+        Vec3 best = null;
+        for (int way = 0; way < 16; way++) {
+            double angle = Math.PI / 8 * way;
+            Vec3 to = at.add(Math.cos(angle) * 1.6, 0, Math.sin(angle) * 1.6);
+            BlockPos cell = BlockPos.containing(to.x, at.y + 0.01, to.z);
+            boolean safe = false;
+            for (int down = 0; down <= 1 && !safe; down++) safe = RouteSearch.stand(look, cell.getX(), cell.getY() - down, cell.getZ()) >= 0;
+            if (!safe || !Terrain.open(look.at(cell.getX(), cell.getY(), cell.getZ())) || !Terrain.open(look.at(cell.getX(), cell.getY() + 1, cell.getZ()))) continue;
+            if (to.distanceToSqr(from) > furthest) { furthest = to.distanceToSqr(from); best = to; }
+        }
+        if (best != null) press(Hands.yaw(best.x - at.x, best.z - at.z), true);
+    }
+
+    /** Whether a block is part of the world rather than something somebody built, as far as its kind can tell. */
+    public static boolean isNatural(BlockState state) { return (BlockTraits.of(state) & (BlockTraits.BUILT | Terrain.KEEP)) == 0; }
+
     /** Stops, if it is this owner's journey. */
     public void cancel(String owner) { if (owns(owner)) stop(); }
 
@@ -221,7 +251,7 @@ public final class Navigator {
         if (search == null) {
             BlockPos start = footing();
             if (start == null || !surroundingsLoaded()) {
-                if (++waited > 200) end(State.FAILED, start == null ? "there is nothing here to stand on" : "the world around you has not loaded");
+                if (++waited > (start == null ? 200 : MAX_WAIT)) end(State.FAILED, start == null ? "there is nothing here to stand on" : "the world around you has not loaded");
                 return;
             }
             search = new RouteSearch(survey(), goal, rules(), start.getX(), start.getY(), start.getZ(), Math.max(0, RouteSearch.stand(now, start.getX(), start.getY(), start.getZ())));
@@ -451,12 +481,39 @@ public final class Navigator {
     private void swim(Step from, Step to) {
         if (!clear(to.x(), to.y(), to.z(), to.rise()) || !doors(from, to)) return;
         double y = mc.player.getY();
+        if (crawl()) return;
         if (to.x() == from.x() && to.z() == from.z()) approach(to.x() + 0.5, to.z() + 0.5, 0.2);
         else steer(to.x() + 0.5, to.z() + 0.5, false);
         if (!mc.player.isInWater()) return;
         boolean under = (now.at(to.x(), to.y() + 1, to.z()) & Terrain.WATER) != 0;
         if (!under || y < to.y() + 0.1) PlayerInputOverrides.hold(Key.JUMP);
         else if (y > to.y() + 0.6) PlayerInputOverrides.hold(Key.SNEAK);
+    }
+
+    /**
+     * Swims the way a player in a hurry does: under the surface, flat out. It needs a stretch of deep
+     * water to be worth going under for, and air. False when it is not the thing to do here.
+     */
+    private boolean crawl() {
+        if (!preferences.sprint() || !mc.player.isInWater() || mc.player.getFoodData().getFoodLevel() <= 6) { winded = false; return false; }
+        if (mc.player.getAirSupply() < 80) winded = true;
+        else if (mc.player.getAirSupply() >= mc.player.getMaxAirSupply() - 20) winded = false;
+        List<Step> steps = route.steps();
+        Step to = steps.get(index);
+        int far = index;
+        while (far < steps.size() && far - index < LONGEST_SHORTCUT && deep(steps.get(far)) && steps.get(far).y() == to.y()) far++;
+        if (winded || far - index < (mc.player.isSwimming() ? 3 : 6)) return false;
+        Step aim = steps.get(index + 2);
+        double depth = mc.player.getY() - to.y() - 0.25;
+        float yaw = Hands.yaw(aim.x() + 0.5 - mc.player.getX(), aim.z() + 0.5 - mc.player.getZ());
+        hands.look(yaw, (float) Math.clamp(depth * 45, -35, 35), 30);
+        press(yaw, true);
+        if (!mc.player.isUnderWater() && !mc.player.isSwimming()) PlayerInputOverrides.hold(Key.SNEAK);
+        return true;
+    }
+
+    private boolean deep(Step step) {
+        return step.move() == Move.SWIM && (now.at(step.x(), step.y(), step.z()) & now.at(step.x(), step.y() - 1, step.z()) & Terrain.WATER) != 0;
     }
 
     private void climb(Step to) {

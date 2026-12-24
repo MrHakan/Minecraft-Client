@@ -6,7 +6,7 @@ final class Costs {
     /** 20 ticks a second over 5.612, 4.317, 1.31 and about 2.2 blocks a second. */
     static final double SPRINT = 20 / 5.612, WALK = 20 / 4.317, SNEAK = 20 / 1.31, SWIM = 20 / 2.2;
     static final double DIAGONAL = Math.sqrt(2);
-    static final double CLIMB_UP = 20 / 2.35, CLIMB_DOWN = 20 / 3.0;
+    static final double SWIM_DEEP = 5.5, CLIMB_UP = 20 / 2.35, CLIMB_DOWN = 20 / 3.0;
     /** What a step up costs over walking the same block: the jump, and the speed lost to it. */
     static final double JUMP = 2.5;
     /** Turning to look back, waiting for the block, and creeping over the edge. */

@@ -157,6 +157,13 @@ public class VisualAcceptanceGameTest implements FabricClientGameTest {
         screens.put("settings-colour", () -> new me.mrhakan.agalarhack.ui.ModuleSettingsScreen(null, AgalarHackClient.moduleManager.getModule("ESP")));
         screens.put("panels", me.mrhakan.agalarhack.ui.PanelsGuiScreen::new);
         screens.put("split", me.mrhakan.agalarhack.ui.SplitGuiScreen::new);
+        screens.put("grind", () -> new me.mrhakan.agalarhack.ui.GrindScreen(null));
+        // The same screen with a campaign under way. Nothing is dug: a screen is open, and it is stopped below.
+        screens.put("grind-plan", () -> {
+            me.mrhakan.agalarhack.services.ClientServices.require(me.mrhakan.agalarhack.services.GrindExecutor.class)
+                    .startSurvival(me.mrhakan.agalarhack.services.SurvivalProgression.Tier.IRON);
+            return new me.mrhakan.agalarhack.ui.GrindScreen(null);
+        });
         screens.put("layout", () -> new me.mrhakan.agalarhack.ui.LayoutScreen(null));
         screens.put("theme", () -> new me.mrhakan.agalarhack.ui.ThemeScreen(null));
         screens.put("colour", () -> new me.mrhakan.agalarhack.ui.ColorPickerScreen(null, 0xC03FD0C0, colour -> { }));
@@ -190,6 +197,7 @@ public class VisualAcceptanceGameTest implements FabricClientGameTest {
             });
         } finally {
             context.runOnClient(client -> {
+                me.mrhakan.agalarhack.services.ClientServices.require(me.mrhakan.agalarhack.services.GrindExecutor.class).stop();
                 client.options.guiScale().set(originalScale);
                 client.getWindow().setWindowed(window[0], window[1]);
                 client.resizeGui();

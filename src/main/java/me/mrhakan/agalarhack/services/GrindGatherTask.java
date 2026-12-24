@@ -83,7 +83,7 @@ final class GrindGatherTask implements TaskRunner.Task {
                     return true;
                 }
                 int toolSlot = -1;
-                if (!Set.of(GrindBook.LOG, "oak_log", "sugar_cane", "wheat", "flint").contains(resource)) {
+                if (!resource.endsWith("log") && !Set.of("sugar_cane", "wheat", "flint").contains(resource)) {
                 toolSlot = g.items.correctToolSlot(g.client.level.getBlockState(target), resource);
                     if (toolSlot == GrindExecutor.HOTBAR_PENDING) {
                         if (g.inventory.transfers().recoveryBlocked()) movementReason = g.items.inventoryRecoveryReason();
@@ -164,7 +164,7 @@ final class GrindGatherTask implements TaskRunner.Task {
             failureReason = "no carried pickaxe can harvest " + resource;
             return false;
         }
-        if (!g.travel.gather(resource)) movementReason = g.travel.movementProblem("Could not start gathering " + resource + "; .grind resume to retry.");
+        if (!g.travel.gather(resource, goal)) movementReason = g.travel.movementProblem("Could not start gathering " + resource + "; .grind resume to retry.");
         return true;
     }
 

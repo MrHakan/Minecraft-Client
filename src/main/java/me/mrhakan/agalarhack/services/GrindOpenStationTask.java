@@ -68,10 +68,10 @@ final class GrindOpenStationTask implements TaskRunner.Task {
                 failureReason = "no placed " + station.item + " was found in loaded chunks nearby"; return false;
             }
         }
-        if (!g.reach.withinReach(pos)) {
+        if (!g.reach.withinReach(pos) || g.reach.hitTarget(pos) == null) {
             if (g.travel.moveNear(pos)) return true;
-            movementReason = "Target " + station.item + " at " + GrindExecutor.coordinates(pos)
-                    + " is outside reach; switch on .grind travel or move closer.";
+            movementReason = g.travel.movementProblem("Target " + station.item + " at " + GrindExecutor.coordinates(pos)
+                    + " is out of reach or out of sight; switch on .grind travel or move closer.");
             return true;
         }
         g.travel.cancelMovement();

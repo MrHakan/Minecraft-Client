@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import me.mrhakan.agalarhack.services.nav.Navigator;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
@@ -32,8 +33,7 @@ final class SurvivalTasks {
     BlockPos netherEntry;
     boolean expectingDimension;
     boolean eating;
-    int eatingTicks;
-    TaskRunner storageWork;
+    TaskRunner storageWork, foraging;
     final List<SurvivalProgression.Goal> taskGoals = new ArrayList<>();
 
     SurvivalTasks(GrindExecutor grind, SurvivalProgression.Tier tier, BlockPos base) {
@@ -42,11 +42,17 @@ final class SurvivalTasks {
     List<TaskRunner.Task> tasks() {
         List<TaskRunner.Task> tasks = new ArrayList<>();
         taskGoals.clear();
-        for (SurvivalProgression.Goal goal : SurvivalProgression.goals(tier)) {
+        List<SurvivalProgression.Goal> goals = SurvivalProgression.goals(tier);
+        for (int index = 0; index < goals.size(); index++) {
+            SurvivalProgression.Goal goal = goals.get(index);
             switch (goal.kind()) {
                 case ITEM -> { tasks.add(new ItemGoalTask(grind, goal.item(), goal.count(), true)); tasks.add(new EquipTask(grind)); }
+                case SUPPLY -> tasks.add(new SupplyTask(grind, goal.item(), goals.subList(index + 1, index + 1 + goal.count())));
                 case FOOD -> tasks.add(new FoodTask(grind, goal.count()));
-                case HOUSE -> tasks.add(new BuildTask(grind, base, SurvivalBlueprint.house(goal.count() > 1), goal.item()));
+                case HOUSE -> {
+                    tasks.add(new LevelTask(grind, base, SurvivalBlueprint.clearance(goal.count() > 1)));
+                    tasks.add(new BuildTask(grind, base, SurvivalBlueprint.house(goal.count() > 1), goal.item()));
+                }
                 case STORAGE -> {
                     List<BlockPos> chests = goal.count() == 1 ? List.of(base.offset(1, 1, 3))
                             : List.of(base.offset(7, 1, 5), base.offset(9, 1, 5), base.offset(11, 1, 5));
@@ -62,29 +68,36 @@ final class SurvivalTasks {
         return List.copyOf(tasks);
     }
 
-    /** Eating yields aim/mining control and never consumes golden apples or poisonous food. */
+    /**
+     * What has to be seen to before the work goes on: something to eat, and room to carry things.
+     *
+     * @return true when this tick went into that
+     */
     boolean maintain() {
-        if (grind.client.player.getHealth() <= 6 || grind.client.player.isOnFire()) {
-            grind.pause("Low health or fire: reach safety and recover, then .grind resume.");
-            return true;
-        }
-        if (grind.client.gui.screen() != null) return maintainInventory();
-        if (grind.client.player.getFoodData().getFoodLevel() > 14 && !eating) return maintainInventory();
-        if (!grind.client.player.getFoodData().needsFood()) { grind.inventory.release(OWNER); eating = false; eatingTicks = 0; return maintainInventory(); }
-        int source = grind.inventory.findInventory(stack -> safeFood(id(stack)));
-        if (source < 0) {
-            eating = false; eatingTicks = 0; grind.inventory.release(OWNER);
-            if (grind.client.player.getFoodData().getFoodLevel() <= 6) {
-                grind.pause("Food exhausted: collect food, then .grind resume."); return true;
+        var food = grind.client.player.getFoodData();
+        if (grind.client.gui.screen() == null) {
+            if (food.getFoodLevel() <= 14 || eating) {
+                if (grind.eat(20)) { eating = true; return true; }
+                eating = false;
             }
-            return maintainInventory();
+            // Out of food and running down. Getting some comes before everything else there is to do.
+            if (food.getFoodLevel() <= 6 && !grind.canEat() || foraging != null) return forage();
         }
-        eating = true;
-        if (++eatingTicks > 200) { grind.pause("Eating did not complete; check food access, then .grind resume."); eating = false; eatingTicks = 0; return true; }
-        grind.travel.cancelAutomation(); grind.rotations.release(OWNER);
-        int hotbar = grind.items.prepareHotbarItem(id(grind.inventory.stackAt(source)));
-        if (hotbar < 0) return true;
-        grind.inventory.select(OWNER, 60, hotbar, true, true);
+        return maintainInventory();
+    }
+    private boolean forage() {
+        if (foraging == null) {
+            grind.travel.cancelAutomation();
+            foraging = new TaskRunner();
+            foraging.start(List.of(new FoodTask(grind, 4)));
+        }
+        if (foraging.state() == TaskRunner.State.NEEDS_MOVEMENT) foraging.resume();
+        foraging.tick();
+        if (foraging.running()) return true;
+        String reason = foraging.state() == TaskRunner.State.NEEDS_MOVEMENT ? foraging.blockedReason() : foraging.failure();
+        boolean done = foraging.state() == TaskRunner.State.DONE;
+        foraging = null;
+        if (!done) grind.pause("Out of food and could not find any: " + reason);
         return true;
     }
     private int freeSlots() {
@@ -99,7 +112,10 @@ final class SurvivalTasks {
             if (grind.client.gui.screen() != null && !grind.stations.closeOwnedStationMenu()) return false;
             grind.travel.cancelAutomation();
             if (grind.storage.chests().isEmpty() || grind.client.level.dimension() != Level.OVERWORLD) {
-                grind.pause("Inventory nearly full: free two slots, then .grind resume. Base storage is not built yet or unavailable in this dimension.");
+                // No chest to take things to. What the campaign has no use for goes over the shoulder.
+                int slot = junk();
+                if (slot >= 0) { grind.inventory.transfers().dropSlot(OWNER, PRIORITY, InventoryTransfers.menuSlot(slot), true); return true; }
+                grind.pause("Inventory nearly full of things worth keeping: free two slots, then .grind resume. Base storage is not built yet or unavailable in this dimension.");
                 return true;
             }
             storageWork = new TaskRunner();
@@ -117,6 +133,22 @@ final class SurvivalTasks {
         }
         return true;
     }
+    /** The slot holding what is easiest to do without, or -1 when all of it is wanted. */
+    private int junk() {
+        Map<String, Integer> reserves = pressureReserves();
+        int best = -1, least = Integer.MAX_VALUE;
+        for (int slot = 0; slot < InventoryTransfers.INVENTORY_SIZE; slot++) {
+            ItemStack stack = grind.inventory.stackAt(slot);
+            if (stack.isEmpty() || stack.has(DataComponents.CUSTOM_NAME) || stack.isEnchanted()) continue;
+            String item = GrindBook.generic(id(stack));
+            if (safeFood(id(stack)) || hunted(id(stack)) || GrindStoragePolicy.category(item) == 1) continue;
+            int keep = Math.max(GrindStoragePolicy.reserve(item), reserves.getOrDefault(item, 0));
+            // A stack of dirt or stone is kept for the way: that is what gaps are bridged with.
+            int worth = GrindStoragePolicy.worthless(item) ? 0 : keep == Integer.MAX_VALUE || grind.items.count(item) - stack.getCount() < keep ? Integer.MAX_VALUE : 1;
+            if (worth < least) { least = worth; best = slot; }
+        }
+        return least == Integer.MAX_VALUE ? -1 : best;
+    }
     private Map<String, Integer> pressureReserves() {
         Map<String, Integer> remaining = GrindStoragePolicy.remainingReserves(taskGoals, grind.completed(),
                 goal -> gearSatisfied(grind, goal.item(), goal.count()));
@@ -131,7 +163,11 @@ final class SurvivalTasks {
         grind.campaignReserves.forEach((item, count) -> remaining.merge(item, count, Math::max));
         return Map.copyOf(remaining);
     }
-    void cancel() { if (storageWork != null) storageWork.cancel(); storageWork = null; }
+    void cancel() {
+        if (storageWork != null) storageWork.cancel();
+        if (foraging != null) foraging.cancel();
+        storageWork = null; foraging = null; eating = false;
+    }
     static String id(ItemStack stack) { return stack.isEmpty() ? "" : BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath(); }
     static boolean safeFood(String item) {
         return Set.of("bread", "cooked_beef", "cooked_porkchop", "cooked_mutton", "cooked_chicken",
@@ -343,9 +379,93 @@ final class SurvivalTasks {
         public void cancel() { g.inventory.transfers().release(OWNER); }
     }
 
+    /** Everything raw that a stage needs, fetched before it starts. Its goals then only have to make things. */
+    static final class SupplyTask implements TaskRunner.Task {
+        final GrindExecutor g; final String stage; final List<SurvivalProgression.Goal> goals;
+        ItemGoalTask work; Map<String, Integer> missing; int looked;
+        SupplyTask(GrindExecutor g, String stage, List<SurvivalProgression.Goal> goals) { this.g = g; this.stage = stage; this.goals = List.copyOf(goals); }
+        private Map<String, Integer> missing() {
+            Map<String, Integer> have = g.items.planningInventory("");
+            int tier = have.entrySet().stream().filter(entry -> entry.getValue() > 0).mapToInt(entry -> GrindExecutionPlan.pickaxeTier(entry.getKey())).max().orElse(0);
+            List<SurvivalProgression.Goal> open = goals.stream().filter(goal -> goal.kind() != SurvivalProgression.Kind.ITEM || !gearSatisfied(g, goal.item(), goal.count())).toList();
+            return GrindSupplies.missing(GrindSupplies.asked(open), have, tier);
+        }
+        public String name() { return "supplies for " + stage + (work == null ? "" : ": " + work.name()); }
+        public boolean satisfied() {
+            if (work != null || g.inventory.transfers().owns(OWNER)) return false;
+            // Worked out again only now and then: it runs the whole planner.
+            if (missing == null || --looked <= 0) { missing = missing(); looked = 20; }
+            return missing.isEmpty();
+        }
+        public int budgetTicks() { return 240_000; }
+        public boolean tick() {
+            if (work == null) {
+                if (missing == null || missing.isEmpty()) return true;
+                var next = missing.entrySet().iterator().next();
+                // No more at once than can be carried; the rest is another entry on the next list.
+                work = new ItemGoalTask(g, next.getKey(), g.items.count(next.getKey()) + Math.min(192, next.getValue()), false);
+            }
+            if (work.satisfied()) { work = null; missing = null; return true; }
+            return work.tick();
+        }
+        public String blockedReason() { return work == null ? null : work.blockedReason(); }
+        public String failureReason() { return work == null ? null : work.failureReason(); }
+        public void cancel() { if (work != null) work.cancel(); work = null; }
+    }
+
+    /** Digs away the hill, trees and grass that stand where a building goes. Never anything somebody built. */
+    static final class LevelTask implements TaskRunner.Task {
+        final GrindExecutor g; final BlockPos origin; final List<SurvivalBlueprint.Placement> volume;
+        List<BlockPos> cells; boolean done; int rounds; String blocked;
+        LevelTask(GrindExecutor g, BlockPos origin, List<SurvivalBlueprint.Placement> volume) { this.g = g; this.origin = origin; this.volume = volume; }
+        private List<BlockPos> inTheWay() {
+            List<BlockPos> found = new ArrayList<>();
+            for (var cell : volume) {
+                BlockPos pos = origin.offset(cell.x(), cell.y(), cell.z());
+                var state = g.client.level.getBlockState(pos);
+                if (g.loaded(pos) && !state.canBeReplaced() && !g.protectedBlock(pos) && Navigator.isNatural(state)) found.add(pos);
+            }
+            return found;
+        }
+        public String name() { return "clear the building plot" + (cells == null ? "" : ", " + inTheWay().size() + " blocks left"); }
+        public boolean satisfied() { return done; }
+        public int budgetTicks() { return 60_000; }
+        public boolean tick() {
+            blocked = null;
+            if (!g.loaded(origin)) { if (!g.travel.moveNear(origin)) blocked = g.travel.movementProblem("Go to the building plot at " + GrindExecutor.coordinates(origin) + "."); return true; }
+            if (cells == null) {
+                cells = inTheWay();
+                if (cells.isEmpty()) { done = true; return true; }
+                if (++rounds > 3) { done = true; return true; }
+                g.travel.cancelMovement();
+            }
+            // Leaves drop and sand falls while it works, so it looks once more after every round.
+            if (g.travel.clear(cells)) cells = null;
+            return true;
+        }
+        public String blockedReason() { return blocked; }
+        public void cancel() { g.travel.cancelAutomation(); cells = null; }
+    }
+
     static final class FoodTask implements TaskRunner.Task {
         final GrindExecutor g; final int wanted;
-        ItemGoalTask work;
+        ItemGoalTask work; String raw = "beef"; int looked;
+        /** What the nearest animal in sight is made of, or null when there is none. */
+        private String nearestMeat() {
+            String best = null; double nearest = HuntTask.SIGHT * HuntTask.SIGHT;
+            for (var entity : g.client.level.entitiesForRendering()) if (entity instanceof LivingEntity animal) {
+                for (String meat : List.of("beef", "porkchop", "mutton", "chicken")) {
+                    double far = animal.distanceToSqr(g.client.player);
+                    if (far < nearest && HuntTask.gives(animal, meat)) { nearest = far; best = meat; }
+                }
+            }
+            return best;
+        }
+        private boolean inSight(String meat) {
+            for (var entity : g.client.level.entitiesForRendering())
+                if (entity instanceof LivingEntity animal && animal.distanceToSqr(g.client.player) < HuntTask.SIGHT * HuntTask.SIGHT && HuntTask.gives(animal, meat)) return true;
+            return false;
+        }
         FoodTask(GrindExecutor g, int wanted) { this.g = g; this.wanted = wanted; }
         int foodCount() { int n = 0; for (int i = 0; i < 36; i++) {
             ItemStack s = g.inventory.stackAt(i); if (safeFood(id(s))) n += s.getCount();
@@ -354,8 +474,13 @@ final class SurvivalTasks {
         public boolean satisfied() { boolean done = foodCount() >= wanted && !g.inventory.transfers().owns(OWNER); if (done && work != null) { work.cancel(); work = null; } return done; }
         public int budgetTicks() { return 70_000; }
         public boolean tick() {
+            if (work != null && ++looked % 40 == 0) {
+                // Looking for a cow and there is a pig standing there: pork it is.
+                String near = nearestMeat();
+                if (near != null && !near.equals(raw) && g.items.count(raw) == 0 && !inSight(raw)) { work.cancel(); work = null; }
+            }
             if (work == null || work.satisfied()) {
-                String raw = "beef";
+                raw = java.util.Objects.requireNonNullElse(nearestMeat(), "beef");
                 for (String food : List.of("beef", "porkchop", "mutton", "chicken")) if (g.items.count(food) > 0) { raw = food; break; }
                 if (g.items.count("wheat") >= 3) work = new ItemGoalTask(g, "bread", g.items.count("bread") + wanted - foodCount(), false);
                 else work = new ItemGoalTask(g, "cooked_" + raw, g.items.count("cooked_" + raw) + wanted - foodCount(), false);
@@ -393,7 +518,8 @@ final class SurvivalTasks {
         public String name() { return "hunt " + item + " " + g.items.count(item) + "/" + wanted; }
         public boolean satisfied() { if (g.items.count(item) < wanted) return false; g.travel.cancelMovement(); return true; }
         public int budgetTicks() { return 24_000; }
-        boolean matches(LivingEntity e) {
+        boolean matches(LivingEntity e) { return gives(e, item); }
+        static boolean gives(LivingEntity e, String item) {
             if (!e.isAlive() || e.hasCustomName() || !(e instanceof Animal a) || a.isBaby()) return false;
             String type = BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).getPath();
             return switch (item) { case "beef", "leather" -> type.equals("cow"); case "porkchop" -> type.equals("pig");
@@ -409,7 +535,7 @@ final class SurvivalTasks {
                 BlockPos loot = nearestLoot();
                 BlockPos goal = loot != null ? loot : drop;
                 if (g.client.player.position().distanceToSqr(Vec3.atCenterOf(goal)) > 2.5) {
-                    if (!g.travel.moveNear(goal)) blocked = g.travel.movementProblem("Walk over animal drops at " + GrindExecutor.coordinates(goal) + ", then .grind resume.");
+                    if (!g.travel.moveBeside(goal, 1)) blocked = g.travel.movementProblem("Walk over animal drops at " + GrindExecutor.coordinates(goal) + ", then .grind resume.");
                     return true;
                 }
                 g.travel.cancelMovement();
@@ -425,7 +551,7 @@ final class SurvivalTasks {
             }
             if (g.client.player.getEyePosition().distanceToSqr(target.getBoundingBox().getCenter()) > 9
                     || !g.client.player.hasLineOfSight(target)) {
-                if (!g.travel.moveNear(target.blockPosition())) blocked = g.travel.movementProblem("Move within sight of the animal at " + GrindExecutor.coordinates(target.blockPosition()) + ".");
+                if (!g.travel.moveBeside(target.blockPosition(), 2)) blocked = g.travel.movementProblem("Move within sight of the animal at " + GrindExecutor.coordinates(target.blockPosition()) + ".");
                 return true;
             }
             g.travel.cancelMovement();
@@ -505,12 +631,19 @@ final class SurvivalTasks {
                 supply = null; g.stations.closeOwnedStationMenu();
             }
             var next = blueprint.get(index);
-            if (placement == null) placement = new PlaceTask(g, origin.offset(next.x(), next.y(), next.z()), next.item());
+            if (placement == null) {
+                String item = next.item();
+                if (item.endsWith("_door")) {
+                    if (g.items.count("planks") + 4 * g.items.count("log") < 6 && g.items.count(g.door()) < 1) { supply = new ItemGoalTask(g, "log", 2, false); return true; }
+                    item = g.door();
+                }
+                placement = new PlaceTask(g, origin.offset(next.x(), next.y(), next.z()), item);
+            }
             if (placement.satisfied()) { index++; placement = null; return true; }
-            if (g.items.count(next.item()) < 1) {
+            if (g.items.count(placement.item) < 1) {
                 // Small live batches avoid filling inventory with an entire building's materials.
                 int remaining = (int) blueprint.subList(index, blueprint.size()).stream().filter(p -> p.item().equals(next.item())).count();
-                supply = new ItemGoalTask(g, next.item(), Math.min(32, remaining), false); return true;
+                supply = new ItemGoalTask(g, placement.item, Math.min(32, remaining), false); return true;
             }
             boolean result = placement.tick(); blocked = placement.blockedReason(); return result;
         }
@@ -521,12 +654,12 @@ final class SurvivalTasks {
 
     static final class PlaceTask implements TaskRunner.Task {
         final GrindExecutor g; final BlockPos pos; final String item;
-        int confirm; int wait; int attempts; int hotbarBefore = -1;
+        int confirm; int wait; int attempts; int cleared; int hotbarBefore = -1;
         boolean issued; String blocked; String failure;
         PlaceTask(GrindExecutor g, BlockPos pos, String item) { this.g = g; this.pos = pos.immutable(); this.item = item; }
         boolean matches() {
             String actual = BuiltInRegistries.BLOCK.getKey(g.client.level.getBlockState(pos).getBlock()).getPath();
-            return item.equals(GrindBook.generic(actual)) || item.equals(actual) || item.equals("torch") && actual.equals("wall_torch");
+            return item.equals(GrindBook.generic(actual)) || item.equals(actual) || item.endsWith("_door") && actual.endsWith("_door") || item.equals("torch") && actual.equals("wall_torch");
         }
         public String name() { return "place " + item + " at " + GrindExecutor.coordinates(pos); }
         public boolean satisfied() { boolean done = matches() && (!issued || confirm >= 5); if (done) g.protect(pos); return done; }
@@ -542,7 +675,12 @@ final class SurvivalTasks {
                 issued = false; attempts++; hotbarBefore = -1;
                 if (attempts >= 4) { blocked = "Placement rejected at " + GrindExecutor.coordinates(pos) + "; clear access and .grind resume."; attempts = 0; return true; }
             }
-            if (!g.client.level.getBlockState(pos).canBeReplaced() || !g.client.level.getFluidState(pos).isEmpty()) {
+            var there = g.client.level.getBlockState(pos);
+            if (!there.canBeReplaced() && !g.protectedBlock(pos) && Navigator.isNatural(there) && cleared < 3) {
+                if (g.travel.clear(List.of(pos))) cleared++;
+                return true;
+            }
+            if (!there.canBeReplaced()) {
                 blocked = "Build plot occupied at " + GrindExecutor.coordinates(pos) + "; clear it, then .grind resume."; return true;
             }
             if (g.client.player.getBoundingBox().intersects(new net.minecraft.world.phys.AABB(pos))) {
@@ -564,7 +702,7 @@ final class SurvivalTasks {
         BlockHitResult placementHit() {
             Direction[] directions = {Direction.DOWN, Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST, Direction.UP};
             for (Direction direction : directions) {
-                if ((item.equals("oak_door") || item.equals("torch")) && direction != Direction.DOWN) continue;
+                if ((item.endsWith("_door") || item.equals("torch")) && direction != Direction.DOWN) continue;
                 BlockPos support = pos.relative(direction);
                 var state = g.client.level.getBlockState(support);
                 if (state.getCollisionShape(g.client.level, support).isEmpty()

@@ -36,10 +36,11 @@ final class GrindItems {
         // A Silk Touch pickaxe cannot provide ore drops for prerequisite chains.
         for (int slot = 0; slot < InventoryTransfers.INVENTORY_SIZE; slot++) excludeSilkTool(have, target, g.inventory.stackAt(slot));
         excludeSilkTool(have, target, g.inventory.equipped(EquipmentSlot.OFFHAND));
-        if (target.equals("oak_door") || target.equals("oak_planks") || target.equals("oak_log")) {
+        String wood = GrindBook.wood(target);
+        if (wood != null) {
             // Exact wood and its generic alias describe the same stacks, never two supplies.
-            have.merge(GrindBook.PLANKS, -have.getOrDefault("oak_planks", 0), Integer::sum);
-            have.merge(GrindBook.LOG, -have.getOrDefault("oak_log", 0), Integer::sum);
+            have.merge(GrindBook.PLANKS, -have.getOrDefault(wood + "_planks", 0), Integer::sum);
+            have.merge(GrindBook.LOG, -have.getOrDefault(wood + "_log", 0), Integer::sum);
         }
         return have;
     }

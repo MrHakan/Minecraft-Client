@@ -113,4 +113,39 @@ class GrindPlotTest {
         assertTrue(max.contains(new SurvivalBlueprint.Column(SurvivalBlueprint.ENCHANTING_X + 1, SurvivalBlueprint.ENCHANTING_Z)));
         assertEquals(1 + 15, SurvivalBlueprint.enchantingArea().size(), "one table and fifteen shelves");
     }
+
+    /** Hills of dirt that may be dug, with whatever else has been set. */
+    private static GrindPlot.Terrain diggable(Field field) {
+        return new GrindPlot.Terrain() {
+            public int top(int x, int z) { return field.top(x, z); }
+            public boolean solid(int x, int z) { return field.solid(x, z); }
+            public boolean diggable(int x, int z, int from) { return field.solid(x, z); }
+        };
+    }
+
+    @Test
+    void aSlopeIsBuiltOnWithTheLeastDigging() {
+        // Every column one higher than the last: nowhere is level.
+        Field slope = new Field();
+        for (int x = -40; x <= 40; x++) for (int z = -40; z <= 40; z++) slope.set(x, z, FEET - 1 + x / 2);
+        assertNull(GrindPlot.choose(slope, IRON, 2, FEET, 0));
+        GrindPlot.Plot plot = GrindPlot.chooseRough(diggable(slope), IRON, 2, FEET, 0);
+        assertNotNull(plot);
+        assertTrue(GrindPlot.work(diggable(slope), IRON, plot.x(), plot.y(), plot.z()) <= 60, "chose a plot that is mostly digging");
+        assertEquals(plot, GrindPlot.chooseRough(diggable(slope), IRON, 2, FEET, 0), "the same ground gives the same plot");
+    }
+
+    @Test
+    void levelGroundNeedsNoDiggingAndStaysWhereItIs() {
+        assertEquals(new GrindPlot.Plot(2, FEET, 0), GrindPlot.chooseRough(diggable(new Field()), IRON, 2, FEET, 0));
+    }
+
+    @Test
+    void neitherALakeNorACliffIsDugAway() {
+        Field lake = new Field();
+        for (int x = -40; x <= 40; x++) for (int z = -40; z <= 40; z++) lake.fluid.add(Field.key(x, z));
+        assertNull(GrindPlot.chooseRough(diggable(lake), IRON, 2, FEET, 0));
+        Field cliff = new Field().set(4, 2, FEET + 20);
+        assertEquals(-1, GrindPlot.work(diggable(cliff), IRON, 2, FEET, 0));
+    }
 }

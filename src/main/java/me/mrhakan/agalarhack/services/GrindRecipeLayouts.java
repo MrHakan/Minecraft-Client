@@ -29,8 +29,10 @@ public final class GrindRecipeLayouts {
             result.put(GrindBook.STICK, List.of(4, 7));
         } else if (GrindBook.FURNACE.equals(output)) {
             result.put(GrindBook.COBBLESTONE, List.of(0, 1, 2, 3, 5, 6, 7, 8));
-        } else if ("oak_planks".equals(output)) {
-            result.put("oak_log", List.of(table ? 4 : 0));
+        } else if (GrindBook.wood(output) != null && output.endsWith("_planks")) {
+            result.put(GrindBook.wood(output) + "_log", List.of(table ? 4 : 0));
+        } else if (GrindBook.wood(output) != null && output.endsWith("_door")) {
+            result.put(GrindBook.wood(output) + "_planks", List.of(0, 1, 3, 4, 6, 7));
         } else if (output.matches("(stone|iron|diamond)_(pickaxe|axe|shovel|sword)")) {
             String material = output.substring(0, output.indexOf('_'));
             String head = material.equals("stone") ? GrindBook.COBBLESTONE : material.equals("iron") ? GrindBook.IRON_INGOT : "diamond";
@@ -52,7 +54,6 @@ public final class GrindRecipeLayouts {
                 case "bucket" -> result.put(GrindBook.IRON_INGOT, List.of(3, 5, 7));
                 case "torch" -> { result.put(GrindBook.COAL, List.of(table ? 1 : 0)); result.put(GrindBook.STICK, List.of(table ? 4 : 2)); }
                 case "chest" -> result.put(GrindBook.PLANKS, List.of(0, 1, 2, 3, 5, 6, 7, 8));
-                case "oak_door" -> result.put("oak_planks", List.of(0, 1, 3, 4, 6, 7));
                 case "bread" -> result.put("wheat", List.of(3, 4, 5));
                 case "paper" -> result.put("sugar_cane", List.of(3, 4, 5));
                 case "book" -> { result.put("paper", table ? List.of(0, 1, 3) : List.of(0, 1, 2)); result.put("leather", List.of(table ? 4 : 3)); }
