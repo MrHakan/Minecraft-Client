@@ -14,6 +14,23 @@ public final class GrindStoragePolicy {
                 || item.startsWith("raw_") || item.equals("lapis_lazuli") || item.equals("ancient_debris")) return 1;
         return 2;
     }
+    /** Things a campaign never needs, so the first to go when there is no room. */
+    static boolean worthless(String item) {
+        return Set.of("dirt", "coarse_dirt", "gravel", "sand", "red_sand", "andesite", "diorite", "granite", "tuff", "calcite", "clay_ball",
+                "rotten_flesh", "spider_eye", "bone", "string", "gunpowder", "wheat_seeds", "beetroot_seeds", "stick", "feather", "white_wool",
+                "poisonous_potato", "arrow", "raw_copper", "redstone", "leaf_litter", "moss_block", "pointed_dripstone", "dripstone_block", "mud").contains(item)
+                || item.endsWith("_sapling") || item.endsWith("_wool") || item.endsWith("_dye") || item.endsWith("_leaves");
+    }
+    private static final java.util.List<String> METALS = java.util.List.of("wooden", "stone", "iron", "diamond", "netherite");
+
+    /** A tool of which there is a better one in the same pack. */
+    static boolean outclassed(String item, Set<String> carried) {
+        int cut = item.indexOf('_');
+        int metal = cut < 0 ? -1 : METALS.indexOf(item.substring(0, cut));
+        if (metal < 0 || !Set.of("_pickaxe", "_axe", "_shovel", "_sword", "_hoe").contains(item.substring(cut))) return false;
+        return METALS.subList(metal + 1, METALS.size()).stream().anyMatch(better -> carried.contains(better + item.substring(cut)));
+    }
+
     public static int reserve(String item) {
         if (item.endsWith("_pickaxe") || item.endsWith("_axe") || item.endsWith("_shovel") || item.endsWith("_sword")
                 || item.endsWith("_helmet") || item.endsWith("_chestplate") || item.endsWith("_leggings") || item.endsWith("_boots")

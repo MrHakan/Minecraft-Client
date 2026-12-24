@@ -1,7 +1,5 @@
 package me.mrhakan.agalarhack.module;
 
-import com.mojang.blaze3d.platform.InputConstants;
-
 import me.mrhakan.agalarhack.AgalarHackClient;
 import me.mrhakan.agalarhack.managers.Settings;
 import net.minecraft.client.Minecraft;
@@ -44,7 +42,7 @@ public class Module {
 
 	public void registerSettings() {
 		settings.addSetting("enabled", false);
-		settings.addSetting("keybind", String.valueOf(InputConstants.UNKNOWN.getValue()));
+		settings.addSetting("keybind", me.mrhakan.agalarhack.input.KeyChord.UNBOUND);
 		settings.addNumberSetting("keyModifiers", 0, 0, 15, "Keyboard modifier mask for the captured binding");
         settings.addBooleanSetting("showInHud", true, "Include this module in the enabled-module HUD");
         settings.addBooleanSetting("favorite", false, "Pin in the module browser");
@@ -175,14 +173,7 @@ public class Module {
         return chord;
     }
     public int getKey() { return getChord().key(); }
-    public String getBindLabel() {
-        var chord = getChord();
-        if (chord.key() == -1) return "Unbound";
-        String prefix = ((chord.modifiers() & 2) != 0 ? "Ctrl+" : "") + ((chord.modifiers() & 1) != 0 ? "Shift+" : "")
-                + ((chord.modifiers() & 4) != 0 ? "Alt+" : "") + ((chord.modifiers() & 8) != 0 ? "Super+" : "");
-        return prefix + (chord.mouse() ? "Mouse " + (chord.mouseButton()+1)
-                : InputConstants.Type.KEYSYM.getOrCreate(chord.key()).getDisplayName().getString());
-    }
+    public String getBindLabel() { return getChord().label(); }
 
 	public double getNumberSetting(String settingName, double defaultValue) {
 		Object value = settings.getSetting(settingName);

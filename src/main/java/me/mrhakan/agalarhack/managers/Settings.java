@@ -1,5 +1,6 @@
 package me.mrhakan.agalarhack.managers;
 
+import me.mrhakan.agalarhack.input.KeyChord;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -201,6 +202,11 @@ public class Settings {
         return settings.putIfAbsent(settingName, defaultValue);
     }
 
+    public Object addStringSetting(String settingName, String defaultValue, String description) {
+        registerSpec(new SettingSpec(settingName, SettingType.STRING, defaultValue, description, null, null, List.of()));
+        return settings.putIfAbsent(settingName, defaultValue);
+    }
+
     public Object addNumberSetting(String settingName, double defaultValue, double min, double max, String description) {
         if (!Double.isFinite(defaultValue) || !Double.isFinite(min) || !Double.isFinite(max) || min > max
                 || defaultValue < min || defaultValue > max) {
@@ -293,6 +299,13 @@ public class Settings {
         for (String settingName : settingNames) {
             String actual = getKeyIgnoreCase(settingName);
             if (actual == null) continue;
+            if (actual.equals("keybind")) {
+                // The one value whose meaning belongs to Minecraft rather than to this client. Every
+                // load - the main config, a profile, part of a profile - passes through here, so a
+                // key number from before 26.3 is converted once and saved under its name after that.
+                settings.put(actual, KeyChord.canonical(settings.get(actual)));
+                continue;
+            }
             SettingSpec spec = getSpecIgnoreCase(actual);
             if (spec != null) {
                 settings.put(actual, spec.normalizeLoaded(settings.get(actual)));

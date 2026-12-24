@@ -30,7 +30,6 @@ import net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.resources.Identifier;
-import org.lwjgl.glfw.GLFW;
 
 public class AgalarHackClient implements ClientModInitializer {
 
@@ -66,7 +65,6 @@ public class AgalarHackClient implements ClientModInitializer {
     private static final KeyMapping.Category KEY_CATEGORY = KeyMapping.Category.register(
             Identifier.fromNamespaceAndPath(MOD_ID, "client"));
     private static KeyMapping clickGuiKey;
-    private static boolean capturedScreenInput;
     public static final me.mrhakan.agalarhack.ui.state.UiSession<Screen> UI_SESSION =
             new me.mrhakan.agalarhack.ui.state.UiSession<>(
                     screen -> screen instanceof me.mrhakan.agalarhack.ui.ClientScreen client ? client.parentScreen() : null,
@@ -88,12 +86,22 @@ public class AgalarHackClient implements ClientModInitializer {
         }
     }
 
+    /**
+     * Whether a key pressed in one of this client's screens is the one that opened them.
+     *
+     * <p>Minecraft does not report key mappings while a screen is open, so the screens ask. With a
+     * text field focused only a key that types nothing counts, or the menu would close on a letter.
+     */
+    public static boolean closesMenu(net.minecraft.client.input.KeyEvent event, boolean typing) {
+        return clickGuiKey != null && clickGuiKey.matches(event) && !(typing && event.keycode() > 31 && event.keycode() < 0x40000000);
+    }
+
     /** The GUI binding is vanilla-configurable and does not require an exact modifier mask. */
     public static boolean conflictsWithGuiKey(me.mrhakan.agalarhack.input.KeyChord chord) {
-        if (clickGuiKey == null || chord.key() == -1) return false;
+        if (clickGuiKey == null || chord.unbound()) return false;
         var key = KeyMappingHelper.getBoundKeyOf(clickGuiKey);
         if (key.getType() == InputConstants.Type.MOUSE) return chord.mouse() && chord.mouseButton() == key.getValue();
-        return key.getType() == InputConstants.Type.KEYSYM && !chord.mouse() && chord.key() == key.getValue();
+        return key.getType() == InputConstants.Type.KEYBOARD && !chord.mouse() && chord.key() == key.getValue();
     }
 
     @Override
@@ -118,12 +126,23 @@ public class AgalarHackClient implements ClientModInitializer {
                 new me.mrhakan.agalarhack.services.RotationService(Minecraft.getInstance()));
         // Between the modules at 40 and the resolve at 20, so a command's aim is arbitrated against
         // a module's on the same tick rather than a tick behind it.
-        var baritone = services.register(me.mrhakan.agalarhack.services.BaritoneBridge.class,
-                new me.mrhakan.agalarhack.services.BaritoneBridge());
+        var navigator = services.register(me.mrhakan.agalarhack.services.nav.Navigator.class,
+                new me.mrhakan.agalarhack.services.nav.Navigator(Minecraft.getInstance(), inventory, rotations));
+        var harvester = services.register(me.mrhakan.agalarhack.services.nav.Harvester.class,
+                new me.mrhakan.agalarhack.services.nav.Harvester(Minecraft.getInstance(), navigator));
+        navigator.preferences(() -> moduleManager.getModule("Pathfinder") instanceof me.mrhakan.agalarhack.module.movement.Pathfinder pathfinder
+                ? pathfinder.preferences() : me.mrhakan.agalarhack.services.nav.Navigator.Preferences.DEFAULT);
+        navigator.listener(me.mrhakan.agalarhack.commands.impl.Goto::ended);
+        harvester.listener(me.mrhakan.agalarhack.commands.impl.Mine::ended);
         var grind = services.register(me.mrhakan.agalarhack.services.GrindExecutor.class,
                 new me.mrhakan.agalarhack.services.GrindExecutor(Minecraft.getInstance(), inventory,
-                        scanners, rotations, baritone));
+                        scanners, rotations, navigator, harvester));
         EVENTS.subscribe(ClientEvents.ClientTick.class, "autogrind", 45, event -> grind.tick());
+        // After AutoGrind has said what it wants, and ahead of the aim being settled for the tick.
+        EVENTS.subscribe(ClientEvents.ClientTick.class, "harvester", 44, event -> harvester.tick());
+        EVENTS.subscribe(ClientEvents.ClientTick.class, "navigator", 43, event -> navigator.tick());
+        EVENTS.subscribe(ClientEvents.WorldChanged.class, "navigator-world", 90, event -> { harvester.stop(); navigator.worldChanged(); });
+        EVENTS.subscribe(ClientEvents.Disconnected.class, "navigator-disconnect", 90, event -> { harvester.stop(); navigator.worldChanged(); });
         EVENTS.subscribe(ClientEvents.WorldChanged.class, "autogrind-world", 100, event -> grind.worldChanged());
         EVENTS.subscribe(ClientEvents.Disconnected.class, "autogrind-disconnect", 100, event -> grind.reset());
         var look = services.register(me.mrhakan.agalarhack.services.LookController.class,
@@ -171,6 +190,7 @@ public class AgalarHackClient implements ClientModInitializer {
         EVENTS.subscribe(ClientEvents.WorldChanged.class, "module-lifecycle", 0, event -> moduleManager.onWorldChanged(event.ready()));
         EVENTS.subscribe(ClientEvents.Disconnected.class, "server-context", 110, event -> context.disconnected());
         services.register(me.mrhakan.agalarhack.services.RenderService.class, new me.mrhakan.agalarhack.services.RenderService());
+        services.register(me.mrhakan.agalarhack.services.MenuService.class, new me.mrhakan.agalarhack.services.MenuService()).load();
         var themes=services.register(me.mrhakan.agalarhack.services.ThemeService.class,new me.mrhakan.agalarhack.services.ThemeService());
         var waypoints = services.register(me.mrhakan.agalarhack.services.WaypointService.class,
                 new me.mrhakan.agalarhack.services.WaypointService());
@@ -260,8 +280,8 @@ public class AgalarHackClient implements ClientModInitializer {
 
         clickGuiKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.agalarhack.open_gui",
-                InputConstants.Type.KEYSYM,
-                GLFW.GLFW_KEY_RIGHT_SHIFT,
+                InputConstants.Type.KEYBOARD,
+                InputConstants.KEY_RSHIFT,
                 KEY_CATEGORY));
 
         ClientSendMessageEvents.ALLOW_CHAT.register(message -> !CommandManager.handleChat(message));
@@ -277,31 +297,19 @@ public class AgalarHackClient implements ClientModInitializer {
         EVENTS.subscribe(ClientEvents.ClientTick.class, "profiles", 80, event -> PROFILES.tick(event.client()));
         EVENTS.subscribe(ClientEvents.ClientTick.class, "keybinds", 60, event -> KeybindManager.tick(event.client()));
         EVENTS.subscribe(ClientEvents.ClientTick.class, "modules", 40, event -> moduleManager.tick(event.client()));
-        EVENTS.subscribe(ClientEvents.ScreenKeyInput.class, "gui-key-capture", 100, event -> {
-            if (event.screen() instanceof me.mrhakan.agalarhack.ui.KeybindCaptureScreen) capturedScreenInput = true;
-        });
         EVENTS.subscribe(ClientEvents.ClientTick.class, "gui-key", 0, event -> {
             var client = event.client();
 
             while (clickGuiKey.consumeClick()) {
-                if (client.player == null || capturedScreenInput) {
+                if (client.player == null) {
                     continue;
                 }
-                Screen current = client.gui.screen();
-                if (current instanceof me.mrhakan.agalarhack.ui.KeybindCaptureScreen) {
-                    continue;
-                } else if (current instanceof me.mrhakan.agalarhack.ui.ClientScreen) {
-                    UI_SESSION.transition(null);
-                    client.gui.setScreen(null);
-                } else if (current == null) {
-                    client.gui.setScreen(new ClickGuiScreen());
-                }
+                if (client.gui.screen() == null) client.gui.setScreen(me.mrhakan.agalarhack.ui.MenuTools.menu());
             }
-            capturedScreenInput = false;
         });
 
         Hud hud = new Hud();
-        EVENTS.subscribe(ClientEvents.HudRender.class, "hud", 0, event -> hud.extractRenderState(event.graphics(), event.delta()));
+        EVENTS.subscribe(ClientEvents.HudRender.class, "hud", 0, event -> hud.extractRenderState(event.graphics()));
         EVENTS.subscribe(ClientEvents.RenderSubmit.class, "world-overlays", 0, event -> WorldOverlays.collect(event.context()));
         FabricEventBridge.register(EVENTS);
     }

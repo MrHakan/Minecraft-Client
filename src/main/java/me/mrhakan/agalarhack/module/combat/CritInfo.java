@@ -11,7 +11,7 @@ import me.mrhakan.agalarhack.services.CriticalHits;
  * <p>Purely informational, and deliberately so: the roadmap asks for critical information and rules
  * out the packet chains clients usually use to force one. Everything here is a fact the client
  * already has about its own player — the attack charge it draws on the crosshair anyway, and
- * Minecraft's own 26.2 crit rule applied to the player's own state. It changes nothing, sends
+ * Minecraft's own 26.4 crit rule applied to the player's own state. It changes nothing, sends
  * nothing, and touches no input.
  *
  * <p>The charge figure is the one most worth watching: a fully charged hit does several times the

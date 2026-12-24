@@ -73,6 +73,7 @@ public final class DedicatedServerGameTest implements FabricClientGameTest {
             }
             disconnectClearedTheCounters(context);
             reconnectingWorksAgain(context, server);
+            autoLogLeavesBeforeTheEnd(context, server);
         } finally {
             context.runOnClient(client -> {
                 var serverInfo = AgalarHackClient.moduleManager.getModule("ServerInfo");
@@ -301,6 +302,52 @@ public final class DedicatedServerGameTest implements FabricClientGameTest {
                     .getItemBySlot(EquipmentSlot.HEAD).is(Items.IRON_HELMET), 200);
             LOGGER.info("    reconnected and equipped again, so nothing from the first connection "
                     + "blocked the second");
+        }
+    }
+
+    /**
+     * AutoLog on a real server: holding a totem it stays, without one it leaves, and it switches both
+     * itself and AutoReconnect off so that neither undoes what it did.
+     */
+    private void autoLogLeavesBeforeTheEnd(ClientGameTestContext context, TestDedicatedServerContext server) {
+        // Not closed by a try: closing insists on still being connected, and leaving is what is tried here.
+        var connection = server.connect();
+        try {
+            connection.waitForChunksRender();
+            server.runOnServer(unused -> {
+                var player = connection.getServerPlayer();
+                player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+                player.getInventory().clearContent();
+                player.setItemSlot(EquipmentSlot.HEAD, ItemStack.EMPTY);
+                player.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.TOTEM_OF_UNDYING));
+                player.containerMenu.broadcastChanges();
+            });
+            context.waitFor(client -> client.player.getOffhandItem().is(Items.TOTEM_OF_UNDYING));
+            context.runOnClient(client -> {
+                AgalarHackClient.moduleManager.getModule("AutoReconnect").setToggled(true, false);
+                AgalarHackClient.moduleManager.getModule("AutoLog").setToggled(true, false);
+            });
+            server.runOnServer(unused -> connection.getServerPlayer().setHealth(4));
+            context.waitFor(client -> client.player != null && client.player.getHealth() <= 4, 100);
+            context.waitTicks(10);
+            require(context.computeOnClient(client -> client.level != null), "AutoLog left although a totem was held");
+            server.runOnServer(unused -> {
+                connection.getServerPlayer().setItemSlot(EquipmentSlot.OFFHAND, ItemStack.EMPTY);
+                connection.getServerPlayer().containerMenu.broadcastChanges();
+            });
+            context.waitFor(client -> client.level == null, 200);
+            context.waitTicks(20);
+            require(context.computeOnClient(client -> client.level == null
+                    && !AgalarHackClient.moduleManager.getModule("AutoLog").isToggled()
+                    && !AgalarHackClient.moduleManager.getModule("AutoReconnect").isToggled()), "AutoLog left something on that would undo it");
+            LOGGER.info("    AutoLog stayed with a totem in hand and left without one");
+        } finally {
+            context.runOnClient(client -> {
+                AgalarHackClient.moduleManager.getModule("AutoLog").setToggled(false, false);
+                AgalarHackClient.moduleManager.getModule("AutoReconnect").setToggled(false, false);
+            });
+            if (context.computeOnClient(client -> client.level != null)) connection.close();
+            else context.setScreen(net.minecraft.client.gui.screens.TitleScreen::new);
         }
     }
 

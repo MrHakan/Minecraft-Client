@@ -1,0 +1,46 @@
+package me.mrhakan.agalarhack.services.nav;
+
+/** How long things take, in ticks, worked out from the player's own speeds. Every route cost is made of these. */
+final class Costs {
+    static final double INFINITE = Double.POSITIVE_INFINITY;
+    /** 20 ticks a second over 5.612, 4.317, 1.31 and about 2.2 blocks a second. */
+    static final double SPRINT = 20 / 5.612, WALK = 20 / 4.317, SNEAK = 20 / 1.31, SWIM = 20 / 2.2;
+    static final double DIAGONAL = Math.sqrt(2);
+    static final double SWIM_DEEP = 5.5, CLIMB_UP = 20 / 2.35, CLIMB_DOWN = 20 / 3.0;
+    /** What a step up costs over walking the same block: the jump, and the speed lost to it. */
+    static final double JUMP = 2.5;
+    /** Turning to look back, waiting for the block, and creeping over the edge. */
+    static final double BRIDGE = SNEAK + 8;
+    /** A jump, a block placed at the top of it, and landing. */
+    static final double PILLAR = 14;
+    static final double DOOR = 5;
+    /** Lined up and run up to; dear enough that walking round a small hole wins. */
+    static final double LEAP = 8;
+    static final double OVER_DEATH = 14;
+    static final double NEAR_LAVA = 8;
+    static final double UNDERWATER = 14;
+
+    private static final double[] FALL = new double[81];
+    static {
+        // Vanilla's own falling: speed gains 0.08 a tick and keeps 98% of itself.
+        double y = 0, speed = 0;
+        int block = 1, tick = 0;
+        while (block < FALL.length) {
+            speed = (speed + 0.08) * 0.98;
+            y += speed;
+            tick++;
+            while (block < FALL.length && y >= block) FALL[block++] = tick;
+        }
+    }
+
+    private Costs() { }
+
+    static double fall(int blocks) { return FALL[Math.clamp(blocks, 0, FALL.length - 1)]; }
+
+    /** The least it could take to cover an offset with nothing in the way. */
+    static double between(int dx, int dy, int dz) {
+        int x = Math.abs(dx), z = Math.abs(dz), less = Math.min(x, z), more = Math.max(x, z);
+        double flat = (more - less + less * DIAGONAL) * SPRINT;
+        return flat + (dy > 0 ? dy * JUMP : -dy * 1.0);
+    }
+}

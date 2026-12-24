@@ -53,6 +53,13 @@ public final class SurvivalBlueprint {
         }
         return List.copyOf(blocks);
     }
+    /** Every cell that has to be free for a house to go up and be walked into, the top ones first. */
+    static List<Placement> clearance(boolean expanded) {
+        int size = expanded ? 7 : 5, offset = expanded ? 6 : 0;
+        List<Placement> cells = new ArrayList<>();
+        for (int y = 5; y >= 0; y--) for (int x = -1; x <= size; x++) for (int z = -2; z <= size; z++) cells.add(new Placement(x + offset, y, z, ""));
+        return List.copyOf(cells);
+    }
     public static Map<String, Integer> materials(boolean expanded) {
         Map<String, Integer> result = new LinkedHashMap<>();
         for (Placement placement : house(expanded)) result.merge(placement.item(), 1, Integer::sum);

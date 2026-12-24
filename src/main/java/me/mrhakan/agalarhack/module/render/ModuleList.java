@@ -13,9 +13,9 @@ public final class ModuleList extends Module {
         addChoiceSetting("sorting", "Width", "Stable order for enabled modules", "Width", "Name", "Category");
         addChoiceSetting("letterCase", "Normal", "Display capitalization", "Normal", "Upper", "Lower");
         addChoiceSetting("displayMode", "Display", "Display name includes module-provided suffixes", "Display", "Name", "Category");
-        addChoiceSetting("colorMode", "Rainbow", "High contrast and reduced motion override animated colors", "Rainbow", "Accent", "Category");
+        addChoiceSetting("colorMode", "Category", "Category matches the stars in the module browser; high contrast and reduced motion override Rainbow", "Category", "Accent", "Rainbow");
         addBooleanSetting("background", false, "Draw the theme panel behind each row");
-        addBooleanSetting("sideBar", false, "Draw an accent strip on the aligned edge");
+        addBooleanSetting("sideBar", true, "Draw an accent strip on the aligned edge");
         addBooleanSetting("textShadow", true, "Draw a shadow behind module names");
         addBooleanSetting("showCount", false, "Show a compact visible/total module count above the list");
         addNumberSetting("rowGap", 0, 0, 6, "Extra vertical spacing between module rows");

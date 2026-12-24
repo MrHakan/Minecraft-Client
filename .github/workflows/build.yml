@@ -19,6 +19,9 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      mod_version: ${{ steps.getModVersion.outputs.mod_version }}
+      released: ${{ steps.existingRelease.outputs.exists }}
     steps:
       - name: Checkout
         uses: actions/checkout@v6
@@ -86,39 +89,11 @@ jobs:
       - name: Report unit-test totals
         run: python3 tools/summarize-tests.py
 
-      # `./gradlew build` passes whether or not the client can start: a mixin target is
-      # named in an annotation string, so a missing one compiles fine and fails at launch,
-      # a null dereference during client initialisation is a crash no unit test reaches,
-      # and a module that throws on its first tick in a real world is neither. This branch
-      # shipped the second of those for several commits.
-      #
-      # The client drives itself: it creates a world, opens every screen, toggles every
-      # module, and fails the build if any of that throws or if the mod caught and logged a
-      # failure on the way. It runs on main pushes and pull requests, so direct-main hardening
-      # receives the same game-level coverage as reviewed changes.
-      - name: Client game tests
+      - name: Install what a headless client needs
         if: github.event_name == 'pull_request' || github.event_name == 'push'
-        env:
-          # The repository owner accepted Minecraft's server EULA (https://aka.ms/MinecraftEULA) for
-          # this automation on 2026-10-10, so the dedicated-server scenarios run on every build.
-          AGALARHACK_ACCEPT_SERVER_EULA: "true"
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends xvfb mesa-utils libgl1-mesa-dri
-          ./tools/smoke-client.sh
-
-      # The next game-test run recreates build/run/clientGameTest, screenshots included, so the frames
-      # the visual acceptance test checked are copied out before it starts.
-      - name: Keep visual acceptance screenshots
-        if: always() && (github.event_name == 'pull_request' || github.event_name == 'push')
-        run: |
-          mkdir -p build/visual-acceptance
-          cp build/run/clientGameTest/screenshots/*_visual-*.png build/visual-acceptance/ 2>/dev/null || true
-          ls build/visual-acceptance | wc -l
-
-      - name: Installed Baritone 26.2 campaign acceptance
-        if: github.event_name == 'pull_request' || github.event_name == 'push'
-        run: ./tools/test-baritone.sh
+          sudo apt-get install -y --no-install-recommends xvfb mesa-utils libgl1-mesa-dri libegl1 libegl-mesa0
 
       - name: Production-like addon install and removal
         timeout-minutes: 15
@@ -128,6 +103,8 @@ jobs:
           MESA_GLSL_VERSION_OVERRIDE: "450"
           GALLIUM_DRIVER: llvmpipe
           LIBGL_ALWAYS_SOFTWARE: "1"
+          # 26.3 moved from GLFW to SDL, which finds no usable GLX visual under Xvfb. EGL works.
+          SDL_VIDEO_FORCE_EGL: "1"
         run: ./gradlew productionAddonInstallationTest --stacktrace
 
       - name: Print production addon startup diagnostics
@@ -151,29 +128,17 @@ jobs:
             tail -n 120 "$log"
             echo "::endgroup::"
           fi
-      - name: Upload game test log
+      - name: Upload logs
         if: always() && (github.event_name == 'pull_request' || github.event_name == 'push')
         uses: actions/upload-artifact@v4
         with:
-          name: smoke-client-log
+          name: build-logs
           path: |
-            build/smoke-client.log
-            build/baritone-client.log
-            build/run/clientGameTest/logs/latest.log
             build/production-addon-install/game/logs/latest.log
             build/production-addon-install/launch-logs/*.log
             build/production-addon-install/markers/*.txt
             build/inventory-regression-control.log
             build/test-results/test/*.xml
-          if-no-files-found: ignore
-
-      # The frames the visual acceptance test checked, for the human half of docs/VISUAL_ACCEPTANCE.md.
-      - name: Upload visual acceptance screenshots
-        if: always() && (github.event_name == 'pull_request' || github.event_name == 'push')
-        uses: actions/upload-artifact@v4
-        with:
-          name: visual-acceptance
-          path: build/visual-acceptance/*.png
           if-no-files-found: ignore
 
       - name: Upload build artifacts
@@ -185,16 +150,106 @@ jobs:
             !build/libs/*-sources.jar
           if-no-files-found: error
 
+      - name: Upload release notes
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-notes
+          path: ${{ runner.temp }}/release-notes.md
+          if-no-files-found: error
+
+  # `./gradlew build` passes whether or not the client can start: a mixin target is
+  # named in an annotation string, so a missing one compiles fine and fails at launch,
+  # a null dereference during client initialisation is a crash no unit test reaches,
+  # and a module that throws on its first tick in a real world is neither. This branch
+  # shipped the second of those for several commits.
+  #
+  # The client drives itself: it creates a world, opens every screen, toggles every
+  # module, and fails the build if any of that throws or if the mod caught and logged a
+  # failure on the way. It runs on main pushes and pull requests, so direct-main hardening
+  # receives the same game-level coverage as reviewed changes.
+  #
+  # The groups are in build.gradle. They run side by side because one after another they take most of
+  # an hour, and each one ends with the check for failures the client caught and logged.
+  game-tests:
+    if: github.event_name == 'pull_request' || github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [client, modules, travel, grind]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Client game tests (${{ matrix.group }})
+        env:
+          # The repository owner accepted Minecraft's server EULA (https://aka.ms/MinecraftEULA) for
+          # this automation on 2026-10-10, so the dedicated-server scenarios run on every build.
+          AGALARHACK_ACCEPT_SERVER_EULA: "true"
+          SMOKE_GROUP: ${{ matrix.group }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends xvfb mesa-utils libgl1-mesa-dri libegl1 libegl-mesa0
+          chmod +x ./gradlew
+          ./tools/smoke-client.sh
+
+      - name: Upload game test log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-client-log-${{ matrix.group }}
+          path: |
+            build/smoke-client.log
+            build/run/clientGameTest/logs/latest.log
+          if-no-files-found: ignore
+
+      # The frames the visual acceptance test checked, for the human half of docs/VISUAL_ACCEPTANCE.md.
+      - name: Upload visual acceptance screenshots
+        if: always() && matrix.group == 'client'
+        uses: actions/upload-artifact@v4
+        with:
+          name: visual-acceptance
+          path: build/run/clientGameTest/screenshots/*_visual-*.png
+          if-no-files-found: ignore
+
+  # Only once everything above has passed, and only for a version that has not been published.
+  release:
+    needs: [build, game-tests]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.build.outputs.released == 'false'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch the jar that was tested
+        uses: actions/download-artifact@v4
+        with:
+          name: agalarhack-jars
+          path: jars
+
+      - name: Fetch the release notes
+        uses: actions/download-artifact@v4
+        with:
+          name: release-notes
+          path: notes
+
       # The name keeps its "v<version>+<full commit>" shape: GitHubUpdateChecker reads both from it.
-      - name: Stable release (main only)
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.existingRelease.outputs.exists == 'false'
+      - name: Stable release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v${{ steps.getModVersion.outputs.mod_version }}
+          tag_name: v${{ needs.build.outputs.mod_version }}
           target_commitish: ${{ github.sha }}
-          name: Agalar Hack v${{ steps.getModVersion.outputs.mod_version }}+${{ github.sha }}
-          body_path: ${{ runner.temp }}/release-notes.md
+          name: Agalar Hack v${{ needs.build.outputs.mod_version }}+${{ github.sha }}
+          body_path: notes/release-notes.md
           draft: false
           prerelease: false
           make_latest: true
-          files: build/libs/!(*-sources|*-dev).jar
+          fail_on_unmatched_files: true
+          files: jars/!(*-sources|*-dev).jar

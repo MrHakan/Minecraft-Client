@@ -1,5 +1,10 @@
 # Agalar Hack — Major Geliştirme Planı (2.1.00)
 
+> **2.1.00'da ne çıktı (2026-12-24).** Kapsam, sahibinin isteğiyle bu planın dışına genişledi:
+> Minecraft 26.4.1'e geçiş, baştan çizilen arayüz ve üç menü düzeni, 37 yeni modül ve Baritone'un
+> yerini alan kendi yol bulucumuz. Bu plandan **A4** tamamlandı. **B (Addon API 2) bu sürüme girmedi**
+> ve kuralda yazdığı gibi bir sonraki major'a kaydı; addon API'si hâlâ sürüm 1 ve provisional.
+
 Bu plan, 2.x.yy şemasındaki ilk büyük sürüm olan **2.1.00**'ın kapsamını tanımlıyor. Kısa vadeli
 optimizasyon işleri [GELISTIRME_PLANI.md](GELISTIRME_PLANI.md)'de. Buradaki maddeler daha büyük:
 API sözleşmesi, mimari bölünmeler, AutoGrind'ın elle müdahale noktaları ve yayın süreci. Her madde
@@ -42,9 +47,9 @@ Bu iş akışı ilk sırada, çünkü diğer işlerin her biri 2.0.yy olarak ç�
 2. ✅ **Etiket = sürüm.** Release etiketi CI çalıştırma numarası (`36696095697`) yerine `v2.0.yy`
    olsun. `release.yml` ile `build.yml`'deki iki ayrı yayın yolu tek yola indirilsin.
 3. ✅ **CHANGELOG.md.** Her sürüm için kısa bir değişiklik listesi. Release notu buradan alınsın.
-4. ⏳ **Güncelleme denetleyicisi sürümü tanısın.** (2.1.00) Şu an commit farkına bakıyor. 2.x.yy sıralaması
-   ile "yeni sürüm var" ve "farklı bir derleme" ayrı ayrı gösterilsin. Sıralamayı Fabric zaten
-   doğru yapıyor (`2.0.10 > 2.0.09`).
+4. ✅ **Güncelleme denetleyicisi sürümü tanıyor (2.1.00).** 2.x.yy sıralamasına göre "yeni sürüm var",
+   "güncel", "yayımlanandan ileride" ve "aynı sürümün farklı bir derlemesi" ayrı ayrı söyleniyor;
+   yayının hangi Minecraft sürümü için olduğu da yazıyor.
 
 Kabul: art arda iki doküman push'u yeni release üretmez. Sürüm artırılan bir push `v2.0.yy`
 etiketli tek bir release üretir ve notu CHANGELOG'dan gelir.
@@ -124,8 +129,9 @@ sınıf yazmak ve tek satır kayıt anlamına gelir.
 
 ### D. AutoGrind 2 — L
 
-Amaç: [AUTOGRIND.md](AUTOGRIND.md)'deki elle müdahale noktalarını azaltmak. Baritone isteğe bağlı
-kalır ve özel pathfinder yazılmaz.
+Amaç: [AUTOGRIND.md](AUTOGRIND.md)'deki elle müdahale noktalarını azaltmak. 2.1.00'dan beri
+yolculuk ve toplama kendi yol bulucumuzla (`services/nav`) yapılıyor; aşağıdaki 2.0.yy maddeleri
+yazıldıkları günkü hâli, yani Baritone'u anlatıyor.
 
 1. **`GrindExecutor`'ın bölünmesi (önce).** Seyahat, istasyon yönetimi, envanter baskısı ve kampanya
    durumu ayrı sınıflara ayrılsın. Her adım davranışı değiştirmeyen ayrı bir commit olsun ve
@@ -249,21 +255,21 @@ E (kanıt) her adımda paralel
 | 2.0.11 | ✅ E5 en yakından başlayan varlık taraması |
 | 2.0.12 | ✅ E2 görsel kabul listesi |
 | 2.0.13 | ✅ E3 dedicated server CI'da (gecikme senaryosu), D5 sınır olarak kapatıldı |
-| 2.1.00 | B: Addon API 2 ve sürüm sözleşmesi, A4 güncelleme denetleyicisi |
+| 2.1.00 | ✅ Minecraft 26.4.1, yeni arayüz, 37 modül, kendi yol bulucumuz, A4 güncelleme denetleyicisi |
+| 2.2.00 | B: Addon API 2 ve sürüm sözleşmesi |
 
 ## Riskler
 
 | Risk | Önlem |
 | --- | --- |
-| Bölünmeler AutoGrind ya da render davranışını sessizce değiştirir | Her adım ayrı commit. Ölçüt mevcut game testleri ve gerçek Baritone testi. Bölünme ile davranış değişikliği aynı commit'e girmez. |
+| Bölünmeler AutoGrind ya da render davranışını sessizce değiştirir | Her adım ayrı commit. Ölçüt mevcut game testleri. Bölünme ile davranış değişikliği aynı commit'e girmez. |
 | Addon API 2 erken donar | Yalnızca B'de sayılan üç alan açılır. Geri kalanı istek geldikçe 2.2'de değerlendirilir. |
-| Minecraft 26.3 çıkar ve port gerekir | Mod sürümü Minecraft'tan bağımsız. Port bir 2.0.yy ya da 2.1.yy işi olur. Mixin doğrulama ve game testleri ölçüttür. |
+| Yeni bir Minecraft çıkar ve port gerekir | Mod sürümü Minecraft'tan bağımsız. Port bir 2.0.yy ya da 2.1.yy işi olur. Mixin doğrulama ve game testleri ölçüttür. |
 | CI süresi uzar (şu an ~16 dk) | Yeni senaryolar mevcut dünyaları paylaşır. Kalabalık sahne testi yazılımsal render'da ucuz kalacak şekilde görünmez varlık kullanır. |
 
 ## Kapsam dışı (değişmedi)
 
 - Paket flood, crash/dupe exploit'leri, malformed paket hileleri, anti-cheat bypass presetleri,
   sunucu kontrollerini atlatmaya yönelik gizli rotasyonlar.
-- Özel pathfinder. Yalnızca doğrulanmış, uyumlu bir Baritone köprülenir.
 - Ayar açıklamalarının Türkçe yerelleştirilmesi (iptal edildi, yeniden başlatılmayacak).
-- Yalnızca modül sayısını artırmak için eklenen modüller.
+- (2.1.00'da sahibinin kararıyla kapsama alındı: özel pathfinder ve toplu modül eklemesi.)

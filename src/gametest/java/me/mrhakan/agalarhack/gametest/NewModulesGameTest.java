@@ -1,0 +1,615 @@
+package me.mrhakan.agalarhack.gametest;
+
+import com.mojang.blaze3d.platform.InputConstants;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
+import java.util.function.ToDoubleFunction;
+import me.mrhakan.agalarhack.AgalarHackClient;
+import me.mrhakan.agalarhack.managers.FriendManager;
+import me.mrhakan.agalarhack.module.Module;
+import me.mrhakan.agalarhack.module.player.AntiAfk;
+import me.mrhakan.agalarhack.module.player.MiddleClickFriend;
+import me.mrhakan.agalarhack.module.render.LogoutSpots;
+import me.mrhakan.agalarhack.module.render.Radar;
+import me.mrhakan.agalarhack.module.render.TntTimer;
+import me.mrhakan.agalarhack.services.ClientServices;
+import me.mrhakan.agalarhack.ui.hud.HudInfoProvider;
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.item.PrimedTnt;
+import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.CropBlock;
+import net.minecraft.world.level.block.LadderBlock;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.gamerules.GameRules;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/**
+ * Every module added in 2.1, doing its job in a world.
+ *
+ * <p>Wherever the job is a difference - jumping higher, falling slower - the same thing is measured
+ * with the module off first. A number on its own says little: a player who rose three blocks may have
+ * been climbing something. All of them run before any is reported, because a batch that stops at its
+ * first failure has to be run once per mistake.
+ */
+public final class NewModulesGameTest implements FabricClientGameTest {
+    private static final Logger LOGGER = LoggerFactory.getLogger("agalarhack-gametest");
+    private static final UUID PROBE = UUID.fromString("0f0a7c52-6a1b-4a7e-8a55-3d2b9c1e7f10");
+
+    private ClientGameTestContext context;
+    private TestSingleplayerContext world;
+    private BlockPos base;
+    private final Map<String, String> failures = new LinkedHashMap<>();
+    private final List<String> passed = new ArrayList<>();
+
+    @Override
+    public void runTest(ClientGameTestContext context) {
+        this.context = context;
+        try (TestSingleplayerContext opened = context.worldBuilder().setUseConsistentSettings(true).create()) {
+            world = opened;
+            world.getConnection().waitForChunksRender();
+            onServer(player -> {
+                var rules = player.level().getServer().getGameRules();
+                rules.set(GameRules.RANDOM_TICK_SPEED, 0, player.level().getServer());
+                rules.set(GameRules.ADVANCE_TIME, false, player.level().getServer());
+            });
+            base = context.computeOnClient(client -> client.player.blockPosition()).offset(40, 0, 40);
+            movement();
+            combat();
+            player();
+            world();
+            render();
+        }
+        LOGGER.info("New modules verified in a running game ({}): {}", passed.size(), String.join(", ", passed));
+        if (!failures.isEmpty()) {
+            StringBuilder report = new StringBuilder("New modules: " + failures.size() + " failed");
+            failures.forEach((name, reason) -> report.append("\n  ").append(name).append(": ").append(reason));
+            throw new AssertionError(report.toString());
+        }
+    }
+
+    // ---------------------------------------------------------------- movement
+
+    private void movement() {
+        compare("AirJump", () -> { }, () -> {
+            press(InputConstants.KEY_SPACE, 2);
+            return highest(2, () -> press(InputConstants.KEY_SPACE, 2), 14);
+        }, (off, on) -> on > off + 0.5);
+
+        compare("HighJump", () -> { }, () -> highest(0, () -> press(InputConstants.KEY_SPACE, 3), 14), (off, on) -> on > off + 0.4);
+
+        compare("LongJump", () -> { }, () -> {
+            double start = value(client -> client.player.getZ());
+            context.getInput().holdKey(options -> options.keyUp);
+            context.waitTicks(10);
+            press(InputConstants.KEY_SPACE, 2);
+            context.waitTicks(12);
+            context.getInput().releaseKey(options -> options.keyUp);
+            return value(client -> client.player.getZ()) - start;
+        }, (off, on) -> on > off + 0.8);
+
+        compare("Glide", () -> raise(20), () -> fall(25), (off, on) -> on < off / 2);
+
+        compare("AntiVoid", () -> onServer(player -> player.teleportTo(base.getX() + 0.5, player.level().getMinY() - 12, base.getZ() + 0.5)),
+                () -> fall(20), (off, on) -> on < 1 && off > 5);
+
+        compare("AutoSneak", () -> { }, () -> {
+            context.waitTicks(5);
+            return value(client -> client.player.isShiftKeyDown() ? 1 : 0);
+        }, (off, on) -> off == 0 && on == 1);
+
+        compare("AutoSwim", () -> {
+            box(-3, 0, -3, 3, 7, 3, Blocks.GLASS);
+            box(-2, 0, -2, 2, 6, 2, Blocks.WATER);
+            raise(0);
+        }, () -> {
+            context.waitTicks(60);
+            return value(client -> client.player.getY() - base.getY());
+        }, (off, on) -> on > off + 3);
+
+        compare("BunnyHop", () -> { }, () -> walk(40, client -> client.player.onGround() ? 0 : 1), (off, on) -> off == 0 && on > 15);
+
+        compare("FastClimb", () -> {
+            box(-1, 0, 2, 1, 14, 2, Blocks.STONE);
+            for (int y = 0; y < 14; y++) set(0, y, 1, Blocks.LADDER.defaultBlockState().setValue(LadderBlock.FACING, Direction.NORTH));
+        }, () -> {
+            walk(35, client -> 0);
+            return value(client -> client.player.getY() - base.getY());
+        }, (off, on) -> off > 1 && on > off * 1.5);
+
+        compare("Spider", () -> box(-1, 0, 2, 1, 14, 2, Blocks.STONE), () -> {
+            walk(40, client -> 0);
+            return value(client -> client.player.getY() - base.getY());
+        }, (off, on) -> off < 0.1 && on > 2);
+
+        compare("NoJumpDelay", () -> box(-1, 2, -1, 1, 2, 1, Blocks.STONE), () -> {
+            int jumps = 0;
+            boolean grounded = true;
+            context.getInput().holdKey(InputConstants.KEY_SPACE);
+            for (int tick = 0; tick < 40; tick++) {
+                context.waitTick();
+                boolean now = context.computeOnClient(client -> client.player.onGround());
+                if (grounded && !now) jumps++;
+                grounded = now;
+            }
+            context.getInput().releaseKey(InputConstants.KEY_SPACE);
+            return jumps;
+        }, (off, on) -> on > off);
+
+        compare("ReverseStep", () -> {
+            box(-1, 0, -1, 1, 1, 1, Blocks.STONE);
+            raise(2);
+        }, () -> walk(25, client -> client.player.onGround() ? 0 : 1), (off, on) -> on < off);
+
+        compare("InventoryMove", () -> { }, () -> {
+            double start = value(client -> client.player.getZ());
+            context.runOnClient(client -> client.gui.setScreen(new InventoryScreen(client.player)));
+            context.waitTicks(3);
+            context.getInput().holdKeyFor(options -> options.keyUp, 25);
+            double moved = value(client -> client.player.getZ()) - start;
+            context.runOnClient(client -> client.player.closeContainer());
+            return moved;
+        }, (off, on) -> off < 0.1 && on > 2);
+    }
+
+    // ---------------------------------------------------------------- combat
+
+    private void combat() {
+        compare("AutoClicker", () -> {
+            mob(2);
+            context.getInput().lookAt(0, 10);
+        }, () -> {
+            context.getInput().holdMouse(InputConstants.MOUSE_BUTTON_LEFT);
+            context.waitTicks(60);
+            context.getInput().releaseMouse(InputConstants.MOUSE_BUTTON_LEFT);
+            return world.getServer().computeOnServer(server -> level().getEntitiesOfClass(Mob.class, serverPlayer().getBoundingBox().inflate(8))
+                    .stream().mapToDouble(LivingEntity::getHealth).findFirst().orElse(0));
+        }, (off, on) -> on < off - 2);
+
+        compare("BowRelease", () -> {
+            give(Items.BOW, 1);
+            give(Items.ARROW, 16);
+            context.getInput().lookAt(0, -20);
+        }, () -> {
+            context.getInput().holdMouse(InputConstants.MOUSE_BUTTON_RIGHT);
+            context.waitTicks(55);
+            double shot = world.getServer().computeOnServer(server ->
+                    (double) level().getEntitiesOfClass(AbstractArrow.class, serverPlayer().getBoundingBox().inflate(120)).size());
+            context.getInput().releaseMouse(InputConstants.MOUSE_BUTTON_RIGHT);
+            return shot;
+        }, (off, on) -> off == 0 && on >= 2);
+
+        compare("Velocity", () -> { }, () -> {
+            double start = value(client -> client.player.getX());
+            onServer(player -> {
+                player.setDeltaMovement(1.2, 0.4, 0);
+                player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket(player));
+            });
+            context.waitTicks(20);
+            return Math.abs(value(client -> client.player.getX()) - start);
+        }, (off, on) -> off > 2 && on < 0.2);
+    }
+
+    // ---------------------------------------------------------------- player
+
+    private void player() {
+        check("AntiAfk", () -> set("AntiAfk", "interval", 5.0), () -> {
+            float before = context.computeOnClient(client -> client.player.getYRot());
+            context.waitTicks(112);
+            float after = context.computeOnClient(client -> client.player.getYRot());
+            int idle = context.computeOnClient(client -> ((AntiAfk) module("AntiAfk")).idleTicks());
+            return before != after ? null : "did nothing in 112 ticks of standing still (idle for " + idle + ")";
+        });
+
+        check("AutoMine", () -> {
+            set(0, 1, 2, Blocks.DIRT.defaultBlockState());
+            context.getInput().lookAt(0, 0);
+        }, () -> {
+            context.waitTicks(60);
+            return block(0, 1, 2).isAir() ? null : "the block in front was still there after three seconds";
+        });
+        require("AutoMine", !context.computeOnClient(client -> client.options.keyAttack.isDown()), "left the attack button held after switching off");
+
+        check("ChestStealer", () -> {
+            set(0, 0, 2, Blocks.CHEST.defaultBlockState());
+            onServer(player -> {
+                ChestBlockEntity chest = (ChestBlockEntity) player.level().getBlockEntity(base.offset(0, 0, 2));
+                for (int slot = 0; slot < 6; slot++) chest.setItem(slot * 3, new ItemStack(Items.DIAMOND, 5));
+                player.openMenu(chest);
+            });
+            context.waitTicks(3);
+        }, () -> {
+            context.waitTicks(40);
+            int left = world.getServer().computeOnServer(server -> ((ChestBlockEntity) level().getBlockEntity(base.offset(0, 0, 2))).countItem(Items.DIAMOND));
+            int taken = world.getServer().computeOnServer(server -> serverPlayer().getInventory().countItem(Items.DIAMOND));
+            boolean open = context.computeOnClient(client -> client.gui.screen() != null);
+            return left == 0 && taken == 30 && !open ? null : left + " diamonds left in the chest, " + taken + " of 30 taken, " + (open ? "still open" : "closed");
+        });
+
+        compare("FastBreak", () -> {
+            onServer(player -> player.setGameMode(GameType.CREATIVE));
+            box(0, 0, 0, 0, 24, 0, Blocks.DIRT);
+            raise(25);
+            context.getInput().lookAt(0, 90);
+        }, () -> {
+            double from = value(client -> client.player.getY());
+            context.getInput().holdMouse(InputConstants.MOUSE_BUTTON_LEFT);
+            context.waitTicks(50);
+            context.getInput().releaseMouse(InputConstants.MOUSE_BUTTON_LEFT);
+            return from - value(client -> client.player.getY());
+        }, (off, on) -> on > off);
+
+        compare("FastPlace", () -> {
+            set("FastPlace", "delay", 0.0);
+            give(Items.STONE, 64);
+            box(-1, 0, 4, 1, 3, 4, Blocks.OBSIDIAN);
+            context.getInput().lookAt(0, 0);
+        }, () -> {
+            context.getInput().holdMouse(InputConstants.MOUSE_BUTTON_RIGHT);
+            context.waitTicks(5);
+            context.getInput().releaseMouse(InputConstants.MOUSE_BUTTON_RIGHT);
+            context.waitTicks(3);
+            return world.getServer().computeOnServer(server -> 64.0 - serverPlayer().getInventory().countItem(Items.STONE));
+        }, (off, on) -> on > off);
+
+        check("MiddleClickFriend", () -> { }, () -> {
+            FriendManager friends = ClientServices.require(FriendManager.class);
+            boolean[] seen = new boolean[2];
+            context.runOnClient(client -> {
+                MiddleClickFriend module = (MiddleClickFriend) module("MiddleClickFriend");
+                module.toggleFriend("SomeProbe");
+                seen[0] = friends.isFriend("SomeProbe");
+                module.toggleFriend("SomeProbe");
+                seen[1] = friends.isFriend("SomeProbe");
+            });
+            return seen[0] && !seen[1] ? null : "added=" + seen[0] + " still a friend after the second click=" + seen[1];
+        });
+    }
+
+    // ---------------------------------------------------------------- world
+
+    private void world() {
+        check("AutoFarm", () -> {
+            for (int x = -1; x <= 1; x++) {
+                set(x, -1, 2, Blocks.FARMLAND.defaultBlockState());
+                set(x, 0, 2, ((CropBlock) Blocks.WHEAT).getStateForAge(7));
+            }
+            give(Items.WHEAT_SEEDS, 16);
+        }, () -> {
+            context.waitTicks(80);
+            StringBuilder wrong = new StringBuilder();
+            for (int x = -1; x <= 1; x++) {
+                BlockState state = block(x, 0, 2);
+                if (!(state.getBlock() instanceof CropBlock crop) || crop.getAge(state) != 0) wrong.append(' ').append(state);
+            }
+            return wrong.isEmpty() ? null : "expected three newly planted crops, found" + wrong;
+        });
+
+        check("AutoTorch", () -> {
+            set("AutoTorch", "undergroundOnly", false);
+            give(Items.TORCH, 8);
+        }, () -> {
+            context.waitTicks(10);
+            return block(0, 0, 0).is(Blocks.TORCH) ? null : "no torch at the player's feet, but " + block(0, 0, 0);
+        });
+
+        check("Nuker", () -> {
+            box(1, 0, -1, 2, 1, 1, Blocks.DIRT);
+            set(-2, 0, 0, Blocks.CHEST.defaultBlockState());
+            onServer(player -> player.getInventory().setItem(0, new ItemStack(Items.DIAMOND_SHOVEL)));
+        }, () -> {
+            context.waitTicks(120);
+            int left = 0;
+            for (int x = 1; x <= 2; x++) for (int y = 0; y <= 1; y++) for (int z = -1; z <= 1; z++) if (!block(x, y, z).isAir()) left++;
+            if (!block(-2, 0, 0).is(Blocks.CHEST)) return "broke the chest it was told to leave";
+            if (block(0, -1, 0).isAir()) return "dug below the player's feet";
+            return left <= 4 ? null : left + " of 12 dirt blocks still there after six seconds";
+        });
+
+        compare("Scaffold", () -> {
+            set(0, 9, 0, Blocks.STONE.defaultBlockState());
+            give(Items.COBBLESTONE, 64);
+            raise(10);
+        }, () -> {
+            double from = value(client -> client.player.getZ());
+            walk(60, client -> 0);
+            double height = value(client -> client.player.getY()) - base.getY();
+            return height > 9.5 ? value(client -> client.player.getZ()) - from : -1;
+        }, (off, on) -> off == -1 && on > 4);
+    }
+
+    // ---------------------------------------------------------------- render and chat
+
+    private void render() {
+        check("EffectTimers", () -> onServer(player -> player.addEffect(new MobEffectInstance(MobEffects.SPEED, 600, 1))), () -> {
+            context.waitTicks(3);
+            return hudLine("EffectTimers", "Speed 2 0:2");
+        });
+        check("ItemCounter", () -> give(Items.TOTEM_OF_UNDYING, 1), () -> {
+            context.waitTicks(3);
+            return hudLine("ItemCounter", "Totem of Undying 1");
+        });
+
+        check("Radar", () -> mob(10), () -> {
+            context.waitTicks(3);
+            List<Radar.Dot> dots = context.computeOnClient(client -> ((Radar) module("Radar")).dots());
+            if (dots.size() != 1) return "expected one dot for one husk, got " + dots;
+            // Ten blocks straight ahead, on a map that reaches 48 and has ahead at the top.
+            Radar.Dot dot = dots.getFirst();
+            return Math.abs(dot.x()) < 0.03 && Math.abs(dot.y() + 10 / 48.0) < 0.03 ? null : "the husk ahead was drawn at " + dot;
+        });
+        check("Keystrokes", () -> { }, () -> {
+            context.getInput().holdKey(options -> options.keyUp);
+            context.waitTicks(2);
+            context.runOnClient(client -> module("Radar").setToggled(true, false));
+            context.waitTicks(2);
+            context.takeScreenshot("visual-new-hud");
+            context.runOnClient(client -> module("Radar").setToggled(false, false));
+            context.getInput().releaseKey(options -> options.keyUp);
+            return context.computeOnClient(client -> module("Keystrokes").isToggled()) ? null : "switched itself off while drawing";
+        });
+
+        check("LogoutSpots", () -> { }, () -> {
+            onServer(player -> {
+                var probe = net.fabricmc.fabric.api.entity.FakePlayer.get(player.level(), new com.mojang.authlib.GameProfile(PROBE, "LogoutProbe"));
+                probe.setPos(player.getX(), player.getY(), player.getZ() + 4);
+                player.level().getServer().getPlayerList().broadcastAll(
+                        net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket.createPlayerInitializing(List.of(probe)));
+                player.level().addNewPlayer(probe);
+            });
+            context.waitFor(client -> client.level.getPlayerByUUID(PROBE) != null, 100);
+            context.waitTicks(3);
+            if (!context.computeOnClient(client -> ((LogoutSpots) module("LogoutSpots")).spots().isEmpty())) return "marked a player who was still there";
+            onServer(player -> {
+                if (player.level().getPlayerByUUID(PROBE) instanceof ServerPlayer probe) player.level().removePlayerImmediately(probe, Entity.RemovalReason.DISCARDED);
+                player.level().getServer().getPlayerList().broadcastAll(new net.minecraft.network.protocol.game.ClientboundPlayerInfoRemovePacket(List.of(PROBE)));
+            });
+            context.waitTicks(10);
+            context.takeScreenshot("visual-new-logout");
+            List<LogoutSpots.Spot> spots = context.computeOnClient(client -> ((LogoutSpots) module("LogoutSpots")).spots());
+            return spots.size() == 1 && spots.getFirst().name().equals("LogoutProbe")
+                    && Math.abs(spots.getFirst().position().z - base.getZ() - 4.5) < 0.6 ? null : "spots after the logout: " + spots;
+        });
+
+        check("TntTimer", () -> onServer(player -> {
+            PrimedTnt tnt = new PrimedTnt(player.level(), base.getX() + 0.5, base.getY(), base.getZ() + 4.5, null);
+            tnt.setFuse(400);
+            player.level().addFreshEntity(tnt);
+        }), () -> {
+            context.waitTicks(8);
+            context.takeScreenshot("visual-new-tnt");
+            List<Integer> fuses = context.computeOnClient(client -> ((TntTimer) module("TntTimer")).lit().stream().map(PrimedTnt::getFuse).toList());
+            return fuses.size() == 1 && fuses.getFirst() > 300 && fuses.getFirst() < 400 ? null : "fuses seen: " + fuses;
+        });
+
+        check("NoWeather", () -> { }, () -> {
+            onServer(player -> player.level().getServer().setWeatherParameters(0, 6000, true, false));
+            context.waitTicks(130);
+            double hidden = value(client -> client.level.getRainLevel(1));
+            context.runOnClient(client -> module("NoWeather").setToggled(false, false));
+            double back = value(client -> client.level.getRainLevel(1));
+            onServer(player -> player.level().getServer().setWeatherParameters(6000, 0, false, false));
+            return hidden == 0 && back > 0.5 ? null : "rain level " + hidden + " while hidden, " + back + " after switching off";
+        });
+
+        compare("Zoom", () -> set("Zoom", "hold", false), () -> {
+            context.waitTicks(25);
+            return value(client -> client.gameRenderer.mainCamera().getFov());
+        }, (off, on) -> Math.abs(on * 4 - off) < 1.5);
+
+        check("NameProtect", () -> { }, () -> {
+            String name = context.computeOnClient(client -> client.player.getGameProfile().name());
+            onServer(player -> player.sendSystemMessage(Component.literal("raspberry says hi to " + name + "!")));
+            context.waitTicks(5);
+            String drawn = context.computeOnClient(client -> {
+                var line = ChatView.find(client, "raspberry says hi");
+                return line == null ? "<nothing>" : line.getString();
+            });
+            return drawn.contains("hi to You!") && !drawn.contains(name) ? null : "chat drew \"" + drawn + "\"";
+        });
+    }
+
+    // ---------------------------------------------------------------- running a scenario
+
+    private interface Measure { double run(); }
+    private interface Verdict { boolean good(double off, double on); }
+    private interface Check { String run(); }
+
+    /** Measures the same thing twice, in the same place, with the module off and then on. */
+    private void compare(String name, Runnable prepare, Measure measure, Verdict verdict) {
+        guarded(name, () -> {
+            reset();
+            prepare.run();
+            context.waitTicks(2);
+            double off = measure.run();
+            reset();
+            prepare.run();
+            toggle(name, true);
+            context.waitTicks(2);
+            double on = measure.run();
+            LOGGER.info("    {}: {} off, {} on", name, format(off), format(on));
+            if (!context.computeOnClient(client -> module(name).isToggled())) return "switched itself off";
+            return verdict.good(off, on) ? null : format(off) + " with it off, " + format(on) + " with it on";
+        });
+    }
+
+    private void check(String name, Runnable prepare, Check check) {
+        guarded(name, () -> {
+            reset();
+            prepare.run();
+            toggle(name, true);
+            return check.run();
+        });
+    }
+
+    private void guarded(String name, Check check) {
+        String reason;
+        try {
+            reason = check.run();
+        } catch (RuntimeException | AssertionError failure) {
+            reason = failure.toString();
+        }
+        toggle(name, false);
+        for (int button : new int[] { InputConstants.MOUSE_BUTTON_LEFT, InputConstants.MOUSE_BUTTON_RIGHT }) context.getInput().releaseMouse(button);
+        context.waitTicks(1);
+        if (reason == null) passed.add(name);
+        else failures.put(name, reason);
+    }
+
+    private void require(String name, boolean condition, String otherwise) { if (!condition) failures.put(name, otherwise); }
+
+    /** An empty flat place, a survival player on it with full health, nothing in hand and nothing in the way. */
+    private void reset() {
+        context.runOnClient(client -> client.gui.setScreen(null));
+        onServer(player -> {
+            ServerLevel level = player.level();
+            List<Entity> present = new ArrayList<>();
+            level.getAllEntities().forEach(present::add);
+            for (Entity entity : present) if (!(entity instanceof ServerPlayer)) entity.discard();
+            for (BlockPos pos : BlockPos.betweenClosed(base.offset(-6, 0, -6), base.offset(6, 26, 14))) {
+                if (!level.getBlockState(pos).isAir()) level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+            }
+            for (BlockPos pos : BlockPos.betweenClosed(base.offset(-6, -1, -6), base.offset(6, -1, 14))) {
+                if (!level.getBlockState(pos).is(Blocks.GRASS_BLOCK)) level.setBlock(pos, Blocks.GRASS_BLOCK.defaultBlockState(), Block.UPDATE_CLIENTS);
+            }
+            player.setGameMode(GameType.SURVIVAL);
+            player.getInventory().clearContent();
+            player.getInventory().setSelectedSlot(0);
+            player.removeAllEffects();
+            player.setHealth(20);
+            player.getFoodData().setFoodLevel(20);
+            player.fallDistance = 0;
+            player.setDeltaMovement(0, 0, 0);
+            player.teleportTo(base.getX() + 0.5, base.getY(), base.getZ() + 0.5);
+        });
+        settle();
+        context.runOnClient(client -> {
+            client.player.setDeltaMovement(0, 0, 0);
+            client.player.getInventory().setSelectedSlot(0);
+        });
+        context.getInput().lookAt(0, 0);
+        context.waitTicks(3);
+    }
+
+    private void settle() {
+        world.getConnection().waitForClientboundPackets();
+        context.waitTicks(3);
+    }
+
+    // ---------------------------------------------------------------- what a scenario is made of
+
+    private void onServer(java.util.function.Consumer<ServerPlayer> action) { world.getServer().runOnServer(server -> action.accept(serverPlayer())); }
+    private ServerPlayer serverPlayer() { return world.getConnection().getServerPlayer(); }
+    private ServerLevel level() { return serverPlayer().level(); }
+
+    private void set(int x, int y, int z, BlockState state) {
+        onServer(player -> player.level().setBlock(base.offset(x, y, z), state, Block.UPDATE_CLIENTS));
+        settle();
+    }
+
+    private void box(int x0, int y0, int z0, int x1, int y1, int z1, Block block) {
+        onServer(player -> {
+            for (BlockPos pos : BlockPos.betweenClosed(base.offset(x0, y0, z0), base.offset(x1, y1, z1))) {
+                player.level().setBlock(pos, block.defaultBlockState(), Block.UPDATE_CLIENTS);
+            }
+        });
+        settle();
+    }
+
+    private BlockState block(int x, int y, int z) { return world.getServer().computeOnServer(server -> level().getBlockState(base.offset(x, y, z))); }
+
+    private void raise(int height) {
+        onServer(player -> player.teleportTo(base.getX() + 0.5, base.getY() + height, base.getZ() + 0.5));
+        settle();
+    }
+
+    private void give(net.minecraft.world.item.Item item, int count) {
+        onServer(player -> player.addItem(new ItemStack(item, count)));
+        settle();
+    }
+
+    private void mob(int ahead) {
+        onServer(player -> {
+            // A husk, because daylight sets a zombie on fire and the burning would be counted as hits.
+            Mob husk = EntityTypes.HUSK.spawn(player.level(), base.offset(0, 0, ahead), EntitySpawnReason.COMMAND);
+            husk.setNoAi(true);
+            husk.setPersistenceRequired();
+        });
+        settle();
+    }
+
+    private void press(int key, int ticks) { context.getInput().holdKeyFor(key, ticks); }
+
+    /** The highest point reached above the start, with something done partway. */
+    private double highest(int before, Runnable action, int after) {
+        double[] top = { value(client -> client.player.getY()) };
+        for (int tick = 0; tick < before; tick++) sample(top);
+        action.run();
+        for (int tick = 0; tick < after; tick++) sample(top);
+        return top[0] - base.getY();
+    }
+
+    private void sample(double[] top) {
+        top[0] = Math.max(top[0], value(client -> client.player.getY()));
+        context.waitTick();
+    }
+
+    private double fall(int ticks) {
+        double from = value(client -> client.player.getY());
+        context.waitTicks(ticks);
+        return from - value(client -> client.player.getY());
+    }
+
+    /** Walks forward and adds up something each tick. */
+    private double walk(int ticks, ToDoubleFunction<Minecraft> each) {
+        double total = 0;
+        context.getInput().holdKey(options -> options.keyUp);
+        for (int tick = 0; tick < ticks; tick++) {
+            context.waitTick();
+            total += value(each);
+        }
+        context.getInput().releaseKey(options -> options.keyUp);
+        return total;
+    }
+
+    private double value(ToDoubleFunction<Minecraft> reading) { return context.computeOnClient(client -> reading.applyAsDouble(client)); }
+
+    private String hudLine(String module, String wanted) {
+        List<String> lines = context.computeOnClient(client -> ((HudInfoProvider) module(module)).getHudLines().stream().map(line -> line.text()).toList());
+        return lines.stream().anyMatch(line -> line.startsWith(wanted)) ? null : "wanted a line starting \"" + wanted + "\", drew " + lines;
+    }
+
+    private void toggle(String name, boolean on) { context.runOnClient(client -> module(name).setToggled(on, false)); }
+
+    private void set(String name, String setting, Object value) { context.runOnClient(client -> module(name).settings.setSetting(setting, value)); }
+
+    private static Module module(String name) { return AgalarHackClient.moduleManager.getModule(name); }
+
+    private static String format(double value) { return String.format(Locale.ROOT, "%.2f", value); }
+}

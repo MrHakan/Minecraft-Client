@@ -7,11 +7,13 @@ import me.mrhakan.agalarhack.AgalarHackClient;
 import me.mrhakan.agalarhack.module.Module;
 import me.mrhakan.agalarhack.module.render.EntityESP;
 import me.mrhakan.agalarhack.module.render.ItemESP;
+import me.mrhakan.agalarhack.module.render.LogoutSpots;
+import me.mrhakan.agalarhack.module.render.TntTimer;
 import me.mrhakan.agalarhack.module.render.Nametags;
 import me.mrhakan.agalarhack.module.render.ProjectileESP;
 import me.mrhakan.agalarhack.module.render.Tracers;
 import me.mrhakan.agalarhack.ui.ViewCulling;
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelSubmitContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
@@ -166,7 +168,7 @@ final class EntityOverlays {
      * vanilla allows its own name tags (half a block). Distance and health are formatted without a
      * {@code Formatter}.
      */
-    static void renderEspLabels(LevelRenderContext ctx, Minecraft mc, Module esp, List<LivingEntity> targets, Vec3 camera,
+    static void renderEspLabels(LevelSubmitContext ctx, Minecraft mc, Module esp, List<LivingEntity> targets, Vec3 camera,
             ViewCulling culling) {
         PoseStack stack = ctx.poseStack();
         double labelRange = esp.getNumberSetting("labelRange", 64);
@@ -254,7 +256,7 @@ final class EntityOverlays {
         }
     }
 
-    static void renderNametags(LevelRenderContext ctx, Minecraft mc,
+    static void renderNametags(LevelSubmitContext ctx, Minecraft mc,
             Nametags module, Vec3 camera) {
         PoseStack stack = ctx.poseStack();
         var friends = AgalarHackClient.FRIEND_MANAGER;
@@ -297,7 +299,7 @@ final class EntityOverlays {
         }
     }
 
-    static void renderItemLabels(LevelRenderContext ctx, Minecraft mc,
+    static void renderItemLabels(LevelSubmitContext ctx, Minecraft mc,
             ItemESP module, Vec3 camera) {
         boolean count = module.getBooleanSetting("showCount", true);
         boolean distance = module.getBooleanSetting("showDistance", false);
@@ -316,5 +318,57 @@ final class EntityOverlays {
                         true, LightCoordsUtil.FULL_BRIGHT, ctx.levelState().cameraRenderState);
             } finally { stack.popPose(); }
         }
+    }
+
+    /** Where players logged out: the box they stood in, and who they were. */
+    static final class LogoutOverlay extends WorldOverlay<LogoutSpots> {
+        LogoutOverlay() { super("LogoutSpots", LogoutSpots.class); }
+        @Override protected boolean hasLabels() { return true; }
+
+        @Override protected void submitLabels(OverlayFrame frame, LogoutSpots module) {
+            if (!module.getBooleanSetting("label", true)) return;
+            double range = module.getNumberSetting("range", 256);
+            for (var spot : module.spots()) {
+                double distance = spot.position().distanceTo(frame.camera());
+                if (distance > range) continue;
+                label(frame, new Vec3(spot.position().x, spot.box().maxY + 0.3, spot.position().z),
+                        spot.name() + " " + Math.round(spot.health()) + " HP, " + Math.round(distance) + "m",
+                        rgb(module.getNumberSetting("red", 242), module.getNumberSetting("green", 112), module.getNumberSetting("blue", 91)));
+            }
+        }
+
+        @Override protected void drawLines(OverlayFrame frame, LogoutSpots module, PoseStack.Pose pose, VertexConsumer buffer) {
+            Vec3 camera = frame.camera();
+            int color = color(module.getNumberSetting("red", 242), module.getNumberSetting("green", 112),
+                    module.getNumberSetting("blue", 91), module.getNumberSetting("alpha", 220));
+            for (var spot : module.spots()) {
+                if (spot.position().distanceTo(camera) > module.getNumberSetting("range", 256) || !frame.culling().isVisible(spot.box())) continue;
+                box(buffer, pose, spot.box().move(-camera.x, -camera.y, -camera.z), color);
+            }
+        }
+    }
+
+    /** Seconds left on lit TNT. */
+    static final class TntOverlay extends WorldOverlay<TntTimer> {
+        TntOverlay() { super("TntTimer", TntTimer.class); }
+        @Override protected boolean hasLabels() { return true; }
+        @Override protected boolean hasLines() { return false; }
+
+        @Override protected void submitLabels(OverlayFrame frame, TntTimer module) {
+            for (var tnt : module.lit()) {
+                label(frame, tnt.position().add(0, tnt.getBbHeight() + 0.2, 0), TntTimer.label(tnt.getFuse()), TntTimer.color(tnt.getFuse()) & 0xFFFFFF);
+            }
+        }
+    }
+
+    private static void label(OverlayFrame frame, Vec3 at, String text, int rgb) {
+        PoseStack stack = frame.ctx().poseStack();
+        stack.pushPose();
+        try {
+            stack.translate(at.x - frame.camera().x, at.y - frame.camera().y, at.z - frame.camera().z);
+            frame.ctx().submitNodeCollector().submitNameTag(stack, new Vec3(0, 0.1, 0), 0,
+                    Component.literal(text).withStyle(Style.EMPTY.withColor(TextColor.fromRgb(rgb))), true, LightCoordsUtil.FULL_BRIGHT,
+                    frame.ctx().levelState().cameraRenderState);
+        } finally { stack.popPose(); }
     }
 }

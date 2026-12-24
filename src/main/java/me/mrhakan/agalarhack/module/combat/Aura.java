@@ -7,7 +7,6 @@ import me.mrhakan.agalarhack.services.TargetRotation;
 import me.mrhakan.agalarhack.services.RotationService;
 import me.mrhakan.agalarhack.module.Category;
 import me.mrhakan.agalarhack.module.Module;
-import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.LivingEntity;
 
 public class Aura extends Module {
@@ -128,8 +127,7 @@ public class Aura extends Module {
 			return;
 		}
 
-		mc.gameMode.attack(mc.player, target);
-		mc.player.swing(InteractionHand.MAIN_HAND);
+		me.mrhakan.agalarhack.services.MeleeSwing.attack(mc, target);
 		// Only a landed hit advances a multi-target rotation, so each target gets a real attack
 		// rather than the rotation running ahead of the attack timing and spraying.
 		rotation.attacked();

@@ -70,12 +70,16 @@ public final class RemainingSafetyGameTest implements FabricClientGameTest {
             for (int depth = 0; depth < 8; depth++)
                 level.setBlockAndUpdate(deep.above(depth), Blocks.WATER.defaultBlockState());
         });
+        // The client has to have heard about the water before it can measure it.
+        world.getConnection().waitForClientboundPackets();
         world.getConnection().waitForChunksRender();
 
         double shallowSurface = context.computeOnClient(client -> Jesus.waterSurfaceY(client.level, shallow));
         double deepSurface = context.computeOnClient(client -> Jesus.waterSurfaceY(client.level, deep));
-        if (Math.abs(shallowSurface - (shallow.getY() + 2.0)) > 0.001
-                || Math.abs(deepSurface - (deep.getY() + 8.0)) > 0.001) {
+        // Asked as "is it close" rather than "is it far": no water measures NaN, which is neither, and
+        // this check used to pass on it.
+        if (!(Math.abs(shallowSurface - (shallow.getY() + 1.0 + Blocks.WATER.defaultBlockState().getFluidState().getOwnHeight())) <= 0.001)
+                || !(Math.abs(deepSurface - (deep.getY() + 7.0 + Blocks.WATER.defaultBlockState().getFluidState().getOwnHeight())) <= 0.001)) {
             throw new AssertionError("Jesus did not derive both water surfaces from live fluid states: shallow="
                     + shallowSurface + " deep=" + deepSurface);
         }
@@ -205,7 +209,7 @@ public final class RemainingSafetyGameTest implements FabricClientGameTest {
                 throw new AssertionError(label + " fixture did not place the player on the actual surface: " + player.getY());
             var box = player.getBoundingBox();
             var feet = new AABB(box.minX, box.minY - 0.2, box.minZ, box.maxX, box.minY, box.maxZ);
-            // This exercises the actual 26.2 API before changing Parkour's production predicate.
+            // This exercises the actual 26.4 API before changing Parkour's production predicate.
             if (!client.level.getBlockCollisions(player, feet).iterator().hasNext())
                 throw new AssertionError(label + " fixture has no vanilla collision support");
             AgalarHackClient.moduleManager.getModule("Parkour").setToggled(enabled, false);

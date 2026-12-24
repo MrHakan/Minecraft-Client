@@ -19,7 +19,7 @@ class PlayerFaceTest {
      *
      * <p>Until now these constants asserted only that they were self-consistent: inside the texture,
      * not overlapping, not identical. All of that would still hold if every one of them were wrong.
-     * 26.2 publishes the layout on {@code PlayerFaceExtractor}, so the copy in {@link PlayerFace} is
+     * 26.4 publishes the layout on {@code PlayerFaceExtractor}, so the copy in {@link PlayerFace} is
      * now tied to it and a version that moved the face or the hat fails the build instead of drawing
      * the wrong eight pixels.
      *
@@ -45,7 +45,7 @@ class PlayerFaceTest {
     /**
      * The face is drawn at exactly twice its source size.
      *
-     * <p>26.2's blit takes the drawn size and the source size as separate pairs -
+     * <p>26.4's blit takes the drawn size and the source size as separate pairs -
      * {@code blit(pipeline, texture, x, y, u, v, width, height, srcWidth, srcHeight, texWidth,
      * texHeight, colour)} - and every one of those is an {@code int}, so swapping a pair compiles
      * perfectly and stretches or crops the face. This pins the relationship the renderer relies on.

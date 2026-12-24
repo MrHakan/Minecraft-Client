@@ -186,7 +186,7 @@ public final class InventoryContentionGameTest implements FabricClientGameTest {
     /**
      * Every copy of an item the player holds anywhere.
      *
-     * <p>The inventory container is the whole of it: 26.2's {@code Inventory.getContainerSize()} is
+     * <p>The inventory container is the whole of it: 26.4's {@code Inventory.getContainerSize()} is
      * {@code items.size() + EQUIPMENT_SLOT_MAPPING.size()}, so armour and offhand are already in
      * that range. An earlier version of this method also walked {@code EquipmentSlot.values()} and
      * therefore counted everything worn twice, which read exactly like item duplication.

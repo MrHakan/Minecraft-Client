@@ -49,7 +49,7 @@ public final class PortalMath {
      * zero, and said in this comment that integer division was what the game did. It is not:
      * {@code NetherPortalBlock} multiplies the position by the coordinate scale as a double and
      * passes it to {@code WorldBorder.clampToBounds(double, double, double)}, which is
-     * {@code BlockPos.containing}, which is {@code Mth.floor}. Read from the 26.2 jar.
+     * {@code BlockPos.containing}, which is {@code Mth.floor}. Read from the 26.4 jar.
      *
      * <p>The two agree on zero and on positive coordinates and disagree on every negative one that
      * is not already a multiple of eight, so the suggestion was a block off in exactly the place the

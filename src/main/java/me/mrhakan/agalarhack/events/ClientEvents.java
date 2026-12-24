@@ -1,14 +1,13 @@
 package me.mrhakan.agalarhack.events;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.world.entity.Entity;
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelSubmitContext;
 
 /** Event payloads are borrowed for synchronous callbacks; never retain render contexts. */
 public final class ClientEvents {
@@ -26,8 +25,8 @@ public final class ClientEvents {
     public record KeyInput(int key, boolean pressed, boolean inScreen) { }
     public record MouseInput(int button, boolean pressed, boolean inScreen) { }
     public record WorldTick(ClientLevel level) { }
-    public record RenderSubmit(LevelRenderContext context) { }
-    public record HudRender(GuiGraphicsExtractor graphics, DeltaTracker delta) { }
+    public record RenderSubmit(LevelSubmitContext context) { }
+    public record HudRender(GuiGraphicsExtractor graphics) { }
     public record Connected(Minecraft client) { }
     public record Disconnected(Minecraft client) { }
     public record ChunkLoaded(ClientLevel level, net.minecraft.world.level.chunk.LevelChunk chunk) { }
@@ -39,7 +38,7 @@ public final class ClientEvents {
      * A received chat or game message, as plain text.
      *
      * <p>Listeners may veto display by calling {@code veto()}; nothing can rewrite the message,
-     * because Fabric 26.2 exposes no hook for that.
+     * because Fabric 26.4 exposes no hook for that.
      */
     public static final class ChatReceived {
         private final String message;

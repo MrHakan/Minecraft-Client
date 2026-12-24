@@ -43,6 +43,12 @@ public class ModuleManager {
         register(new CameraTweaks()); register(new SpawnESP()); register(new Tracers()); register(new ProjectileESP()); register(new ProjectileWarning());
         register(new AutoTotem()); register(new AutoArmor()); register(new AutoWeapon()); register(new AutoRefill()); register(new AutoRespawn()); register(new InventoryCleaner()); register(new ElytraInfo());
         register(new AutoTool()); register(new BaseFinder());
+        register(new AutoClicker()); register(new BowRelease()); register(new Velocity());
+        register(new AirJump()); register(new AntiVoid()); register(new AutoSneak()); register(new AutoSwim()); register(new BunnyHop()); register(new FastClimb()); register(new Glide()); register(new HighJump()); register(new InventoryMove()); register(new LongJump()); register(new NoJumpDelay()); register(new ReverseStep()); register(new Spider());
+        register(new AntiAfk()); register(new AutoLog()); register(new AutoMine()); register(new ChestStealer()); register(new FastBreak()); register(new FastPlace()); register(new MiddleClickFriend());
+        register(new Pathfinder()); register(new AutoFarm()); register(new AutoTorch()); register(new Nuker()); register(new Scaffold());
+        register(new EffectTimers()); register(new ItemCounter()); register(new Keystrokes()); register(new LogoutSpots()); register(new NoWeather()); register(new Radar()); register(new TntTimer()); register(new Zoom());
+        register(new NameProtect());
     }
 
     public void register(Module module) {

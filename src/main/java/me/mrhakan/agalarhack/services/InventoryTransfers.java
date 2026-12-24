@@ -8,7 +8,7 @@ package me.mrhakan.agalarhack.services;
  * while {@code InventoryMenu} slot ids are 0 result, 1..4 crafting, 5..8 armour, 9..35 storage,
  * 36..44 hotbar and 45 offhand. Every conversion in the client goes through this class.
  *
- * <p>Constants mirror {@code InventoryMenu} in Minecraft 26.2 and are asserted by unit tests so a
+ * <p>Constants mirror {@code InventoryMenu} in Minecraft 26.4 and are asserted by unit tests so a
  * future layout change fails the build instead of corrupting a player's inventory.
  */
 public final class InventoryTransfers {

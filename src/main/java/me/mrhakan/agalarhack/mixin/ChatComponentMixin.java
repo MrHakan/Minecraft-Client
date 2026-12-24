@@ -10,7 +10,7 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 /**
  * Rewrites a chat line just before it is stored for display.
  *
- * <p>Fabric 26.2 has {@code ALLOW_CHAT} and {@code CHAT}, which can veto a message or observe it, but
+ * <p>Fabric 26.4 has {@code ALLOW_CHAT} and {@code CHAT}, which can veto a message or observe it, but
  * nothing that changes what is drawn. The private {@code addMessage} is the single point every added
  * message reaches — the three public {@code add*} methods all delegate to it — so decorating there
  * covers player chat, server system messages and the client's own without touching three call sites.

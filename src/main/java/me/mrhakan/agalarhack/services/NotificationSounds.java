@@ -43,7 +43,7 @@ public final class NotificationSounds {
     public static void play(NotificationService.Type type, float volume) {
         Minecraft client = Minecraft.getInstance();
         if (client == null || client.getSoundManager() == null || volume <= 0) return;
-        client.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_PLING.value(),
+        client.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_PLING,
                 pitchFor(type), Math.min(1.0f, volume)));
     }
 }

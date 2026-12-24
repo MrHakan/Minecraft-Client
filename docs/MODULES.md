@@ -12,7 +12,7 @@ Every module here is enabled, ticked and disabled inside a real world on every p
 request, so an UNTESTED one is known not to crash; what is missing is a check that it
 does the thing it exists to do. The badge is cleared in the commit that adds that check.
 
-56 modules across 6 categories; 0 marked UNTESTED.
+93 modules across 6 categories; 0 marked UNTESTED.
 
 ## Combat
 
@@ -50,6 +50,25 @@ Attacks the best valid entity in range using global and module target filters
 | `priority` | `closest` | `closest\|lowest_health\|highest_health\|lowest_armor\|angle\|crosshair\|hurt_time\|recent_attacker` | How valid targets are prioritized |
 | `switchDelay` | `8` | `0..60` | Ticks a chosen target is kept even when another ranks higher; 0 always takes the top-ranked one |
 | `maxTargets` | `1` | `1..8` | Spread attacks across this many targets, one per landed hit; 1 is ordinary single-target behaviour |
+
+### AutoClicker
+
+Keeps attacking what the crosshair is on while you hold the attack button
+
+| Setting | Default | Values | Description |
+| --- | --- | --- | --- |
+| `timing` | `charged` | `charged\|rate` | Wait for the attack to recharge, or click at a fixed rate |
+| `charge` | `0.95` | `0.1..1` | How recharged the attack must be, for charged timing |
+| `clicksPerSecond` | `8` | `1..20` | Clicks a second, for rate timing |
+
+### BowRelease
+
+Lets go of the bow as soon as it is drawn far enough, so holding the button keeps firing
+
+| Setting | Default | Values | Description |
+| --- | --- | --- | --- |
+| `power` | `1` | `0.2..1` | Draw to reach before letting go; 1 is a full draw |
+| `extraTicks` | `0` | `0..20` | Hold this much longer after reaching it |
 
 ### CombatHistory
 
@@ -105,8 +124,17 @@ Attacks the valid entity under your crosshair when the hit is ready
 | `vanillaCooldown` | `true` | `true/false or on/off` | Use Minecraft's normal fully-charged attack timing |
 | `delay` | `10` | `0..40` | Custom delay in ticks when vanillaCooldown is off |
 | `requireWeapon` | `any` | `any\|melee_weapon\|sword` | Only trigger while holding this kind of item |
-| `requireCritical` | `false` | `true/false or on/off` | Hold the attack until it would land as a critical hit, using Minecraft's own 26.2 rule |
+| `requireCritical` | `false` | `true/false or on/off` | Hold the attack until it would land as a critical hit, using Minecraft's own rule |
 | `reactionTicks` | `0` | `0..20` | Ticks the crosshair must rest on a target first, so sweeping past something does not attack it |
+
+### Velocity
+
+Reduces the knockback the server sends you
+
+| Setting | Default | Values | Description |
+| --- | --- | --- | --- |
+| `horizontal` | `0` | `0..100` | Percent of sideways knockback to keep |
+| `vertical` | `0` | `0..100` | Percent of upward knockback to keep |
 
 ## Misc
 
@@ -191,6 +219,15 @@ Notifies when a visible player's client-reported game mode changes
 | `modes` | `survival,creative,adventure,spectator` | `text` | — |
 | `notifyUnknown` | `false` | `true/false or on/off` | Also report modes outside the configured list |
 
+### NameProtect
+
+Replaces your name in chat on your own screen
+
+| Setting | Default | Values | Description |
+| --- | --- | --- | --- |
+| `alias` | `You` | `text` | What to show instead of your name |
+| `friends` | `false` | `true/false or on/off` | Hide the names of your friends too, as Friend |
+
 ### Performance
 
 Sets the shared per-tick scanning ceiling every ESP scanner draws from
@@ -228,6 +265,42 @@ Ping history and an estimated server tick rate, both clearly labelled as client-
 
 ## Movement
 
+### AirJump
+
+Jump again in mid-air
+
+| Setting | Default | Values | Description |
+| --- | --- | --- | --- |
+| `jumps` | `1` | `1..10` | Extra jumps before you have to land |
+| `unlimited` | `false` | `true/false or on/off` | Never run out |
+
+### AntiVoid
+
+Stops you falling out of the world
+
+| Setting | Default | Values | Description |
+| --- | --- | --- | --- |
+| `depth` | `4` | `0..60` | How far below the lowest block to catch the fall |
+| `action` | `hover` | `hover\|rise` | Hang there, or drift back up |
+
+### AutoSneak
+
+Holds sneak for you
+
+| Setting | Default | Values | Description |
+| --- | --- | --- | --- |
+| `onlyStanding` | `false` | `true/false or on/off` | Let go while you are walking |
+| `whileFlying` | `false` | `true/false or on/off` | Also hold it while flying, which descends |
+
+### AutoSwim
+
+Keeps you afloat in water and lava
+
+| Setting | Default | Values | Description |
+| --- | --- | --- | --- |
+| `water` | `true` | `true/false or on/off` | Stay up in water |
+| `lava` | `true` | `true/false or on/off` | Stay up in lava |
+
 ### AutoWalk
 
 Keeps walking without holding the key, with manual, screen, health, hunger and obstacle safety stops
@@ -245,6 +318,24 @@ Keeps walking without holding the key, with manual, screen, health, hunger and o
 | `stopWhenBlocked` | `true` | `true/false or on/off` | Turn off after walking into something for a while |
 | `blockedSeconds` | `3` | `1..30` | How long to keep pushing into an obstacle before turning off |
 
+### BunnyHop
+
+Jumps the moment you land while you are moving
+
+| Setting | Default | Values | Description |
+| --- | --- | --- | --- |
+| `sprint` | `true` | `true/false or on/off` | Hold sprint as well |
+| `whileSneaking` | `false` | `true/false or on/off` | Keep hopping while sneaking |
+
+### FastClimb
+
+Climbs ladders, vines and scaffolding faster
+
+| Setting | Default | Values | Description |
+| --- | --- | --- | --- |
+| `speed` | `0.29` | `0.12..0.6` | Blocks a tick on the way up; vanilla is about 0.12 |
+| `down` | `true` | `true/false or on/off` | Also slide down faster while looking down |
+
 ### Flight
 
 Provides client-side creative-style flight while preserving prior abilities
@@ -252,6 +343,33 @@ Provides client-side creative-style flight while preserving prior abilities
 | Setting | Default | Values | Description |
 | --- | --- | --- | --- |
 | `speed` | `0.1` | `0.02..1` | Creative-style flying speed multiplier |
+
+### Glide
+
+Falls slowly instead of dropping
+
+| Setting | Default | Values | Description |
+| --- | --- | --- | --- |
+| `fallSpeed` | `0.12` | `0.01..0.6` | Blocks a tick; a normal fall passes 1 within two seconds |
+| `minimumDrop` | `0` | `0..20` | Only start after falling this many blocks |
+
+### HighJump
+
+Jumps higher
+
+| Setting | Default | Values | Description |
+| --- | --- | --- | --- |
+| `boost` | `0.2` | `0.05..1.5` | Added to the take-off speed; a normal jump is 0.42 |
+
+### InventoryMove
+
+Keep walking while a chest or your inventory is open
+
+| Setting | Default | Values | Description |
+| --- | --- | --- | --- |
+| `jump` | `true` | `true/false or on/off` | Allow jumping as well |
+| `sneak` | `false` | `true/false or on/off` | Allow sneaking as well; Shift also moves whole stacks |
+| `clientMenus` | `true` | `true/false or on/off` | Also in this client's own menus |
 
 ### Jesus
 
@@ -263,6 +381,15 @@ Rises toward the water surface; lava uses a vertical lift; sneak to dive
 | `lava` | `true` | `true/false or on/off` | Apply buoyancy in lava |
 | `verticalSpeed` | `0.1` | `0.02..0.3` | Maximum vertical correction toward the water surface or through lava |
 
+### LongJump
+
+Jumps further
+
+| Setting | Default | Values | Description |
+| --- | --- | --- | --- |
+| `boost` | `2.2` | `1.05..4` | Multiplies your speed as you take off |
+| `maximumSpeed` | `1.2` | `0.3..3` | Never faster than this many blocks a tick |
+
 ### NoFall
 
 Sends one grounded-status packet near a predicted landing; servers may still apply fall damage
@@ -270,6 +397,12 @@ Sends one grounded-status packet near a predicted landing; servers may still app
 | Setting | Default | Values | Description |
 | --- | --- | --- | --- |
 | `threshold` | `3` | `2..20` | Minimum fall distance before checking for a landing on the next movement step |
+
+### NoJumpDelay
+
+Removes the half-second wait between jumps when you hold jump
+
+No settings of its own.
 
 ### Parkour
 
@@ -280,6 +413,29 @@ Jumps at block edges instead of walking off them
 | `lookahead` | `0.35` | `0.1..1` | How far ahead to check for a drop, in blocks |
 | `requireSprint` | `false` | `true/false or on/off` | Only jump while sprinting |
 | `ignoreSneaking` | `true` | `true/false or on/off` | Do not jump while sneaking |
+
+### Pathfinder
+
+Draws the way .goto, .mine and AutoGrind are taking, and sets what they may do on it
+
+| Setting | Default | Values | Description |
+| --- | --- | --- | --- |
+| `dig` | `true` | `true/false or on/off` | Dig through natural blocks when that is quicker |
+| `breakBuildings` | `false` | `true/false or on/off` | Dig through blocks somebody placed, too. Never chests and the like |
+| `build` | `true` | `true/false or on/off` | Bridge gaps and climb with spare blocks such as dirt and cobblestone |
+| `leap` | `true` | `true/false or on/off` | Jump across gaps of up to three blocks |
+| `sprint` | `true` | `true/false or on/off` | Run where there is room to |
+| `avoidMobs` | `true` | `true/false or on/off` | Keep away from monsters |
+| `maxDrop` | `3` | `1..20` | Furthest fall onto solid ground, in blocks; more than 3 hurts |
+
+### ReverseStep
+
+Drops straight down when you walk off a ledge
+
+| Setting | Default | Values | Description |
+| --- | --- | --- | --- |
+| `height` | `3` | `1..10` | Only for drops up to this many blocks |
+| `speed` | `1` | `0.2..3` | How fast to go down, in blocks a tick |
 
 ### SafeWalk
 
@@ -301,6 +457,14 @@ Boosts ground movement with a configurable horizontal speed cap
 | `inFluids` | `false` | `true/false or on/off` | Allow the boost while standing in water or lava |
 | `whileSneaking` | `false` | `true/false or on/off` | Allow the boost while sneaking |
 
+### Spider
+
+Climb any wall by walking into it
+
+| Setting | Default | Values | Description |
+| --- | --- | --- | --- |
+| `speed` | `0.2` | `0.05..0.6` | Blocks a tick upwards; a ladder is about 0.12 |
+
 ### Sprint
 
 Automatically sprints while respecting vanilla sprint eligibility and player input
@@ -320,6 +484,17 @@ Lets you walk up taller blocks while restoring the original step height when dis
 | `height` | `1` | `0.6..4` | Maximum automatic step height in blocks |
 
 ## Player
+
+### AntiAfk
+
+Does something small now and then so the server does not kick you for being idle
+
+| Setting | Default | Values | Description |
+| --- | --- | --- | --- |
+| `interval` | `45` | `5..600` | Seconds of no movement before doing something |
+| `turn` | `true` | `true/false or on/off` | Look a little to the side |
+| `jump` | `true` | `true/false or on/off` | Jump once |
+| `swing` | `false` | `true/false or on/off` | Swing your hand |
 
 ### AutoArmor
 
@@ -346,6 +521,26 @@ Automatically eats food from the hotbar when hunger is low
 | `preferCurrent` | `true` | `true/false or on/off` | Keep the selected food when it is close to the best option to avoid needless hotbar swaps |
 | `nutritionTolerance` | `2` | `0..10` | Maximum nutrition points the selected food may trail the best food by |
 | `allowGoldenApples` | `false` | `true/false or on/off` | Allow automatic use of golden/enchanted golden apples |
+
+### AutoLog
+
+Leaves the server when you are about to die
+
+| Setting | Default | Values | Description |
+| --- | --- | --- | --- |
+| `health` | `6` | `1..19` | Leave at or below this many health points; 2 is one heart |
+| `countAbsorption` | `true` | `true/false or on/off` | Count golden hearts as health |
+| `unlessTotem` | `true` | `true/false or on/off` | Stay while you are holding a totem |
+| `singleplayer` | `false` | `true/false or on/off` | Also in your own worlds |
+
+### AutoMine
+
+Holds the attack button on the block you are looking at
+
+| Setting | Default | Values | Description |
+| --- | --- | --- | --- |
+| `protectTool` | `true` | `true/false or on/off` | Stop when the tool is about to break |
+| `minimumDurability` | `10` | `1..100` | Uses to leave on the tool |
 
 ### AutoRefill
 
@@ -393,6 +588,16 @@ Picks the strongest hotbar weapon for the current target
 | `onlyWhileAttacking` | `false` | `true/false or on/off` | Only switch while the attack key is held |
 | `swapBack` | `true` | `true/false or on/off` | Return to the previous hotbar slot afterwards |
 
+### ChestStealer
+
+Takes everything out of the chest you open
+
+| Setting | Default | Values | Description |
+| --- | --- | --- | --- |
+| `delay` | `2` | `0..20` | Ticks between stacks |
+| `close` | `true` | `true/false or on/off` | Close the container once it is empty |
+| `keepNamed` | `false` | `true/false or on/off` | Leave renamed items where they are |
+
 ### ElytraInfo
 
 Elytra durability and firework warnings plus glide speed; informational only
@@ -402,6 +607,23 @@ Elytra durability and firework warnings plus glide speed; informational only
 | `durabilityWarning` | `20` | `1..200` | Warn when elytra durability drops to this many uses |
 | `fireworkWarning` | `4` | `0..64` | Warn when fireworks run this low; 0 disables |
 | `showSpeed` | `true` | `true/false or on/off` | Show glide speed in the module list while flying |
+
+### FastBreak
+
+Removes the pause between breaking one block and starting the next
+
+| Setting | Default | Values | Description |
+| --- | --- | --- | --- |
+| `delay` | `0` | `0..4` | Ticks to wait between blocks; vanilla waits 5 |
+
+### FastPlace
+
+Places blocks faster while you hold the use button
+
+| Setting | Default | Values | Description |
+| --- | --- | --- | --- |
+| `delay` | `1` | `0..3` | Ticks between uses; vanilla waits 4 |
+| `blocksOnly` | `true` | `true/false or on/off` | Leave other items at their normal speed |
 
 ### InventoryCleaner
 
@@ -415,6 +637,12 @@ Drops only the items you list as junk, protecting enchanted and named gear
 | `keepEnchanted` | `true` | `true/false or on/off` | Never drop enchanted items, even if listed |
 | `keepNamed` | `true` | `true/false or on/off` | Never drop renamed or custom items, even if listed |
 | `wholeStack` | `true` | `true/false or on/off` | Drop the whole stack rather than one item at a time |
+
+### MiddleClickFriend
+
+Middle-click a player to add or remove them as a friend
+
+No settings of its own.
 
 ## Render
 
@@ -506,6 +734,14 @@ Shows remaining durability for equipped damageable items
 | `warningPercent` | `25` | `1..75` | Turn the HUD line amber at or below this remaining percentage |
 | `criticalPercent` | `10` | `1..50` | Turn the HUD line red at or below this remaining percentage |
 
+### EffectTimers
+
+Lists your active effects and how long they last
+
+| Setting | Default | Values | Description |
+| --- | --- | --- | --- |
+| `warning` | `10` | `0..60` | Highlight an effect with fewer seconds left than this |
+
 ### ESP
 
 Draws configurable boxes, tracers and labels around valid living entities
@@ -575,6 +811,16 @@ Marks standable holes nearby and whether they are blast resistant
 | `safeOnly` | `false` | `true/false or on/off` | Only mark fully blast-resistant holes |
 | `alpha` | `150` | `32..255` | Marker alpha channel |
 
+### ItemCounter
+
+Counts the totems, pearls and other things you carry
+
+| Setting | Default | Values | Description |
+| --- | --- | --- | --- |
+| `items` | `totem_of_undying,golden_apple,ender_pearl,end_crystal,arrow` | `text` | Item ids to count, separated by commas |
+| `hideZero` | `true` | `true/false or on/off` | Leave out what you have none of |
+| `warning` | `1` | `0..64` | Highlight a count at or below this |
+
 ### ItemESP
 
 Highlights dropped items with optional name, count and rarity colouring
@@ -597,6 +843,29 @@ Highlights dropped items with optional name, count and rarity colouring
 | `rainbowSeconds` | `4` | `0.5..60` | Seconds for one full colour cycle |
 | `alpha` | `220` | `32..255` | Overlay alpha channel |
 
+### Keystrokes
+
+Shows the keys and clicks you are pressing
+
+| Setting | Default | Values | Description |
+| --- | --- | --- | --- |
+| `mouse` | `true` | `true/false or on/off` | Show the mouse buttons and clicks per second |
+| `space` | `true` | `true/false or on/off` | Show the jump key |
+
+### LogoutSpots
+
+Marks where players logged out near you
+
+| Setting | Default | Values | Description |
+| --- | --- | --- | --- |
+| `range` | `256` | `16..512` | Draw spots up to this far away |
+| `notify` | `true` | `true/false or on/off` | Say so when somebody logs out |
+| `label` | `true` | `true/false or on/off` | Show their name, health and distance |
+| `red` | `242` | `0..255` | Marker red |
+| `green` | `112` | `0..255` | Marker green |
+| `blue` | `91` | `0..255` | Marker blue |
+| `alpha` | `220` | `0..255` | Marker alpha |
+
 ### ModuleList
 
 Style, sort and align the enabled-module HUD
@@ -607,9 +876,9 @@ Style, sort and align the enabled-module HUD
 | `sorting` | `Width` | `Width\|Name\|Category` | Stable order for enabled modules |
 | `letterCase` | `Normal` | `Normal\|Upper\|Lower` | Display capitalization |
 | `displayMode` | `Display` | `Display\|Name\|Category` | Display name includes module-provided suffixes |
-| `colorMode` | `Rainbow` | `Rainbow\|Accent\|Category` | High contrast and reduced motion override animated colors |
+| `colorMode` | `Category` | `Category\|Accent\|Rainbow` | Category matches the stars in the module browser; high contrast and reduced motion override Rainbow |
 | `background` | `false` | `true/false or on/off` | Draw the theme panel behind each row |
-| `sideBar` | `false` | `true/false or on/off` | Draw an accent strip on the aligned edge |
+| `sideBar` | `true` | `true/false or on/off` | Draw an accent strip on the aligned edge |
 | `textShadow` | `true` | `true/false or on/off` | Draw a shadow behind module names |
 | `showCount` | `false` | `true/false or on/off` | Show a compact visible/total module count above the list |
 | `rowGap` | `0` | `0..6` | Extra vertical spacing between module rows |
@@ -654,6 +923,12 @@ Bounded first-party status and error toasts
 | `soundVolume` | `0.5` | `0.05..1` | Notification cue volume |
 | `soundFor` | `all` | `all\|warnings\|errors` | Which severities are audible |
 
+### NoWeather
+
+Hides rain, snow and thunder
+
+No settings of its own.
+
 ### ProjectileESP
 
 Highlights projectiles in flight with their direction of travel
@@ -683,6 +958,18 @@ Estimates whether an incoming projectile will pass close to you; reads Projectil
 | `lookahead` | `60` | `5..200` | Ticks of flight to extrapolate |
 | `cooldown` | `40` | `5..200` | Ticks between warnings |
 | `ignoreOwnProjectiles` | `true` | `true/false or on/off` | Ignore projectiles you fired yourself |
+
+### Radar
+
+A small map of the players and mobs around you
+
+| Setting | Default | Values | Description |
+| --- | --- | --- | --- |
+| `range` | `48` | `16..128` | Blocks from the middle to the edge |
+| `players` | `true` | `true/false or on/off` | Show players |
+| `hostile` | `true` | `true/false or on/off` | Show monsters |
+| `passive` | `false` | `true/false or on/off` | Show animals and villagers |
+| `items` | `false` | `true/false or on/off` | Show dropped items |
 
 ### SessionTimer
 
@@ -747,6 +1034,14 @@ Shows the active combat target with health, gear and status effects
 | `hurtIndicator` | `true` | `true/false or on/off` | Tint the bar while the target is taking damage |
 | `timeout` | `3` | `0.5..10` | How long a stale target remains visible in seconds |
 
+### TntTimer
+
+Counts down the seconds until lit TNT goes off
+
+| Setting | Default | Values | Description |
+| --- | --- | --- | --- |
+| `range` | `48` | `8..96` | Show timers up to this far away |
+
 ### Tracers
 
 Draws lines toward chosen entity groups, independent of ESP filters
@@ -806,7 +1101,28 @@ Shows saved waypoints for the current dimension with optional beams and labels
 | `deathWaypoint` | `false` | `true/false or on/off` | Save a waypoint where you died |
 | `deathWaypointKeep` | `3` | `1..16` | How many death waypoints to keep; the oldest are dropped, hand-made waypoints never are |
 
+### Zoom
+
+Brings distant things closer while it is on
+
+| Setting | Default | Values | Description |
+| --- | --- | --- | --- |
+| `factor` | `4` | `1.5..12` | How many times closer |
+| `hold` | `true` | `true/false or on/off` | Switch off again when the key is let go |
+| `smoothness` | `0.12` | `0..0.6` | Seconds to glide in; 0 is instant |
+
 ## World
+
+### AutoFarm
+
+Harvests ripe crops around you and plants them again
+
+| Setting | Default | Values | Description |
+| --- | --- | --- | --- |
+| `range` | `4` | `1..5` | How far to reach, in blocks |
+| `delay` | `2` | `0..20` | Ticks between actions |
+| `harvest` | `true` | `true/false or on/off` | Break crops that are fully grown |
+| `replant` | `true` | `true/false or on/off` | Plant seeds from your hotbar on bare farmland |
 
 ### AutoTool
 
@@ -823,6 +1139,16 @@ Automatically selects the fastest hotbar tool while mining
 | `switchDelay` | `0` | `0..10` | Ticks a better tool must remain preferred before switching; helps prevent hotbar flicker while aiming |
 | `swapBackDelay` | `2` | `0..20` | Ticks to keep the selected tool after mining stops before restoring the previous slot; reduces slot flicker between adjacent blocks |
 
+### AutoTorch
+
+Puts a torch down where it is dark enough for monsters
+
+| Setting | Default | Values | Description |
+| --- | --- | --- | --- |
+| `light` | `3` | `0..13` | Place one at or below this block light; monsters need 0 |
+| `cooldown` | `20` | `5..200` | Ticks to wait after placing one |
+| `undergroundOnly` | `true` | `true/false or on/off` | Not where the sky lights the ground |
+
 ### BaseFinder
 
 Reports likely bases from storage clusters StorageESP already found; enable that module too
@@ -834,3 +1160,23 @@ Reports likely bases from storage clusters StorageESP already found; enable that
 | `interval` | `60` | `5..600` | Ticks between re-evaluations |
 | `notify` | `true` | `true/false or on/off` | Notify when a new cluster is found |
 | `createWaypoint` | `false` | `true/false or on/off` | Save a waypoint at each newly reported cluster |
+
+### Nuker
+
+Mines the blocks around you, nearest first
+
+| Setting | Default | Values | Description |
+| --- | --- | --- | --- |
+| `range` | `4` | `1..5` | How far to reach, in blocks |
+| `shape` | `level` | `all\|level\|matching` | Everything, nothing below your feet, or only blocks like the one you look at |
+| `skipStorage` | `true` | `true/false or on/off` | Never touch chests, barrels and other blocks that hold something |
+
+### Scaffold
+
+Builds a floor under you as you walk
+
+| Setting | Default | Values | Description |
+| --- | --- | --- | --- |
+| `ahead` | `1` | `0..4` | Blocks to lay ahead of you |
+| `tower` | `true` | `true/false or on/off` | Hold jump to build straight up |
+| `safeWalk` | `true` | `true/false or on/off` | Do not walk off the edge while a block is still missing |

@@ -233,15 +233,12 @@ tasks.register('productionAddonInstallationTest') {
 
 // Hand the fixture jars to the game-test client the way an installed mod arrives: on the launch
 // classpath, carrying their own metadata, for the loader to discover. `fabric.addMods` is the other
-// candidate and is deliberately not used — these fixtures compile against the same 26.2 runtime
+// candidate and is deliberately not used — these fixtures compile against the same 26.4 runtime
 // names as the client and need no remapping.
 tasks.matching { it.name == 'runClientGameTest' }.configureEach {
     dependsOn 'addonFixtureJar', 'brokenAddonFixtureJar'
     classpath += files(tasks.named('addonFixtureJar'), tasks.named('brokenAddonFixtureJar'))
     systemProperty 'agalarhack.disableUpdateCheck', 'true'
-    if (project.hasProperty('baritoneTestJar')) {
-        classpath += files(project.property('baritoneTestJar'))
-    }
 
     // Dedicated-server scenarios need Minecraft's server EULA accepted, and a dedicated server
     // recreates its run directory every run, so the acceptance has to be written by automation.
@@ -254,16 +251,35 @@ tasks.matching { it.name == 'runClientGameTest' }.configureEach {
     }
 }
 
-// An opt-in installed-Baritone run gets its own entrypoint; the regular suite verifies absence.
+// The client game tests in groups that can run side by side, each in its own client: -PgameTests=travel.
+// Without it they all run, one after another. Every test has to be in exactly one group; the last one
+// reads the log the run wrote, so it ends every group.
+def gameTestGroups = [
+        client : ['ClientScreensGameTest', 'ModuleLifecycleGameTest', 'RemainingSafetyGameTest', 'InventoryRecoveryGameTest',
+                  'WorldTransitionGameTest', 'InventoryContentionGameTest', 'ProfileBindingGameTest', 'ExternalAddonGameTest',
+                  'VisualAcceptanceGameTest', 'ModuleBrowserGameTest', 'DedicatedServerGameTest'],
+        modules: ['ModuleBehaviourGameTest', 'NewModulesGameTest'],
+        travel : ['NavigatorGameTest', 'JourneyGameTest', 'TravelCampaignGameTest'],
+        grind  : ['SurvivalTasksGameTest', 'AutoGrindLifeGameTest', 'WildCampaignGameTest'],
+]
 tasks.named('processGametestResources') {
-    inputs.property 'installedBaritone', project.hasProperty('baritoneTestJar')
+    def group = project.findProperty('gameTests')
+    inputs.property 'gameTests', group ?: ''
     doLast {
-        if (project.hasProperty('baritoneTestJar')) {
-            def metadata = new File(destinationDir, 'fabric.mod.json')
-            def json = new groovy.json.JsonSlurper().parse(metadata)
-            json.entrypoints['fabric-client-gametest'] = ['me.mrhakan.agalarhack.services.BaritoneCampaignGameTest']
-            metadata.text = groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(json))
+        def metadata = new File(destinationDir, 'fabric.mod.json')
+        def json = new groovy.json.JsonSlurper().parse(metadata)
+        List<String> all = json.entrypoints['fabric-client-gametest']
+        def last = all.last(), simple = { String name -> name.substring(name.lastIndexOf('.') + 1) }
+        def grouped = gameTestGroups.values().flatten()
+        if (all.size() - 1 != grouped.size() || all.dropRight(1).any { !grouped.contains(simple(it)) }) {
+            throw new GradleException("Every client game test belongs in exactly one group of build.gradle; without one: "
+                    + "${all.dropRight(1).collect(simple) - grouped}, unknown: ${grouped - all.collect(simple)}")
         }
+        if (!group) return
+        def chosen = gameTestGroups[group]
+        if (chosen == null) throw new GradleException("There is no game test group ${group}, only ${gameTestGroups.keySet()}")
+        json.entrypoints['fabric-client-gametest'] = all.findAll { chosen.contains(simple(it)) } + [last]
+        metadata.text = groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(json))
     }
 }
 

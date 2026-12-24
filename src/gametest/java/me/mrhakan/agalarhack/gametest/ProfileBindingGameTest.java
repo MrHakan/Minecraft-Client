@@ -96,20 +96,22 @@ public final class ProfileBindingGameTest implements FabricClientGameTest {
         context.runOnClient(client -> {
             var module = AgalarHackClient.moduleManager.getModule(MARKER_MODULE);
             setMarker(12.0);
+            // Written the way a 26.2 client stored it, so this also proves an old profile keeps its
+            // binds: 348 was the menu key, and under SDL that number is not a key at all.
             module.settings.setSetting("keybind", "348");
             module.settings.setSetting("keyModifiers", 3.0);
             AgalarHackClient.PROFILES.save(KEYBINDS_PROFILE);
 
             setMarker(13.0);
-            module.settings.setSetting("keybind", "347");
+            module.settings.setSetting("keybind", "key.keyboard.right.win");
             module.settings.setSetting("keyModifiers", 0.0);
             String applied = AgalarHackClient.PROFILES.loadPartial(KEYBINDS_PROFILE,
                     ProfileSelection.parse("keybinds"));
 
             require("keybinds".equals(applied),
                     "keybind-only partial load reported '" + applied + "'");
-            require("348".equals(module.settings.getSetting("keybind")),
-                    "keybind-only load did not restore the saved key");
+            require("key.keyboard.application".equals(module.settings.getSetting("keybind")),
+                    "keybind-only load did not restore the saved key: " + module.settings.getSetting("keybind"));
             require(module.settings.getSetting("keyModifiers") instanceof Number modifiers
                     && modifiers.doubleValue() == 3.0,
                     "keybind-only load did not restore modifiers");

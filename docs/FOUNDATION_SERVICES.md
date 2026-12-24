@@ -1,7 +1,6 @@
-# Foundation services — Minecraft 26.2
+# Foundation services — Minecraft 26.4
 
-This change extends main at `19f83ab` (26.2.5). No open PRs existed when work began.
-It is an incremental foundation, not completion of the full client roadmap.
+Written as an incremental foundation, not completion of the full client roadmap.
 
 ## Architecture
 
@@ -10,7 +9,7 @@ compatibility. Modules can use `service(Contract.class)` instead of static manag
 Existing Settings, profiles, HUD layouts and submit-node renderer remain in place.
 
 Registered services include existing managers, EventBus, InventoryService, TargetService,
-RotationService, NotificationService, BaritoneBridge, GrindExecutor, ServerContextService, InputStateService, RenderService, ScannerService, ThemeService and HudRegistry.
+RotationService, NotificationService, Navigator, Harvester, GrindExecutor, ServerContextService, InputStateService, RenderService, ScannerService, ThemeService and HudRegistry.
 Registration rejects duplicates. Optional integrations must use `registry().find(...)`.
 There is no external addon compatibility promise yet.
 
@@ -26,17 +25,42 @@ Fabric feeds client/world ticks, joins, disconnects, entity and chunk loads/unlo
 HUD extraction and screen-specific input. ServerContextService publishes identity-based
 world/player/death transitions and screen open/close changes at tick boundaries; resizes do
 not create duplicate opens. InputStateService publishes bounded tick-sampled keyboard/mouse
-edges, not a lossless raw GLFW event stream. Inventory changes cover the 36 main inventory
+edges, not a lossless raw input event stream. Inventory changes cover the 36 main inventory
 slots and selected slot; separate EquipmentUpdated events cover four armor slots and both hands.
 SlotSnapshots isolates cached state from source stacks and event payloads; player replacement resets both trackers.
 
 Tick order: context (300), sampled input (200), action reset (100), inventory (90), profiles
-(80), module binds (60), AutoGrind execution (45), modules (40), scanner execution (30), rotation
+(80), module binds (60), AutoGrind execution (45), gathering (44), travelling (43), modules (40), scanner execution (30), rotation
 resolution (20), GUI key (0).
 
 World changes clear service leases before enabled modules restore and rebuild world-scoped
 state. Menu-only modules retain their separate lifecycle. RenderService isolates deferred
 geometry failures and schedules module disable/persistence on the client thread.
+
+## Travelling
+
+`services/nav` is the client's own pathfinder. Its core names no Minecraft class, so it is unit tested
+against worlds drawn as text.
+
+- `Terrain` describes one block as one `int`: how high its collision box is, in sixteenths, and flags
+  for water, lava, harm, climbing, doors by axis, falling, not loaded, and must stay. `BlockTraits`
+  works that out once per block state; `LiveTerrain` reads loaded chunks and adds what depends on
+  position. What was built by somebody is guessed from block tags: anything not natural is.
+- `RouteSearch` is A* over the moves in `Route.Move`, each priced in ticks (`Costs`). It weighs the
+  estimate 1.4 to 1, which measured at most 3% longer than the best route over 256 blocks of hills
+  while looking at an eighth to a twentieth of the cells. It is advanced in slices: 12 ms a tick
+  standing still, 3 ms while walking. A search that meets the edge of the loaded world ends there.
+- `Navigator` walks a route. Every move is checked against the world as it is now, what is in the way is
+  dug, and what no longer works leads to a new plan with the place that failed held against it. It has
+  one owner at a time; `go`, `cancel(owner)` and `owns(owner)` keep callers out of each other's way.
+- `Hands` looks, digs, places and opens only what can be seen from the eyes, once the view has turned.
+  It goes through `RotationService`, `InventoryService` and `PlayerInputOverrides` like any module.
+- `Harvester` finds blocks (`BlockFinder` skips every chunk section whose palette has none), travels to
+  them, digs them and collects the drops. It never decides that there is enough; its caller does.
+
+`BlockDigging` is how everything digs without holding the attack button. Vanilla tells the server that
+digging was given up on every tick the button is up; a one-line mixin holds that off for the tick after
+each dig, so the server hears what it hears from a held button.
 
 ## Inventory
 
@@ -62,7 +86,7 @@ rejected. Scores are comparison keys only and are never shown as damage predicti
 Inventory indices (0..35) and `InventoryMenu` slot ids (0 result, 1..4 crafting, 5..8 armour,
 9..35 storage, 36..44 hotbar, 45 offhand) are different coordinate systems for the same items.
 Every conversion goes through `InventoryTransfers`, whose constants are asserted against the
-26.2 layout by tests. Minecraft 26.2 uses `handleContainerInput` with `ContainerInput`; the older
+26.4 layout by tests. Minecraft 26.4 uses `handleContainerInput` with `ContainerInput`; the older
 `handleInventoryMouseClick`/`ClickType` pair no longer exists.
 
 `ContainerTransferController` runs at most one click per tick, only from a normal play state with
@@ -149,7 +173,7 @@ the new settings. This boundary is covered by pure parsing tests.
 
 ## Block updates
 
-Fabric API 26.2 provides chunk, block-entity and player-break events but no general server-sent block
+Fabric API provides chunk, block-entity and player-break events but no general server-sent block
 update, so `ClientPacketListenerMixin` is the producer: TAIL injections on `handleBlockUpdate` and
 `handleChunkBlocksUpdate`, which never alter or cancel vanilla handling and run on the client thread.
 The client now has six mixin classes; this is the block-update producer. `agalarhack.mixins.json` is client-only and its `compatibilityLevel` must
@@ -209,7 +233,7 @@ Fabric runtime.
 tests: yaw 0 faces +Z, yaw increases turning left, and a target to the player's right has a positive
 relative bearing.
 
-A dimension id in 26.2 is `ResourceKey.identifier()`, not `location()`.
+A dimension id is `ResourceKey.identifier()`, not `location()`.
 
 ## Shared entity discovery
 
@@ -249,7 +273,7 @@ The second and third six-commit batches passed Actions runs
 [34494795564](https://github.com/MrHakan/Minecraft-Client/actions/runs/34494795564) and
 [34496559943](https://github.com/MrHakan/Minecraft-Client/actions/runs/34496559943).
 The fourth UI/persistence/scanner batch initially failed run 34533509097 on private ChunkPos
-fields. The follow-up uses the x()/z() accessors verified in Fabric 26.2 ClientChunkCacheMixin;
+fields. The follow-up uses the x()/z() accessors verified in Fabric's ClientChunkCacheMixin;
 the follow-up passed `./gradlew build --stacktrace` (including JUnit) in Actions run
 [34533637579](https://github.com/MrHakan/Minecraft-Client/actions/runs/34533637579).
 The final choice-screen refresh correction must also pass its own CI run; see the PR for
@@ -259,8 +283,8 @@ Local builds are possible after all: Gradle resolves dependencies through the en
 and a JDK 25 can be fetched from Adoptium and passed with `-Dorg.gradle.java.home`. The system JDK
 is 21, which cannot satisfy `options.release = 25`. `./gradlew genSources` also works, and
 `javap -constants -cp` against
-`~/.gradle/caches/fabric-loom/minecraftMaven/net/minecraft/minecraft-merged-deobf/26.2/...` is a
-fast way to confirm a 26.2 signature before writing against it. Local success still does not
+`~/.gradle/caches/fabric-loom/minecraftMaven/net/minecraft/minecraft-merged-deobf/26.4.1/...` is a
+fast way to confirm a 26.4 signature before writing against it. Local success still does not
 replace the branch-head CI run recorded in the PR.
 
 ### Required in-game smoke tests
@@ -289,17 +313,17 @@ replace the branch-head CI run recorded in the PR.
 ## Current scope and acceptance
 
 Use the authoritative CURRENT STATE at the top of handover.md. Inventory scoring/transfers, block
-updates, sound, HUD history/scale, addons, optional Baritone and most Phase C–F modules already exist.
+updates, sound, HUD history/scale, addons, travelling and most Phase C–F modules already exist.
 Remaining work is predominantly adversarial lifecycle and release acceptance, standalone addon
 packaging, dedicated-server verification, visual correctness and selected partial UI/localization depth.
 Historical build runs below/above are provenance; PR #9 records the current head-matched full CI.
 
 ## API sources inspected
 
-- [Fabric client lifecycle events, 26.2](https://github.com/FabricMC/fabric-api/tree/26.2/fabric-lifecycle-events-v1/src/client/java/net/fabricmc/fabric/api/client/event/lifecycle/v1)
-- [Fabric screen API, 26.2](https://github.com/FabricMC/fabric-api/tree/26.2/fabric-screen-api-v1/src/client/java/net/fabricmc/fabric/api/client/screen/v1)
-- [Fabric render API, 26.2](https://github.com/FabricMC/fabric-api/tree/26.2/fabric-rendering-v1/src/client/java/net/fabricmc/fabric/api/client/rendering/v1)
-- [KeyMappingHelper, 26.2](https://github.com/FabricMC/fabric-api/blob/26.2/fabric-key-mapping-api-v1/src/client/java/net/fabricmc/fabric/api/client/keymapping/v1/KeyMappingHelper.java)
+- [Fabric client lifecycle events](https://github.com/FabricMC/fabric-api/tree/26.4/fabric-lifecycle-events-v1/src/client/java/net/fabricmc/fabric/api/client/event/lifecycle/v1)
+- [Fabric screen API](https://github.com/FabricMC/fabric-api/tree/26.4/fabric-screen-api-v1/src/client/java/net/fabricmc/fabric/api/client/screen/v1)
+- [Fabric render API](https://github.com/FabricMC/fabric-api/tree/26.4/fabric-rendering-v1/src/client/java/net/fabricmc/fabric/api/client/rendering/v1)
+- [KeyMappingHelper](https://github.com/FabricMC/fabric-api/blob/26.4/fabric-key-mapping-api-v1/src/client/java/net/fabricmc/fabric/api/client/keymapping/v1/KeyMappingHelper.java)
 
 ## Current handover
 

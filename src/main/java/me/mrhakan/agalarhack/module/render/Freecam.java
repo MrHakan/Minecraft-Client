@@ -80,7 +80,7 @@ public class Freecam extends Module {
         // Left-minus-right, not right-minus-left, because the rotation below is vanilla's own
         // movementInputToVelocity and that formula expects vanilla's sign: KeyboardInput builds its
         // strafe with calculateImpulse(left, right), which returns +1 when left is held. Read out of
-        // the 26.2 jar rather than guessed. Computing it the other way round while keeping the
+        // the 26.4 jar rather than guessed. Computing it the other way round while keeping the
         // formula flew the camera the opposite way to the key held, and the game test only ever
         // holds forward, so nothing caught it.
         double strafe = (mc.options.keyLeft.isDown() ? 1.0 : 0.0) - (mc.options.keyRight.isDown() ? 1.0 : 0.0);

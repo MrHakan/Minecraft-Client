@@ -65,8 +65,22 @@ class ExperimentalFlagTest {
             java.util.Map.entry("PlayerAlerts.java", "playerAlerts"),
             java.util.Map.entry("SessionTimer.java", "sessionTimer"));
 
-    private static final Path BEHAVIOUR_TEST =
-            Path.of("src/gametest/java/me/mrhakan/agalarhack/gametest/ModuleBehaviourGameTest.java");
+    private static final Path GAME_TESTS = Path.of("src/gametest/java/me/mrhakan/agalarhack/gametest");
+    private static final Path BEHAVIOUR_TEST = GAME_TESTS.resolve("ModuleBehaviourGameTest.java");
+
+    /**
+     * Whether {@code NewModulesGameTest} measures a module, which clears its flag as well. A scenario
+     * there is a call naming the module, comparing the game with it off and with it on.
+     */
+    private static boolean measured(String name) throws IOException {
+        String module = name.substring(0, name.length() - ".java".length());
+        return Files.readString(GAME_TESTS.resolve("NewModulesGameTest.java"))
+                .matches("(?s).*\\b(compare|check)\\(\"" + module + "\",.*");
+    }
+
+    /** Modules whose scenarios fill a game test of their own. */
+    private static final java.util.Map<String, String> OWN_TEST = java.util.Map.of(
+            "AutoLog.java", "DedicatedServerGameTest.java", "Pathfinder.java", "NavigatorGameTest.java");
 
     /** Modules that predate this work and were shipped before; they are not marked. */
     private static final List<String> PRE_EXISTING = List.of(
@@ -90,7 +104,9 @@ class ExperimentalFlagTest {
         List<String> unmarked = new ArrayList<>();
         for (Path file : moduleFiles()) {
             String name = file.getFileName().toString();
-            if (PRE_EXISTING.contains(name) || VERIFIED_IN_GAME.containsKey(name)) continue;
+            if (PRE_EXISTING.contains(name) || VERIFIED_IN_GAME.containsKey(name) || measured(name)) continue;
+            String own = OWN_TEST.get(name);
+            if (own != null && Files.isRegularFile(GAME_TESTS.resolve(own))) continue;
             if (!Files.readString(file).contains("markExperimental()")) unmarked.add(name);
         }
         assertTrue(unmarked.isEmpty(),

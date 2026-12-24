@@ -21,6 +21,7 @@ final class GrindSmeltTask implements TaskRunner.Task {
     private int initialCoalCount;
     private int outputCountBeforeClick;
     private int resultWaitTicks;
+    private GrindOpenStationTask reopen;
     private String movementReason;
     private String failureReason;
 
@@ -42,18 +43,38 @@ final class GrindSmeltTask implements TaskRunner.Task {
         if (satisfied()) return true;
         if (!(g.client.player.containerMenu instanceof FurnaceMenu menu)) {
             if (g.stations.closeOwnedStationMenu()) return true;
+            // It closed with the work half done: a fight, or a knock away from it. Back to it, then.
+            if (g.autoTravel) {
+                if (reopen == null) reopen = new GrindOpenStationTask(g, GrindExecutor.Station.FURNACE);
+                if (reopen.satisfied()) { reopen = null; return true; }
+                boolean going = reopen.tick();
+                movementReason = reopen.blockedReason();
+                failureReason = reopen.failureReason();
+                return going;
+            }
             movementReason = "Open the nearby furnace and run .grind resume.";
             return true;
         }
+        reopen = null;
+        g.stations.ownMenu();
         if (g.inventory.transfers().busy()) {
             if (g.inventory.transfers().recoveryBlocked()) movementReason = g.items.inventoryRecoveryReason();
             return true;
         }
         int menuId = menu.containerId;
         if (!initialized) {
-            if (!menu.getSlot(0).getItem().isEmpty() || !menu.getSlot(1).getItem().isEmpty() || !menu.getSlot(2).getItem().isEmpty()) {
-                failureReason = "the nearby furnace already contains items; AutoGrind left them untouched";
-                return false;
+            String[] mine = { inputItem, GrindBook.COAL, output };
+            for (int slot = 0; slot < mine.length; slot++) {
+                ItemStack left = menu.getSlot(slot).getItem();
+                // The same things from an earlier try go into this one.
+                if (left.isEmpty() || GrindItems.countStack(left, mine[slot]) > 0) continue;
+                if (g.stations.furnacePos == null || !g.protectedBlock(g.stations.furnacePos)) {
+                    failureReason = "the nearby furnace already contains items; AutoGrind left them untouched";
+                    return false;
+                }
+                g.inventory.transfers().beginClicks(GrindExecutor.OWNER, GrindExecutor.PRIORITY, menuId,
+                        new ContainerTransferController.Click[]{new ContainerTransferController.Click(slot, 0)}, 0);
+                return true;
             }
             initialIngotCount = g.items.count(output);
             initialCoalCount = g.items.count(GrindBook.COAL);

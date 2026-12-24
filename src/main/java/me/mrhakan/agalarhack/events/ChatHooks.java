@@ -10,7 +10,7 @@ import net.minecraft.network.chat.MutableComponent;
 /**
  * Bridge between the chat mixin and the client.
  *
- * <p>Fabric 26.2 offers {@code ALLOW_CHAT} and {@code CHAT} but nothing that rewrites a line before
+ * <p>Fabric 26.4 offers {@code ALLOW_CHAT} and {@code CHAT} but nothing that rewrites a line before
  * it is drawn, so a timestamp needs the one place every added message passes through. This keeps the
  * mixin trivial: it holds no state beyond the formatter, resolves the module defensively, and never
  * lets a failure escape into Minecraft's chat handling — a client that cannot draw chat is far worse
@@ -57,7 +57,7 @@ public final class ChatHooks {
      */
     private static Component highlight(Component message, java.util.Set<String> terms) {
         MutableComponent rebuilt = Component.empty();
-        message.visit((style, text) -> {
+        message.visitUnbounded((style, text) -> {
             for (var segment : me.mrhakan.agalarhack.services.ChatMatcher.highlight(text, terms)) {
                 MutableComponent part = Component.literal(segment.text()).setStyle(style);
                 if (segment.matched()) {
@@ -81,11 +81,26 @@ public final class ChatHooks {
         return chat.mentionTerms();
     }
 
+    /** Rewrites the names NameProtect covers, run by run so colours and clicks survive. */
+    private static Component protect(Component message, me.mrhakan.agalarhack.module.misc.NameProtect module) {
+        String whole = message.getString();
+        if (module.protect(whole).equals(whole)) return message;
+        MutableComponent rebuilt = Component.empty();
+        message.visitUnbounded((style, text) -> {
+            rebuilt.append(Component.literal(module.protect(text)).setStyle(style));
+            return java.util.Optional.empty();
+        }, net.minecraft.network.chat.Style.EMPTY);
+        return rebuilt;
+    }
+
     public static Component decorate(Component message) {
         if (message == null) return null;
         try {
             var manager = AgalarHackClient.moduleManager;
             if (manager == null) return message;
+            if (manager.getModule("NameProtect") instanceof me.mrhakan.agalarhack.module.misc.NameProtect names && names.isToggled()) {
+                message = protect(message, names);
+            }
             var module = manager.getModule("BetterChat");
             if (!(module instanceof me.mrhakan.agalarhack.module.misc.BetterChat chat) || !chat.isToggled()) {
                 return message;

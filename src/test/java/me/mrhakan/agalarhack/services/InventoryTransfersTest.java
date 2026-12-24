@@ -5,7 +5,7 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class InventoryTransfersTest {
-    /** These mirror InventoryMenu in Minecraft 26.2; a layout change must fail here, not in a player's inventory. */
+    /** These mirror InventoryMenu in Minecraft 26.4; a layout change must fail here, not in a player's inventory. */
     @Test void menuLayoutMatchesVanilla() {
         assertEquals(5, InventoryTransfers.MENU_ARMOR_START);
         assertEquals(9, InventoryTransfers.MENU_ARMOR_END);

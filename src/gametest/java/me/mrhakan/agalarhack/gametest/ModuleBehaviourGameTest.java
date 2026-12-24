@@ -112,7 +112,7 @@ public class ModuleBehaviourGameTest implements FabricClientGameTest {
             clickGuiTransition(context);
             freecam(context, singleplayer);
             lookCommand(context, singleplayer);
-            baritoneAbsent(context, singleplayer);
+            gotoWalksAndTellsNobody(context, singleplayer);
             grindPlan(context, singleplayer);
             addonLoaded(context);
             quietFrames(context, true);
@@ -1333,7 +1333,7 @@ public class ModuleBehaviourGameTest implements FabricClientGameTest {
         toggle(context, "CritInfo", false);
         if (!crits) {
             throw new AssertionError("CritInfo never reported a critical while the player was falling "
-                    + "thirty blocks, which is exactly the state 26.2 crits in");
+                    + "thirty blocks, which is exactly the state 26.4 crits in");
         }
         context.waitTicks(40);
         LOGGER.info("  CritInfo told a grounded player from a falling one");
@@ -2405,12 +2405,12 @@ public class ModuleBehaviourGameTest implements FabricClientGameTest {
         double[] spot = context.computeOnClient(client -> {
             var screen = (me.mrhakan.agalarhack.ui.ClickGuiScreen) client.gui.screen();
             double scale = client.getWindow().getGuiScale();
-            return new double[]{50 * scale,
+            return new double[]{screen.categoryRowX() * scale,
                     (screen.categoryRowY(category) + screen.categoryRowHeight() / 2.0) * scale};
         });
         context.getInput().setCursorPos(spot[0], spot[1]);
         context.waitTicks(2);
-        context.getInput().pressMouse(0);
+        context.getInput().pressMouse(com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT);
         context.waitTicks(1);
 
         int remaining = context.computeOnClient(client -> {
@@ -2627,7 +2627,7 @@ public class ModuleBehaviourGameTest implements FabricClientGameTest {
             var drawn = ChatView.find(client, "kumquat is not a plum");
             if (drawn == null) return "<nothing arrived>";
             StringBuilder gold = new StringBuilder();
-            drawn.visit((style, text) -> {
+            drawn.visitUnbounded((style, text) -> {
                 if (style.getColor() != null
                         && style.getColor().equals(net.minecraft.network.chat.TextColor.fromLegacyFormat(
                                 net.minecraft.ChatFormatting.GOLD))) {
@@ -2656,50 +2656,34 @@ public class ModuleBehaviourGameTest implements FabricClientGameTest {
     }
 
     /**
-     * What happens when Baritone is not installed, which is the case this client ships in.
+     * The goto command from the chat box to standing there, without a coordinate reaching the server.
      *
-     * <p>The danger the bridge exists to avoid is one line long: sending {@code #goto 100 64 -200}
-     * as a chat message puts a player's base coordinates in front of the whole server the moment
-     * Baritone is missing or its prefix is off. So the assertion is not only that the player is told
-     * something useful — it is that <em>no</em> line beginning with the Baritone prefix ever reached
-     * the chat, and that the server never echoed one back.
-     *
-     * <p>The other half, a Baritone that is present, cannot be tested here: the client under test
-     * has no Baritone. That half is covered by the unit tests, which run the bridge's reflection
-     * against a stub carrying the documented API names and shapes.
+     * <p>A travel mod that is driven through chat commands puts a player's base coordinates in front
+     * of everyone the moment it is missing. Ours is called directly, so what is asserted is that the
+     * command arrives and that the only line with the coordinates in it is the client's own reply.
      */
-    private void baritoneAbsent(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
-        moveThere(context, singleplayer, sceneBase.offset(0, 0, 510));
-        boolean installed = context.computeOnClient(client ->
-                me.mrhakan.agalarhack.services.ClientServices.require(
-                        me.mrhakan.agalarhack.services.BaritoneBridge.class).available());
-        if (installed) {
-            throw new AssertionError("Baritone turned out to be on the test classpath, so this "
-                    + "scenario is measuring the wrong half; it asserts the absent behaviour");
-        }
-
+    private void gotoWalksAndTellsNobody(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+        BlockPos start = sceneBase.offset(0, 0, 510);
+        moveThere(context, singleplayer, start);
+        BlockPos to = start.offset(7, 0, 3);
+        java.util.List<String> heard = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
+        net.fabricmc.fabric.api.message.v1.ServerMessageEvents.CHAT_MESSAGE.register((message, sender, type) -> heard.add(message.signedContent()));
         context.runOnClient(client -> me.mrhakan.agalarhack.managers.CommandManager.handleChat(
-                me.mrhakan.agalarhack.AgalarHackClient.prefix + "goto 1000 64 -2000"));
-        context.waitTicks(20);
-
-        boolean told = context.computeOnClient(client ->
-                ChatView.contains(client, "Baritone is not installed"));
-        // The coordinates must not appear anywhere except inside the client's own refusal.
-        java.util.List<String> leaked = context.computeOnClient(client ->
-                ChatView.lines(client).stream()
-                        .filter(line -> line.contains("#goto") || line.contains("1000")
-                                && !line.contains("Baritone is not installed"))
-                        .toList());
-
-        if (!told) {
-            throw new AssertionError("the goto command said nothing about Baritone being missing; "
-                    + "a command that silently does nothing is how a player ends up typing it again");
+                me.mrhakan.agalarhack.AgalarHackClient.prefix + "goto " + to.getX() + " " + to.getZ()));
+        for (int tick = 0; tick < 200 && !context.computeOnClient(client -> ChatView.contains(client, "You are there")); tick++) context.waitTick();
+        if (!context.computeOnClient(client -> ChatView.contains(client, "You are there"))) {
+            throw new AssertionError("goto never said it had arrived; chat reads " + context.computeOnClient(ChatView::lines));
         }
-        if (!leaked.isEmpty()) {
-            throw new AssertionError("something reached the chat that should not have: " + leaked
-                    + "; this is exactly the coordinate leak the bridge exists to prevent");
-        }
-        LOGGER.info("  goto refused without Baritone and put nothing in chat");
+        BlockPos stood = context.computeOnClient(client -> client.player.blockPosition());
+        if (stood.getX() != to.getX() || stood.getZ() != to.getZ()) throw new AssertionError("goto said it had arrived at " + to + " while standing at " + stood);
+        if (!heard.isEmpty()) throw new AssertionError("the server was told something: " + heard);
+        // Panic is not only about modules: it has to stop whatever is moving the player.
+        context.runOnClient(client -> {
+            me.mrhakan.agalarhack.managers.CommandManager.handleChat(me.mrhakan.agalarhack.AgalarHackClient.prefix + "goto " + (to.getX() + 200) + " " + to.getZ());
+            me.mrhakan.agalarhack.managers.CommandManager.handleChat(me.mrhakan.agalarhack.AgalarHackClient.prefix + "panic");
+            if (me.mrhakan.agalarhack.services.ClientServices.require(me.mrhakan.agalarhack.services.nav.Navigator.class).active()) throw new AssertionError("panic left the player walking");
+        });
+        LOGGER.info("  goto walked there and the server heard nothing of it");
     }
 
     /**
@@ -2742,10 +2726,16 @@ public class ModuleBehaviourGameTest implements FabricClientGameTest {
         LOGGER.info("  grind planned a stone pickaxe around the wood already carried");
 
         LOGGER.info("  AutoGrind planner counted existing resources without starting execution");
+        // Told to stay where it is, it has to ask for every step. TravelCampaignGameTest and the ones
+        // after it cover the same work with it walking by itself.
+        context.runOnClient(client -> me.mrhakan.agalarhack.managers.CommandManager.handleChat(
+                me.mrhakan.agalarhack.AgalarHackClient.prefix + "grind travel off"));
         grindExecutesNearbyLogs(context, singleplayer);
         grindExecutesBasicResources(context, singleplayer);
         grindExecutesRecipesAndSmelting(context, singleplayer);
         grindExecutesSurvivalRecipes(context, singleplayer);
+        context.runOnClient(client -> me.mrhakan.agalarhack.managers.CommandManager.handleChat(
+                me.mrhakan.agalarhack.AgalarHackClient.prefix + "grind travel on"));
     }
 
     /** A real planner-to-world-to-inventory run, then an inventory-based restart after interruption. */
@@ -2913,8 +2903,8 @@ public class ModuleBehaviourGameTest implements FabricClientGameTest {
                         me.mrhakan.agalarhack.services.GrindExecutor.class).blockedReason());
         if (!waitingForMovement || blocked == null
                 || !blocked.contains(target.getX() + " " + target.getY() + " " + target.getZ())
-                || !blocked.contains("movement automation unavailable")) {
-            throw new AssertionError("AutoGrind did not expose the distant target and unavailable movement: "
+                || !blocked.contains("switch on .grind travel")) {
+            throw new AssertionError("AutoGrind did not say where the distant target is and how to have it walk there: "
                     + blocked);
         }
         if (context.computeOnClient(client -> !client.level.getBlockState(target).is(Blocks.OAK_LOG))
@@ -3095,17 +3085,36 @@ public class ModuleBehaviourGameTest implements FabricClientGameTest {
             var executor = me.mrhakan.agalarhack.services.ClientServices.require(me.mrhakan.agalarhack.services.GrindExecutor.class);
             executor.stop();
             if (executor.state() != me.mrhakan.agalarhack.services.TaskRunner.State.IDLE) throw new AssertionError("Survival did not stop cleanly");
-            executor.useBaritone(false);
+            executor.autoTravel(false);
         });
         LOGGER.info("  AutoGrind survival armor, shield, diamond tools, food cooking and smithing scenarios passed");
+    }
+
+    /**
+     * Waits until the client carries what the server says it does, since a plan is made from what the
+     * client sees. Says so when it never does, rather than letting AutoGrind take the blame.
+     */
+    private static void awaitWhatWasGiven(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+        context.waitTicks(10);
+        for (int tick = 0; ; tick++) {
+            String given = singleplayer.getServer().computeOnServer(server -> carried(singleplayer.getConnection().getServerPlayer().getInventory()));
+            String seen = context.computeOnClient(client -> carried(client.player.getInventory()));
+            if (given.equals(seen)) return;
+            if (tick == 240) throw new AssertionError("the client never saw what it was given: " + given + ", but " + seen);
+            context.waitTick();
+        }
+    }
+
+    private static String carried(net.minecraft.world.entity.player.Inventory inventory) {
+        StringBuilder all = new StringBuilder();
+        for (int slot = 0; slot < inventory.getContainerSize(); slot++) all.append(inventory.getItem(slot)).append(' ');
+        return all.toString();
     }
 
     private static void runGrindUntilResolved(ClientGameTestContext context,
             TestSingleplayerContext singleplayer, String request,
             Predicate<Minecraft> result, int budget) {
-        // Server-side inventory fixtures broadcast immediately; let the integrated connection
-        // deliver that packet before the command takes its live planning snapshot.
-        context.waitTicks(10);
+        awaitWhatWasGiven(context, singleplayer);
         String startingInventory = context.computeOnClient(ModuleBehaviourGameTest::inventoryContents);
         LOGGER.info("  AutoGrind {} starts with inventory {}", request, startingInventory);
         context.runOnClient(client -> me.mrhakan.agalarhack.managers.CommandManager.handleChat(
@@ -3206,9 +3215,7 @@ public class ModuleBehaviourGameTest implements FabricClientGameTest {
     private static void runGrindGatherUntilResolved(ClientGameTestContext context,
             TestSingleplayerContext singleplayer, String request, BlockPos source,
             net.minecraft.world.item.Item drop, Predicate<Minecraft> result, int budget) {
-        // Server-side inventory fixtures broadcast immediately; let the integrated connection
-        // deliver that packet before the command takes its live planning snapshot.
-        context.waitTicks(10);
+        awaitWhatWasGiven(context, singleplayer);
         context.runOnClient(client -> me.mrhakan.agalarhack.managers.CommandManager.handleChat(
                 me.mrhakan.agalarhack.AgalarHackClient.prefix + "grind run " + request));
         Predicate<Minecraft> terminal = client -> {
@@ -3561,6 +3568,9 @@ public class ModuleBehaviourGameTest implements FabricClientGameTest {
             change.accept(player.getInventory());
             // Without this the client keeps drawing - and the modules keep reading - the old contents.
             player.containerMenu.broadcastChanges();
+            // A table the client has just closed is still open here until its packet arrives. What is
+            // said through it is lost on the client, and vanilla takes it for said and never repeats it.
+            if (player.containerMenu != player.inventoryMenu) player.inventoryMenu.broadcastFullState();
             // The selected hotbar index is not a container slot. Keep both halves of this real
             // singleplayer connection on the same hand as well; otherwise a fixture that selects
             // slot 0 on the server can leave the client and MultiPlayerGameMode cache on slot 1,

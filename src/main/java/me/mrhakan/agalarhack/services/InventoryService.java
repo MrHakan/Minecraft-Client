@@ -2,6 +2,7 @@ package me.mrhakan.agalarhack.services;
 
 import java.util.function.Predicate;
 import me.mrhakan.agalarhack.managers.UtilityActionManager;
+import me.mrhakan.agalarhack.services.nav.Navigator;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.component.DataComponents;
@@ -20,6 +21,8 @@ import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 
 /** Bounded local inventory queries and persistent hotbar/use leases.
  * The original player owns the snapshot. Preemption restores before the next owner captures.
@@ -79,11 +82,20 @@ public final class InventoryService {
                 return mc.player.containerMenu != null && mc.player.containerMenu.containerId == containerId
                         && mc.player.containerMenu.getCarried().isEmpty();
             }
+            /** On top of more of the same, or four torches at a time would fill the pack with stacks of four. */
+            private int withRoomFor(ItemStack carried) {
+                for (int slot = 0; slot < InventoryTransfers.INVENTORY_SIZE && !carried.isEmpty(); slot++) {
+                    ItemStack there = mc.player.getInventory().getItem(slot);
+                    if (there.getCount() < there.getMaxStackSize() && ItemStack.isSameItemSameComponents(there, carried)) return slot;
+                }
+                return -1;
+            }
             public int returnStorageMenuSlot(int containerId) {
                 if (mc.player == null || mc.player.containerMenu == null) return -1;
                 var menu = containerId < 0 ? mc.player.inventoryMenu : mc.player.containerMenu;
                 if (containerId >= 0 && menu.containerId != containerId) return -1;
-                int free = mc.player.getInventory().getFreeSlot();
+                int free = withRoomFor(menu.getCarried());
+                if (free < 0) free = mc.player.getInventory().getFreeSlot();
                 if (free < 0 || free >= InventoryTransfers.INVENTORY_SIZE) return -1;
                 InventoryTransfers.PlayerMenuLayout layout = menu instanceof net.minecraft.world.inventory.CraftingMenu
                         ? InventoryTransfers.PlayerMenuLayout.CRAFTING_TABLE
@@ -114,14 +126,7 @@ public final class InventoryService {
             public int selected(LocalPlayer player) { return player.getInventory().getSelectedSlot(); }
             public void select(LocalPlayer player, int slot) { player.getInventory().setSelectedSlot(slot); }
             public void use(boolean down) { mc.options.keyUse.setDown(down); }
-            public boolean physicalUseDown() {
-                var key = net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper.getBoundKeyOf(mc.options.keyUse);
-                if (key.getType() == com.mojang.blaze3d.platform.InputConstants.Type.MOUSE) {
-                    return org.lwjgl.glfw.GLFW.glfwGetMouseButton(mc.getWindow().handle(), key.getValue()) == org.lwjgl.glfw.GLFW.GLFW_PRESS;
-                }
-                return key.getType() == com.mojang.blaze3d.platform.InputConstants.Type.KEYSYM && key.getValue() >= 0
-                        && com.mojang.blaze3d.platform.InputConstants.isKeyDown(mc.getWindow(), key.getValue());
-            }
+            public boolean physicalUseDown() { return InputStateService.physicallyDown(mc.options.keyUse); }
         }, actions);
     }
     public int selectedSlot() { return mc.player == null ? -1 : mc.player.getInventory().getSelectedSlot(); }
@@ -246,13 +251,23 @@ public final class InventoryService {
     }
     public boolean select(String owner, int priority, int slot, boolean use, boolean restore) {
         if (mc.player == null || mc.level == null || !mc.player.isAlive() || mc.gui.screen() != null) return false;
-        return leases.select(owner, priority, slot, use, restore);
+        return leases.select(owner, priority, slot, use && !sneaksFirst(), restore);
+    }
+    /**
+     * With a furnace or a door under the crosshair, using what is in the hand works the furnace or the
+     * door instead, unless one is sneaking. Asks for that, and says whether it has yet to take effect.
+     */
+    private boolean sneaksFirst() {
+        if (mc.player.isUsingItem() || !(mc.hitResult instanceof BlockHitResult hit) || hit.getType() != HitResult.Type.BLOCK
+                || Navigator.isNatural(mc.level.getBlockState(hit.getBlockPos()))) return false;
+        PlayerInputOverrides.hold(PlayerInputOverrides.Key.SNEAK);
+        return !mc.player.isShiftKeyDown();
     }
     public void release(String owner) { leases.release(owner); }
     public void reset() { transfers.clear(); leases.clear(); observedPlayer = null; observedSlot = -1; observed.clear(); equipment.clear(); }
 
     // --- Item scoring adapters -------------------------------------------------------------
-    // These translate live 26.2 component data into the pure records in ItemScoring. Attribute
+    // These translate live 26.4 component data into the pure records in ItemScoring. Attribute
     // values come from the item's own modifiers for the slot it would occupy, so an item that
     // grants nothing in that slot correctly scores as worthless there.
 

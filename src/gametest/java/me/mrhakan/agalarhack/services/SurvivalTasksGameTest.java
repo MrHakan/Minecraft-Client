@@ -38,7 +38,7 @@ public final class SurvivalTasksGameTest implements FabricClientGameTest {
             });
             context.waitTicks(20);
             GrindExecutor g = context.computeOnClient(client -> ClientServices.require(GrindExecutor.class));
-            context.runOnClient(client -> g.useBaritone(false));
+            context.runOnClient(client -> g.autoTravel(false));
             BlockPos foundation = base.offset(2, 0, 0), chest = foundation.above();
             run(context, new SurvivalTasks.PlaceTask(g, foundation, "cobblestone"), 160);
             run(context, new SurvivalTasks.PlaceTask(g, chest, "chest"), 160);
@@ -101,7 +101,7 @@ public final class SurvivalTasksGameTest implements FabricClientGameTest {
                 // Should no plot fit the MAX buildings around this arena, the campaign starts paused;
                 // resuming accepts the default corner, which is all this scenario needs.
                 g.resume();
-                g.useBaritone(false);
+                g.autoTravel(false);
             });
             for (int i = 0; i < 300; i++) {
                 context.waitTicks(1);
@@ -193,7 +193,7 @@ public final class SurvivalTasksGameTest implements FabricClientGameTest {
             g.startSurvival(SurvivalProgression.Tier.IRON);
             g.registerStorage(List.of(chest));
             g.stop();
-            g.useBaritone(false);
+            g.autoTravel(false);
         });
         run(context, new SurvivalTasks.StorageTask(g, List.of(chest)), 240);
         int[] deposited = chestContents(world, chest);
@@ -217,9 +217,10 @@ public final class SurvivalTasksGameTest implements FabricClientGameTest {
 
     /**
      * D3: on rough ground the campaign finds a level plot nearby instead of building where it
-     * stands, and says so plainly when there is none. The arena is level stone with a two-high
-     * pillar on every third column, so no house footprint fits anywhere in reach, until a clean
-     * patch is opened a few blocks east.
+     * stands. The arena is level stone with a two-high pillar on every third column, so no house
+     * footprint fits anywhere in reach, until a clean patch is opened a few blocks east. Pillars of
+     * planks are somebody's, and with nothing else around it says so and waits; pillars of
+     * cobblestone may be dug away, so there it starts at once.
      */
     private static void buildPlotSearch(ClientGameTestContext context, TestSingleplayerContext world, GrindExecutor g, BlockPos start) {
         int reach = GrindPlot.SEARCH_RADIUS + 12;
@@ -230,7 +231,7 @@ public final class SurvivalTasksGameTest implements FabricClientGameTest {
                 level.setBlockAndUpdate(start.offset(x, -1, z), Blocks.STONE.defaultBlockState());
                 boolean pillar = Math.floorMod(x, 3) == 1 && Math.floorMod(z, 3) == 1;
                 for (int y = 0; y <= GrindPlot.SCAN_TOP + 1; y++)
-                    level.setBlockAndUpdate(start.offset(x, y, z), pillar && y <= 1 ? Blocks.COBBLESTONE.defaultBlockState() : Blocks.AIR.defaultBlockState());
+                    level.setBlockAndUpdate(start.offset(x, y, z), pillar && y <= 1 ? Blocks.OAK_PLANKS.defaultBlockState() : Blocks.AIR.defaultBlockState());
             }
             p.teleportTo(start.getX() + 0.5, start.getY(), start.getZ() + 0.5);
         });
@@ -241,9 +242,17 @@ public final class SurvivalTasksGameTest implements FabricClientGameTest {
             if (g.startSurvival(SurvivalProgression.Tier.IRON) != GrindExecutor.StartResult.STARTED)
                 throw new AssertionError("The campaign did not start on rough ground");
             if (g.state() != TaskRunner.State.NEEDS_MOVEMENT || g.blockedReason() == null || !g.blockedReason().startsWith("No clear, level spot"))
-                throw new AssertionError("Rough ground with no plot should pause with a clear reason; state=" + g.state() + " reason=" + g.blockedReason());
+                throw new AssertionError("Ground built on everywhere should pause with a clear reason; state=" + g.state() + " reason=" + g.blockedReason());
             g.stop();
         });
+        pillars(world, start, reach, Blocks.COBBLESTONE);
+        context.waitTicks(20);
+        context.runOnClient(c -> {
+            if (g.startSurvival(SurvivalProgression.Tier.IRON) != GrindExecutor.StartResult.STARTED || g.state() != TaskRunner.State.RUNNING)
+                throw new AssertionError("Pillars it may dig away should not hold it up; state=" + g.state() + " reason=" + g.blockedReason());
+            g.reset();
+        });
+        pillars(world, start, reach, Blocks.OAK_PLANKS);
         // A clean patch east of the start: x 8..16, z -3..5 from the player.
         world.getServer().runOnServer(server -> {
             var level = world.getConnection().getServerPlayer().level();
@@ -262,6 +271,14 @@ public final class SurvivalTasksGameTest implements FabricClientGameTest {
         if (corner[0] < 8 || corner[0] > 12 || corner[2] < -2 || corner[2] > 1 || corner[1] != 0)
             throw new AssertionError("The chosen plot " + corner[0] + " " + corner[1] + " " + corner[2] + " is not on the open patch");
         context.runOnClient(c -> g.reset());
+    }
+
+    private static void pillars(TestSingleplayerContext world, BlockPos start, int reach, net.minecraft.world.level.block.Block block) {
+        world.getServer().runOnServer(server -> {
+            var level = world.getConnection().getServerPlayer().level();
+            for (int x = -reach; x <= reach; x++) for (int z = -reach; z <= reach; z++) for (int y = 0; y <= 1; y++)
+                if (Math.floorMod(x, 3) == 1 && Math.floorMod(z, 3) == 1) level.setBlockAndUpdate(start.offset(x, y, z), block.defaultBlockState());
+        });
     }
 
     /** Named iron ingots, unnamed iron ingots and sticks in the chest, read on the server. */

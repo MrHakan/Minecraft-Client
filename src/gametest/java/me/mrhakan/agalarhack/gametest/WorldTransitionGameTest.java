@@ -39,7 +39,7 @@ public final class WorldTransitionGameTest implements FabricClientGameTest {
                     require(oldCamera != client.player, "Freecam control never detached");
                     subscribe();
                 });
-                // Verified against Fabric API 26.2 TestServerContext.runCommand. Vanilla performs
+                // Verified against Fabric API 26.4 TestServerContext.runCommand. Vanilla performs
                 // the teleport, sends the dimension packets and replaces the client's level/player.
                 singleplayer.getServer().runCommand("execute in minecraft:the_nether run tp @a 0 130 0");
                 context.waitFor(client -> client.level != null && client.level != oldLevel

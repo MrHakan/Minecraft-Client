@@ -36,10 +36,11 @@ final class GrindItems {
         // A Silk Touch pickaxe cannot provide ore drops for prerequisite chains.
         for (int slot = 0; slot < InventoryTransfers.INVENTORY_SIZE; slot++) excludeSilkTool(have, target, g.inventory.stackAt(slot));
         excludeSilkTool(have, target, g.inventory.equipped(EquipmentSlot.OFFHAND));
-        if (target.equals("oak_door") || target.equals("oak_planks") || target.equals("oak_log")) {
+        String wood = GrindBook.wood(target);
+        if (wood != null) {
             // Exact wood and its generic alias describe the same stacks, never two supplies.
-            have.merge(GrindBook.PLANKS, -have.getOrDefault("oak_planks", 0), Integer::sum);
-            have.merge(GrindBook.LOG, -have.getOrDefault("oak_log", 0), Integer::sum);
+            have.merge(GrindBook.PLANKS, -have.getOrDefault(wood + "_planks", 0), Integer::sum);
+            have.merge(GrindBook.LOG, -have.getOrDefault(wood + "_log", 0), Integer::sum);
         }
         return have;
     }
@@ -70,6 +71,8 @@ final class GrindItems {
     int prepareHotbarItem(String generic) {
         int hotbar = findHotbarItem(generic);
         if (hotbar >= 0) return hotbar;
+        // Halfway through being moved it is on the cursor and in no slot at all. That is not the same as gone.
+        if (g.inventory.transfers().busy()) return GrindExecutor.HOTBAR_PENDING;
         int source = findCarriedSlot(generic);
         if (source < 0 && source != SOURCE_OFFHAND) return -1;
         if (g.inventory.transfers().busy()) return GrindExecutor.HOTBAR_PENDING;
@@ -95,6 +98,7 @@ final class GrindItems {
             if (speed > bestSpeed) { bestSpeed = speed; bestSlot = slot; }
         }
         if (bestSlot >= 0) return bestSlot;
+        if (g.inventory.transfers().busy()) return GrindExecutor.HOTBAR_PENDING;
 
         int bestStorage = -1;
         bestSpeed = -1;

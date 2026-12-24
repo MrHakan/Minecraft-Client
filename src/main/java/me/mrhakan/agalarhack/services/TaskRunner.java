@@ -225,6 +225,9 @@ public final class TaskRunner {
 
     public State state() { return state; }
 
+    /** The name of every task of the plan as it reads now, in order. */
+    public List<String> names() { return plan.stream().map(Task::name).toList(); }
+
     public boolean running() { return state == State.RUNNING; }
 
     /** Why the plan stopped, naming the task, or null unless it failed. */

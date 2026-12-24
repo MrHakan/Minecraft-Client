@@ -9,8 +9,9 @@ import java.util.Set;
 import me.mrhakan.agalarhack.AgalarHackClient;
 import me.mrhakan.agalarhack.managers.HudLayoutManager.WidgetState;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.Button;
+import me.mrhakan.agalarhack.ui.components.UiButton;
 import net.minecraft.client.gui.screens.Screen;
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
@@ -22,7 +23,13 @@ public class HudEditorScreen extends Screen implements me.mrhakan.agalarhack.ui.
     private int gridSize(){return AgalarHackClient.HUD_LAYOUT.editorOptions().gridSize;}
     private int snapThreshold(){return AgalarHackClient.HUD_LAYOUT.editorOptions().snapStrength;}
     private int safeMargin(){return AgalarHackClient.HUD_LAYOUT.editorOptions().safeMargin;}
-    private int toolbarTop;
+    private static final int TITLE = 22;
+    /* Where the panel was left, for as long as the game runs. */
+    private static int panelDx, panelDy;
+    private Box panel = new Box(0, 0, 1, 1);
+    private boolean draggingPanel;
+    private double panelGrabX, panelGrabY;
+    private List<net.minecraft.util.FormattedCharSequence> hints = List.of();
     private final Set<String> selection=new LinkedHashSet<>();
 
     private final Screen parent;
@@ -54,44 +61,124 @@ public class HudEditorScreen extends Screen implements me.mrhakan.agalarhack.ui.
     public void init() {
         super.init();
         widgetOrder=me.mrhakan.agalarhack.services.ClientServices.require(me.mrhakan.agalarhack.ui.hud.HudRegistry.class).ids();
-        String[] labels={"Select","Anchor","Visible","Lock","Front","Grid","Grid size","Snap","Magnet","Margin","Reset","Back","Retry"};
-        int columns=Math.max(1,width/66),rows=(labels.length+columns-1)/columns;
-        toolbarTop=height-rows*24-8;
-        for(int i=0;i<labels.length;i++){
-            final int action=i;
-            addRenderableWidget(Button.builder(Component.literal(labels[i]),button->{
-                var layout=AgalarHackClient.HUD_LAYOUT;var options=layout.editorOptions();
-                switch(action){
-                    case 0->minecraft.gui.setScreen(new me.mrhakan.agalarhack.ui.components.ChoiceScreen(this,"HUD component",widgets(),id->{selected=id;selection.clear();selection.add(id);}));
-                    case 1->layout.cycleAnchor(selected);
-                    case 2->layout.toggleVisible(selected);
-                    case 3->{layout.get(selected).locked=!layout.get(selected).locked;layout.save();}
-                    case 4->{int index=0;for(String id:widgets())layout.get(id).zOrder=index++;layout.get(selected).zOrder=index;layout.save();}
-                    case 5->{options.gridVisible=!options.gridVisible;layout.saveEditorOptions();}
-                    case 6->{options.gridSize=options.gridSize>=20?5:options.gridSize+5;layout.saveEditorOptions();}
-                    case 7->{options.snapping=!options.snapping;layout.saveEditorOptions();}
-                    case 8->{options.snapStrength=(options.snapStrength+2)%14;layout.saveEditorOptions();}
-                    case 9->{options.safeMargin=(options.safeMargin+4)%20;layout.saveEditorOptions();}
-                    case 10->layout.reset(selected);
-                    case 11->onClose();
-                    case 12->me.mrhakan.agalarhack.services.ClientServices.require(me.mrhakan.agalarhack.ui.hud.HudRegistry.class).retry(selected);
-                }
-            }).bounds(4+(i%columns)*66,toolbarTop+(i/columns)*24,62,20).build());
+        layoutPanel();
+    }
+
+    /**
+     * The tools float in the middle of the screen, where no HUD widget lives, so that the edges - where
+     * they all live - are free down to the last pixel. The panel moves out of the way by its title.
+     */
+    private void layoutPanel() {
+        var layout = AgalarHackClient.HUD_LAYOUT;
+        var options = layout.editorOptions();
+        var state = layout.get(selected);
+        List<UiButton> tools = new java.util.ArrayList<>();
+        tools.add(tool("Choose\u2026", "Pick a widget by name, hidden ones included", false, () -> minecraft.gui.setScreen(
+                new me.mrhakan.agalarhack.ui.components.ChoiceScreen(this, "HUD widget", widgets(),
+                        id -> title(id) + (layout.get(id).visible ? "" : " (hidden)"), this::select))));
+        tools.add(tool(state.visible ? "Hide" : "Show", null, true, () -> layout.toggleVisible(selected)));
+        tools.add(tool(state.locked ? "Unlock" : "Lock", "A locked widget cannot be dragged", true, () -> {
+            state.locked = !state.locked;
+            layout.save();
+        }));
+        tools.add(tool("To front", null, true, () -> {
+            int index = 0;
+            for (String id : widgets()) layout.get(id).zOrder = index++;
+            layout.get(selected).zOrder = index;
+            layout.save();
+        }));
+        tools.add(tool("Reset", "Back to where it was before anything was moved", true, () -> {
+            history.record(layout.snapshot());
+            layout.reset(selected);
+        }));
+        if (registry().failed(selected)) tools.add(tool("Retry", "This widget failed and was switched off", true, () -> registry().retry(selected)));
+        tools.add(tool("Corner: " + corner(state.anchor), "The corner it keeps its distance from when the window changes size", true,
+                () -> layout.cycleAnchor(selected)));
+        tools.add(tool("Grid: " + (options.gridVisible ? options.gridSize : "off"), null, true, () -> {
+            if (!options.gridVisible) {
+                options.gridVisible = true;
+                options.gridSize = 5;
+            } else if (options.gridSize >= 20) options.gridVisible = false;
+            else options.gridSize += 5;
+            layout.saveEditorOptions();
+        }));
+        tools.add(tool("Snap: " + (options.snapping ? "on" : "off"), "Line up with the grid and with other widgets", true, () -> {
+            options.snapping = !options.snapping;
+            layout.saveEditorOptions();
+        }));
+        tools.add(tool("Pull: " + options.snapStrength, "How close a widget must be to snap to another", true, () -> {
+            options.snapStrength = (options.snapStrength + 2) % 14;
+            layout.saveEditorOptions();
+        }));
+        tools.add(tool("Margin: " + options.safeMargin, "Kept free along the edges", true, () -> {
+            options.safeMargin = (options.safeMargin + 4) % 20;
+            layout.saveEditorOptions();
+        }));
+
+        int panelWidth = Math.min(300, width - 12), room = panelWidth - 16;
+        // Shortcuts that exist but are invisible get used by nobody, so the editor says so.
+        hints = font.split(Component.literal("Drag widgets; Shift-click for several. Ctrl+arrows nudge, Ctrl+D matches placement, Ctrl+Z undoes."), room);
+        int[] left = new int[tools.size()], row = new int[tools.size()];
+        int x = 0, line = 0;
+        for (int i = 0; i < tools.size(); i++) {
+            int need = Math.min(room, tools.get(i).getWidth());
+            if (x > 0 && x + need > room) {
+                x = 0;
+                line++;
+            }
+            left[i] = x;
+            row[i] = line;
+            x += need + 3;
         }
+        int toolsTop = TITLE + 14;
+        int panelHeight = toolsTop + (line + 1) * (UiButton.HEIGHT + 3) + 3 + hints.size() * 10 + 5;
+        panel = new Box(Math.clamp((width - panelWidth) / 2 + panelDx, 0, Math.max(0, width - panelWidth)),
+                Math.clamp((height - panelHeight) / 2 + panelDy, 0, Math.max(0, height - panelHeight)), panelWidth, panelHeight);
+        for (int i = 0; i < tools.size(); i++) {
+            UiButton button = tools.get(i);
+            addRenderableWidget(button.bounds(panel.x() + 8 + left[i], panel.y() + toolsTop + row[i] * (UiButton.HEIGHT + 3),
+                    Math.min(room, button.getWidth()), UiButton.HEIGHT));
+        }
+        UiButton done = UiButton.quiet("Done", this::onClose);
+        addRenderableWidget(done.bounds(panel.right() - done.getWidth() - 3, panel.y() + 2, done.getWidth(), UiButton.HEIGHT));
+    }
+
+    private void select(String id) {
+        selected = id;
+        selection.clear();
+        selection.add(id);
+    }
+
+    /** A hidden widget is only in the way, until it is the one being worked on. */
+    private boolean shown(String id) { return selection.contains(id) || AgalarHackClient.HUD_LAYOUT.get(id).visible; }
+
+    private UiButton tool(String label,String tooltip,boolean relabel,Runnable action){
+        UiButton button=UiButton.plain(label,()->{action.run();if(relabel)rebuildWidgets();});
+        return tooltip==null?button:button.tooltip(tooltip);
+    }
+
+    private static String corner(me.mrhakan.agalarhack.managers.HudLayoutManager.Anchor anchor){
+        return anchor.name().toLowerCase(java.util.Locale.ROOT).replace('_',' ');
+    }
+
+    private static me.mrhakan.agalarhack.ui.hud.HudRegistry registry(){
+        return me.mrhakan.agalarhack.services.ClientServices.require(me.mrhakan.agalarhack.ui.hud.HudRegistry.class);
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
-        graphics.fill(0, 0, width, height, 0xE010141C);
+    public void extractBackground(GuiGraphicsExtractor graphics) {
+        // Most of the world stays visible: where a widget should go depends on what is behind it.
+        if (minecraft.level == null) super.extractBackground(graphics);
+        graphics.fill(0, 0, width, height, ClientUiTheme.withAlpha(ClientUiTheme.SIDEBAR, 0x90));
         if (!AgalarHackClient.HUD_LAYOUT.editorOptions().gridVisible) {
             return;
         }
-        int limit = Math.max(0, toolbarTop - 6);
+        int limit = height;
         for (int x = 0; x < width; x += gridSize()) {
-            graphics.fill(x, 0, x + 1, limit, x % (gridSize() * 5) == 0 ? 0x303E526B : 0x182C394A);
+            graphics.fill(x, 0, x + 1, limit, x % (gridSize() * 5) == 0 ? ClientUiTheme.withAlpha(ClientUiTheme.TEXT, 0x24) : ClientUiTheme.withAlpha(ClientUiTheme.TEXT, 0x0E));
         }
         for (int y = 0; y < limit; y += gridSize()) {
-            graphics.fill(0, y, width, y + 1, y % (gridSize() * 5) == 0 ? 0x303E526B : 0x182C394A);
+            graphics.fill(0, y, width, y + 1, y % (gridSize() * 5) == 0 ? ClientUiTheme.withAlpha(ClientUiTheme.TEXT, 0x24) : ClientUiTheme.withAlpha(ClientUiTheme.TEXT, 0x0E));
         }
     }
 
@@ -100,18 +187,25 @@ public class HudEditorScreen extends Screen implements me.mrhakan.agalarhack.ui.
         if (super.mouseClicked(event, doubleClick)) {
             return true;
         }
-        if (event.button() != 0 || event.y() >= toolbarTop - 6) {
+        if (!event.isLeftMouse()) {
             return false;
+        }
+        if (panel.contains(event.x(), event.y())) {
+            draggingPanel = event.y() < panel.y() + TITLE;
+            panelGrabX = event.x() - panelDx;
+            panelGrabY = event.y() - panelDy;
+            return true;
         }
 
         updateBounds();
         for (int i = widgets().size() - 1; i >= 0; i--) {
             String id = widgets().get(i);
             Bounds b = bounds.get(id);
-            if (b != null && b.contains(toHud(event.x()), toHud(event.y()))) {
-                boolean shift=me.mrhakan.agalarhack.services.ClientServices.require(me.mrhakan.agalarhack.services.InputStateService.class).keyDown(340)
-                        ||me.mrhakan.agalarhack.services.ClientServices.require(me.mrhakan.agalarhack.services.InputStateService.class).keyDown(344);
+            if (b != null && shown(id) && b.contains(toHud(event.x()), toHud(event.y()))) {
+                boolean shift=event.hasShiftDown();
+                boolean other=!id.equals(selected);
                 selected = id;
+                if(other)rebuildWidgets();
                 if(shift){if(!selection.add(id))selection.remove(id);return true;}
                 if(!selection.contains(id)){selection.clear();selection.add(id);}
                 if(AgalarHackClient.HUD_LAYOUT.get(id).locked)return true;
@@ -129,7 +223,14 @@ public class HudEditorScreen extends Screen implements me.mrhakan.agalarhack.ui.
 
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
-        if (dragging == null || event.button() != 0) {
+        if (draggingPanel) {
+            int left = panel.x() - panelDx, top = panel.y() - panelDy;
+            panelDx = Math.clamp((int) Math.round(event.x() - panelGrabX), -left, Math.max(-left, width - panel.width() - left));
+            panelDy = Math.clamp((int) Math.round(event.y() - panelGrabY), -top, Math.max(-top, height - panel.height() - top));
+            rebuildWidgets();
+            return true;
+        }
+        if (dragging == null || !event.isLeftMouse()) {
             return super.mouseDragged(event, dragX, dragY);
         }
         Bounds b = boundsFor(dragging);
@@ -144,7 +245,8 @@ public class HudEditorScreen extends Screen implements me.mrhakan.agalarhack.ui.
 
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
-        if (dragging != null && event.button() == 0) {
+        draggingPanel = false;
+        if (dragging != null && event.isLeftMouse()) {
             Bounds b = boundsFor(dragging);
             Point snapped = snapPosition(dragging,
                     (int) Math.round(toHud(event.x()) - grabX),
@@ -169,8 +271,7 @@ public class HudEditorScreen extends Screen implements me.mrhakan.agalarhack.ui.
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
-        super.extractRenderState(graphics, mouseX, mouseY, delta);
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
         updateBounds();
         Set<String> overlaps = overlappingWidgets();
         // Everything from here to the matching pop is drawn in the HUD's own space. An editor that
@@ -179,55 +280,57 @@ public class HudEditorScreen extends Screen implements me.mrhakan.agalarhack.ui.
         graphics.pose().pushMatrix();
         graphics.pose().scale(hudScale(), hudScale());
         if(dragging!=null){
-            graphics.fill(hudWidth()/2,0,hudWidth()/2+1,hudBottom(),0x8058a6ff);
-            graphics.fill(0,hudBottom()/2,hudWidth(),hudBottom()/2+1,0x8058a6ff);
+            graphics.fill(hudWidth()/2,0,hudWidth()/2+1,hudHeight(),ClientUiTheme.withAlpha(ClientUiTheme.ACCENT, 0x80));
+            graphics.fill(0,hudHeight()/2,hudWidth(),hudHeight()/2+1,ClientUiTheme.withAlpha(ClientUiTheme.ACCENT, 0x80));
             Bounds moving=bounds.get(dragging);
-            for(var entry:bounds.entrySet())if(!selection.contains(entry.getKey())){
+            for(var entry:bounds.entrySet())if(!selection.contains(entry.getKey())&&shown(entry.getKey())){
                 Bounds other=entry.getValue();
-                if(moving.x==other.x)graphics.fill(other.x,0,other.x+1,hudBottom(),0x8080ffb0);
-                if(moving.y==other.y)graphics.fill(0,other.y,hudWidth(),other.y+1,0x8080ffb0);
+                if(moving.x==other.x)graphics.fill(other.x,0,other.x+1,hudHeight(),ClientUiTheme.withAlpha(ClientUiTheme.SUCCESS, 0x80));
+                if(moving.y==other.y)graphics.fill(0,other.y,hudWidth(),other.y+1,ClientUiTheme.withAlpha(ClientUiTheme.SUCCESS, 0x80));
             }
         }
 
-        graphics.centeredText(font, "HUD EDITOR", width / 2, 7, 0xFFFFFFFF);
-        graphics.centeredText(font,
-                "Drag • grid " + (AgalarHackClient.HUD_LAYOUT.editorOptions().gridVisible ? "ON" : "OFF") + " • snap " + (AgalarHackClient.HUD_LAYOUT.editorOptions().snapping ? "ON" : "OFF")
-                        + " • selected " + title(selected),
-                width / 2, 20, 0xFF9FB1C7);
-
         for (String id : widgets()) {
             Bounds b = bounds.get(id);
+            if (!shown(id)) continue;
             WidgetState state = AgalarHackClient.HUD_LAYOUT.get(id);
             boolean active = selection.contains(id);
             boolean collision = overlaps.contains(id);
-            int fill = active ? 0x90425E7A : 0x70303A48;
-            if (!state.visible) {
-                fill = active ? 0x704B3D50 : 0x50252B34;
-            }
-            int border = collision ? 0xFFFF5E6C : active ? 0xFF74B9FF : 0xFF617185;
+            int fill = ClientUiTheme.withAlpha(active ? ClientUiTheme.mix(ClientUiTheme.PANEL, ClientUiTheme.ACCENT, 0.25) : ClientUiTheme.PANEL,
+                    state.visible ? 0x98 : 0x48);
+            int border = collision ? ClientUiTheme.DANGER : active ? ClientUiTheme.ACCENT : ClientUiTheme.withAlpha(ClientUiTheme.MUTED, state.visible ? 0xFF : 0x80);
             graphics.fill(b.x, b.y, b.x + b.width, b.y + b.height, fill);
             graphics.outline(b.x, b.y, b.width, b.height, border);
-            if(b.height>=font.lineHeight)graphics.text(font,font.plainSubstrByWidth(title(id)+(state.visible?"":" [hidden]")+(state.locked?" [locked]":""),Math.max(0,b.width-2)),b.x+1,b.y,0xFFFFFFFF,true);
-            if(b.height>=font.lineHeight*2+6)graphics.text(font,font.plainSubstrByWidth(state.anchor.name(),Math.max(0,b.width-10)),b.x+5,b.y+5+font.lineHeight,0xFFB8C5D6,true);
-            if (collision && b.height>=font.lineHeight*3+6 && b.width>=font.width("OVERLAP")+10) {
-                graphics.text(font, "OVERLAP", b.x + 5, b.y + 5 + font.lineHeight * 2, 0xFFFF8A94, true);
+            int ink = state.visible ? ClientUiTheme.TEXT : ClientUiTheme.MUTED;
+            if (b.height >= font.lineHeight) {
+                String label = title(id) + (state.visible ? "" : " (hidden)") + (state.locked ? " (locked)" : "");
+                graphics.text(font, ClientUiTheme.truncate(font, label, b.width - 6), b.x + 3, b.y + Math.min(4, Math.max(1, (b.height - 8) / 2)), ink, true);
             }
         }
         graphics.pose().popMatrix();
 
+        drawPanel(graphics, overlaps);
+        super.extractRenderState(graphics);
+    }
+
+    private void drawPanel(GuiGraphicsExtractor graphics, Set<String> overlaps) {
+        ClientUiTheme.window(graphics, panel);
+        ClientUiTheme.star(graphics, panel.x() + 14, panel.y() + 11, 6, ClientUiTheme.ACCENT);
+        String name = title(selected) + (selection.size() > 1 ? " and " + (selection.size() - 1) + " more" : "");
+        graphics.text(font, ClientUiTheme.truncate(font, name, panel.width() - 70), panel.x() + 24, panel.y() + 7, ClientUiTheme.TEXT, false);
+        graphics.fill(panel.x() + 1, panel.y() + TITLE - 1, panel.right() - 1, panel.y() + TITLE, ClientUiTheme.BORDER);
+
         WidgetState state = AgalarHackClient.HUD_LAYOUT.get(selected);
-        String status = title(selected)+" • "+state.anchor.name() + "  offset " + state.offsetX + ", " + state.offsetY;
-        status += " • grid " + gridSize() + " • magnet " + snapThreshold() + " • margin " + safeMargin();
-        if (!overlaps.isEmpty()) {
-            status += "  • overlap detected: " + String.join(", ", overlaps);
+        boolean clash = !overlaps.isEmpty();
+        String status = clash ? "Overlapping: " + String.join(", ", overlaps.stream().map(this::title).toList())
+                : state.offsetX + " across, " + state.offsetY + " down from the " + corner(state.anchor);
+        graphics.text(font, ClientUiTheme.truncate(font, status, panel.width() - 16), panel.x() + 8, panel.y() + TITLE + 3,
+                clash ? ClientUiTheme.DANGER : ClientUiTheme.MUTED, false);
+        int y = panel.bottom() - 4 - hints.size() * 10;
+        for (var line : hints) {
+            graphics.text(font, line, panel.x() + 8, y, ClientUiTheme.MUTED, false);
+            y += 10;
         }
-        graphics.centeredText(font, status, width / 2, toolbarTop - 12,
-                overlaps.isEmpty() ? 0xFFB8C5D6 : 0xFFFF8A94);
-        // Shortcuts that exist but are invisible get used by nobody, so the editor says so.
-        String hints = "Ctrl+Z undo" + (history.canUndo() ? " (" + history.undoDepth() + ")" : "")
-                + " • Ctrl+Shift+Z redo" + (history.canRedo() ? " (" + history.redoDepth() + ")" : "")
-                + " • Ctrl+D match placement to selection";
-        graphics.centeredText(font, hints, width / 2, toolbarTop - 22, 0xFF6E7E90);
     }
 
     private void moveSelection(int dx,int dy,boolean anchor){
@@ -235,7 +338,7 @@ public class HudEditorScreen extends Screen implements me.mrhakan.agalarhack.ui.
         int minDx=Integer.MIN_VALUE,maxDx=Integer.MAX_VALUE,minDy=Integer.MIN_VALUE,maxDy=Integer.MAX_VALUE;
         for(String id:selection){if(AgalarHackClient.HUD_LAYOUT.get(id).locked)continue;Bounds b=bounds.get(id);
             minDx=Math.max(minDx,safeMargin()-b.x);maxDx=Math.min(maxDx,hudWidth()-safeMargin()-b.width-b.x);
-            minDy=Math.max(minDy,safeMargin()-b.y);maxDy=Math.min(maxDy,hudBottom()-safeMargin()-b.height-b.y);
+            minDy=Math.max(minDy,safeMargin()-b.y);maxDy=Math.min(maxDy,hudHeight()-safeMargin()-b.height-b.y);
         }
         if(minDx==Integer.MIN_VALUE)return;
         if(maxDx<minDx){minDx=0;maxDx=0;}
@@ -246,18 +349,21 @@ public class HudEditorScreen extends Screen implements me.mrhakan.agalarhack.ui.
         }
     }
     @Override public boolean keyPressed(net.minecraft.client.input.KeyEvent event){
-        boolean control=(event.modifiers()&2)!=0;
-        boolean shift=(event.modifiers()&1)!=0;
+        if(AgalarHackClient.closesMenu(event,false)){ClientScreen.closeAll();return true;}
+        boolean control=event.hasControlDownWithQuirk();
+        boolean shift=event.hasShiftDown();
+        // The letter shortcuts follow the keyboard layout, as vanilla's copy and paste do.
+        boolean z=event.shortcutKey()==InputConstants.KEYCODE_Z;
         // Ctrl+Z and Ctrl+Shift+Z / Ctrl+Y, which is what every editor uses.
-        if(control && event.key()==90 && !shift){ return applyHistory(history.undo(AgalarHackClient.HUD_LAYOUT.snapshot()),"Undo"); }
-        if(control && ((event.key()==90 && shift) || event.key()==89)){
+        if(control && z && !shift){ return applyHistory(history.undo(AgalarHackClient.HUD_LAYOUT.snapshot()),"Undo"); }
+        if(control && ((z && shift) || event.shortcutKey()==InputConstants.KEYCODE_Y)){
             return applyHistory(history.redo(AgalarHackClient.HUD_LAYOUT.snapshot()),"Redo");
         }
-        if(control && event.key()==68){ return duplicateSelection(); }
-        if(control && event.key()>=262 && event.key()<=265){
+        if(control && event.key()==InputConstants.KEY_D){ return duplicateSelection(); }
+        if(control && (event.isLeft() || event.isRight() || event.isUp() || event.isDown())){
             int step=shift?10:1;
             history.record(AgalarHackClient.HUD_LAYOUT.snapshot());
-            moveSelection(event.key()==262?step:event.key()==263?-step:0,event.key()==264?step:event.key()==265?-step:0,false);
+            moveSelection(event.isRight()?step:event.isLeft()?-step:0,event.isDown()?step:event.isUp()?-step:0,false);
             AgalarHackClient.HUD_LAYOUT.save();return true;
         }
         return super.keyPressed(event);
@@ -309,7 +415,7 @@ public class HudEditorScreen extends Screen implements me.mrhakan.agalarhack.ui.
 
     private Point snapPosition(String id, int x, int y, int contentWidth, int contentHeight) {
         int maxX = Math.max(0, hudWidth() - contentWidth);
-        int maxY = Math.max(0, hudBottom() - contentHeight);
+        int maxY = Math.max(0, hudHeight() - contentHeight);
         int snappedX = Math.max(0, Math.min(maxX, x));
         int snappedY = Math.max(0, Math.min(maxY, y));
         if (!AgalarHackClient.HUD_LAYOUT.editorOptions().snapping) {
@@ -356,7 +462,7 @@ public class HudEditorScreen extends Screen implements me.mrhakan.agalarhack.ui.
             }
         }
         if(Math.abs(bestX+contentWidth/2-hudWidth()/2)<=snapThreshold())bestX=hudWidth()/2-contentWidth/2;
-        if(Math.abs(bestY+contentHeight/2-hudBottom()/2)<=snapThreshold())bestY=hudBottom()/2-contentHeight/2;
+        if(Math.abs(bestY+contentHeight/2-hudHeight()/2)<=snapThreshold())bestY=hudHeight()/2-contentHeight/2;
         return new Point(Math.max(safeMargin(), Math.min(maxX-safeMargin(), bestX)), Math.max(safeMargin(), Math.min(maxY-safeMargin(), bestY)));
     }
 
@@ -388,8 +494,6 @@ public class HudEditorScreen extends Screen implements me.mrhakan.agalarhack.ui.
 
     private float hudScale() { return (float) AgalarHackClient.HUD_LAYOUT.scale(); }
 
-    /** The toolbar's top edge in logical space: the bottom of the area widgets may be dragged in. */
-    private int hudBottom() { return (int) toHud(toolbarTop - 6); }
 
     private double toHud(double physical) {
         return me.mrhakan.agalarhack.services.HudScale.toLogical(physical, AgalarHackClient.HUD_LAYOUT.scale());
@@ -413,7 +517,7 @@ public class HudEditorScreen extends Screen implements me.mrhakan.agalarhack.ui.
 
     private String title(String id) {
         var component=me.mrhakan.agalarhack.services.ClientServices.require(me.mrhakan.agalarhack.ui.hud.HudRegistry.class).get(id);
-        return (component==null?id:component.title())+(me.mrhakan.agalarhack.services.ClientServices.require(me.mrhakan.agalarhack.ui.hud.HudRegistry.class).failed(id)?" [ERROR]":"");
+        return (component==null?id:component.title())+(registry().failed(id)?" (failed)":"");
     }
 
     private record Point(int x, int y) {

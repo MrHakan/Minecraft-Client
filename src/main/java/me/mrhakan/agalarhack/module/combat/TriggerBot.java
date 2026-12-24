@@ -8,7 +8,6 @@ import me.mrhakan.agalarhack.services.TargetService;
 import me.mrhakan.agalarhack.module.Category;
 import me.mrhakan.agalarhack.module.Module;
 import net.minecraft.tags.ItemTags;
-import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.EntityHitResult;
@@ -37,7 +36,7 @@ public class TriggerBot extends Module {
         addChoiceSetting("requireWeapon", "any", "Only trigger while holding this kind of item",
                 "any", "melee_weapon", "sword");
         addBooleanSetting("requireCritical", false,
-                "Hold the attack until it would land as a critical hit, using Minecraft's own 26.2 rule");
+                "Hold the attack until it would land as a critical hit, using Minecraft's own rule");
         addNumberSetting("reactionTicks", 0.0, 0.0, 20.0,
                 "Ticks the crosshair must rest on a target first, so sweeping past something does not attack it");
     }
@@ -114,8 +113,7 @@ public class TriggerBot extends Module {
             return;
         }
 
-        mc.gameMode.attack(mc.player, target);
-        mc.player.swing(InteractionHand.MAIN_HAND);
+        me.mrhakan.agalarhack.services.MeleeSwing.attack(mc, target);
         if (!vanillaCooldown) {
             cooldown = (int) Math.round(getNumberSetting("delay", 10.0));
         }
@@ -128,7 +126,7 @@ public class TriggerBot extends Module {
     }
 
     /**
-     * Mirrors {@code Player.canCriticalAttack} in 26.2 rather than an older version's rule: 26.2 has
+     * Mirrors {@code Player.canCriticalAttack} in 26.4 rather than an older version's rule: 26.4 has
      * no blindness term and {@code fallDistance} is a double here. Waiting on the wrong condition
      * would hold the attack for a crit that was never coming.
      */
@@ -138,7 +136,7 @@ public class TriggerBot extends Module {
                 mc.player.isPassenger(), mc.player.isSprinting()));
     }
 
-    /** Item tags rather than item classes, since 26.2 describes weapons by tag. */
+    /** Item tags rather than item classes, since 26.4 describes weapons by tag. */
     private boolean holdingRequiredItem() {
         String requirement = getStringSetting("requireWeapon", "any").toLowerCase(Locale.ROOT);
         if ("any".equals(requirement)) return true;

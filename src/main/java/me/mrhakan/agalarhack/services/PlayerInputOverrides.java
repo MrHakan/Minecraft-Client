@@ -1,5 +1,6 @@
 package me.mrhakan.agalarhack.services;
 
+import java.util.EnumSet;
 import net.minecraft.world.entity.player.Input;
 
 /**
@@ -30,43 +31,43 @@ public final class PlayerInputOverrides {
      * <p>So modules record a request here instead and the input mixin applies it at the one moment
      * it survives: after vanilla has rebuilt the keys and before it uses them.
      */
-    private static Request pending;
+    private static final EnumSet<Key> pending = EnumSet.noneOf(Key.class);
 
-    /** Only ever turns keys on; see the class note on why nothing here releases a key. */
-    private record Request(boolean forward, boolean backward, boolean jump, boolean sprint) {
-        Input applyTo(Input keys) {
-            return new Input(keys.forward() || forward, keys.backward() || backward,
-                    keys.left(), keys.right(), keys.jump() || jump, keys.shift(),
-                    keys.sprint() || sprint);
-        }
-    }
+    public enum Key { FORWARD, BACKWARD, LEFT, RIGHT, JUMP, SNEAK, SPRINT }
+
+    /** Asks for one key to be held for the next input tick. */
+    public static void hold(Key key) { pending.add(key); }
 
     /**
      * Asks for keys to be held for the next input tick. Requests merge, so two modules asking for
      * different keys both get them and tick order between them does not matter.
      */
     public static void request(boolean forward, boolean backward, boolean jump, boolean sprint) {
-        Request previous = pending;
-        pending = previous == null
-                ? new Request(forward, backward, jump, sprint)
-                : new Request(previous.forward() || forward, previous.backward() || backward,
-                        previous.jump() || jump, previous.sprint() || sprint);
+        if (forward) hold(Key.FORWARD);
+        if (backward) hold(Key.BACKWARD);
+        if (jump) hold(Key.JUMP);
+        if (sprint) hold(Key.SPRINT);
     }
 
     /**
-     * Applies and clears the pending request. Called once per input tick by the mixin.
+     * Applies and clears the pending requests. Called once per input tick by the mixin.
      *
      * <p>Clearing is what makes a disabled module stop immediately: it simply stops requesting, and
      * the next input tick has nothing to apply. There is no state to unwind and no key left held.
      */
     public static Input consume(Input keys) {
-        Request request = pending;
-        pending = null;
-        return request == null || keys == null ? keys : request.applyTo(keys);
+        if (pending.isEmpty() || keys == null) return keys;
+        // Only ever turns keys on; see the class note on why nothing here releases one.
+        Input held = new Input(keys.forward() || pending.contains(Key.FORWARD), keys.backward() || pending.contains(Key.BACKWARD),
+                keys.left() || pending.contains(Key.LEFT), keys.right() || pending.contains(Key.RIGHT),
+                keys.jump() || pending.contains(Key.JUMP), keys.shift() || pending.contains(Key.SNEAK),
+                keys.sprint() || pending.contains(Key.SPRINT));
+        pending.clear();
+        return held;
     }
 
     /** A world change or disconnect must not leave a request from the old one waiting. */
     public static void clear() {
-        pending = null;
+        pending.clear();
     }
 }

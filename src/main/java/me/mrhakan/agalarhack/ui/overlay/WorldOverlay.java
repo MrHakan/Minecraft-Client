@@ -8,7 +8,7 @@ import me.mrhakan.agalarhack.module.Module;
 /**
  * One module's world-space overlay.
  *
- * <p>An overlay has up to two parts, matching the two places the 26.2 pipeline accepts world
+ * <p>An overlay has up to two parts, matching the two places the 26.4 pipeline accepts world
  * drawing: labels are submitted as name tags while the frame is being collected, and lines are
  * written into the single shared {@code RenderTypes.lines()} buffer afterwards. {@link WorldOverlays}
  * calls each part inside the module's render guard, so a failure disables that module alone.

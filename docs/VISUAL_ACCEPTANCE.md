@@ -8,8 +8,7 @@ the automatic checks passed.
 ## Where the screenshots are
 
 `VisualAcceptanceGameTest` writes every frame it checks as
-`build/run/clientGameTest/screenshots/NNNN_visual-*.png`. CI copies them out right after the game
-tests (the Baritone run that follows recreates that directory) and uploads them as the
+`build/run/clientGameTest/screenshots/NNNN_visual-*.png`. CI uploads them as the
 `visual-acceptance` artifact of each run, for pull requests and `main` alike. Locally,
 `./gradlew runClientGameTest` (or `tools/smoke-client.sh` on Linux) produces the same files; the next
 game-test run deletes them.
@@ -22,11 +21,13 @@ arithmetic; see [CLIENT_GAME_TESTS.md](CLIENT_GAME_TESTS.md#render-modules-witho
 
 | # | Area | Screenshots | Automatic check | Human approval (İnsan onayı) |
 | --- | --- | --- | --- | --- |
-| 1 | ClickGUI, Default Dark | `visual-clickgui-default-dark-x1` … `-x4` | Every visible widget inside the window; at least 20 pixels in the theme's accent colour | Panels, text and buttons read clearly at every scale; nothing clipped |
+| 1 | ClickGUI, Iznik (the default) | `visual-clickgui-iznik-x1` … `-x4` | Every visible widget inside the window; at least 20 pixels in the theme's accent colour | Panels, text and buttons read clearly at every scale; nothing clipped |
 | 2 | ClickGUI, AMOLED | `visual-clickgui-amoled-x*` | As 1; darker than Light | Black really is black; muted text still legible |
-| 3 | ClickGUI, Light | `visual-clickgui-light-x*` | As 1; the brightest of the four at every scale | Text contrast on white panels; **known finding:** the search box stays vanilla black, decide whether that is acceptable |
+| 3 | ClickGUI, Light | `visual-clickgui-light-x*` | As 1; the brightest of the four at every scale | Text contrast on white panels, the search box included |
 | 4 | ClickGUI, high contrast | `visual-clickgui-high-contrast-x*` | As 1, with the accent the high-contrast palette forces (yellow) | Pure black surfaces, white text, yellow accent; no theme colour leaking through |
 | 5 | GUI scales | every `-xN` above | All four: the harness window (854x480, which allows 2 at most) is enlarged to 1280x960 for these frames and put back afterwards; a scale the window still refuses is reported, not shot twice | Layout holds at the smallest and largest scale |
+| 5b | Every other screen | `visual-<screen>-x2` and `-x4`: settings, panels, split, grind, layout, theme, colour, profiles, targets, hud-editor, confirm, choice | At all four scales: every visible widget inside the window, and none over another | Reads as one design; nothing cut off that matters |
+| 5c | The menu in use | `visual-browser-*` | Worked with a real mouse and keyboard: searching, switching, binding, sliders, dragging, AutoGrind started and stopped | As above, over a world |
 | 6 | ESP box geometry | `visual-esp-off`, `visual-esp-off-2`, `visual-esp-box` | The box drawn around a stand six blocks ahead matches its bounding box projected through the camera's own position and field of view, within max(4 px, 0.6% of the width); the two "off" frames show the scene held still | Line weight and colour look right |
 | 7 | ESP label | `visual-esp-label` | Above the box and centred on it | Readable; distance text sensible |
 | 8 | Nametag geometry | `visual-nametag` | Above the target and centred on it | Readable; not overlapping the box |
@@ -36,12 +37,8 @@ arithmetic; see [CLIENT_GAME_TESTS.md](CLIENT_GAME_TESTS.md#render-modules-witho
 
 Recorded from the first runs, for the person reviewing; each stays here until fixed or accepted.
 
-- **Light theme, all scales** (`visual-clickgui-light-x*`): the search box stays vanilla black on
-  white panels.
-- **GUI scale 4** (`visual-clickgui-*-x4`, 320x240 of scaled space, the smallest the game allows):
-  the quick-action buttons cut their labels ("Targe", "Profil"), and in the module rows the on/off
-  button overlaps the module's name and description. Every widget is still inside the window, which
-  is all the automatic check asks; overlap between a widget and text is not something it measures.
+None open. The two from the first runs, the black search box on the Light theme and the cut labels at
+GUI scale 4, went with the screens they were found on in 2.1.00.
 
 ## Running a human review
 

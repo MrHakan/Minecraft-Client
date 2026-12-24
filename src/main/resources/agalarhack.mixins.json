@@ -4,11 +4,16 @@
   "package": "me.mrhakan.agalarhack.mixin",
   "compatibilityLevel": "JAVA_25",
   "client": [
+    "CameraMixin",
     "ChatComponentMixin",
     "ClientPacketListenerMixin",
     "ConnectionMixin",
     "GameRendererMixin",
     "KeyboardInputMixin",
+    "LivingEntityAccessor",
+    "MinecraftAccessor",
+    "MinecraftMixin",
+    "MultiPlayerGameModeAccessor",
     "PlayerEdgeMixin"
   ],
   "injectors": {

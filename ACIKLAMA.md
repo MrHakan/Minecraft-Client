@@ -1,5 +1,9 @@
 # Agalar Hack — Proje Açıklaması
 
+> **Bu belge 26.2 döneminin ilk hâlini anlatır ve güncellenmiyor.** Şu anki sürüm (2.1.00, Minecraft
+> 26.4.1) için [README.md](README.md), [docs/MODULES.md](docs/MODULES.md) ve
+> [CHANGELOG.md](CHANGELOG.md) dosyalarına bakın.
+
 Bu doküman, projenin **şu anki hâlini** (branch: `claude/modules-commands-v26.2-usu5v6`)
 baştan sona, dosya dosya ve özellik özellik anlatır. Amaç, kod tabanına hiç
 bakmadan projenin ne yaptığını, nasıl çalıştığını ve neyin eksik/kısıtlı

@@ -38,15 +38,15 @@ public final class FabricEventBridge {
         // Every HUD widget is scaled here rather than each one scaling itself: one push and pop
         // around the whole overlay, with the layout working in the matching logical size so an
         // anchored widget still reaches its edge. See HudScale.
-        HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("agalarhack", "hud"), (graphics, delta) -> {
+        HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("agalarhack", "hud"), graphics -> {
             float scale = (float) me.mrhakan.agalarhack.AgalarHackClient.HUD_LAYOUT.scale();
             if (scale == 1.0f) {
-                bus.post(new ClientEvents.HudRender(graphics, delta));
+                bus.post(new ClientEvents.HudRender(graphics));
                 return;
             }
             graphics.pose().pushMatrix();
             graphics.pose().scale(scale, scale);
-            try { bus.post(new ClientEvents.HudRender(graphics, delta)); }
+            try { bus.post(new ClientEvents.HudRender(graphics)); }
             finally { graphics.pose().popMatrix(); }
         });
         ScreenEvents.BEFORE_INIT.register((client, screen, width, height) -> {

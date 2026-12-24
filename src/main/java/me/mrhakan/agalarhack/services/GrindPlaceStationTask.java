@@ -24,6 +24,9 @@ final class GrindPlaceStationTask implements TaskRunner.Task {
     private boolean placementConfirmed;
     private int primedHotbar = -1;
     private boolean aimPrimed;
+    private int roomMade;
+    private SurvivalTasks.PlaceTask elsewhere;
+    private final java.util.Set<BlockPos> tried = new java.util.HashSet<>();
     private String placementDiagnostic = "no interaction issued";
     private String movementReason;
     private String failureReason;
@@ -32,7 +35,34 @@ final class GrindPlaceStationTask implements TaskRunner.Task {
         this.g = g;
         this.station = station;
     }
-    @Override public String name() { return "place " + station.item; }
+    @Override public String name() { return elsewhere != null ? elsewhere.name() : "place " + station.item; }
+
+    /** The nearest open cell on solid ground that has not been tried, or null. */
+    private BlockPos nearbyGround() {
+        if (!g.autoTravel || tried.size() >= 4) return null;
+        BlockPos feet = g.client.player.blockPosition(), best = null;
+        for (BlockPos pos : BlockPos.betweenClosed(feet.offset(-7, -9, -7), feet.offset(7, 3, 7))) {
+            if (best != null && pos.distSqr(feet) >= best.distSqr(feet) || tried.contains(pos) || !g.loaded(pos)) continue;
+            var ground = g.client.level.getBlockState(pos.below());
+            if (!g.client.level.getBlockState(pos).isAir() || !g.client.level.getBlockState(pos.above()).isAir() || !vacant(pos)
+                    || !ground.isCollisionShapeFullBlock(g.client.level, pos.below()) || ground.is(net.minecraft.tags.BlockTags.LEAVES)) continue;
+            best = pos.immutable();
+        }
+        return best;
+    }
+
+    /** A natural block beside the player with something to stand on under it, or null. */
+    private BlockPos roomInTheWall() {
+        if (!g.autoTravel) return null;
+        BlockPos feet = g.client.player.blockPosition();
+        for (net.minecraft.core.Direction side : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+            BlockPos pos = feet.relative(side);
+            var state = g.client.level.getBlockState(pos);
+            if (!state.canBeReplaced() && !g.protectedBlock(pos) && me.mrhakan.agalarhack.services.nav.Navigator.isNatural(state)
+                    && !g.client.level.getBlockState(pos.below()).getCollisionShape(g.client.level, pos.below()).isEmpty()) return pos;
+        }
+        return null;
+    }
     @Override public boolean satisfied() {
         return placementConfirmed;
     }
@@ -46,6 +76,22 @@ final class GrindPlaceStationTask implements TaskRunner.Task {
             if (primedHotbar >= 0) g.inventory.select(GrindExecutor.OWNER, GrindExecutor.PRIORITY, primedHotbar, false, true);
             if (pendingPlace != null) g.reach.aimAt(Vec3.atBottomCenterOf(pendingPlace));
         }
+        if (elsewhere != null) {
+            if (elsewhere.satisfied()) {
+                g.stations.stationPosition(station, elsewhere.pos);
+                placementConfirmed = true;
+                return true;
+            }
+            boolean going = elsewhere.tick();
+            failureReason = elsewhere.failureReason();
+            if (elsewhere.blockedReason() != null) {
+                GrindExecutor.LOGGER.info("AutoGrind could not put its {} at {}: {}", station.item, GrindExecutor.coordinates(elsewhere.pos), elsewhere.blockedReason());
+                tried.add(elsewhere.pos);
+                elsewhere.cancel();
+                elsewhere = null;
+            }
+            return going;
+        }
         BlockPos observed = g.stations.stationPosition(station);
         if (observed != null && g.client.level.getBlockState(observed).is(station.block)) {
             // Vanilla predicts a placement on the client before the integrated/remote server
@@ -53,6 +99,7 @@ final class GrindPlaceStationTask implements TaskRunner.Task {
             // from advancing into a block that a late server correction has already rejected.
             if (++placementConfirmTicks >= PLACEMENT_CONFIRM_TICKS) {
                 placementConfirmed = true;
+                g.protect(observed);
                 g.inventory.release(GrindExecutor.OWNER);
                 g.rotations.release(GrindExecutor.OWNER);
             }
@@ -75,6 +122,7 @@ final class GrindPlaceStationTask implements TaskRunner.Task {
                 placementConfirmTicks = 1;
                 return true;
             }
+            GrindExecutor.LOGGER.info("AutoGrind's {} did not stay where it was put: {}", station.item, placementDiagnostic);
             awaitingPlacement = false;
             placementWaitTicks = 0;
             attempt++;
@@ -88,7 +136,12 @@ final class GrindPlaceStationTask implements TaskRunner.Task {
         }
         if (retryWait > 0) { retryWait--; return true; }
         if (attempt >= 4) {
-            failureReason = "could not place " + station.item + " on a nearby clear solid surface";
+            BlockPos spot = nearbyGround();
+            if (spot != null) {
+                elsewhere = new SurvivalTasks.PlaceTask(g, spot, station.item);
+                return true;
+            }
+            failureReason = "could not place " + station.item + " on a nearby clear solid surface; last placement: " + placementDiagnostic;
             return false;
         }
         int hotbar = g.items.prepareHotbarItem(station.item);
@@ -103,6 +156,18 @@ final class GrindPlaceStationTask implements TaskRunner.Task {
         }
         if (pendingPlace == null) pendingPlace = placementCandidate(attempt);
         if (pendingPlace == null) {
+            // Nowhere to put it, as in a tunnel. A block out of the wall makes room.
+            BlockPos wall = roomInTheWall();
+            if (wall != null && roomMade < 3) {
+                if (g.travel.clear(java.util.List.of(wall))) roomMade++;
+                return true;
+            }
+            // Or up a tree. Then it goes on the nearest ground there is, and the player with it.
+            BlockPos spot = nearbyGround();
+            if (spot != null) {
+                elsewhere = new SurvivalTasks.PlaceTask(g, spot, station.item);
+                return true;
+            }
             movementReason = "Stand near a clear solid surface to place " + station.item + ".";
             return true;
         }
@@ -161,6 +226,11 @@ final class GrindPlaceStationTask implements TaskRunner.Task {
         return true;
     }
 
+    /** Nothing alive is in the cell, not even the elbow of a player standing at the edge of the next one. */
+    private boolean vacant(BlockPos pos) {
+        return g.client.level.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class, new net.minecraft.world.phys.AABB(pos)).isEmpty();
+    }
+
     private BlockPos placementCandidate(int index) {
         Direction[] sides = {Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST};
         BlockPos feet = g.client.player.blockPosition();
@@ -169,7 +239,7 @@ final class GrindPlaceStationTask implements TaskRunner.Task {
             BlockPos support = pos.below();
             LevelChunk chunk = g.scanner.loadedChunk(pos.getX() >> 4, pos.getZ() >> 4);
             if (chunk == null || !chunk.getBlockState(pos).isAir()) continue;
-            if (g.client.level.getBlockState(support).getCollisionShape(g.client.level, support).isEmpty()) continue;
+            if (g.client.level.getBlockState(support).getCollisionShape(g.client.level, support).isEmpty() || !vacant(pos)) continue;
             if (g.reach.withinReach(support)) return pos.immutable();
         }
         return null;
@@ -177,5 +247,5 @@ final class GrindPlaceStationTask implements TaskRunner.Task {
 
     @Override public String blockedReason() { return movementReason; }
     @Override public String failureReason() { return failureReason; }
-    @Override public void cancel() { g.inventory.release(GrindExecutor.OWNER); g.rotations.release(GrindExecutor.OWNER); g.inventory.transfers().release(GrindExecutor.OWNER); }
+    @Override public void cancel() { if (elsewhere != null) elsewhere.cancel(); g.inventory.release(GrindExecutor.OWNER); g.rotations.release(GrindExecutor.OWNER); g.inventory.transfers().release(GrindExecutor.OWNER); }
 }

@@ -5,6 +5,9 @@ CI runs this on every pull request and main push with the version from gradle.pr
 request it is the check that a version cannot reach main without release notes; on main its output
 is the body of the GitHub release. Sections are headed ``## [2.x.yy] - YYYY-MM-DD``; everything up
 to the next ``## [`` heading belongs to that release.
+
+The notes open with what the release needs, read from gradle.properties so it cannot drift from what
+was built. GitHubUpdateChecker reads the Minecraft version back out of that line.
 """
 import argparse
 import re
@@ -34,10 +37,24 @@ def section(text: str, version: str) -> str | None:
     return "\n".join(body).strip()
 
 
+def requirements(properties: str) -> str:
+    """The line naming the game version, loader and API this build was made for."""
+    values = dict(line.split("=", 1) for line in properties.splitlines()
+                  if "=" in line and not line.lstrip().startswith("#"))
+    missing = [key for key in ("minecraft_version", "loader_version", "fabric_api_version")
+               if not values.get(key, "").strip()]
+    if missing:
+        raise ValueError(f"gradle.properties does not set {', '.join(missing)}")
+    return (f"**Minecraft {values['minecraft_version'].strip()}** with Fabric Loader "
+            f"{values['loader_version'].strip()} or newer, Fabric API "
+            f"{values['fabric_api_version'].strip()} or newer, and Java 25.")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("version", help="release number, e.g. 2.0.01")
     parser.add_argument("--changelog", default="CHANGELOG.md", help="path to the changelog")
+    parser.add_argument("--properties", default="gradle.properties", help="path to gradle.properties")
     args = parser.parse_args()
 
     if not VERSION.fullmatch(args.version):
@@ -55,7 +72,12 @@ def main() -> int:
     if not notes:
         print(f"error: the '## [{args.version}]' section in {path} is empty", file=sys.stderr)
         return 1
-    print(notes)
+    try:
+        needs = requirements(Path(args.properties).read_text(encoding="utf-8"))
+    except (OSError, ValueError) as problem:
+        print(f"error: {problem}", file=sys.stderr)
+        return 1
+    print(f"{needs}\n\n{notes}")
     return 0
 
 

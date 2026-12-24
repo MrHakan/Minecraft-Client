@@ -53,7 +53,7 @@ import org.slf4j.LoggerFactory;
  */
 public class VisualAcceptanceGameTest implements FabricClientGameTest {
     private static final Logger LOGGER = LoggerFactory.getLogger("agalarhack-gametest");
-    private static final String[] THEMES = { "Default Dark", "AMOLED", "Light", "High contrast" };
+    private static final String[] THEMES = { ThemeService.DEFAULT, "AMOLED", "Light", "High contrast" };
     private static final int[] SCALES = { 1, 2, 3, 4 };
     /** Large enough for every GUI scale: vanilla needs 320x240 of scaled space per step. */
     private static final int SCALED_WIDTH = 1280, SCALED_HEIGHT = 960;
@@ -63,6 +63,7 @@ public class VisualAcceptanceGameTest implements FabricClientGameTest {
     public void runTest(ClientGameTestContext context) {
         List<String> failures = new ArrayList<>();
         clickGuiThemesAndScales(context, failures);
+        everyScreenAtEveryScale(context, failures);
         try (TestSingleplayerContext world = context.worldBuilder().setUseConsistentSettings(true).create()) {
             world.getConnection().waitForChunksRender();
             world.getServer().runOnServer(server -> {
@@ -110,6 +111,8 @@ public class VisualAcceptanceGameTest implements FabricClientGameTest {
                     String label = name + " at GUI scale " + scale + (applied == scale ? "" : " (window allows " + applied + ")");
                     String outside = context.computeOnClient(client -> widgetsOutside(client));
                     if (!outside.isEmpty()) failures.add("ClickGUI, " + label + ": widgets outside the window: " + outside);
+                    String overlapping = context.computeOnClient(client -> widgetsOverlapping(client));
+                    if (!overlapping.isEmpty()) failures.add("ClickGUI, " + label + ": widgets overlap: " + overlapping);
                     if (applied != scale && brightness.containsKey(applied)) continue;
                     Path shot = context.takeScreenshot("visual-clickgui-" + slug(name) + "-x" + applied);
                     int accentPixels = Frames.pixelsNear(shot, accent, 24);
@@ -135,7 +138,7 @@ public class VisualAcceptanceGameTest implements FabricClientGameTest {
                     .map(entry -> String.format(Locale.ROOT, "%s=%.1f", entry.getKey(), entry.getValue()))
                     .collect(java.util.stream.Collectors.joining(" ")));
             double light = values.getOrDefault("Light", 0.0);
-            for (String dark : List.of("Default Dark", "AMOLED", "High contrast")) {
+            for (String dark : List.of(ThemeService.DEFAULT, "AMOLED", "High contrast")) {
                 if (values.containsKey(dark) && values.get(dark) >= light) {
                     failures.add("ClickGUI at GUI scale " + scale + ": " + dark + " is not darker than Light (" + values + ")");
                 }
@@ -143,9 +146,81 @@ public class VisualAcceptanceGameTest implements FabricClientGameTest {
         });
     }
 
+    /**
+     * Every screen of the client at all four GUI scales: nothing may be laid out past the window's
+     * edge, and nothing a screen offers may sit on top of something else it offers. Frames are kept at
+     * the scale most people play at and at the largest one, where there is least room.
+     */
+    private static void everyScreenAtEveryScale(ClientGameTestContext context, List<String> failures) {
+        Map<String, java.util.function.Supplier<Screen>> screens = new LinkedHashMap<>();
+        screens.put("settings", () -> new me.mrhakan.agalarhack.ui.ModuleSettingsScreen(null, AgalarHackClient.moduleManager.getModule("Aura")));
+        screens.put("settings-colour", () -> new me.mrhakan.agalarhack.ui.ModuleSettingsScreen(null, AgalarHackClient.moduleManager.getModule("ESP")));
+        screens.put("panels", me.mrhakan.agalarhack.ui.PanelsGuiScreen::new);
+        screens.put("split", me.mrhakan.agalarhack.ui.SplitGuiScreen::new);
+        screens.put("grind", () -> new me.mrhakan.agalarhack.ui.GrindScreen(null));
+        screens.put("layout", () -> new me.mrhakan.agalarhack.ui.LayoutScreen(null));
+        screens.put("theme", () -> new me.mrhakan.agalarhack.ui.ThemeScreen(null));
+        screens.put("colour", () -> new me.mrhakan.agalarhack.ui.ColorPickerScreen(null, 0xC03FD0C0, colour -> { }));
+        screens.put("profiles", () -> new me.mrhakan.agalarhack.ui.ProfileScreen(null));
+        screens.put("targets", () -> new me.mrhakan.agalarhack.ui.TargetPolicyScreen(null));
+        screens.put("hud-editor", () -> new me.mrhakan.agalarhack.ui.HudEditorScreen(null));
+        screens.put("confirm", () -> new me.mrhakan.agalarhack.ui.components.ConfirmScreen(null, "Delete pvp?",
+                List.of("Its settings, HUD layout and target policy are removed.", "This cannot be undone."), "Delete pvp", () -> { }));
+        screens.put("choice", () -> new me.mrhakan.agalarhack.ui.components.ChoiceScreen(null, "HUD widget",
+                java.util.stream.IntStream.range(0, 40).mapToObj(i -> "Widget " + i).toList(), choice -> { }));
+        int originalScale = context.computeOnClient(client -> client.options.guiScale().get());
+        int[] window = context.computeOnClient(client ->
+                new int[] { client.getWindow().getScreenWidth(), client.getWindow().getScreenHeight() });
+        try {
+            context.runOnClient(client -> client.getWindow().setWindowed(SCALED_WIDTH, SCALED_HEIGHT));
+            context.waitTicks(10);
+            screens.forEach((name, screen) -> {
+                for (int scale : SCALES) {
+                    context.runOnClient(client -> {
+                        client.options.guiScale().set(scale);
+                        client.resizeGui();
+                        client.gui.setScreen(screen.get());
+                    });
+                    context.waitTicks(2);
+                    String outside = context.computeOnClient(client -> widgetsOutside(client));
+                    if (!outside.isEmpty()) failures.add(name + " at GUI scale " + scale + ": widgets outside the window: " + outside);
+                    String overlapping = context.computeOnClient(client -> widgetsOverlapping(client));
+                    if (!overlapping.isEmpty()) failures.add(name + " at GUI scale " + scale + ": widgets overlap: " + overlapping);
+                    if (scale == 2 || scale == 4) context.takeScreenshot("visual-" + name + "-x" + scale);
+                }
+            });
+        } finally {
+            context.runOnClient(client -> {
+                client.options.guiScale().set(originalScale);
+                client.getWindow().setWindowed(window[0], window[1]);
+                client.resizeGui();
+                client.gui.setScreen(null);
+            });
+            context.waitTicks(10);
+        }
+    }
+
+    /** Pairs of visible widgets that cover some of the same pixels. */
+    private static String widgetsOverlapping(Minecraft client) {
+        Screen screen = client.gui.screen();
+        if (screen == null) return "no screen open";
+        List<AbstractWidget> widgets = new ArrayList<>();
+        for (var child : screen.children()) if (child instanceof AbstractWidget widget && widget.isVisible()) widgets.add(widget);
+        List<String> overlaps = new ArrayList<>();
+        for (int i = 0; i < widgets.size(); i++) {
+            for (int j = i + 1; j < widgets.size(); j++) {
+                AbstractWidget a = widgets.get(i), b = widgets.get(j);
+                if (a.getX() < b.getRight() && b.getX() < a.getRight() && a.getY() < b.getBottom() && b.getY() < a.getBottom()) {
+                    overlaps.add(a.getMessage().getString() + " / " + b.getMessage().getString());
+                }
+            }
+        }
+        return String.join("; ", overlaps);
+    }
+
     private static ThemeService.Theme theme(ThemeService themes, String name) {
         if (!name.equals("High contrast")) return themes.preset(name);
-        ThemeService.Theme theme = themes.preset("Default Dark");
+        ThemeService.Theme theme = themes.preset(ThemeService.DEFAULT);
         theme.highContrast = true;
         return theme;
     }
@@ -157,7 +232,7 @@ public class VisualAcceptanceGameTest implements FabricClientGameTest {
         int width = client.getWindow().getGuiScaledWidth(), height = client.getWindow().getGuiScaledHeight();
         List<String> outside = new ArrayList<>();
         for (var child : screen.children()) {
-            if (!(child instanceof AbstractWidget widget) || !widget.visible) continue;
+            if (!(child instanceof AbstractWidget widget) || !widget.isVisible()) continue;
             if (widget.getX() < 0 || widget.getY() < 0 || widget.getRight() > width || widget.getBottom() > height) {
                 outside.add(widget.getMessage().getString() + " " + widget.getX() + "," + widget.getY()
                         + " " + widget.getWidth() + "x" + widget.getHeight());

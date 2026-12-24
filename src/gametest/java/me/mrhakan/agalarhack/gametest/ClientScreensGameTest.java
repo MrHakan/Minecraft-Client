@@ -10,8 +10,7 @@ import me.mrhakan.agalarhack.module.Module;
 import me.mrhakan.agalarhack.ui.ClickGuiScreen;
 import me.mrhakan.agalarhack.ui.ColorPickerScreen;
 import me.mrhakan.agalarhack.ui.HudEditorScreen;
-import me.mrhakan.agalarhack.ui.KeybindCaptureScreen;
-import me.mrhakan.agalarhack.ui.ModuleActionsScreen;
+import me.mrhakan.agalarhack.ui.LayoutScreen;
 import me.mrhakan.agalarhack.ui.ModuleSettingsScreen;
 import me.mrhakan.agalarhack.ui.ProfileScreen;
 import me.mrhakan.agalarhack.ui.TargetPolicyScreen;
@@ -40,6 +39,10 @@ public class ClientScreensGameTest implements FabricClientGameTest {
     @Override
     public void runTest(ClientGameTestContext context) {
         show(context, "ClickGUI", ClickGuiScreen::new);
+        show(context, "Panels menu", me.mrhakan.agalarhack.ui.PanelsGuiScreen::new);
+        show(context, "Split menu", me.mrhakan.agalarhack.ui.SplitGuiScreen::new);
+        show(context, "Menu layout", () -> new LayoutScreen(null));
+        show(context, "AutoGrind", () -> new me.mrhakan.agalarhack.ui.GrindScreen(null));
         show(context, "HUD editor", () -> new HudEditorScreen(null));
         show(context, "Profiles", () -> new ProfileScreen(null));
         show(context, "Target policy", () -> new TargetPolicyScreen(null));
@@ -51,8 +54,6 @@ public class ClientScreensGameTest implements FabricClientGameTest {
         for (String name : moduleNames(context)) {
             Module module = context.computeOnClient(client -> AgalarHackClient.moduleManager.getModule(name));
             show(context, name + " settings", () -> new ModuleSettingsScreen(null, module));
-            show(context, name + " actions", () -> new ModuleActionsScreen(null, module));
-            show(context, name + " keybind", () -> new KeybindCaptureScreen(null, module));
         }
 
         // A screen left open would be inherited by whatever test runs next.

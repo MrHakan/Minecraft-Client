@@ -13,7 +13,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /**
  * Counts the packets actually crossing the wire.
  *
- * <p>Nothing in Fabric 26.2 reports this, and it is the one network figure the client genuinely
+ * <p>Nothing in Fabric 26.4 reports this, and it is the one network figure the client genuinely
  * knows rather than infers. Both injections are at HEAD and do nothing but a counter increment: they
  * never cancel, never read the packet, and never touch the connection.
  *
@@ -23,7 +23,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * nothing more — and that is what {@link PacketRates} is shaped for.
  *
  * <p>Outbound is counted on the three-argument {@code send}, which is where both other overloads
- * end up in 26.2. Counting on the one-argument version instead would miss everything sent through
+ * end up in 26.4. Counting on the one-argument version instead would miss everything sent through
  * the others, and counting on more than one would count the same packet twice.
  */
 @Mixin(Connection.class)

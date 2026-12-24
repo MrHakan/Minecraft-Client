@@ -1,6 +1,58 @@
 # Agalar Hack — AI agent handover
 
-## CURRENT STATE — optimization batch (2026-10-07)
+## CURRENT STATE — 2.1.00 (2026-12-24)
+
+Minecraft 26.4.1, a new interface, 37 modules and our own pathfinder, in one release at the owner's
+request. Sections below this one describe 26.2 and Baritone where they mention them; this one wins.
+
+**Porting traps from 26.2 to 26.4 that compile and are wrong**
+- 26.3 replaced GLFW with SDL. Keys are scancodes, mouse buttons are left 1, middle 2, right 3, and
+  modifier bits differ. `input/LegacyKeys` is the conversion table; binds are stored by name
+  (`KeyChord`), and a bare number in a file is an old GLFW code. Never pass scancodes 1-3 to
+  `InputConstants.Type.KEYBOARD.getOrCreate`: it takes over the name of the real 1 key.
+- `LocalPlayer.swing` no longer tells the server. `MeleeSwing` sends `ServerboundPunchPacket` too.
+- `blocksMotion()` is a tag now (`BlockPresence`), and overlays take `LevelSubmitContext`.
+- Headless runs need `SDL_VIDEO_FORCE_EGL=1` and EGL; Vulkan is tried first and OpenGL is the fallback.
+
+**Interface** (`ui/`)
+- `ClientUiTheme` derives every colour from a theme's seven. `PixelShapes`, `Box` and
+  `ui/components` draw everything; no screen uses a vanilla widget texture.
+- Three menus over the same `ModuleRows`: `ClickGuiScreen` (window), `PanelsGuiScreen`,
+  `SplitGuiScreen`. `MenuService` remembers which, in `agalarhack-menu.json`.
+- `KeyCapture` is the one place a key is captured, inline; every screen offers it input first.
+
+**Travelling** (`services/nav`, described in docs/FOUNDATION_SERVICES.md)
+- Baritone and its bridge are gone. `Navigator` (one owner at a time) and `Harvester` replace it;
+  `GrindTravel` is the adapter AutoGrind tasks see and `g.autoTravel` the switch (`.grind travel`).
+- `RouteSearch` is pure: write a `Sketch` in a unit test before touching a move. Then give it a course in
+  `NavigatorGameTest`, and run `JourneyGameTest` for anything that changes costs.
+- Everything that digs from a tick handler goes through `BlockDigging`, or vanilla aborts the dig on the
+  server every tick.
+
+**AutoGrind** (docs/AUTOGRIND.md)
+- `GrindExecutor.tick` asks in this order: `GrindRevival` (dead or fetching), `GrindGuard` (threat or low
+  health), `SurvivalTasks.maintain` (hunger, room), and only then the task runner. Each says what it is
+  doing through `currentTask()`.
+- A paused run is retried from `tryAgain()`; `hold()` is the player's own pause and is not.
+- After a death `planAgain()` builds the whole plan anew. Tasks must therefore judge what is done from the
+  world and the inventory, never from what they remember having done.
+- `WildCampaignGameTest` starts bare-handed in a generated world and touches nothing. Run a whole
+  campaign with `-Dagalarhack.campaign=survival+iron -Dagalarhack.campaignTicks=60000`; it shows what no
+  built scene does.
+
+**Modules**
+- A new module needs: registration in `ModuleManager`, a Turkish description in `tr_tr.json`, a scenario
+  in `NewModulesGameTest` (or `markExperimental()`), and a rerun of `ModuleDocsTest`, which rewrites
+  docs/MODULES.md. The tests say which one is missing.
+- A module that watches a key from its tick sees a press after the game has acted on it. AirJump spent its
+  extra jump on take-off that way.
+
+**Not covered by a test**: binds and click counters on real mouse buttons (the harness cannot press
+them through SDL), and what third-party servers and anti-cheats make of any of this.
+
+**Next**: Addon API 2 (docs/MAJOR_GELISTIRME_PLANI.md, B).
+
+## Earlier — optimization batch (2026-10-07)
 
 - Branch `ccr-5681ba59-e5pne2` extends main `4da9bb5` (26.2.7). PR #13 (optional AutoGrind HUD) was
   closed at the owner's request; its branch is kept. The phased plan is in

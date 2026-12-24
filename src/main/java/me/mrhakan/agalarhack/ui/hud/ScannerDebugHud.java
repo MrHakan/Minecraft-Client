@@ -49,7 +49,7 @@ public final class ScannerDebugHud {
         var lines = lines();
         int width = lines.stream().mapToInt(font::width).max().orElse(220) + 12, height = height();
         int x = layout.resolveX(ID, graphics.guiWidth(), width), y = layout.resolveY(ID, graphics.guiHeight(), height);
-        graphics.fill(x, y, x + width, y + height, ClientUiTheme.PANEL);
+        ClientUiTheme.surface(graphics, x, y, width, height, ClientUiTheme.PANEL, ClientUiTheme.BORDER);
         for (int index = 0; index < lines.size(); index++) {
             graphics.text(font, lines.get(index), x + 6, y + 5 + index * (font.lineHeight + 2),
                     index == 0 ? ClientUiTheme.ACCENT : ClientUiTheme.TEXT, true);

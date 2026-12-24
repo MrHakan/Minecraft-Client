@@ -3,6 +3,7 @@ package me.mrhakan.agalarhack.ui.overlay;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import me.mrhakan.agalarhack.module.Module;
+import me.mrhakan.agalarhack.module.movement.Pathfinder;
 import me.mrhakan.agalarhack.module.render.Breadcrumbs;
 import me.mrhakan.agalarhack.module.render.Freecam;
 import me.mrhakan.agalarhack.module.render.Trajectories;
@@ -10,7 +11,7 @@ import me.mrhakan.agalarhack.module.render.Waypoints;
 import me.mrhakan.agalarhack.services.projectile.ProjectilePhysics;
 import me.mrhakan.agalarhack.services.projectile.ProjectileSimulator;
 import me.mrhakan.agalarhack.ui.ViewCulling;
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelSubmitContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
@@ -48,6 +49,31 @@ final class PathOverlays {
         BreadcrumbOverlay() { super("Breadcrumbs", Breadcrumbs.class); }
         @Override protected void drawLines(OverlayFrame frame, Breadcrumbs module, PoseStack.Pose pose, VertexConsumer buffer) {
             renderBreadcrumbs(module, frame.camera(), pose, buffer);
+        }
+    }
+
+    /** The way ahead, coloured by what has to be done on it. */
+    static final class RouteOverlay extends WorldOverlay<Pathfinder> {
+        RouteOverlay() { super("Pathfinder", Pathfinder.class); }
+        @Override protected void drawLines(OverlayFrame frame, Pathfinder module, PoseStack.Pose pose, VertexConsumer buffer) {
+            var steps = module.route();
+            Vec3 camera = frame.camera();
+            for (int i = 1; i < steps.size(); i++) {
+                var from = steps.get(i - 1);
+                var to = steps.get(i);
+                int color = switch (to.move()) {
+                    case BRIDGE, PILLAR -> 0xFFE8C15A;
+                    case DIG_DOWN -> 0xFFD9634A;
+                    case LEAP, DROP, JUMP -> 0xFF9AD8E6;
+                    default -> 0xFF2FB5A8;
+                };
+                line(buffer, pose, from.x() + 0.5 - camera.x, from.floorY() + 0.1 - camera.y, from.z() + 0.5 - camera.z,
+                        to.x() + 0.5 - camera.x, to.floorY() + 0.1 - camera.y, to.z() + 0.5 - camera.z, color);
+            }
+            if (!steps.isEmpty()) {
+                var end = steps.getLast();
+                box(buffer, pose, new AABB(end.x(), end.floorY(), end.z(), end.x() + 1, end.floorY() + 0.1, end.z() + 1).move(camera.scale(-1)), 0xFFF4EFE2);
+            }
         }
     }
 
@@ -263,7 +289,7 @@ final class PathOverlays {
         }
     }
 
-    static void renderWaypointLabels(LevelRenderContext ctx, Minecraft mc,
+    static void renderWaypointLabels(LevelSubmitContext ctx, Minecraft mc,
             Waypoints module, Vec3 camera) {
         double limit = module.getNumberSetting("renderDistance", 512);
         boolean withDistance = module.getBooleanSetting("distanceInLabel", true);

@@ -20,12 +20,14 @@ LOG="${SMOKE_LOG:-build/smoke-client.log}"
 # Anything that ends a run, not just a failed assertion. A scenario that throws an NPE, a client that
 # dies in the renderer and a JVM that runs out of memory all used to report "(no assertion)".
 FAILURE_PATTERN='AssertionError|Game crashed|FormattedException|Exception in thread|OutOfMemoryError|A fatal error has been detected'
-TIMEOUT="${SMOKE_TIMEOUT:-900}"
+TIMEOUT="${SMOKE_TIMEOUT:-2700}"
 RUN_DIR=build/run/clientGameTest
 mkdir -p "$(dirname "$LOG")"
 
-# Minecraft 26.2 needs an OpenGL 3.3 core context. Asking llvmpipe for 3.2 makes
-# window creation fail with a misleading error, so these are not optional.
+# Minecraft 26.4 tries Vulkan first and falls back to OpenGL, which needs a 3.3 core context.
+# Asking llvmpipe for less makes window creation fail with a misleading error, so these are not
+# optional. Neither is EGL: 26.3 replaced GLFW with SDL, and SDL finds no usable GLX visual on Xvfb.
+export SDL_VIDEO_FORCE_EGL="${SDL_VIDEO_FORCE_EGL:-1}"
 export MESA_GL_VERSION_OVERRIDE="${MESA_GL_VERSION_OVERRIDE:-4.5}"
 export MESA_GLSL_VERSION_OVERRIDE="${MESA_GLSL_VERSION_OVERRIDE:-450}"
 export GALLIUM_DRIVER="${GALLIUM_DRIVER:-llvmpipe}"
@@ -68,8 +70,15 @@ if [ "${AGALARHACK_ACCEPT_SERVER_EULA:-}" = "true" ]; then
     EULA_FLAG=(-PacceptServerEula=true)
 fi
 
+# One group of the tests, as CI runs them side by side; see gameTestGroups in build.gradle.
+GROUP_FLAG=()
+if [ -n "${SMOKE_GROUP:-}" ]; then
+    echo "Only the ${SMOKE_GROUP} group"
+    GROUP_FLAG=(-PgameTests="$SMOKE_GROUP")
+fi
+
 timeout "$TIMEOUT" xvfb-run -a --server-args="-screen 0 1280x720x24" \
-    ./gradlew runClientGameTest --init-script "$INIT_SCRIPT" "${EULA_FLAG[@]+"${EULA_FLAG[@]}"}" > "$LOG" 2>&1
+    ./gradlew runClientGameTest --init-script "$INIT_SCRIPT" "${EULA_FLAG[@]+"${EULA_FLAG[@]}"}" "${GROUP_FLAG[@]+"${GROUP_FLAG[@]}"}" > "$LOG" 2>&1
 status=$?
 
 failed=0

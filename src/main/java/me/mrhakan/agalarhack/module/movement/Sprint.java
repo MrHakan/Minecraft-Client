@@ -39,7 +39,7 @@ public class Sprint extends Module {
 		}
 		boolean allowedUsing = getBooleanSetting("whileUsing", false) || !mc.player.isUsingItem();
 		boolean allowedSneaking = getBooleanSetting("whileSneaking", false) || !mc.player.isShiftKeyDown();
-		// Vanilla's own rule, read from LocalPlayer in the 26.2 jar: it stops a run sprint on
+		// Vanilla's own rule, read from LocalPlayer in the 26.4 jar: it stops a run sprint on
 		// `horizontalCollision && !minorHorizontalCollision`, so brushing a wall does not count.
 		// Testing the bare flag dropped the player to a walk on every tick they touched a corridor
 		// wall, which is the opposite of the "respects vanilla sprint eligibility" this promises.

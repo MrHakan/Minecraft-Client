@@ -39,17 +39,25 @@ public final class ModuleSearch {
             int end = start + 1;
             while (end < preparedQuery.length() && !Character.isWhitespace(preparedQuery.charAt(end))) end++;
             String word = preparedQuery.substring(start, end);
-            if (!text.contains(word) && !isSubsequence(word, text)) return false;
+            if (!text.contains(word) && !isAbbreviation(word, text)) return false;
             start = end;
         }
         return true;
     }
 
-    private static boolean isSubsequence(String needle, String text) {
+    /**
+     * Whether the letters occur in order within a single word, as "ateat" does in "autoeat".
+     *
+     * <p>Within one word only. A module's searchable text runs to a paragraph, and nearly any few
+     * letters can be found in order somewhere in a paragraph: "coord" used to match every module.
+     */
+    private static boolean isAbbreviation(String needle, String text) {
         int cursor = 0;
-        for (int i = 0; i < text.length() && cursor < needle.length(); i++) {
-            if (text.charAt(i) == needle.charAt(cursor)) cursor++;
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (!Character.isLetterOrDigit(c)) cursor = 0;
+            else if (c == needle.charAt(cursor) && ++cursor == needle.length()) return true;
         }
-        return cursor == needle.length();
+        return false;
     }
 }

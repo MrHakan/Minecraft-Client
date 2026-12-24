@@ -4,6 +4,89 @@ Releases are numbered **2.x.yy**: `x` is the major version and `yy` a two-digit 
 [Versioning](README.md#versioning)). Every version needs a section here before it can be merged; CI
 publishes the section as the GitHub release notes.
 
+## [2.1.00] - 2026-12-24
+
+### Minecraft 26.4.1
+- The client now targets Minecraft 26.4.1, with Fabric Loader 0.20.1 and Fabric API 0.170.1+26.4.1.
+  It does not start on 26.2; stay on 2.0.13 there.
+- Your settings, profiles and macros carry over. Minecraft changed how it numbers keys and mouse
+  buttons in 26.3, so key binds are now stored by name and the old numbers are converted the first
+  time they are read. A file from a newer version is left alone rather than overwritten.
+- Attacks made by modules count again: from 26.3 on the game sends the swing separately, and without
+  it the server never restarts the attack charge.
+
+### New interface
+- Every screen is redrawn around one look taken from Iznik tiles: cobalt, ivory, turquoise and red,
+  with an eight-pointed Seljuk star for a logo, a lamp and a switch. The seven colours of a theme
+  still decide everything, so your own themes keep working.
+- Three module menus to choose from, under **Layout** in the menu or with `.gui window|panels|split`:
+  one window with a category rail, one panel per category that you can drag, or a list with the
+  chosen module's settings beside it.
+- Binding a key no longer opens another screen. Click the key in the module's own settings and press
+  the new one; Escape cancels and Delete unbinds.
+- Searching finds a module by its abbreviation inside a word, and no longer lists everything for some
+  short searches.
+- The update check compares version numbers and says whether you are behind, up to date or ahead, and
+  which Minecraft version a release is for.
+
+### Getting around: a pathfinder of our own
+- `.goto <x> <z>`, `.goto <x> <y> <z>` and `.goto <waypoint>` walk you there without any other mod.
+  The way is worked out by the client itself: it runs, jumps, swims, climbs ladders, opens doors and
+  gates, leaps gaps of up to three blocks, sprint-swims through deep water, digs through stone,
+  bridges gaps and lava, and pillars up out of holes. It keeps away from lava and monsters, dives no
+  further than one breath lasts, never digs where a liquid would come in, and leaves chests, doors and
+  anything somebody built standing unless you allow it.
+- `.mine <block> [count]` finds, walks to, digs and picks up blocks: `.mine diamond 8`, `.mine log 32`.
+  A big vein is worth a longer walk to it than a single block next door.
+- `.panic` stops all travelling, mining and AutoGrind, besides disabling every module.
+- Baritone is no longer needed and no longer used.
+- The new **Pathfinder** module draws the way ahead and holds the settings: digging, building, leaping,
+  sprinting, avoiding monsters, and the furthest fall.
+
+### AutoGrind can be left alone
+- It has a screen of its own in the menu: campaigns and every item it can get, what each would still
+  take, and the plan with the step it is on while it works.
+- It walks, digs and gathers for itself, wherever that takes it.
+- It fights off what attacks it, runs archers down, steps back from a creeper about to blow, and once
+  badly hurt gets away, eats and waits until it has healed.
+- When it dies it gets up again, goes back for what it dropped, and carries on.
+- A campaign no longer needs a level field. Without one it takes the spot with the least to dig away and
+  clears it, trees included. It still never touches what somebody built.
+- Each stage starts with one trip for everything raw it is going to need, instead of one for every item,
+  and useful ore within reach is taken along the way.
+- Wood is cut before going underground, a new crafting table is made rather than walking far back to
+  the old one, and the stone a furnace or a house needs is not used up on bridges.
+- It hunts whichever animal is nearest, makes doors of whichever wood there is, and throws away what a
+  campaign has no use for when there is no chest yet, outdated tools included.
+- A pause is tried again by itself, and only one that keeps coming back waits for you. New: `.grind pause`.
+- `.grind travel off` makes it stay where it is and ask you to move.
+
+### 37 new modules
+- Combat: AutoClicker, BowRelease, Velocity.
+- Movement: AirJump, AntiVoid, AutoSneak, AutoSwim, BunnyHop, FastClimb, Glide, HighJump,
+  InventoryMove, LongJump, NoJumpDelay, Pathfinder, ReverseStep, Spider.
+- Player: AntiAfk, AutoLog, AutoMine, ChestStealer, FastBreak, FastPlace, MiddleClickFriend.
+- Render: EffectTimers, ItemCounter, Keystrokes, LogoutSpots, NoWeather, Radar, TntTimer, Zoom.
+- World: AutoFarm, AutoTorch, Nuker, Scaffold. Misc: NameProtect.
+- Each one is tried in a running game on every build, off and then on, and has to make a measurable
+  difference. Servers with an anti-cheat may still refuse what the movement modules do.
+
+### Fixed
+- Blocks dug by AutoGrind reach the server as one uninterrupted dig. Until now vanilla called each one
+  off a tick after it began, so the server was told start, stop and then finished.
+- AutoEat and whatever else uses an item for you no longer opens the furnace, chest or door you happen
+  to be looking at. It sneaks first.
+- What modules take out of a crafting table or a furnace goes on top of more of the same. Thirty-two
+  torches took eight slots.
+- A stack that a slow server leaves on the cursor goes back into the inventory. Until now it stopped
+  every module that moves items until you opened the inventory yourself.
+
+### Internal
+- Digging, bridging and travelling are covered by obstacle courses and by journeys across generated
+  country in the client game tests; the route search has unit tests against drawn worlds.
+- The headless game tests use EGL, because Minecraft's move from GLFW to SDL left Xvfb without a
+  usable window.
+
 ## [2.0.13] - 2026-10-10
 
 ### Internal

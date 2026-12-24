@@ -77,7 +77,7 @@ public class ItemESP extends Module {
     /**
      * Vanilla rarity colours, so a drop reads the same as it does in a tooltip.
      *
-     * <p>26.2 does not expose {@code ChatFormatting.getColor()}, so the legacy colour is resolved
+     * <p>26.4 does not expose {@code ChatFormatting.getColor()}, so the legacy colour is resolved
      * through {@link net.minecraft.network.chat.TextColor} instead.
      */
     public static int rarityRgb(Rarity rarity) {

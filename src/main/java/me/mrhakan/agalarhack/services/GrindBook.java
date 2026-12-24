@@ -1,6 +1,7 @@
 package me.mrhakan.agalarhack.services;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
@@ -37,27 +38,18 @@ public final class GrindBook {
             && !item.equals("netherite_ingot") && !item.equals("netherite_scrap")
             && !item.equals("netherite_upgrade_smithing_template"); }
 
-    private static final Map<String, CraftingPlan.Recipe> RECIPES = build();
+    /** Trees whose planks are not interchangeable where it matters, which is doors. */
+    static final java.util.List<String> WOODS = java.util.List.of("oak", "spruce", "birch", "jungle", "acacia", "dark_oak", "mangrove", "cherry", "pale_oak", "poplar");
 
-    private static final Map<String, String[]> BARITONE_TARGETS = Map.ofEntries(
-            Map.entry(LOG, new String[]{
-                    "oak_log", "spruce_log", "birch_log", "jungle_log", "acacia_log", "dark_oak_log",
-                    "mangrove_log", "cherry_log", "pale_oak_log",
-                    "oak_wood", "spruce_wood", "birch_wood", "jungle_wood", "acacia_wood", "dark_oak_wood",
-                    "mangrove_wood", "cherry_wood", "pale_oak_wood",
-                    "crimson_stem", "warped_stem", "crimson_hyphae", "warped_hyphae"
-            }),
-            Map.entry(COBBLESTONE, new String[]{"stone", "deepslate"}),
-            Map.entry(COAL, new String[]{"coal_ore", "deepslate_coal_ore"}),
-            Map.entry(RAW_IRON, new String[]{"iron_ore", "deepslate_iron_ore"}),
-            Map.entry("diamond", new String[]{"diamond_ore", "deepslate_diamond_ore"}),
-            Map.entry("raw_gold", new String[]{"gold_ore", "deepslate_gold_ore"}),
-            Map.entry("ancient_debris", new String[]{"ancient_debris"}),
-            Map.entry("obsidian", new String[]{"obsidian"}),
-            Map.entry("lapis_lazuli", new String[]{"lapis_ore", "deepslate_lapis_ore"}),
-            Map.entry("netherrack", new String[]{"netherrack"}),
-            Map.entry("sugar_cane", new String[]{"sugar_cane"})
-    );
+    /** The wood an exact log, plank or door is of, or null for anything else. */
+    static String wood(String item) {
+        for (String kind : new String[] { "_log", "_planks", "_door" }) {
+            if (item.endsWith(kind) && WOODS.contains(item.substring(0, item.length() - kind.length()))) return item.substring(0, item.length() - kind.length());
+        }
+        return null;
+    }
+
+    private static final Map<String, CraftingPlan.Recipe> RECIPES = build();
 
     private static Map<String, CraftingPlan.Recipe> build() {
         Map<String, CraftingPlan.Recipe> book = new LinkedHashMap<>();
@@ -96,9 +88,11 @@ public final class GrindBook {
         book.put("bucket", new CraftingPlan.Recipe("bucket", 1, Map.of(IRON_INGOT, 3), true));
         book.put("torch", new CraftingPlan.Recipe("torch", 4, Map.of(COAL, 1, STICK, 1), false));
         book.put("chest", new CraftingPlan.Recipe("chest", 1, Map.of(PLANKS, 8), true));
-        book.put("oak_door", new CraftingPlan.Recipe("oak_door", 3, Map.of("oak_planks", 6), true));
         // Generic planks can be mixed for tools/chests, but a wood-specific door cannot.
-        book.put("oak_planks", new CraftingPlan.Recipe("oak_planks", 4, Map.of("oak_log", 1), false));
+        for (String wood : WOODS) {
+            book.put(wood + "_planks", new CraftingPlan.Recipe(wood + "_planks", 4, Map.of(wood + "_log", 1), false));
+            book.put(wood + "_door", new CraftingPlan.Recipe(wood + "_door", 3, Map.of(wood + "_planks", 6), true));
+        }
         book.put("bread", new CraftingPlan.Recipe("bread", 1, Map.of("wheat", 3), true));
         book.put("paper", new CraftingPlan.Recipe("paper", 3, Map.of("sugar_cane", 3), true));
         book.put("book", new CraftingPlan.Recipe("book", 1, Map.of("paper", 3, "leather", 1), false));
@@ -120,6 +114,23 @@ public final class GrindBook {
         return Map.copyOf(book);
     }
 
+    /** Every goal there is, made and gathered, in the order somebody would come to need them. */
+    static List<String> all() {
+        List<String> order = List.of("log", "planks", "stick", "crafting_table", "torch", "chest", "cobblestone", "coal", "furnace", "bucket", "shield");
+        List<String> names = new java.util.ArrayList<>(order);
+        for (String material : List.of("wooden", "stone", "iron", "diamond", "netherite")) {
+            RECIPES.keySet().stream().filter(name -> name.startsWith(material + "_")).sorted().forEach(names::add);
+        }
+        java.util.stream.Stream.concat(RECIPES.keySet().stream(), RAW.stream()).sorted().filter(name -> !names.contains(name)).forEach(names::add);
+        return List.copyOf(names);
+    }
+
+    /** An item as a player would write it: {@code iron_pickaxe} is "Iron pickaxe". */
+    public static String title(String item) {
+        String words = item.replace('_', ' ');
+        return words.isEmpty() ? "" : Character.toUpperCase(words.charAt(0)) + words.substring(1);
+    }
+
     /** The recipe book, for {@link CraftingPlan#plan}. */
     public static Map<String, CraftingPlan.Recipe> recipes() {
         return RECIPES;
@@ -131,21 +142,7 @@ public final class GrindBook {
 
     /** Names with no recipe that a grind can still be asked for, so a typo is still refused. */
     private static boolean isRaw(String name) {
-        return RAW.contains(name) || "oak_log".equals(name);
-    }
-
-    /**
-     * Returns the real block names accepted by Baritone for a raw resource goal.
-     *
-     * <p>A copy is returned so callers cannot mutate the shared recipe vocabulary. Crafted goals
-     * intentionally return an empty array: the executor must not pretend that mining alone can make
-     * a pickaxe, furnace or other crafted item.
-     */
-    public static String[] baritoneNames(String genericName) {
-        if ("oak_log".equals(genericName)) return new String[]{"oak_log"};
-        String normalized = generic(genericName);
-        String[] names = BARITONE_TARGETS.get(normalized);
-        return names == null ? new String[0] : names.clone();
+        return RAW.contains(name) || wood(name) != null && name.endsWith("_log");
     }
 
     /**

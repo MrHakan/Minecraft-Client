@@ -1,7 +1,7 @@
 package me.mrhakan.agalarhack.ui.overlay;
 
 import me.mrhakan.agalarhack.ui.ViewCulling;
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelSubmitContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.phys.Vec3;
 
@@ -11,5 +11,5 @@ import net.minecraft.world.phys.Vec3;
  * @param camera  the camera position; overlay geometry is written relative to it
  * @param culling the frame's view volume, built once and shared by every box-shaped overlay
  */
-public record OverlayFrame(Minecraft mc, LevelRenderContext ctx, Vec3 camera, ViewCulling culling) {
+public record OverlayFrame(Minecraft mc, LevelSubmitContext ctx, Vec3 camera, ViewCulling culling) {
 }
