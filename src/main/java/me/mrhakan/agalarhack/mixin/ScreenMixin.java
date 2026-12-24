@@ -22,9 +22,13 @@ public abstract class ScreenMixin {
         if (GameDress.drawn()) info.cancel();
     }
 
-    @Inject(method = "extractMenuBackground(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V", at = @At("HEAD"), cancellable = true)
-    private void agalarhack$paused(GuiGraphicsExtractor graphics, CallbackInfo info) {
-        if (GameDress.veil(graphics, (Screen) (Object) this)) info.cancel();
+    /** Every way to shade what is behind a menu ends here, also for a screen that shades only the part under its tabs. */
+    @Inject(method = "extractMenuBackground(Lnet/minecraft/client/gui/GuiGraphicsExtractor;IIII)V", at = @At("HEAD"), cancellable = true)
+    private void agalarhack$paused(GuiGraphicsExtractor graphics, int x, int y, int width, int height, CallbackInfo info) {
+        graphics.enableScissor(x, y, x + width, y + height);
+        boolean veiled = GameDress.veil(graphics, (Screen) (Object) this);
+        graphics.disableScissor();
+        if (veiled) info.cancel();
     }
 
     @Inject(method = "extractTransparentBackground", at = @At("HEAD"), cancellable = true)
