@@ -69,7 +69,7 @@ public final class InventoryService {
                         || mc.player.containerMenu instanceof net.minecraft.world.inventory.FurnaceMenu
                         || mc.player.containerMenu instanceof net.minecraft.world.inventory.SmithingMenu
                         || mc.player.containerMenu instanceof net.minecraft.world.inventory.EnchantmentMenu
-                        || mc.player.containerMenu instanceof net.minecraft.world.inventory.ChestMenu chest && chest.getRowCount() == 3;
+                        || mc.player.containerMenu instanceof net.minecraft.world.inventory.ChestMenu;
             }
             public boolean validSlot(int containerId, int slot) {
                 if (containerId < 0) return slot >= 0 && slot <= InventoryTransfers.MENU_OFFHAND;
@@ -97,13 +97,13 @@ public final class InventoryService {
                 int free = withRoomFor(menu.getCarried());
                 if (free < 0) free = mc.player.getInventory().getFreeSlot();
                 if (free < 0 || free >= InventoryTransfers.INVENTORY_SIZE) return -1;
+                if (menu instanceof net.minecraft.world.inventory.ChestMenu chest) return InventoryTransfers.chestMenuSlot(free, chest.getRowCount());
                 InventoryTransfers.PlayerMenuLayout layout = menu instanceof net.minecraft.world.inventory.CraftingMenu
                         ? InventoryTransfers.PlayerMenuLayout.CRAFTING_TABLE
                         : menu instanceof net.minecraft.world.inventory.FurnaceMenu
                                 ? InventoryTransfers.PlayerMenuLayout.FURNACE
                                 : menu instanceof net.minecraft.world.inventory.SmithingMenu ? InventoryTransfers.PlayerMenuLayout.SMITHING
                                 : menu instanceof net.minecraft.world.inventory.EnchantmentMenu ? InventoryTransfers.PlayerMenuLayout.ENCHANTING
-                                : menu instanceof net.minecraft.world.inventory.ChestMenu ? InventoryTransfers.PlayerMenuLayout.CHEST
                                 : InventoryTransfers.PlayerMenuLayout.INVENTORY;
                 return InventoryTransfers.menuSlot(free, layout);
             }

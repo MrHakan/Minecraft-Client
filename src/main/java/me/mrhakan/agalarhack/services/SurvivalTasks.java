@@ -344,7 +344,7 @@ final class SurvivalTasks {
                     ItemStack held = g.inventory.stackAt(destination);
                     int room = held.isEmpty() ? stored.getMaxStackSize() : held.getMaxStackSize() - held.getCount();
                     int amount = Math.min(Math.min(entry.getValue(), stored.getCount()), room);
-                    int target = InventoryTransfers.menuSlot(destination, InventoryTransfers.PlayerMenuLayout.CHEST);
+                    int target = InventoryTransfers.chestMenuSlot(destination, menu.getRowCount());
                     List<ContainerTransferController.Click> clicks = new ArrayList<>();
                     clicks.add(new ContainerTransferController.Click(slot, 0));
                     if (amount == stored.getCount() && held.isEmpty()) clicks.add(new ContainerTransferController.Click(target, 0));
@@ -1079,7 +1079,7 @@ final class SurvivalTasks {
         public int budgetTicks() { return 24_000; }
         public boolean tick() {
             blocked = null; expectingDimension = true;
-            BlockPos portal = entering ? base.offset(SurvivalBlueprint.PORTAL_X + 1, 1, 0) : netherEntry;
+            BlockPos portal = entering ? base.offset(SurvivalBlueprint.PORTAL_X + 1, 1, 0) : besideEntry();
             if (portal == null) { blocked = "Locate a return portal and enter it, then .grind resume."; return true; }
             if (grind.client.player.isOnPortalCooldown()) return true;
             // In it, all there is to do is to stand still until it takes one along.
@@ -1091,6 +1091,16 @@ final class SurvivalTasks {
             wait = 0;
             if (!grind.travel.moveTo(portal)) blocked = grind.travel.movementProblem("Enter the portal at " + GrindExecutor.coordinates(portal) + ", then .grind resume.");
             return true;
+        }
+        /** Where one comes out is next to the portal as often as in it. The lowest block of the nearest one, once that can be seen. */
+        private BlockPos besideEntry() {
+            if (netherEntry == null || !grind.loaded(netherEntry)) return netherEntry;
+            BlockPos best = null;
+            for (BlockPos pos : BlockPos.betweenClosed(netherEntry.offset(-8, -5, -8), netherEntry.offset(8, 5, 8))) {
+                if (!grind.client.level.getBlockState(pos).is(Blocks.NETHER_PORTAL) || grind.client.level.getBlockState(pos.below()).is(Blocks.NETHER_PORTAL)) continue;
+                if (best == null || pos.distSqr(netherEntry) < best.distSqr(netherEntry)) best = pos.immutable();
+            }
+            return best == null ? netherEntry : best;
         }
         public String blockedReason() { return blocked; }
         public void cancel() { expectingDimension = false; grind.travel.cancelMovement(); }

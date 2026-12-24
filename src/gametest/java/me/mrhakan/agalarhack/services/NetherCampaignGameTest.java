@@ -69,7 +69,8 @@ public final class NetherCampaignGameTest implements FabricClientGameTest {
                     new Goal(Kind.ITEM, "ancient_debris", 4), new Goal(Kind.ITEM, TEMPLATE, 2), new Goal(Kind.OVERWORLD, "return home", 1), new Goal(Kind.ITEM, "netherite_pickaxe", 1))));
             if (started != GrindExecutor.StartResult.STARTED) throw new AssertionError("could not start: " + started);
             String last = "";
-            boolean bastion = false;
+            boolean bastion = false, standing = true;
+            BlockPos arrived = null;
             int tick = 0, paused = 0, burnt = -1000;
             for (; tick < budget; tick++) {
                 context.waitTick();
@@ -80,11 +81,17 @@ public final class NetherCampaignGameTest implements FabricClientGameTest {
                 if (!bastion && context.computeOnClient(client -> client.level != null && client.level.dimension() == Level.NETHER && client.player != null)) {
                     bastion = true;
                     LOGGER.info("  through the portal after {} ticks", tick);
+                    arrived = world.getServer().computeOnServer(server -> world.getConnection().getServerPlayer().blockPosition().immutable());
                     placeBastion(context, world);
                 }
                 String burning = context.computeOnClient(client -> client.player == null || !client.player.isAlive() || !client.player.isInLava() ? null : lavaAround(client));
                 if (burning != null && tick - burnt > 100) LOGGER.info("  [{}] IN LAVA | {} | {}", tick, where(context, grind), burning);
                 if (burning != null) burnt = tick;
+                if (arrived != null && standing && tick % 20 == 0) {
+                    BlockPos at = arrived;
+                    String gone = world.getServer().computeOnServer(server -> portal(server.getLevel(Level.NETHER), at));
+                    if (gone != null) { standing = false; LOGGER.info("  [{}] THE PORTAL IS GONE | {} | {}", tick, where(context, grind), gone); }
+                }
                 String now = context.computeOnClient(client -> client.player == null ? "between worlds" : grind.completed() + "/" + grind.total() + " " + (state == TaskRunner.State.NEEDS_MOVEMENT ? "PAUSED " + grind.blockedReason() : grind.currentTask()));
                 if (!now.replaceAll("[0-9]+", "").equals(last.replaceAll("[0-9]+", "")) || tick % 1000 == 999) LOGGER.info("  [{}] {} | {}", tick, now, where(context, grind));
                 last = now;
@@ -122,6 +129,24 @@ public final class NetherCampaignGameTest implements FabricClientGameTest {
     private static String where(ClientGameTestContext context, GrindExecutor grind) {
         return context.computeOnClient(client -> client.player == null ? "" : String.format(Locale.ROOT, "%s in %s hp %.0f food %d, %s %s%s", client.player.blockPosition().toShortString(), client.level.dimension().identifier().getPath(), client.player.getHealth(),
                 client.player.getFoodData().getFoodLevel(), grind.navigator.state(), grind.navigator.problem(), grind.harvester.active() ? ", " + grind.harvester.describe() : ""));
+    }
+
+    /** Null while there is a portal around, or not loaded. Otherwise what is there instead, layer by layer. */
+    private static String portal(ServerLevel nether, BlockPos at) {
+        if (!nether.isLoaded(at)) return null;
+        for (BlockPos pos : BlockPos.betweenClosed(at.offset(-5, -4, -5), at.offset(5, 5, 5))) if (nether.getBlockState(pos).is(net.minecraft.world.level.block.Blocks.NETHER_PORTAL)) return null;
+        StringBuilder map = new StringBuilder("around " + at.toShortString());
+        for (int y = -2; y <= 4; y++) {
+            map.append(" y").append(at.getY() + y).append(':');
+            for (int z = -3; z <= 3; z++) {
+                map.append(' ');
+                for (int x = -4; x <= 4; x++) {
+                    var state = nether.getBlockState(at.offset(x, y, z));
+                    map.append(state.is(net.minecraft.world.level.block.Blocks.OBSIDIAN) ? 'O' : !state.getFluidState().isEmpty() ? 'L' : state.isAir() ? '.' : '#');
+                }
+            }
+        }
+        return map.toString();
     }
 
     /** Five by five around the player, from the ground up: how it came to be standing in lava. */

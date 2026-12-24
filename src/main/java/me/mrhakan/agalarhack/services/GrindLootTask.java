@@ -88,8 +88,11 @@ final class GrindLootTask implements TaskRunner.Task {
             if (GrindItems.countStack(stack, item) == 0) continue;
             int free = g.client.player.getInventory().getFreeSlot();
             if (free < 0) { blocked = "Free a slot for the " + item + " in the chest at " + GrindExecutor.coordinates(chest) + "."; return; }
+            // The pack begins after the chest, which may be a double one.
+            int into = InventoryTransfers.chestMenuSlot(free, menu.getRowCount());
             g.inventory.transfers().beginClicks(GrindExecutor.OWNER, GrindExecutor.PRIORITY, menu.containerId, new ContainerTransferController.Click[] {
-                    new ContainerTransferController.Click(slot, 0), new ContainerTransferController.Click(InventoryTransfers.menuSlot(free, InventoryTransfers.PlayerMenuLayout.CHEST), 0) }, 0);
+                    new ContainerTransferController.Click(slot, 0), new ContainerTransferController.Click(into, 0) }, 0);
+            if (refused > 400) { GrindExecutor.LOGGER.info("AutoGrind could not take the {} out of the chest at {}", item, GrindExecutor.coordinates(chest)); next(); }
             return;
         }
         next();
