@@ -43,7 +43,7 @@ geometry failures and schedules module disable/persistence on the client thread.
 against worlds drawn as text.
 
 - `Terrain` describes one block as one `int`: how high its collision box is, in sixteenths, and flags
-  for water, lava, harm, climbing, doors by axis, falling, not loaded, and must stay. `BlockTraits`
+  for water and which way it runs, lava, harm, climbing, doors by axis, falling, not loaded, and must stay. `BlockTraits`
   works that out once per block state; `LiveTerrain` reads loaded chunks and adds what depends on
   position. What was built by somebody is guessed from block tags: anything not natural is.
 - `RouteSearch` is A* over the moves in `Route.Move`, each priced in ticks (`Costs`). It weighs the

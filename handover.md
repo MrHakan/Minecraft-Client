@@ -1,6 +1,17 @@
 # Agalar Hack — AI agent handover
 
-## CURRENT STATE — 2.2.00 (2026-12-24)
+## CURRENT STATE — 2.2.01 (2026-12-24)
+
+- **Running water** pushes a player by 0.014 blocks a tick against 0.0196 of their own, and what is left under
+  0.003 is rounded to nothing: head on that is 0.02 to 0.03 blocks a tick, at an angle nothing at all.
+  `Navigator.heading` turns every stroke into the current, `shoulders` lines up before a door jamb, and `dash`
+  sprints where the eyes are under water. With the head out, bobbing on top avoids most of the push.
+- `Terrain.FLOWS` and the three bits of `COURSE` tell `RouteSearch` which way water runs; `Costs.upstream` prices
+  swimming against it. Going with it is not counted as a gain. In a `Sketch`, `>` and `<` are running water.
+- A course with real currents has to place its water with `setBlockAndUpdate` and wait for it to run; see `sea`
+  in `NavigatorGameTest`.
+
+## 2.2.00 (2026-12-24)
 
 Seven things the owner asked for in one go, on top of 2.1.00: crystal PvP, elytra travel, base hunting,
 schematics, more pathfinder commands, AutoGrind past diamond, and Addon API 2.

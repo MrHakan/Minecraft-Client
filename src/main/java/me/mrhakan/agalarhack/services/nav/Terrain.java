@@ -37,6 +37,13 @@ public interface Terrain {
     /** That door or gate opens by hand. */
     int OPENS = 1 << 19;
 
+    /**
+     * Water that pushes along whoever is in it. Which way is in the three bits from {@link #COURSE} on, in
+     * eighths of a turn from +x towards +z. Bits 20 to 22 belong to {@link BlockTraits}.
+     */
+    int FLOWS = 1 << 23;
+    int COURSE = 24;
+
     /** Set on everything a body cannot simply be inside of. */
     int UNSAFE = LAVA | HURTS | UNKNOWN;
 
@@ -58,4 +65,16 @@ public interface Terrain {
 
     /** A full, safe floor for the cell above. */
     static boolean floor(int cell) { return (cell & TOP) == FULL && (cell & (OBSTACLE | UNSAFE | HOT)) == 0; }
+
+    /** The flags for water running this way. None when it hardly runs at all, or straight down. */
+    static int flowing(double x, double z) {
+        return Math.hypot(x, z) < 0.5 ? 0 : FLOWS | Math.floorMod(Math.round(Math.atan2(z, x) * 4 / Math.PI), 8) << COURSE;
+    }
+
+    /** How squarely the water in a cell pushes along a direction of length one: 1 is with it, -1 against it, 0 still water or none. */
+    static double push(int cell, double x, double z) {
+        if ((cell & FLOWS) == 0) return 0;
+        double course = (cell >> COURSE & 7) * Math.PI / 4;
+        return Math.cos(course) * x + Math.sin(course) * z;
+    }
 }

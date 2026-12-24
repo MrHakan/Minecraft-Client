@@ -21,6 +21,11 @@ publishes the section as the GitHub release notes.
 - All of it is drawn for this client, by scripts that come with it, and nothing is taken from REDACTED. The pictures of containers
   are recoloured from your own copy of the game while it runs.
 
+### The pathfinder in running water
+- The pathfinder gets out at a doorway that water comes in at. It used to hang on the door jamb for ever, or
+  try to swim up into the lintel. It swims into a current by as much as the current carries it aside, sprints
+  against it where the water is deep enough, and goes another way when running water makes that the quicker one.
+
 ## [2.2.00] - 2026-12-24
 
 ### Crystal PvP
