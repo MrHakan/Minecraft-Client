@@ -58,6 +58,7 @@ public final class AutoGrindLifeGameTest implements FabricClientGameTest {
             });
             base = context.computeOnClient(client -> client.player.blockPosition()).offset(12, 0, 12);
             check("fights off what attacks it and goes on", this::fights);
+            check("runs down an archer that keeps its distance", this::archer);
             check("stops until it has healed", this::heals);
             check("gets up again and fetches what it dropped", this::revives);
             check("throws away what a campaign has no use for", this::throwsAway);
@@ -96,6 +97,26 @@ public final class AutoGrindLifeGameTest implements FabricClientGameTest {
         if (end != null) return end;
         int left = world.getServer().computeOnServer(server -> level().getEntitiesOfClass(Mob.class, serverPlayer().getBoundingBox().inflate(24)).size());
         return !fought[0] ? "never noticed it was being attacked" : left > 0 ? "finished with the husk still alive" : null;
+    }
+
+    private String archer() {
+        stone(6);
+        give(new ItemStack(Items.STONE_PICKAXE), new ItemStack(Items.STONE_SWORD), new ItemStack(Items.COOKED_BEEF, 8));
+        run("cobblestone", 6);
+        context.waitTicks(10);
+        onServer(player -> {
+            Mob skeleton = EntityTypes.SKELETON.spawn(player.level(), base.offset(0, 0, -10), EntitySpawnReason.COMMAND);
+            // By day it would burn without one, and settle the matter by itself.
+            skeleton.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.LEATHER_HELMET));
+            skeleton.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, new ItemStack(Items.BOW));
+            skeleton.setPersistenceRequired();
+            skeleton.setTarget(player);
+        });
+        boolean[] died = new boolean[1];
+        String end = finish(2400, () -> { died[0] |= grind.revival.active(); return true; });
+        if (end != null) return end;
+        int left = world.getServer().computeOnServer(server -> level().getEntitiesOfClass(Mob.class, serverPlayer().getBoundingBox().inflate(40)).size());
+        return died[0] ? "was shot dead" : left > 0 ? "finished with the skeleton still alive" : null;
     }
 
     private String heals() {

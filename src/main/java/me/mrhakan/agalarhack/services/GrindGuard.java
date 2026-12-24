@@ -86,13 +86,14 @@ final class GrindGuard {
     private void fight(LivingEntity threat) {
         var player = g.client.player;
         begin("fighting off " + threat.getType().getDescription().getString().toLowerCase(java.util.Locale.ROOT));
-        if (player.distanceTo(threat) > REACH || !player.hasLineOfSight(threat)) {
-            // Melee mobs come by themselves; an archer has to be gone to.
-            if (threat instanceof RangedAttackMob) g.travel.moveNear(threat.blockPosition());
-            else g.reach.aimAt(threat.getBoundingBox().getCenter());
-            return;
-        }
-        g.travel.cancelMovement();
+        boolean near = player.distanceTo(threat) <= REACH && player.hasLineOfSight(threat);
+        // Melee mobs come by themselves. An archer backs off while it shoots, and has to be run down.
+        if (threat instanceof RangedAttackMob && player.distanceTo(threat) > 1.8) {
+            boolean running = player.hasLineOfSight(threat) && g.navigator.closeIn(threat.position());
+            if (running) g.travel.cancelMovement();
+            else if (!near) { g.travel.moveNear(threat.blockPosition()); return; }
+        } else g.travel.cancelMovement();
+        if (!near) { g.reach.aimAt(threat.getBoundingBox().getCenter()); return; }
         int weapon = g.inventory.findBestWeapon(InventoryService.familyOf(threat), 0.5, 1);
         if (weapon >= 0 && !g.inventory.select(GrindExecutor.OWNER, GrindExecutor.PRIORITY, weapon, false, true)) return;
         Vec3 middle = threat.getBoundingBox().getCenter();

@@ -190,6 +190,31 @@ public final class Navigator {
         if (best != null) press(Hands.yaw(best.x - at.x, best.z - at.z), true);
     }
 
+    /**
+     * One tick of running at something that will not stand still to be planned for. False when no step
+     * over ground that can be walked on brings the player any closer.
+     */
+    public boolean closeIn(Vec3 to) {
+        if (mc.player == null || mc.level == null) return false;
+        LiveTerrain look = look();
+        Vec3 at = mc.player.position();
+        double straight = Math.atan2(to.z - at.z, to.x - at.x);
+        // Straight ahead first, then further and further to either side of it.
+        for (int turn = 0; turn <= 6; turn++) {
+            double angle = straight + (turn % 2 == 0 ? 1 : -1) * ((turn + 1) / 2) * Math.PI / 8;
+            BlockPos cell = BlockPos.containing(at.x + Math.cos(angle), at.y + 0.01, at.z + Math.sin(angle));
+            for (int up : new int[] { 0, 1, -1 }) {
+                int y = cell.getY() + up;
+                if (RouteSearch.stand(look, cell.getX(), y, cell.getZ()) < 0 || !Terrain.open(look.at(cell.getX(), y, cell.getZ()))
+                        || !Terrain.open(look.at(cell.getX(), y + 1, cell.getZ()))) continue;
+                if (up == 1 && mc.player.onGround()) PlayerInputOverrides.hold(Key.JUMP);
+                press(Hands.yaw(Math.cos(angle), Math.sin(angle)), true);
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** One tick of leaning towards a point as far as the ground allows, without stepping off it. */
     public void lean(Vec3 to) {
         if (mc.player == null) return;

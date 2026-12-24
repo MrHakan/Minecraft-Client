@@ -76,7 +76,8 @@ final class SurvivalTasks {
     boolean maintain() {
         var food = grind.client.player.getFoodData();
         if (grind.client.gui.screen() == null) {
-            if (food.getFoodLevel() <= 14 || eating) {
+            // Nothing heals below eighteen, so with a wound it is worth eating sooner.
+            if (food.getFoodLevel() <= (grind.client.player.getHealth() < 16 ? 17 : 14) || eating) {
                 if (grind.eat(20)) { eating = true; return true; }
                 eating = false;
             }
