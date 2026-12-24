@@ -34,6 +34,8 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -44,7 +46,7 @@ public final class Builder {
     public static final String OWNER = "builder";
     private static final int PRIORITY = 48, BATCH = 48, SCAN = 20_000, MOST_ROUNDS = 4;
     /** Tries at getting to a block before it is put off, and blocks around the site to look for chests in. */
-    private static final int TRIES = 3, CHEST_RANGE = 24, GATHER_RANGE = 96;
+    private static final int TRIES = 3, CHEST_RANGE = 24, GATHER_RANGE = 96, LITTER_RANGE = 8;
 
     public enum Phase { IDLE, CLEARING, BUILDING, FETCHING, WAITING, DONE }
 
@@ -119,7 +121,7 @@ public final class Builder {
         scan = site.size() - 1;
         layer = -1;
         rounds = placed = placedBefore = pause = 0;
-        todo.clear(); later.clear(); tries.clear(); unavailable.clear(); scaffold.clear(); props.clear(); chests.forget(); tidied = 0;
+        todo.clear(); later.clear(); tries.clear(); unavailable.clear(); scaffold.clear(); props.clear(); picking = null; leftLying.clear(); chests.forget(); tidied = 0;
         began = mc.player.blockPosition();
         down = false;
         aim = heading = null;
@@ -142,6 +144,7 @@ public final class Builder {
         chests.stop();
         rotations.release(OWNER);
         digging = null;
+        picking = null;
         aim = heading = null;
     }
 
@@ -287,7 +290,7 @@ public final class Builder {
         if (way == null) return false;
         // Once chosen it stays chosen. Sneaking for one side brings the eyes down to where another would do as well, and so on for ever.
         if (!pos.equals(aim) || chosen == null) { chosen = Placing.find(mc.player, mc.level, pos, way.getValue(), new ItemStack(way.getKey())); aiming = 0; }
-        if (chosen == null) return false;
+        if (chosen == null || passing(pos, way.getValue(), chosen.hit().getBlockPos())) { chosen = null; return false; }
         if (!press(chosen, way.getKey())) {
             if (++aiming < 40) return true;
             // It should not take two seconds to look at a block.
@@ -302,6 +305,12 @@ public final class Builder {
         aim = null;
         chosen = null;
         return true;
+    }
+
+    /** Whether a lantern or the like would hang on something that is taken away again, and come down with it. */
+    private boolean passing(BlockPos pos, BlockState what, BlockPos on) {
+        if (what.isCollisionShapeFullBlock(mc.level, pos)) return false;
+        return props.containsKey(on) ? !pos.equals(props.get(on)) : scaffold.contains(on);
     }
 
     /** One tick of turning the right way, taking the item in hand and clicking. True once clicked. */
@@ -447,6 +456,10 @@ public final class Builder {
 
     /** Which item is being dug up on a trip for materials, and where the trip began. */
     private Item digging;
+    /** Something lying about that is wanted, for how many ticks it has been gone after, and what could not be had. */
+    private ItemEntity picking;
+    private int picked;
+    private final Set<Integer> leftLying = new java.util.HashSet<>();
     private BlockPos from;
 
     /** One trip for what comes next: first through the chests nearby, then with a pickaxe. */
@@ -471,7 +484,8 @@ public final class Builder {
     }
 
     private void fetching() {
-        if (digging != null) digUp();
+        if (picking != null) pickUp();
+        else if (digging != null) digUp();
         else if (!chests.tick()) nextToDig();
     }
 
@@ -491,6 +505,8 @@ public final class Builder {
         for (var need : chests.lacking().entrySet()) {
             Item item = need.getKey();
             if (unavailable.contains(item)) continue;
+            picking = lying(item);
+            if (picking != null) { picked = 0; navigator.go(OWNER, Goal.lying(picking.getBlockX(), picking.getBlockY(), picking.getBlockZ())); return; }
             Predicate<BlockState> source = wishes.get().gather() ? source(item) : null;
             if (source == null) { unavailable.add(item); continue; }
             Item gives = gives(item);
@@ -502,6 +518,30 @@ public final class Builder {
         }
         phase = Phase.BUILDING;
         heading = null;
+    }
+
+    /** Something that was dug away or came off again lies about where it was, and is as good as any out of a chest. */
+    private ItemEntity lying(Item item) {
+        ItemEntity best = null;
+        double nearest = Double.MAX_VALUE;
+        AABB around = AABB.encapsulatingFullBlocks(site.origin, site.origin.offset(site.width - 1, site.height - 1, site.length - 1)).inflate(LITTER_RANGE);
+        for (ItemEntity entity : mc.level.getEntitiesOfClass(ItemEntity.class, around, lies -> lies.getItem().is(item) && lies.isAlive() && !leftLying.contains(lies.getId()))) {
+            double far = entity.distanceToSqr(mc.player);
+            if (far < nearest) { nearest = far; best = entity; }
+        }
+        return best;
+    }
+
+    private void pickUp() {
+        if (picking.isAlive() && ++picked < 200) {
+            if (navigator.active()) return;
+            // Still there with the journey over: just out of reach, or not to be got at.
+            if (navigator.state() == Navigator.State.ARRIVED && picked < 160) { navigator.lean(picking.position()); return; }
+        }
+        if (picking.isAlive()) leftLying.add(picking.getId());
+        navigator.cancel(OWNER);
+        picking = null;
+        nextToDig();
     }
 
     private static Item gives(Item item) { return item == Items.GRASS_BLOCK ? Items.DIRT : item; }

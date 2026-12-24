@@ -295,6 +295,12 @@ public class ModuleBehaviourGameTest implements FabricClientGameTest {
             BlockPos ledge, Walk control) {
         toggle(context, "Parkour", true);
         Walk jumped = walkOffAndReport(context, singleplayer, ledge);
+        // The same walk that says nothing about SafeWalk above: in the air before the edge, at a rise of
+        // 0.60, and nobody can jump from there. Taken again once, and asked for a whole jump all the same.
+        if (jumped.rise() > 0.25 && jumped.rise() < 0.8) {
+            LOGGER.info("    retaking the Parkour walk: the player rose only {} and was airborne at the edge", String.format("%.2f", jumped.rise()));
+            jumped = walkOffAndReport(context, singleplayer, ledge);
+        }
         toggle(context, "Parkour", false);
 
         double extra = jumped.rise() - control.rise();

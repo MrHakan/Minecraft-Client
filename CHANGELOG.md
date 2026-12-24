@@ -56,8 +56,8 @@ publishes the section as the GitHub release notes.
   game are brought up to date.
 - `.build start` builds it: digs out what is in the way, lays one layer after another with every stair,
   log, door and bed the right way round, climbs on scaffolding where it has to and takes that away again.
-  What runs out it fetches from chests near the site, or digs up when it can be dug up; for the rest it
-  tells you what it needs and goes on once you have it.
+  What runs out it picks up around the site, fetches from chests nearby, or digs up when it can be dug up;
+  for the rest it tells you what it needs and goes on once you have it.
 - `.build materials` lists what is still needed, and **Schematic** shows what is missing or wrong.
 
 ### Supplies
