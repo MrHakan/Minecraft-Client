@@ -173,10 +173,13 @@ public final class NewModulesGameTest implements FabricClientGameTest {
             give(Items.WHEAT_SEEDS, 20);
             chat("farm 14");
             double farthest = 0;
+            boolean wet = false;
             String ground = "";
             int tick = 0, bare = 99, ripe = 99;
             while (tick++ < 1600 && (bare > 0 || ripe > 0 || stored(5, 0, 6, Items.WHEAT) < 40)) {
-                context.waitTicks(10);
+                // Now and then one goes into the water. Whoever climbs in after it tramples the field on the way out.
+                if (tick % 60 < 10 && tick < 400) onServer(player -> player.level().addFreshEntity(new net.minecraft.world.entity.item.ItemEntity(player.level(), base.getX() + 0.5, base.getY() - 0.5, base.getZ() + 3.5, new ItemStack(Items.WHEAT), 0, 0, 0)));
+                for (int one = 0; one < 10; one++) { context.waitTick(); wet |= context.computeOnClient(client -> client.player.isInWater()); }
                 tick += 9;
                 // There is always something in the air. Whoever sets out for where that is goes looking for a way into the sky.
                 if (tick < 400) onServer(player -> player.level().addFreshEntity(new net.minecraft.world.entity.item.ItemEntity(player.level(), player.getX() + 1.5, base.getY() + 10, player.getZ(), new ItemStack(Items.WHEAT), 0, 0, 0)));
@@ -192,6 +195,7 @@ public final class NewModulesGameTest implements FabricClientGameTest {
             chat("farm stop");
             int wheat = stored(5, 0, 6, Items.WHEAT), seeds = carried(Items.WHEAT_SEEDS);
             LOGGER.info("    farming, {} ticks: {} bare, {} ripe, {} wheat in the chest, {} seeds left to plant, never more than {} blocks away", tick, bare, ripe, wheat, seeds, Math.round(farthest));
+            if (wet) return "climbed into the water of its field";
             if (farthest > 24) return "wandered " + Math.round(farthest) + " blocks away from its field";
             return bare == 0 && ripe == 0 && wheat >= 40 ? null : bare + " places bare, of which " + ground + ", " + ripe + " still ripe and " + wheat + " wheat in the chest after " + tick + " ticks";
         });

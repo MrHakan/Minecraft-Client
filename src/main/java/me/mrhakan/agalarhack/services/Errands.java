@@ -300,11 +300,12 @@ public final class Errands {
             }
             /**
              * The water it fell into, if that is what waters a field. Climbing out of there ends in a hop, and a
-             * hop tramples the farmland it ends on. Things bob at the surface, in the water one tick and not the next.
+             * hop tramples the farmland it ends on. Things sink to the bottom first and bob above the surface later.
              */
             private BlockPos hole(ItemEntity loot) {
-                BlockPos in = BlockPos.containing(loot.getX(), loot.getY() - 0.3, loot.getZ());
-                return mc.level.getFluidState(in).is(net.minecraft.tags.FluidTags.WATER) && Fieldwork.beside(mc.level, in, 0) != null ? in : null;
+                for (BlockPos in : List.of(loot.blockPosition(), BlockPos.containing(loot.getX(), loot.getY() - 0.3, loot.getZ())))
+                    if (mc.level.getFluidState(in).is(net.minecraft.tags.FluidTags.WATER) && Fieldwork.beside(mc.level, in, 0) != null) return in;
+                return null;
             }
             private boolean pending(BlockPos pos) { return Fieldwork.ripe(mc.level, pos) || Fieldwork.bare(mc.level, pos) && seeds(pos); }
             private boolean seeds(BlockPos ground) {
