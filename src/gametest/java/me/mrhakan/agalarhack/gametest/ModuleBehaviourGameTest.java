@@ -3091,8 +3091,8 @@ public class ModuleBehaviourGameTest implements FabricClientGameTest {
     }
 
     /**
-     * Waits until the client carries what the server says it does. A plan is made from what the client
-     * sees, and on a machine that lags behind the packet can take longer than any fixed wait.
+     * Waits until the client carries what the server says it does, since a plan is made from what the
+     * client sees. Says so when it never does, rather than letting AutoGrind take the blame.
      */
     private static void awaitWhatWasGiven(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
         context.waitTicks(10);
@@ -3568,6 +3568,9 @@ public class ModuleBehaviourGameTest implements FabricClientGameTest {
             change.accept(player.getInventory());
             // Without this the client keeps drawing - and the modules keep reading - the old contents.
             player.containerMenu.broadcastChanges();
+            // A table the client has just closed is still open here until its packet arrives. What is
+            // said through it is lost on the client, and vanilla takes it for said and never repeats it.
+            if (player.containerMenu != player.inventoryMenu) player.inventoryMenu.broadcastFullState();
             // The selected hotbar index is not a container slot. Keep both halves of this real
             // singleplayer connection on the same hand as well; otherwise a fixture that selects
             // slot 0 on the server can leave the client and MultiPlayerGameMode cache on slot 1,
