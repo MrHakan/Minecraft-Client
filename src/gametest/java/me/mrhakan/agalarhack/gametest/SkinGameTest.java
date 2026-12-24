@@ -24,18 +24,26 @@ import net.minecraft.client.gui.screens.LoadingOverlay;
 import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.gui.screens.achievement.StatsScreen;
+import net.minecraft.client.gui.screens.advancements.AdvancementsScreen;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen;
 import net.minecraft.client.gui.screens.options.OptionsScreen;
 import net.minecraft.client.gui.screens.options.VideoSettingsScreen;
 import net.minecraft.client.gui.screens.worldselection.SelectWorldScreen;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.inventory.ChestMenu;
+import net.minecraft.world.inventory.FurnaceMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
@@ -101,6 +109,10 @@ public class SkinGameTest implements FabricClientGameTest {
                 hud(world);
                 show("pause", client -> new PauseScreen(true));
                 show("inventory", client -> new InventoryScreen(client.player));
+                opened("chest", player -> player.openMenu(new SimpleMenuProvider((id, inventory, who) -> ChestMenu.threeRows(id, inventory), Component.translatable("container.chest"))), world);
+                opened("furnace", player -> player.openMenu(new SimpleMenuProvider((id, inventory, who) -> new FurnaceMenu(id, inventory), Component.translatable("container.furnace"))), world);
+                show("advancements", client -> new AdvancementsScreen(client.player.connection.getAdvancements()));
+                show("statistics", client -> new StatsScreen(client.gui.screen(), client.player.getStats()));
                 context.runOnClient(client -> { client.gui.setScreen(null); AgalarHackClient.moduleManager.getModule("Fullbright").toggle(); });
                 show("clickgui", client -> new ClickGuiScreen());
                 hovered("clickgui-hovered");
@@ -155,7 +167,20 @@ public class SkinGameTest implements FabricClientGameTest {
         quiet();
         Path creative = show("hud-creative", client -> null);
         check(Frames.pixelsNear(creative, GREEN, 30) < 20, "health is shown in creative");
+        show("creative", client -> new CreativeModeInventoryScreen(client.player, client.level.enabledFeatures(), false));
+        context.runOnClient(client -> client.player.closeContainer());
         player(world, player -> { player.setGameMode(GameType.SURVIVAL); player.setHealth(13); });
+    }
+
+    /** A container that the server opens, as it does for a block that is used. */
+    private void opened(String name, java.util.function.Consumer<ServerPlayer> open, TestSingleplayerContext world) {
+        context.runOnClient(client -> client.gui.setScreen(null));
+        player(world, open);
+        context.waitTicks(20);
+        check(context.computeOnClient(client -> client.gui.screen() instanceof AbstractContainerScreen<?>), name + " did not open");
+        context.takeScreenshot("skin-" + name);
+        context.runOnClient(client -> client.player.closeContainer());
+        context.waitTicks(5);
     }
 
     /** Chat is written in some of the colours that are counted. */
