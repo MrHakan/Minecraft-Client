@@ -119,7 +119,10 @@ for name in config["client"]:
     source = pathlib.Path("src/main/java/me/mrhakan/agalarhack/mixin", name + ".java").read_text()
     target = re.search(r"@Mixin\(\s*(\w+)\.class", source).group(1)
     imported = re.search(r"import ([\w.]+\." + target + ");", source).group(1)
-    print(imported.replace(".", "/"))
+    # Packages are written small and classes are not. A class within a class is exported as Outer$Inner.
+    parts = imported.split(".")
+    first = next(i for i, part in enumerate(parts) if part[0].isupper())
+    print("/".join(parts[:first] + ["$".join(parts[first:])]))
 PY
 )
 

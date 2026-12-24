@@ -323,6 +323,10 @@ public final class NavigatorGameTest implements FabricClientGameTest {
             box(20, 1, -3, 20, 1, -3, Blocks.STRIPPED_OAK_LOG);
         }, state -> state.is(BlockTags.OVERWORLD_NATURAL_LOGS), Items.OAK_LOG, 5);
 
+        // High enough to be in the air for a while, low enough to be dug from the ground. There is no way to
+        // where it is until it has landed, which used to be taken for no way to it at all.
+        harvest("waits for what is still falling", 300, () -> set(6, 4, 0, Blocks.OAK_LOG.defaultBlockState()), state -> state.is(Blocks.OAK_LOG), Items.OAK_LOG, 1);
+
         harvest("digs out ore that is walled in", 1200, () -> {
             box(6, 1, -5, 20, 6, 5, Blocks.STONE);
             for (int x : new int[] { 12, 13, 14 }) set(x, 3, 2, Blocks.IRON_ORE.defaultBlockState());

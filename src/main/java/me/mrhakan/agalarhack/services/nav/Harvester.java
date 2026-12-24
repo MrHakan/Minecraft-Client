@@ -33,6 +33,8 @@ public final class Harvester {
     private static final int SCAN_SLICE = 2_000_000;
     /** Ticks a drop is given to appear, and to be reached. */
     private static final int SETTLE = 12, CHASE = 300;
+    /** Ticks after which something that has not come to rest is gone after wherever it is. */
+    private static final int FALLING = 100;
     /** Blocks of water overhead from which on something at the bottom is left alone. */
     private static final int DEEP = 5;
     private static final double LOOT_RANGE = 12;
@@ -359,6 +361,8 @@ public final class Harvester {
             besideIt = false;
             reachedLoot = 0;
         }
+        // Still on its way down. There is no walking to where it is now, and that is no reason to give it up.
+        if (!loot.onGround() && !loot.isInWater() && loot.getAge() < FALLING && !navigator.active()) return true;
         BlockPos at = loot.blockPosition();
         // Things are picked up from a little over a block away, which the next cell is not always near enough for.
         Goal goal = besideIt ? Goal.near(at.getX(), at.getY(), at.getZ(), 1) : Goal.at(at.getX(), at.getY(), at.getZ());

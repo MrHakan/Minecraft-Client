@@ -40,6 +40,8 @@ publishes the section as the GitHub release notes.
 - `.clear` digs out a box and `.tunnel` a tunnel. Chests and the like stay where they are.
 - A bridge started from the back edge of a block no longer stops there.
 - Gathering no longer stands still for ever over a block that is just at the edge of reach.
+- What has just been dug is given time to land. `.mine log 5` could come back with four, because the last
+  one was written off while it was still falling.
 - A shut door is opened from behind as well. It used to stand in front of one for ever when the door
   lay along the far side of its block.
 
