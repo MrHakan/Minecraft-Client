@@ -21,10 +21,19 @@ schematics, more pathfinder commands, AutoGrind past diamond, and Addon API 2.
 - **Hands.visible** goes by a block's shape. By its cell, a shut door is invisible from behind.
 - **Addons**: `AddonLoader.Registrar` is the whole surface. Extend `FixtureAddon` along with it;
   `ExternalAddonGameTest` can only read what the fixture says out loud.
-- `NetherCampaignGameTest` starts at diamond and runs the portal, debris, bastion and smithing.
+- `NetherCampaignGameTest` starts at diamond and runs the portal, debris, bastion and smithing, without
+  monsters: 10,076 ticks, no deaths. `-Dagalarhack.nether=normal` adds them and is a gamble; `bastion` skips
+  the debris. `survival diamond` from iron gear was run once by hand, with monsters: 17,602 ticks, no deaths.
+- **GrindGuard** fights from a column of three blocks whatever wins on the ground. Up there the enemy below is
+  out of sight and must still count, and no column goes up over a cliff while something shoots.
+- When a run stands still and the log says nothing, look into the client: `jcmd <pid> GC.heap_dump`, and read
+  the fields of the task. Two standstills were found that way, and neither would have been by reading.
+- Between scenarios in one client, settings and kept chunks survive. Wait for what a scenario needs, and set
+  every setting it depends on; a count of ticks fails as soon as the machine is busy.
 
 **Not covered by a test**: binds and click counters on real mouse buttons, third-party servers and their
-anti-cheats, and a whole `survival max` from bare hands, which takes hours.
+anti-cheats, and a whole `survival max` from bare hands, which takes hours. Of it, the full set of netherite
+armour and the enchanting at the end have only been tested piece by piece.
 
 ## 2.1.00 (2026-12-24)
 
