@@ -133,6 +133,14 @@ final class SurvivalTasks {
         }
         return true;
     }
+    /** What the goals still open will take in stone, with the houses among them. */
+    int stoneNeeded() {
+        int from = Math.min(grind.completed(), taskGoals.size());
+        int needed = GrindStoragePolicy.remainingReserves(taskGoals, from, goal -> gearSatisfied(grind, goal.item(), goal.count())).getOrDefault(GrindBook.COBBLESTONE, 0);
+        for (var goal : new java.util.LinkedHashSet<>(taskGoals.subList(from, taskGoals.size())))
+            if (goal.kind() == SurvivalProgression.Kind.HOUSE) needed += SurvivalBlueprint.materials(goal.count() > 1).getOrDefault(GrindBook.COBBLESTONE, 0);
+        return Math.min(128, needed);
+    }
     /** The slot holding what is easiest to do without, or -1 when all of it is wanted. */
     private int junk() {
         Map<String, Integer> reserves = pressureReserves();
@@ -143,7 +151,8 @@ final class SurvivalTasks {
             String item = GrindBook.generic(id(stack));
             if (safeFood(id(stack)) || hunted(id(stack)) || GrindStoragePolicy.category(item) == 1) continue;
             int keep = Math.max(GrindStoragePolicy.reserve(item), reserves.getOrDefault(item, 0));
-            // A stack of dirt or stone is kept for the way: that is what gaps are bridged with.
+            // A stack of dirt is kept for the way: that is what gaps are bridged with.
+            if (item.equals("dirt") && grind.items.count(item) - stack.getCount() < 16) continue;
             int worth = GrindStoragePolicy.worthless(item) ? 0 : keep == Integer.MAX_VALUE || grind.items.count(item) - stack.getCount() < keep ? Integer.MAX_VALUE : 1;
             if (worth < least) { least = worth; best = slot; }
         }

@@ -98,6 +98,8 @@ public final class Navigator {
     /** Where to read what is allowed. Asked again for every plan. */
     public void preferences(Supplier<Preferences> wishes) { this.wishes = wishes; }
     public void listener(Listener listener) { this.listener = listener; }
+    /** How many of an item are needed for something else, and not for bridges. */
+    public void promised(java.util.function.ToIntFunction<net.minecraft.world.item.Item> promised) { tools.promised(promised); }
     /** Blocks that must be left standing whatever they are made of. */
     public void keep(Predicate<BlockPos> keep) { this.keep = keep; }
 

@@ -21,7 +21,7 @@ import net.minecraft.world.level.chunk.LevelChunkSection;
  * looking at its 4096 cells. That is nearly all of them for an ore.
  */
 final class BlockFinder {
-    static final int MOST = 48;
+    static final int MOST = 160;
     private static final int MAX_RADIUS = 10;
 
     private final Minecraft mc;

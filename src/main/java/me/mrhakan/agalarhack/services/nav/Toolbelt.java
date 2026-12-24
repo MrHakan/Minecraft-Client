@@ -3,6 +3,7 @@ package me.mrhakan.agalarhack.services.nav;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.ToIntFunction;
 import me.mrhakan.agalarhack.services.InventoryService;
 import me.mrhakan.agalarhack.services.InventoryTransfers;
 import net.minecraft.client.Minecraft;
@@ -34,6 +35,8 @@ final class Toolbelt {
     private final InventoryService inventory;
     private final Map<BlockState, Double> ticks = new HashMap<>();
     private int seen = -1;
+    /** How many of a block are spoken for and not to be left lying in the landscape. */
+    private ToIntFunction<Item> promised = item -> 0;
 
     Toolbelt(Minecraft mc, InventoryService inventory) {
         this.mc = mc;
@@ -117,14 +120,22 @@ final class Toolbelt {
         return slot < 0 || hold(slot);
     }
 
+    void promised(ToIntFunction<Item> promised) { this.promised = promised; }
+
     /** How many blocks could be placed. */
     int spareBlocks() {
         int count = 0;
+        for (Item item : SPARE) count += spare(item);
+        return count;
+    }
+
+    private int spare(Item item) {
+        int count = 0;
         for (int slot = 0; slot < InventoryTransfers.INVENTORY_SIZE; slot++) {
             ItemStack stack = mc.player.getInventory().getItem(slot);
-            if (SPARE.contains(stack.getItem())) count += stack.getCount();
+            if (stack.is(item)) count += stack.getCount();
         }
-        return count;
+        return count == 0 ? 0 : Math.max(0, count - promised.applyAsInt(item));
     }
 
     /** Puts a spare block in the hand. False while that is still being done, or when there is none. */
@@ -132,7 +143,7 @@ final class Toolbelt {
         int best = -1, rank = Integer.MAX_VALUE;
         for (int slot = 0; slot < InventoryTransfers.INVENTORY_SIZE; slot++) {
             int at = SPARE.indexOf(mc.player.getInventory().getItem(slot).getItem());
-            if (at < 0) continue;
+            if (at < 0 || spare(SPARE.get(at)) == 0) continue;
             if (slot >= InventoryTransfers.HOTBAR_SIZE) at += SPARE.size();
             if (at < rank) { rank = at; best = slot; }
         }

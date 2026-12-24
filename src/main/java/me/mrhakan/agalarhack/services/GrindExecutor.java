@@ -98,6 +98,7 @@ public final class GrindExecutor {
         this.harvester = harvester;
         navigator.keep(this::protectedBlock);
         harvester.leave(this::protectedBlock);
+        navigator.promised(this::promised);
         this.client = client;
         this.inventory = inventory;
         this.scanner = scanner;
@@ -368,6 +369,18 @@ public final class GrindExecutor {
         return GrindBook.WOODS.stream().max(java.util.Comparator.comparingInt(wood ->
                 have.getOrDefault(wood + "_door", 0) * 1000 + have.getOrDefault(wood + "_planks", 0) + 4 * have.getOrDefault(wood + "_log", 0))).orElse("oak") + "_door";
     }
+
+    /** Stone on its way to becoming a furnace or a wall is not for bridges. Dirt is, and there is always dirt. */
+    private int promised(net.minecraft.world.item.Item item) {
+        if (!runnerActive() || !GrindBook.COBBLESTONE.equals(GrindBook.generic(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(item).getPath()))) return 0;
+        if (--promiseAge <= 0) {
+            promiseAge = 200;
+            promisedStone = survival && survivalTasks != null ? survivalTasks.stoneNeeded()
+                    : runTarget == null ? 0 : GrindStoragePolicy.reservesFor(runTarget, runWanted).getOrDefault(GrindBook.COBBLESTONE, 0);
+        }
+        return promisedStone;
+    }
+    private int promiseAge, promisedStone;
 
     boolean canEat() { return inventory.findInventory(stack -> SurvivalTasks.safeFood(SurvivalTasks.id(stack))) >= 0; }
 

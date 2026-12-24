@@ -160,6 +160,8 @@ final class GrindGatherTask implements TaskRunner.Task {
     private boolean harvest() {
         g.scanner.cancel(this);
         if (GrindExecutionPlan.toolTierFor(resource) > 0 && !carriesTool()) {
+            // On the cursor, on its way from one slot to another, it is in neither.
+            if (g.inventory.transfers().busy()) return true;
             g.travel.cancelAutomation();
             failureReason = "no carried pickaxe can harvest " + resource;
             return false;

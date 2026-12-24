@@ -378,6 +378,12 @@ public final class Harvester {
 
     // ---------------------------------------------------------------- getting there
 
+    private record Known(BlockPos pos) implements Veins.At {
+        public int x() { return pos.getX(); }
+        public int y() { return pos.getY(); }
+        public int z() { return pos.getZ(); }
+    }
+
     private void travel() {
         boolean mine = navigator.owns(owner);
         if (mine && navigator.active() && (leg == null || known.isEmpty())) return;
@@ -387,11 +393,17 @@ public final class Harvester {
                 BlockPos here = mc.player.blockPosition();
                 known.stream().min((a, b) -> Double.compare(a.distSqr(here), b.distSqr(here))).ifPresent(this::forget);
             } else if (mine && navigator.state() == Navigator.State.FAILED && leg == null) {
-                new ArrayList<>(known).forEach(this::forget);
+                // No way to any of those. They were the best of what is known, not all of it.
+                for (BlockPos pos : List.copyOf(known)) if (navigator.goal() instanceof Goal.Any any
+                        ? any.goals().contains(Goal.touching(pos.getX(), pos.getY(), pos.getZ()))
+                        : Goal.touching(pos.getX(), pos.getY(), pos.getZ()).equals(navigator.goal())) forget(pos);
             }
             leg = null;
             if (known.isEmpty()) { navigator.cancel(owner); return; }
-            navigator.go(owner, Goal.any(known.stream().map(pos -> Goal.touching(pos.getX(), pos.getY(), pos.getZ())).toList()));
+            Vec3 here = mc.player.position();
+            List<Known> best = Veins.best(known.stream().map(Known::new).toList(), one ->
+                    Math.hypot(one.x() - here.x, one.z() - here.z) + 1.7 * Math.abs(one.y() - here.y));
+            navigator.go(owner, Goal.any(best.stream().map(one -> Goal.touching(one.x(), one.y(), one.z())).toList()));
             return;
         }
         if (finder != null) return;
