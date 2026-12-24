@@ -63,14 +63,15 @@ publishes the section as the GitHub release notes.
 
 ### AutoGrind after diamond
 - `.grind survival max` finds the netherite upgrade template by itself: it looks for a bastion, goes
-  through its chests until one has it, and copies it. Before, it stopped and asked you to get one.
+  through its chests until one has it, and copies it. Before, it stopped and asked you to get one. A
+  bastion stays the most dangerous place of all, and it may well die there more than once.
 - It fights piglin brutes, hoglins, ravagers and vindicators from three blocks up, where they cannot reach
   it, leaves piglins alone that leave it alone, and gets out of lava before anything else.
 - After dying in the Nether it goes back through its portal for what it dropped.
 - It no longer digs away what holds lava back when the lava arrived after the way was planned, nor gravel
   with lava on top of it.
 - It no longer digs up the last block it has just placed, clears the opening of its portal before
-  lighting it, and waits in the portal instead of asking for help.
+  lighting it, waits in the portal instead of asking for help, and never digs through a portal's frame.
 
 ### Addons: API 2
 - Addons can listen to events, put widgets on the HUD that you can move in the editor, and show

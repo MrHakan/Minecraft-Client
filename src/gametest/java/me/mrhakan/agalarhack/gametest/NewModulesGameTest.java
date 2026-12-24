@@ -145,6 +145,9 @@ public final class NewModulesGameTest implements FabricClientGameTest {
             });
             settle();
         }, () -> {
+            // They are a moment behind the ground they stand on.
+            context.waitFor(client -> java.util.stream.StreamSupport.stream(client.level.entitiesForRendering().spliterator(), false)
+                    .filter(entity -> entity instanceof net.minecraft.world.entity.npc.villager.Villager).count() == 2, 400);
             chat("trade 20");
             int tick = 0;
             while (tick++ < 500 && busy() != null) context.waitTick();
@@ -433,22 +436,26 @@ public final class NewModulesGameTest implements FabricClientGameTest {
         }, (off, on) -> off == 0 && on > 0);
 
         check("AutoTotem", () -> {
+            // An earlier test in the group leaves it holding one at all times.
+            set("AutoTotem", "mode", "health");
             set("AutoTotem", "health", 4.0);
             set("AutoTotem", "otherwise", "golden_apple");
             give(Items.TOTEM_OF_UNDYING, 1);
             give(Items.GOLDEN_APPLE, 3);
         }, () -> {
-            context.waitTicks(20);
+            holds(Items.GOLDEN_APPLE);
             if (!offhand().is(Items.GOLDEN_APPLE)) return "held " + offhand() + " while nothing was wrong";
             onServer(player -> player.level().addFreshEntity(new net.minecraft.world.entity.boss.enderdragon.EndCrystal(player.level(), base.getX() + 0.5, base.getY(), base.getZ() + 3.5)));
             context.waitTicks(12);
             if (!offhand().is(Items.TOTEM_OF_UNDYING)) return "held " + offhand() + " next to a crystal that would have killed";
             onServer(player -> player.level().getEntitiesOfClass(net.minecraft.world.entity.boss.enderdragon.EndCrystal.class, player.getBoundingBox().inflate(9)).forEach(Entity::discard));
-            context.waitTicks(20);
+            holds(Items.GOLDEN_APPLE);
             return offhand().is(Items.GOLDEN_APPLE) ? null : "still held " + offhand() + " after the crystal was gone";
         });
         set("AutoTotem", "otherwise", "leave");
     }
+
+    private void holds(net.minecraft.world.item.Item item) { for (int tick = 0; tick < 100 && !offhand().is(item); tick++) context.waitTick(); }
 
     private ItemStack offhand() { return world.getServer().computeOnServer(server -> serverPlayer().getOffhandItem().copy()); }
 
@@ -523,7 +530,7 @@ public final class NewModulesGameTest implements FabricClientGameTest {
             int cx = base.getX() >> 4, cz = base.getZ() + 40 >> 4;
             // A spring that has not run yet, the way it is in country that was just made.
             onServer(player -> player.level().setBlockAndUpdate(new BlockPos((cx << 4) + 8, base.getY(), (cz << 4) + 8), Blocks.WATER.defaultBlockState()));
-            context.waitTicks(30);
+            for (int tick = 0; tick < 300 && context.computeOnClient(client -> chunks.kind(cx, cz) == null); tick++) context.waitTick();
             var fresh = context.computeOnClient(client -> chunks.kind(cx, cz));
             if (fresh != me.mrhakan.agalarhack.module.world.NewChunks.Kind.NEW) return "called a chunk whose spring had just begun to run " + fresh;
             // Away until it is forgotten, and back again.

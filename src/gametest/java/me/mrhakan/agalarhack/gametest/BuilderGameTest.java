@@ -67,6 +67,7 @@ public final class BuilderGameTest implements FabricClientGameTest {
                 player.setGameMode(GameType.SURVIVAL);
             });
             base = context.computeOnClient(client -> client.player.blockPosition());
+            if (only.isEmpty() || only.contains("old")) attempt("reads what an older game wrote", this::older);
             if (only.isEmpty() || only.contains("house")) attempt("a furnished house, turned round, out of a chest", this::house);
             if (only.isEmpty() || only.contains("tower")) attempt("a tower nobody can reach the top of", this::tower);
             if (only.isEmpty() || only.contains("gather")) attempt("a floor of what has to be dug first", this::gather);
@@ -94,6 +95,18 @@ public final class BuilderGameTest implements FabricClientGameTest {
     }
 
     // ---------------------------------------------------------------- the builds
+
+    /** Two blocks that had other names in 1.20.1, and one there has never been. */
+    private String older() {
+        return context.computeOnClient(client -> {
+            var print = new me.mrhakan.agalarhack.services.builder.Blueprint(3, 1, 1, List.of("minecraft:grass", "minecraft:chain[axis=x,waterlogged=false]", "somemod:machine[facing=north]"), new int[] { 0, 1, 2 }, 3465);
+            var site = me.mrhakan.agalarhack.services.builder.Site.of("old", print, base, Rotation.CLOCKWISE_90);
+            BlockState grass = site.wanted(base), chain = site.wanted(base.offset(0, 0, 1));
+            if (grass == null || !grass.is(Blocks.SHORT_GRASS)) return "grass from 1.20.1 became " + grass;
+            if (chain == null || !chain.is(Blocks.IRON_CHAIN) || chain.getValue(BlockStateProperties.AXIS) != Direction.Axis.Z) return "a chain from 1.20.1, turned by a quarter, became " + chain;
+            return site.left().equals(Map.of("somemod:machine", 1)) ? null : "left out " + site.left();
+        });
+    }
 
     private String house() {
         Map<BlockPos, BlockState> plan = new LinkedHashMap<>();
@@ -198,7 +211,13 @@ public final class BuilderGameTest implements FabricClientGameTest {
             if (tick % 200 == 0) LOGGER.info("      {}: {}, {}", tick, context.<String, RuntimeException>computeOnClient(client -> client.player.position().subtract(base.getX(), base.getY(), base.getZ()) + " " + client.player.getHealth() + ClientServices.require(me.mrhakan.agalarhack.services.nav.Navigator.class).remaining().stream().limit(3).map(step -> " " + step.move() + " " + (step.x() - base.getX()) + " " + (step.y() - base.getY()) + " " + (step.z() - base.getZ()) + " cost " + Math.round(step.cost())).toList()), detail());
         }
         context.runOnClient(client -> { if (module("Schematic").isToggled()) module("Schematic").toggle(); });
+        // From a little way off, looking at what was built.
+        onServer(player -> { player.setGameMode(GameType.CREATIVE); player.getAbilities().flying = true; player.onUpdateAbilities(); player.teleportTo(base.getX() + at.getX() - 4.5, base.getY() + 5.0, base.getZ() + at.getZ() - 4.5); });
+        context.waitTicks(5);
+        context.runOnClient(client -> { var site = builder().site(); client.player.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, net.minecraft.world.phys.Vec3.atCenterOf(site.origin.offset(site.width / 2, site.height / 2, site.length / 2))); });
+        context.waitTicks(5);
         context.takeScreenshot("visual-" + name + "-after");
+        onServer(player -> player.setGameMode(GameType.SURVIVAL));
         LOGGER.info("    {}: {} blocks in {} ticks", name, context.<Integer, RuntimeException>computeOnClient(client -> builder().placed()), tick);
         String wrong = compare(plan, length, at, turn);
         return wrong != null ? wrong + "; " + detail() : phase() != Builder.Phase.DONE ? "stopped at " + detail() : null;
