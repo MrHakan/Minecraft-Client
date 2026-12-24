@@ -417,21 +417,18 @@ public final class NewModulesGameTest implements FabricClientGameTest {
             set("AutoTrap", "shape", "full");
         }, () -> {
             context.waitTicks(60);
-            int open = 0;
-            for (int y = 0; y < 2; y++) for (Direction side : Direction.Plane.HORIZONTAL) if (block(side.getStepX(), y, 3 + side.getStepZ()).isAir()) open++;
-            if (block(0, 2, 3).isAir()) open++;
-            return open > 0 ? open + " of the 9 sides still open" : null;
+            List<String> open = new ArrayList<>();
+            for (int y = 0; y < 2; y++) for (Direction side : Direction.Plane.HORIZONTAL) if (block(side.getStepX(), y, 3 + side.getStepZ()).isAir()) open.add(side + " " + y);
+            if (block(0, 2, 3).isAir()) open.add("above");
+            return open.isEmpty() ? null : open.size() + " of the 9 sides still open, " + open + ", around " + context.computeOnClient(client -> client.level.getEntitiesOfClass(LivingEntity.class,
+                    client.player.getBoundingBox().inflate(12)).stream().map(entity -> entity.getType().toShortString() + " " + entity.position() + " " + entity.getBbHeight() + " high").toList());
         });
 
         check("HoleFiller", () -> {
             box(-3, -1, -3, 3, -1, 7, Blocks.OBSIDIAN);
             box(-3, 0, 2, 3, 0, 6, Blocks.OBSIDIAN);
             box(1, 0, 3, 1, 0, 3, Blocks.AIR);
-            onServer(player -> {
-                Mob husk = EntityTypes.HUSK.spawn(player.level(), base.offset(0, 1, 4), EntitySpawnReason.COMMAND);
-                husk.setNoAi(true);
-                husk.setPersistenceRequired();
-            });
+            onServer(player -> husk(player.level(), base.offset(0, 1, 4)));
             give(Items.OBSIDIAN, 8);
         }, () -> {
             until(90, () -> block(1, 0, 3).is(Blocks.OBSIDIAN));
@@ -973,11 +970,21 @@ public final class NewModulesGameTest implements FabricClientGameTest {
     private void mob(int ahead) {
         onServer(player -> {
             // A husk, because daylight sets a zombie on fire and the burning would be counted as hits.
-            Mob husk = EntityTypes.HUSK.spawn(player.level(), base.offset(0, 0, ahead), EntitySpawnReason.COMMAND);
-            husk.setNoAi(true);
-            husk.setPersistenceRequired();
+            husk(player.level(), base.offset(0, 0, ahead));
         });
         settle();
+    }
+
+    /**
+     * Made rather than spawned. The game rolls dice for a spawned one: one in twenty is small, and a few of
+     * those come riding on a chicken, which is another height to be walled in and another target to hit.
+     */
+    private static void husk(ServerLevel level, BlockPos where) {
+        Mob husk = EntityTypes.HUSK.create(level, EntitySpawnReason.COMMAND);
+        husk.snapTo(where.getX() + 0.5, where.getY(), where.getZ() + 0.5, 0, 0);
+        husk.setNoAi(true);
+        husk.setPersistenceRequired();
+        level.addFreshEntity(husk);
     }
 
     private void press(int key, int ticks) { context.getInput().holdKeyFor(key, ticks); }
