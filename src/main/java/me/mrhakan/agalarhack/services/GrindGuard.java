@@ -10,6 +10,13 @@ import net.minecraft.world.entity.NeutralMob;
 import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.monster.RangedAttackMob;
+import net.minecraft.world.entity.monster.Ravager;
+import net.minecraft.world.entity.monster.Zoglin;
+import net.minecraft.world.entity.monster.hoglin.Hoglin;
+import net.minecraft.world.entity.monster.illager.Vindicator;
+import net.minecraft.world.entity.monster.piglin.Piglin;
+import net.minecraft.world.entity.monster.piglin.PiglinBrute;
+import net.minecraft.world.entity.monster.skeleton.WitherSkeleton;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -22,17 +29,32 @@ import net.minecraft.world.phys.Vec3;
 final class GrindGuard {
     /** Close enough to hit, close enough to be a danger, and how near an archer is worth charging. */
     static final double REACH = 3.0, CLOSE = 4.5, ARCHER = 12;
+    /** From how far off to get ready for something that is stronger, and how many blocks to stand above it. */
+    private static final double SEEN = 14;
+    private static final int UP = 3;
     /** Below this many health points it stops working, and it goes back to work above the other. */
     static final float HURT = 7, HEALED = 15;
     private static final double SAFE = 16;
     /** A minute and a half. Healing from hurt with a full stomach takes well under a minute. */
     private static final int LONGEST_REST = 1800;
+    /**
+     * Ticks to wait for something that does not come any nearer, and how long it is left alone after that.
+     * Next to something stronger there is no going back to work until it has been tried from above once more.
+     */
+    private static final int STANDOFF = 100, STANDOFF_STRONGER = 1000, LET_BE = 600;
 
     private final GrindExecutor g;
     private boolean fighting, resting;
     private int rested, hurtAgo = 1000;
     private float lastHealth = 20;
+    private int sinceLava = 1000;
     private String doing;
+    /** Where the column stands that is climbed to be out of reach, and for how many ticks not to try that again. */
+    private BlockPos perch;
+    private int climbs, climbing, onTheGround, upThere, calm;
+    private int clock, standoff;
+    /** What sees one and cannot get here, by its id, and until when it is no concern. */
+    private final java.util.Map<Integer, Integer> letBe = new java.util.HashMap<>();
 
     GrindGuard(GrindExecutor g) { this.g = g; }
 
@@ -42,8 +64,10 @@ final class GrindGuard {
     void reset() {
         if (fighting || resting) g.travel.cancelMovement();
         fighting = resting = false;
-        rested = 0;
-        hurtAgo = 1000;
+        rested = climbs = onTheGround = standoff = 0;
+        letBe.clear();
+        perch = null;
+        hurtAgo = sinceLava = 1000;
         doing = null;
     }
 
@@ -53,6 +77,18 @@ final class GrindGuard {
         float health = player.getHealth();
         hurtAgo = health < lastHealth - 0.01f ? 0 : Math.min(1000, hurtAgo + 1);
         lastHealth = health;
+        if (onTheGround > 0) onTheGround--;
+        clock++;
+        letBe.values().removeIf(until -> until <= clock);
+        // Before anything else. It leaves a few seconds, whatever one wears.
+        // At its surface one bobs up out of it and down again. Out is on the ground.
+        sinceLava = player.isInLava() ? 0 : player.onGround() || player.isInWater() ? 1000 : sinceLava + 1;
+        if (sinceLava < 30) {
+            begin("getting out of the lava");
+            g.travel.cancelMovement();
+            g.navigator.outOfLava();
+            return true;
+        }
         if (g.client.gui.screen() != null && !g.stations.ownsMenu()) return false;
 
         LivingEntity threat = threat();
@@ -62,8 +98,10 @@ final class GrindGuard {
             g.navigator.backAway(creeper.position());
             return true;
         }
-        if (threat != null && (player.distanceTo(threat) <= CLOSE || !resting)) { fight(threat); return true; }
-        if (fighting) { fighting = false; g.travel.cancelMovement(); g.rotations.release(GrindExecutor.OWNER); g.inventory.release(GrindExecutor.OWNER); }
+        if (threat != null && (player.distanceTo(threat) <= CLOSE || !resting || perch != null || stronger(threat))) { fight(threat); return true; }
+        // Not down again the moment nothing is in sight. What was after one is around some corner.
+        if (perch != null && ++calm < 80) { doing = "keeping watch from above"; if (health < HEALED) g.eat(20); return true; }
+        if (fighting) { fighting = false; perch = null; climbs = standoff = 0; g.travel.cancelMovement(); g.rotations.release(GrindExecutor.OWNER); g.inventory.release(GrindExecutor.OWNER); }
         if (resting) return rest(health);
         if (player.isUnderWater() && player.getAirSupply() < 120 && !g.navigator.active() && !g.harvester.active()) {
             doing = "coming up for air";
@@ -85,15 +123,27 @@ final class GrindGuard {
 
     private void fight(LivingEntity threat) {
         var player = g.client.player;
-        begin("fighting off " + threat.getType().getDescription().getString().toLowerCase(java.util.Locale.ROOT));
+        calm = 0;
+        String who = threat.getType().getDescription().getString().toLowerCase(java.util.Locale.ROOT);
+        begin("fighting off " + who);
+        if (perch != null || stronger(threat) || badOdds(threat)) {
+            if (climb()) { doing = "getting out of reach of " + who; return; }
+            if (perch != null) { fromAbove(threat); return; }
+        }
         boolean near = player.distanceTo(threat) <= REACH && player.hasLineOfSight(threat);
         // Melee mobs come by themselves. An archer backs off while it shoots, and has to be run down.
-        if (threat instanceof RangedAttackMob && player.distanceTo(threat) > 1.8) {
+        if (shoots(threat) && player.distanceTo(threat) > 1.8) {
             boolean running = player.hasLineOfSight(threat) && g.navigator.closeIn(threat.position());
             if (running) g.travel.cancelMovement();
             else if (!near) { g.travel.moveNear(threat.blockPosition()); return; }
         } else g.travel.cancelMovement();
-        if (!near) { g.reach.aimAt(threat.getBoundingBox().getCenter()); return; }
+        if (!near) {
+            g.reach.aimAt(threat.getBoundingBox().getCenter());
+            // Down a pit, over a gap or behind bars it does not come, and both would stand there for ever.
+            if (++standoff > (stronger(threat) ? STANDOFF_STRONGER : STANDOFF)) { letBe.put(threat.getId(), clock + LET_BE); standoff = 0; }
+            return;
+        }
+        standoff = 0;
         int weapon = g.inventory.findBestWeapon(InventoryService.familyOf(threat), 0.5, 1);
         if (weapon >= 0 && !g.inventory.select(GrindExecutor.OWNER, GrindExecutor.PRIORITY, weapon, false, true)) return;
         Vec3 middle = threat.getBoundingBox().getCenter();
@@ -101,16 +151,106 @@ final class GrindGuard {
         if (g.reach.aimedAt(middle) && player.getAttackStrengthScale(0.5f) >= 0.95f) MeleeSwing.attack(g.client, threat);
     }
 
-    /** Whatever is close and means harm, or shoots from further off and has just hit. */
+    /** What wins against somebody standing on the same floor, good armour or not. None of them can reach up. */
+    private static boolean stronger(LivingEntity mob) {
+        return mob instanceof PiglinBrute || mob instanceof Hoglin || mob instanceof Zoglin || mob instanceof Ravager || mob instanceof Vindicator || mob instanceof WitherSkeleton;
+    }
+
+    /** Hurt already, or with more than one of them at once, an ordinary fight is a bad idea as well. Not against arrows, which reach anywhere. */
+    private boolean badOdds(LivingEntity threat) {
+        var player = g.client.player;
+        // With it at one's throat already, there is no time left to build. Hit back.
+        if (shoots(threat) || player.distanceTo(threat) < 3.5) return false;
+        if (player.getHealth() < 11) return true;
+        int near = 0;
+        for (var entity : g.client.level.entitiesForRendering())
+            if (entity instanceof Enemy && entity instanceof Mob mob && mob.isAlive() && mob.isAggressive() && !shoots(mob) && player.distanceTo(mob) < 7) near++;
+        return near >= 2;
+    }
+
+    /** A wither skeleton is one of the archers by its class and carries a sword. */
+    private static boolean shoots(LivingEntity mob) { return mob instanceof RangedAttackMob && !(mob instanceof WitherSkeleton) && !(mob instanceof Piglin piglin && !piglin.isHolding(net.minecraft.world.item.Items.CROSSBOW)); }
+
+    /** Puts a few blocks under the player's feet. True while that is going on; afterwards {@link #perch} says whether it worked. */
+    private boolean climb() {
+        var player = g.client.player;
+        if (perch != null) {
+            if (player.getBlockX() == perch.getX() && player.getBlockZ() == perch.getZ() && player.getBlockY() >= perch.getY() + UP) return false;
+            if (g.navigator.active() && g.navigator.owns(GrindExecutor.OWNER) && ++climbing < 60) return true;
+            // Knocked off, or it would not go. Then it has to be fought where it stands, for a while at least.
+            g.travel.cancelMovement();
+            g.navigator.cancel(GrindExecutor.OWNER);
+            perch = null;
+            onTheGround = ++climbs > 3 ? 400 : 60;
+        }
+        if (onTheGround > 0 || !g.autoTravel || !player.onGround() || g.navigator.spareBlocks() < UP) return false;
+        BlockPos feet = player.blockPosition();
+        upThere = 0;
+        // Up on a column already, from the last time or for another reason.
+        boolean column = true;
+        for (net.minecraft.core.Direction side : net.minecraft.core.Direction.Plane.HORIZONTAL) for (int down = 1; down <= UP - 1 && column; down++)
+            column = g.client.level.getBlockState(feet.relative(side).below(down)).getCollisionShape(g.client.level, feet.relative(side).below(down)).isEmpty();
+        if (column) { perch = feet.below(UP); return false; }
+        for (int up = 2; up <= UP + 1; up++) if (!g.client.level.getBlockState(feet.above(up)).getCollisionShape(g.client.level, feet.above(up)).isEmpty()) return false;
+        // Down on the floor what hits also pushes. Up there only an arrow does, and at a cliff that is one too many.
+        if (!softLanding(feet) && underFire()) return false;
+        g.travel.cancelAutomation();
+        if (!g.navigator.go(GrindExecutor.OWNER, Goal.at(feet.getX(), feet.getY() + UP, feet.getZ()))) return false;
+        perch = feet;
+        climbing = 0;
+        return true;
+    }
+
+    private boolean underFire() {
+        var player = g.client.player;
+        for (var entity : g.client.level.entitiesForRendering())
+            if (entity instanceof Enemy && entity instanceof LivingEntity mob && mob.isAlive() && player.distanceTo(mob) < 20 && player.hasLineOfSight(mob)
+                    && (shoots(mob) || mob instanceof net.minecraft.world.entity.monster.Ghast || mob instanceof net.minecraft.world.entity.monster.Blaze)) return true;
+        return false;
+    }
+
+    /** Whether being knocked off a column here ends on the ground it stands on, and not down a cliff or in lava. */
+    private boolean softLanding(BlockPos feet) {
+        for (int x = -3; x <= 3; x++) for (int z = -3; z <= 3; z++) {
+            if (Math.abs(x) + Math.abs(z) > 4) continue;
+            int down = -1;
+            BlockPos pos = feet.offset(x, down, z);
+            while (down > -5 && g.client.level.getBlockState(pos).getCollisionShape(g.client.level, pos).isEmpty() && g.client.level.getFluidState(pos).isEmpty()) pos = feet.offset(x, --down, z);
+            if (down <= -5 || g.client.level.getFluidState(pos).is(net.minecraft.tags.FluidTags.LAVA)) return false;
+        }
+        return true;
+    }
+
+    private void fromAbove(LivingEntity threat) {
+        var player = g.client.player;
+        // It may just stand about somewhere, or see no way over here. The work does not wait for that.
+        if (++upThere > 160) { perch = null; onTheGround = 600; return; }
+        if (player.getHealth() < 12 && player.getFoodData().needsFood() && g.eat(20)) return;
+        var box = threat.getBoundingBox();
+        Vec3 eye = player.getEyePosition(), nearest = new Vec3(Math.clamp(eye.x, box.minX, box.maxX), Math.clamp(eye.y, box.minY, box.maxY) - 0.1, Math.clamp(eye.z, box.minZ, box.maxZ));
+        g.reach.aimAt(nearest);
+        if (!player.isWithinEntityInteractionRange(threat, 0)) return;
+        int weapon = g.inventory.findBestWeapon(InventoryService.familyOf(threat), 0.5, 1);
+        if (weapon >= 0 && !g.inventory.select(GrindExecutor.OWNER, GrindExecutor.PRIORITY, weapon, false, true)) return;
+        upThere = standoff = 0;
+        if (g.reach.aimedAt(nearest) && player.getAttackStrengthScale(0.5f) >= 0.95f) MeleeSwing.attack(g.client, threat);
+    }
+
+    /** Whatever is close and means harm, is stronger and on its way, or shoots from further off and has just hit. */
     private LivingEntity threat() {
         var player = g.client.player;
         return StreamSupport.stream(g.client.level.entitiesForRendering().spliterator(), false)
                 .filter(entity -> entity instanceof Enemy && entity instanceof LivingEntity living && living.isAlive())
                 .map(LivingEntity.class::cast)
+                .filter(mob -> !letBe.containsKey(mob.getId()) || player.distanceTo(mob) <= REACH)
                 .filter(mob -> !(mob instanceof NeutralMob) || mob instanceof Mob angry && angry.isAggressive())
+                // Piglins mind their own business until somebody hits one, and then all of them come.
+                .filter(mob -> !(mob instanceof Piglin piglin) || piglin.isAggressive() || hurtAgo < 60)
                 .filter(mob -> {
                     double far = player.distanceTo(mob);
-                    return (far <= CLOSE || mob instanceof RangedAttackMob && far <= ARCHER && hurtAgo < 100) && player.hasLineOfSight(mob);
+                    // Right below one's own feet it is out of sight, and no less there for that.
+                    if (perch != null && far < 6 && mob instanceof Mob one && (one.isAggressive() || stronger(mob))) return true;
+                    return (far <= CLOSE || onTheGround == 0 && stronger(mob) && far <= (mob instanceof Mob one && one.isAggressive() ? SEEN : 7) && Math.abs(mob.getY() - player.getY()) < 7 || shoots(mob) && far <= ARCHER && hurtAgo < 100) && player.hasLineOfSight(mob);
                 })
                 .min(Comparator.comparingDouble(player::distanceToSqr)).orElse(null);
     }

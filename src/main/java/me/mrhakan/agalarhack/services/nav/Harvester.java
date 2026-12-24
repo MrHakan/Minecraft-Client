@@ -33,6 +33,8 @@ public final class Harvester {
     private static final int SCAN_SLICE = 2_000_000;
     /** Ticks a drop is given to appear, and to be reached. */
     private static final int SETTLE = 12, CHASE = 300;
+    /** Ticks after which something that has not come to rest is gone after wherever it is. */
+    private static final int FALLING = 100;
     /** Blocks of water overhead from which on something at the bottom is left alone. */
     private static final int DEEP = 5;
     private static final double LOOT_RANGE = 12;
@@ -52,6 +54,8 @@ public final class Harvester {
     private List<BlockPos> known = new ArrayList<>();
     private BlockPos centre;
     private int age, settle, chasing, digging;
+    /** How often in a row a block was let go of again as soon as it was chosen. */
+    private int fumbled;
     private BlockPos target;
     private ItemEntity loot;
     private final Set<Long> givenUp = new HashSet<>();
@@ -85,8 +89,8 @@ public final class Harvester {
 
     public void listener(Listener listener) { this.listener = listener; }
 
-    /** Blocks not to take although they are of the right kind. */
-    public void leave(Predicate<BlockPos> leave) { this.leave = leave; }
+    /** Blocks not to take although they are of the right kind. Added to what is left alone already. */
+    public void leave(Predicate<BlockPos> leave) { this.leave = this.leave.or(leave); }
 
     /**
      * Starts gathering. Asking again for what is already being gathered changes nothing.
@@ -225,9 +229,17 @@ public final class Harvester {
 
     private boolean takeable(BlockPos pos) {
         if (givenUp.contains(pos.asLong()) || leave.test(pos)) return false;
-        // Whatever is next to lava stays where it is.
-        for (Direction side : Direction.values()) if (mc.level.getFluidState(pos.relative(side)).is(FluidTags.LAVA)) return false;
-        return !sunken(pos);
+        // Nor is a portal taken apart for its obsidian.
+        for (Direction side : Direction.values()) if (mc.level.getBlockState(pos.relative(side)).is(net.minecraft.world.level.block.Blocks.NETHER_PORTAL)) return false;
+        return !holdsLava(pos) && !sunken(pos);
+    }
+
+    /** Whatever is next to lava stays where it is, and so does what holds up gravel with lava on it. */
+    private boolean holdsLava(BlockPos pos) {
+        for (Direction side : Direction.values()) if (mc.level.getFluidState(pos.relative(side)).is(FluidTags.LAVA)) return true;
+        BlockPos above = pos.above();
+        for (int up = 0; up < 12 && mc.level.getBlockState(above).getBlock() instanceof net.minecraft.world.level.block.FallingBlock; up++) above = above.above();
+        return mc.level.getFluidState(above).is(FluidTags.LAVA);
     }
 
     /** At the bottom of deep water, where digging takes five times as long and there is no air for it. */
@@ -251,6 +263,7 @@ public final class Harvester {
             target = null;
             digging = 0;
             settle = SETTLE;
+            fumbled = 0;
             dug++;
             breather = Math.min(40, refused * 6);
         }
@@ -263,9 +276,15 @@ public final class Harvester {
                 target = glance(hands);
                 glance = target == null ? 10 : 0;
             }
+            BlockPos dangerous = null;
             for (BlockPos pos : target == null ? known : List.<BlockPos>of()) {
-                if (hands.inReach(pos) && hands.visible(pos) != null) { target = pos; break; }
+                if (!hands.inReach(pos) || hands.visible(pos) == null) continue;
+                // It ran in after this was found.
+                if (holdsLava(pos)) { dangerous = pos; continue; }
+                target = pos;
+                break;
             }
+            if (dangerous != null) forget(dangerous);
             if (target == null) return false;
             noticeRefusal(target);
             navigator.cancel(owner);
@@ -285,7 +304,7 @@ public final class Harvester {
         if (++digging > 40 + 4 * Math.min(2000, now.digTicks(target.getX(), target.getY(), target.getZ())) || !hands.inReach(target)
                 || hands.dig(target, now) == Hands.Dig.BLOCKED) {
             // Seen from where it was chosen, and not any more. The route will come closer.
-            if (digging > 40) forget(target);
+            if (digging > 40 || ++fumbled > 40) { forget(target); fumbled = 0; }
             hands.stopDigging();
             target = null;
         }
@@ -309,7 +328,8 @@ public final class Harvester {
     private BlockPos glance(Hands hands) {
         for (BlockPos pos : WorldActions.nearest(mc.player.getEyePosition(), hands.reach())) {
             BlockState state = mc.level.getBlockState(pos);
-            if (onTheWay.test(state) && takeable(pos) && navigator.tools().canHarvest(state) && hands.visible(pos) != null) return pos;
+            // By the same measure as the digging goes by, or it is taken up and dropped again every tick, for ever.
+            if (onTheWay.test(state) && hands.inReach(pos) && takeable(pos) && navigator.tools().canHarvest(state) && hands.visible(pos) != null) return pos;
         }
         return null;
     }
@@ -341,9 +361,11 @@ public final class Harvester {
             besideIt = false;
             reachedLoot = 0;
         }
+        // Still on its way down. There is no walking to where it is now, and that is no reason to give it up.
+        if (!loot.onGround() && !loot.isInWater() && loot.getAge() < FALLING && !navigator.active()) return true;
         BlockPos at = loot.blockPosition();
         // Things are picked up from a little over a block away, which the next cell is not always near enough for.
-        Goal goal = besideIt ? Goal.near(at.getX(), at.getY(), at.getZ(), 1) : Goal.at(at.getX(), at.getY(), at.getZ());
+        Goal goal = besideIt ? Goal.near(at.getX(), at.getY(), at.getZ(), 1) : Goal.lying(at.getX(), at.getY(), at.getZ());
         if (navigator.active()) return true;
         if (navigator.state() == Navigator.State.FAILED && navigator.owns(owner)) {
             // No standing where it lies, as with something that fell into a crack. Beside it, then, or not at all.

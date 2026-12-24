@@ -10,6 +10,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -33,6 +34,7 @@ final class Hands {
     private boolean digging;
     /** True once something has asked for the view this tick. */
     private boolean looking;
+    private java.util.function.Consumer<BlockPos> placed = pos -> { };
 
     Hands(Minecraft mc, RotationService rotations, Toolbelt tools) {
         this.mc = mc;
@@ -40,6 +42,7 @@ final class Hands {
         this.tools = tools;
     }
 
+    void placed(java.util.function.Consumer<BlockPos> placed) { this.placed = placed; }
     void beginTick() { looking = false; }
     boolean looking() { return looking; }
 
@@ -72,14 +75,17 @@ final class Hands {
 
     /** A point on a block that can be seen from here and is in reach, or null. */
     Vec3 visible(BlockPos pos) {
-        Vec3 middle = Vec3.atCenterOf(pos), eye = mc.player.getEyePosition();
-        Vec3 best = null;
+        // By the shape it has, not by the cell it is in: a shut door is a thin sheet along one side of its own.
+        var shape = mc.level.getBlockState(pos).getShape(mc.level, pos);
+        AABB box = (shape.isEmpty() ? new AABB(0, 0, 0, 1, 1, 1) : shape.bounds()).move(pos);
+        Vec3 middle = box.getCenter(), size = new Vec3(box.getXsize(), box.getYsize(), box.getZsize()), eye = mc.player.getEyePosition();
         if (sees(pos, middle)) return middle;
+        Vec3 best = null;
         for (Direction face : Direction.values()) {
-            Vec3 out = Vec3.atLowerCornerOf(face.getUnitVec3i());
-            if (eye.subtract(middle).dot(out) < 0.5) continue;
+            Vec3 out = Vec3.atLowerCornerOf(face.getUnitVec3i()), surface = middle.add(out.multiply(size).scale(0.499));
+            if (eye.subtract(surface).dot(out) <= 0) continue;
             for (double a : SPREAD) for (double b : SPREAD) {
-                Vec3 point = middle.add(out.scale(0.499)).add(across(face, a, b));
+                Vec3 point = surface.add(across(face, a, b).multiply(size));
                 if (sees(pos, point) && (best == null || point.distanceToSqr(middle) < best.distanceToSqr(middle))) best = point;
             }
         }
@@ -170,6 +176,7 @@ final class Hands {
             if (!mc.player.isShiftKeyDown()) return Place.WORKING;
         }
         WorldActions.use(mc, hit);
+        placed.accept(cell);
         return Place.DONE;
     }
 

@@ -150,7 +150,10 @@ public final class GrindExecutor {
         }
     }
 
-    public StartResult startSurvival(SurvivalProgression.Tier tier) {
+    public StartResult startSurvival(SurvivalProgression.Tier tier) { return startSurvival(tier, SurvivalProgression.goals(tier)); }
+
+    /** Part of a campaign. The plot is chosen for the whole tier all the same. */
+    StartResult startSurvival(SurvivalProgression.Tier tier, List<SurvivalProgression.Goal> goals) {
         if (runner.running() || runner.state() == TaskRunner.State.NEEDS_MOVEMENT) return StartResult.BUSY;
         if (client.player == null || client.level == null || client.gameMode == null) return StartResult.NO_WORLD;
         if (client.level.dimension() != net.minecraft.world.level.Level.OVERWORLD) return StartResult.INVALID;
@@ -174,7 +177,7 @@ public final class GrindExecutor {
                         + coordinates(fallback) + " anyway.";
             }
         }
-        survivalTasks = new SurvivalTasks(this, tier, survivalBase);
+        survivalTasks = new SurvivalTasks(this, tier, survivalBase, goals);
         runner.start(survivalTasks.tasks());
         if (plotProblem != null) runner.pause(plotProblem);
         return StartResult.STARTED;
@@ -349,11 +352,8 @@ public final class GrindExecutor {
         ownerLevel = client.level;
         guard.reset();
         if (survival && survivalTasks != null) {
-            BlockPos nether = survivalTasks.netherEntry;
-            SurvivalProgression.Tier tier = survivalTasks.tier;
             survivalTasks.cancel();
-            survivalTasks = new SurvivalTasks(this, tier, survivalBase);
-            survivalTasks.netherEntry = nether;
+            survivalTasks = survivalTasks.afresh(survivalBase);
             runner.start(survivalTasks.tasks());
         } else if (runTarget != null) {
             String target = runTarget;
@@ -429,6 +429,7 @@ public final class GrindExecutor {
         lastPause = null;
         runner.cancel();
         if (survivalTasks != null) survivalTasks.cancel();
+        loot = null;
         travel.cancelAutomation();
         survival = false;
         changingDimension = false;
@@ -444,6 +445,19 @@ public final class GrindExecutor {
     public boolean running() { return runner.running() || revival.active(); }
     boolean runnerActive() { return runner.running() || runner.state() == TaskRunner.State.NEEDS_MOVEMENT; }
     ClientLevel ownerLevel() { return ownerLevel; }
+    /** The search for something only found in chests. One for a whole run, so that a death does not make it forget where it has looked. */
+    GrindLootTask loot(String item) {
+        if (loot == null || !loot.item.equals(item)) loot = new GrindLootTask(this, item);
+        return loot;
+    }
+    private GrindLootTask loot;
+
+    /** The way back into a dimension through the campaign's own portal, or null when there is none or it comes out too far from there. */
+    TaskRunner.Task wayInto(net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> dimension, BlockPos to, double far) {
+        if (!survival || survivalTasks == null || survivalTasks.netherEntry == null || dimension != net.minecraft.world.level.Level.NETHER
+                || !survivalTasks.netherEntry.closerThan(to, far)) return null;
+        return survivalTasks.new DimensionTask(true);
+    }
     public TaskRunner.State state() { return runner.state(); }
     public String currentTask() {
         if (revival.active()) return revival.doing();

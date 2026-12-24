@@ -59,6 +59,10 @@ public final class AutoGrindLifeGameTest implements FabricClientGameTest {
             base = context.computeOnClient(client -> client.player.blockPosition()).offset(12, 0, 12);
             check("fights off what attacks it and goes on", this::fights);
             check("runs down an archer that keeps its distance", this::archer);
+            check("fights from above what is stronger", this::brute);
+            check("does not wait for what cannot get to it", this::standoff);
+            check("gets out of lava that ran in", this::lava);
+            check("finds the way out of a pool of lava between walls", this::pool);
             check("stops until it has healed", this::heals);
             check("gets up again and fetches what it dropped", this::revives);
             check("throws away what a campaign has no use for", this::throwsAway);
@@ -118,6 +122,108 @@ public final class AutoGrindLifeGameTest implements FabricClientGameTest {
         if (end != null) return end;
         int left = world.getServer().computeOnServer(server -> level().getEntitiesOfClass(Mob.class, serverPlayer().getBoundingBox().inflate(40)).size());
         return died[0] ? "was shot dead" : left > 0 ? "finished with the skeleton still alive" : null;
+    }
+
+    private String brute() {
+        stone(6);
+        give(new ItemStack(Items.STONE_PICKAXE), new ItemStack(Items.DIAMOND_SWORD), new ItemStack(Items.DIRT, 32), new ItemStack(Items.COOKED_BEEF, 16));
+        onServer(player -> {
+            player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.DIAMOND_HELMET));
+            player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.DIAMOND_CHESTPLATE));
+            player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new ItemStack(Items.DIAMOND_LEGGINGS));
+            player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(Items.DIAMOND_BOOTS));
+        });
+        run("cobblestone", 6);
+        context.waitTicks(10);
+        onServer(player -> {
+            // Two of them, which nobody survives on the ground.
+            for (int side = -1; side <= 1; side += 2) {
+                var brute = EntityTypes.PIGLIN_BRUTE.spawn(player.level(), base.offset(3 * side, 0, -11), EntitySpawnReason.COMMAND);
+                brute.setImmuneToZombification(true);
+                brute.setPersistenceRequired();
+                brute.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, new ItemStack(Items.GOLDEN_AXE));
+                // Left to itself, one in ten or so wanders off without ever having seen anybody.
+                brute.getBrain().setMemoryWithExpiry(net.minecraft.world.entity.ai.memory.MemoryModuleType.ANGRY_AT, player.getUUID(), 3000);
+            }
+        });
+        boolean[] died = new boolean[1], above = new boolean[1];
+        float[] least = { 20 };
+        String end = finish(3000, () -> {
+            died[0] |= grind.revival.active();
+            above[0] |= String.valueOf(grind.currentTask()).startsWith("getting out of reach");
+            var player = net.minecraft.client.Minecraft.getInstance().player;
+            if (player != null) least[0] = Math.min(least[0], player.getHealth());
+            return true;
+        });
+        int left = world.getServer().computeOnServer(server -> level().getEntitiesOfClass(Mob.class, serverPlayer().getBoundingBox().inflate(40)).size());
+        LOGGER.info("    two piglin brutes: {} left, never below {} health", left, least[0]);
+        return died[0] ? "was killed" : end != null ? end : !above[0] ? "never tried to get out of reach" : left > 0 ? "finished with " + left + " of them still alive" : null;
+    }
+
+    /** Down a pit beside the work, in plain sight, too far down to be hit and with no way up. */
+    private String standoff() {
+        stone(6);
+        give(new ItemStack(Items.STONE_PICKAXE), new ItemStack(Items.STONE_SWORD));
+        onServer(player -> {
+            for (int x = -1; x <= 2; x++) {
+                put(base.offset(x, -1, -1), Blocks.AIR);
+                for (int down = 1; down <= 3; down++) put(base.offset(x, -down, -2), Blocks.AIR);
+            }
+            Mob husk = EntityTypes.HUSK.spawn(player.level(), base.offset(0, -3, -2), EntitySpawnReason.COMMAND);
+            husk.setPersistenceRequired();
+            husk.setTarget(player);
+        });
+        context.waitTicks(5);
+        run("cobblestone", 6);
+        boolean[] seen = new boolean[1];
+        String end = finish(1600, () -> { seen[0] |= String.valueOf(grind.currentTask()).startsWith("fighting"); return true; });
+        return end != null ? end : !seen[0] ? "never took notice of it, which proves nothing" : null;
+    }
+
+    /** A pocket of it let in over the player's feet while it works, as happens underground. */
+    private String lava() {
+        stone(10);
+        give(new ItemStack(Items.STONE_PICKAXE), new ItemStack(Items.COOKED_BEEF, 16));
+        onServer(player -> {
+            player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
+            player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new ItemStack(Items.IRON_LEGGINGS));
+        });
+        run("cobblestone", 8);
+        for (int tick = 0; tick < 600 && count(Items.COBBLESTONE) < 2; tick++) context.waitTick();
+        onServer(player -> { BlockPos at = player.blockPosition(); for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) if (level().getBlockState(at.offset(x, 0, z)).canBeReplaced()) put(at.offset(x, 0, z), Blocks.LAVA); });
+        context.waitFor(client -> client.player.isInLava(), 60);
+        int ticks = 0;
+        while (ticks++ < 100 && context.computeOnClient(client -> client.player.isInLava())) context.waitTick();
+        float health = context.computeOnClient(client -> client.player.getHealth());
+        LOGGER.info("    out of the lava after {} ticks with {} health", ticks, health);
+        if (ticks >= 100) return "was still standing in it after five seconds";
+        onServer(player -> { for (BlockPos pos : BlockPos.betweenClosed(player.blockPosition().offset(-8, -2, -8), player.blockPosition().offset(8, 3, 8))) if (level().getFluidState(pos).is(net.minecraft.tags.FluidTags.LAVA)) put(pos, Blocks.AIR); });
+        boolean[] died = new boolean[1];
+        String end = finish(3000, () -> { died[0] |= grind.revival.active(); return true; });
+        return end != null ? end : died[0] ? "burned to death" : null;
+    }
+
+    /** Two deep, with walls round it and dry ground right behind them. The only way out is at the far end. */
+    private String pool() {
+        stone(3);
+        give(new ItemStack(Items.STONE_PICKAXE), new ItemStack(Items.COOKED_BEEF, 16));
+        onServer(player -> {
+            player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.DIAMOND_HELMET));
+            player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.DIAMOND_CHESTPLATE));
+            player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new ItemStack(Items.DIAMOND_LEGGINGS));
+            player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(Items.DIAMOND_BOOTS));
+            for (int x = 3; x <= 9; x++) for (int z = 5; z <= 7; z++) for (int y = -2; y <= 3; y++)
+                put(base.offset(x, y, z), x == 9 ? y < 0 ? Blocks.DIRT : Blocks.AIR : x == 3 || z != 6 ? Blocks.STONE_BRICKS : y < 0 ? Blocks.LAVA : Blocks.AIR);
+        });
+        run("cobblestone", 3);
+        context.waitTicks(10);
+        onServer(player -> player.teleportTo(base.getX() + 4.5, base.getY() - 1.5, base.getZ() + 6.5));
+        context.waitFor(client -> client.player.isInLava(), 60);
+        int ticks = 0;
+        while (ticks++ < 200 && context.computeOnClient(client -> client.player.isInLava())) context.waitTick();
+        float health = context.computeOnClient(client -> client.player.getHealth());
+        LOGGER.info("    out of the pool after {} ticks with {} health", ticks, health);
+        return ticks >= 200 || health <= 0 ? "never got out" : null;
     }
 
     private String heals() {
@@ -339,8 +445,9 @@ public final class AutoGrindLifeGameTest implements FabricClientGameTest {
     // ---------------------------------------------------------------- what a scenario is made of
 
     private void check(String name, Check check) {
-        // For working on one of them: -Dagalarhack.life=ore. Without it, all of them.
-        if (!name.contains(System.getProperty("agalarhack.life", ""))) return;
+        // For working on some of them: -Dagalarhack.life=lava+above. Without it, all of them.
+        String only = System.getProperty("agalarhack.life", "");
+        if (!only.isEmpty() && java.util.Arrays.stream(only.split("\\+")).noneMatch(name::contains)) return;
         String reason;
         try {
             reset();
@@ -401,6 +508,7 @@ public final class AutoGrindLifeGameTest implements FabricClientGameTest {
             player.setGameMode(GameType.SURVIVAL);
             player.getInventory().clearContent();
             player.getInventory().setSelectedSlot(0);
+            player.clearFire();
             player.setHealth(20);
             player.getFoodData().setFoodLevel(20);
             player.getFoodData().setSaturation(5);

@@ -2232,6 +2232,7 @@ public class ModuleBehaviourGameTest implements FabricClientGameTest {
         // moving down, and whether to reel is still entirely the module's decision.
         double deepest = 0;
         boolean reeled = false;
+        StringBuilder trail = new StringBuilder();
         if (floating) {
             for (int round = 0; round < 10 && !reeled; round++) {
                 singleplayer.getServer().runOnServer(server -> {
@@ -2239,7 +2240,11 @@ public class ModuleBehaviourGameTest implements FabricClientGameTest {
                     // Well past the default threshold of eight hundredths of a block per tick.
                     if (hook != null) hook.setDeltaMovement(0.0, -0.4, 0.0);
                 });
-                context.waitTicks(2);
+                for (int one = 0; one < 2; one++) {
+                    context.waitTick();
+                    trail.append(context.<String, RuntimeException>computeOnClient(client -> client.player.fishing == null ? " gone"
+                            : String.format(java.util.Locale.ROOT, " %.2f%s", client.player.fishing.getDeltaMovement().y, client.player.fishing.isInWater() ? "" : " in the air")));
+                }
                 deepest = Math.min(deepest, context.computeOnClient(client ->
                         client.player.fishing == null ? 0.0
                                 : client.player.fishing.getDeltaMovement().y));
@@ -2277,7 +2282,7 @@ public class ModuleBehaviourGameTest implements FabricClientGameTest {
             }
             throw new AssertionError("AutoFish left the same hook out although the client saw the "
                     + "bobber pulled under at " + deepest + " blocks per tick, which is the one cue "
-                    + "it reels in on");
+                    + "it reels in on. Tick by tick:" + trail);
         }
         LOGGER.info("  AutoFish cast, then reeled in when the bobber went under at {} b/t", deepest);
     }

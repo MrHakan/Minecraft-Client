@@ -75,4 +75,14 @@ class InventoryTransfersTest {
         assertFalse(InventoryTransfers.isHotbarIndex(9));
         assertFalse(InventoryTransfers.isHotbarIndex(-1));
     }
+
+    @Test void thePackBeginsAfterTheChestThatIsOpen() {
+        // Vanilla puts the chest's rows first, then the pack's three, then the hotbar.
+        assertEquals(27, InventoryTransfers.chestMenuSlot(9, 3));
+        assertEquals(54, InventoryTransfers.chestMenuSlot(0, 3));
+        assertEquals(54, InventoryTransfers.chestMenuSlot(9, 6));
+        assertEquals(80, InventoryTransfers.chestMenuSlot(35, 6));
+        assertEquals(81, InventoryTransfers.chestMenuSlot(0, 6));
+        assertEquals(89, InventoryTransfers.chestMenuSlot(8, 6));
+    }
 }

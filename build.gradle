@@ -259,8 +259,8 @@ def gameTestGroups = [
                   'WorldTransitionGameTest', 'InventoryContentionGameTest', 'ProfileBindingGameTest', 'ExternalAddonGameTest',
                   'VisualAcceptanceGameTest', 'ModuleBrowserGameTest', 'DedicatedServerGameTest'],
         modules: ['ModuleBehaviourGameTest', 'NewModulesGameTest'],
-        travel : ['NavigatorGameTest', 'JourneyGameTest', 'TravelCampaignGameTest'],
-        grind  : ['SurvivalTasksGameTest', 'AutoGrindLifeGameTest', 'WildCampaignGameTest'],
+        travel : ['NavigatorGameTest', 'JourneyGameTest', 'FlightGameTest', 'BuilderGameTest', 'TravelCampaignGameTest'],
+        grind  : ['SurvivalTasksGameTest', 'AutoGrindLifeGameTest', 'WildCampaignGameTest', 'NetherCampaignGameTest'],
 ]
 tasks.named('processGametestResources') {
     def group = project.findProperty('gameTests')

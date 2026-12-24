@@ -58,6 +58,18 @@ against worlds drawn as text.
 - `Harvester` finds blocks (`BlockFinder` skips every chunk section whose palette has none), travels to
   them, digs them and collects the drops. It never decides that there is enough; its caller does.
 
+- `Flyer` takes a player somewhere on an elytra. `Glider` is the game's flying physics for one tick,
+  `Pilot` tries out where to look over the next few seconds with it, and `AirSearch` finds a way through
+  cubes of four blocks where the straight line is blocked. All three are free of Minecraft types.
+- `Scout` flies `SearchPattern`, a square spiral, and counts containers per place as chunks arrive.
+- `Errands` does the longer jobs, one at a time: following, patrolling, digging out a space, farming,
+  calling on villagers, stocking up. It gives way as soon as something else starts to travel.
+- `ChestRun` goes from chest to chest, takes out what is wanted and puts in what is not, and remembers what
+  was left in each. `Errands` and the builder both use it.
+- `builder/Builder` lays a `Site`, which is a `Blueprint` (read by `BlueprintReader`) with a place in the world.
+  `Placing` finds the click that gives the right block state by asking the item what each click would
+  put there, rather than by knowing about stairs and logs.
+
 `BlockDigging` is how everything digs without holding the attack button. Vanilla tells the server that
 digging was given up on every tick the button is up; a one-line mixin holds that off for the tick after
 each dig, so the server hears what it hears from a held button.

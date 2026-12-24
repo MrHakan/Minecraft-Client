@@ -1,6 +1,5 @@
 package me.mrhakan.agalarhack.module.render;
 
-import me.mrhakan.agalarhack.services.BlockPresence;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import me.mrhakan.agalarhack.events.ClientEvents;
@@ -8,20 +7,16 @@ import me.mrhakan.agalarhack.events.EventBus;
 import me.mrhakan.agalarhack.module.Category;
 import me.mrhakan.agalarhack.module.Module;
 import me.mrhakan.agalarhack.services.ScannerService;
+import me.mrhakan.agalarhack.services.combat.Holes;
 import me.mrhakan.agalarhack.services.scanning.BlockScanCursor;
 import me.mrhakan.agalarhack.services.scanning.HoleDetector;
 import me.mrhakan.agalarhack.services.scanning.ScanScheduler;
 import net.minecraft.core.BlockPos;
-import net.minecraft.world.level.block.state.BlockState;
 
 /** Marks standable holes nearby, distinguishing blast-resistant ones from the rest. */
 public class HoleESP extends Module {
-    /** Vanilla obsidian is 1200; anything at or above this survives a crystal. */
-    private static final float RESISTANT_THRESHOLD = 600f;
-
     private final Map<BlockPos, HoleDetector.Hole> holes = new LinkedHashMap<>();
     private final BlockScanCursor cursor = new BlockScanCursor();
-    private final BlockPos.MutableBlockPos probe = new BlockPos.MutableBlockPos();
     private java.util.List<Map.Entry<BlockPos, HoleDetector.Hole>> snapshot = java.util.List.of();
     private boolean snapshotDirty;
     private boolean anchorSet;
@@ -137,7 +132,7 @@ public class HoleESP extends Module {
             cursor.advance();
             return ScanScheduler.Result.MORE;
         }
-        var hole = classifyAt(x, y, z);
+        var hole = Holes.at(mc.level, x, y, z);
         BlockPos key = new BlockPos(x, y, z);
         boolean wanted = hole != HoleDetector.Hole.NONE
                 && (!getBooleanSetting("safeOnly", false) || hole == HoleDetector.Hole.SAFE);
@@ -153,27 +148,5 @@ public class HoleESP extends Module {
         }
         cursor.advance();
         return ScanScheduler.Result.MORE;
-    }
-
-    private HoleDetector.Hole classifyAt(int x, int y, int z) {
-        boolean feetClear = open(x, y, z);
-        boolean headClear = open(x, y + 1, z);
-        HoleDetector.Material[] sides = {
-                material(x + 1, y, z), material(x - 1, y, z),
-                material(x, y, z + 1), material(x, y, z - 1)
-        };
-        return HoleDetector.classify(material(x, y - 1, z), sides, feetClear, headClear);
-    }
-
-    private boolean open(int x, int y, int z) {
-        return material(x, y, z) == HoleDetector.Material.OPEN;
-    }
-
-    private HoleDetector.Material material(int x, int y, int z) {
-        probe.set(x, y, z);
-        BlockState state = mc.level.getBlockState(probe);
-        if (state.isAir() || BlockPresence.isPassable(state)) return HoleDetector.Material.OPEN;
-        return state.getBlock().getExplosionResistance() >= RESISTANT_THRESHOLD
-                ? HoleDetector.Material.RESISTANT : HoleDetector.Material.WEAK;
     }
 }

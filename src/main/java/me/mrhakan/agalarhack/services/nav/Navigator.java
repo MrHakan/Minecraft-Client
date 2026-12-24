@@ -105,8 +105,15 @@ public final class Navigator {
     public void listener(Listener listener) { this.listener = listener; }
     /** How many of an item are needed for something else, and not for bridges. */
     public void promised(java.util.function.ToIntFunction<net.minecraft.world.item.Item> promised) { tools.promised(promised); }
-    /** Blocks that must be left standing whatever they are made of. */
-    public void keep(Predicate<BlockPos> keep) { this.keep = keep; }
+    /** Blocks that must be left standing whatever they are made of. Added to those that are already. */
+    public void keep(Predicate<BlockPos> keep) { this.keep = this.keep.or(keep); }
+    /** Told about every block put down to walk or climb on. */
+    public void placed(java.util.function.Consumer<BlockPos> placed) { hands.placed(placed); }
+    /** The block to be used up first for bridges and the like, or null when none is to spare. */
+    public net.minecraft.world.item.Item spare() { return tools.spare(); }
+    public int spareBlocks() { return tools.spareBlocks(); }
+    /** A point on a block that can be seen from here and is in reach, or null. */
+    public Vec3 visible(BlockPos pos) { return hands.visible(pos); }
 
     Toolbelt tools() { return tools; }
     Hands hands() { return hands; }
@@ -188,6 +195,42 @@ public final class Navigator {
             if (to.distanceToSqr(from) > furthest) { furthest = to.distanceToSqr(from); best = to; }
         }
         if (best != null) press(Hands.yaw(best.x - at.x, best.z - at.z), true);
+    }
+
+    /**
+     * One tick of getting out of lava: up, and along the shortest way through it to somewhere to stand.
+     * It kills in a few seconds, so there is no time for a proper search.
+     */
+    public void outOfLava() {
+        if (mc.player == null || mc.level == null) return;
+        LiveTerrain look = look();
+        BlockPos start = mc.player.blockPosition(), dry = null;
+        var queue = new java.util.ArrayDeque<BlockPos>(List.of(start));
+        var from = new java.util.HashMap<BlockPos, BlockPos>();
+        from.put(start, start);
+        while (dry == null && !queue.isEmpty() && from.size() < 1500) {
+            BlockPos at = queue.poll();
+            boolean swims = (look.at(at.getX(), at.getY(), at.getZ()) & Terrain.LAVA) != 0;
+            if (!swims && RouteSearch.stand(look, at.getX(), at.getY(), at.getZ()) >= 0 && Terrain.open(look.at(at.getX(), at.getY() + 1, at.getZ()))) { dry = at; break; }
+            // Out of the lava one gets no higher than just above it.
+            if (!swims && (look.at(at.getX(), at.getY() - 1, at.getZ()) & Terrain.LAVA) == 0) continue;
+            for (net.minecraft.core.Direction side : net.minecraft.core.Direction.values()) {
+                if (side == net.minecraft.core.Direction.UP && !swims) continue;
+                BlockPos next = at.relative(side);
+                int cell = look.at(next.getX(), next.getY(), next.getZ());
+                if ((cell & Terrain.LAVA) == 0 && !Terrain.open(cell) || from.putIfAbsent(next, at) != null) continue;
+                queue.add(next);
+            }
+        }
+        PlayerInputOverrides.hold(Key.JUMP);
+        if (dry == null) {
+            // No edge low enough to climb. One block in it beside a wall makes a step.
+            for (net.minecraft.core.Direction side : net.minecraft.core.Direction.Plane.HORIZONTAL) if (hands.place(start.relative(side)) != Hands.Place.CANNOT_SEE) return;
+            return;
+        }
+        BlockPos next = dry;
+        for (BlockPos back = dry; !back.equals(start); back = from.get(back)) if (back.getX() != start.getX() || back.getZ() != start.getZ()) next = back;
+        press(Hands.yaw(next.getX() + 0.5 - mc.player.getX(), next.getZ() + 0.5 - mc.player.getZ()), false);
     }
 
     /**
@@ -317,10 +360,10 @@ public final class Navigator {
 
     private static Goal air(Terrain look) { return nearest((x, y, z) -> (look.at(x, y + 1, z) & Terrain.WATER) == 0); }
 
-    private interface Place { boolean suits(int x, int y, int z); }
+    interface Place { boolean suits(int x, int y, int z); }
 
     /** With no idea where to look, everything around is looked at in order of how long it takes to get there. */
-    private static Goal nearest(Place place) {
+    static Goal nearest(Place place) {
         return new Goal() {
             @Override public boolean reached(int x, int y, int z) { return place.suits(x, y, z); }
             @Override public double estimate(int x, int y, int z) { return 0; }
@@ -495,7 +538,8 @@ public final class Navigator {
         int cell = now.at(step.x(), step.y(), step.z());
         if ((cell & Terrain.WATER) != 0) return up > -0.4 && up < 1 && mc.player.isInWater();
         if ((cell & Terrain.CLIMB) != 0) return up > -0.1 && up < 0.9;
-        return mc.player.onGround() && Math.abs(up) < 0.15;
+        // Leaning over an edge to build puts the player's middle over the next cell while their feet are not in it yet.
+        return mc.player.onGround() && Math.abs(up) < 0.15 && RouteSearch.stand(now, step.x(), step.y(), step.z()) >= 0;
     }
 
     /** Knocked off, washed away, or fallen past where the route went. */
@@ -702,6 +746,8 @@ public final class Navigator {
         int cell = now.at(x, y, z);
         if (Terrain.open(cell)) return true;
         if ((cell & (Terrain.KEEP | Terrain.UNSAFE)) != 0 || !preferences.dig()) { retry(route.steps().get(Math.min(index, route.steps().size() - 1))); return false; }
+        // It may have run in since the way was planned.
+        if (RouteSearch.holdsBack(now, x, y, z, Terrain.LAVA)) { retry(route.steps().get(Math.min(index, route.steps().size() - 1))); return false; }
         BlockPos pos = new BlockPos(x, y, z);
         if (mc.player.isInWater()) PlayerInputOverrides.hold(Key.JUMP);
         if (hands.dig(pos, now) == Hands.Dig.BLOCKED) {

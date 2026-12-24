@@ -4,6 +4,88 @@ Releases are numbered **2.x.yy**: `x` is the major version and `yy` a two-digit 
 [Versioning](README.md#versioning)). Every version needs a section here before it can be merged; CI
 publishes the section as the GitHub release notes.
 
+## [2.2.00] - 2026-12-24
+
+### Crystal PvP
+- **CrystalAura** places and breaks end crystals where they hurt the target most and you least. What
+  each would do is worked out beforehand with the game's own sums, armour, enchantments, difficulty and
+  walls included; in a running game the prediction matches the health lost to a hundredth of a point.
+  You set the least it has to do, the most it may cost you, and how much health is never touched.
+- **AnchorAura** does the same with respawn anchors outside the Nether, and **BedAura** with beds in the
+  Nether and the End. None of the three hurts a friend more than you allow.
+- **Surround** walls your feet in with obsidian, also when you stand on the edge between two blocks.
+  **AutoTrap** boxes a target in, and **HoleFiller** closes the safe holes near it.
+- **AutoTotem** takes a totem as soon as a crystal nearby or a fall could kill you, whatever health is
+  left, and can hold a golden apple, crystals or a shield in the offhand the rest of the time.
+- **AutoGapple** eats golden apples when health runs low.
+
+### Flying there
+- `.goto` flies when the journey is long and you carry an elytra and rockets, and `.fly <x> <z>` always
+  does. It walks out from under a roof, takes off, holds its height with four to six rockets per
+  thousand blocks, goes round mountains and Nether pillars, puts on another elytra before the one you
+  wear gives out, and comes down on solid ground without fall damage. Your chestplate goes back on
+  afterwards.
+- It flies in the Nether too, below the roof and clear of the lava.
+- **Pathfinder** has `fly` and `flyFrom` for whether and from what distance.
+
+### Finding bases
+- **NewChunks** tells ground nobody has been to from ground that somebody has, by how water and lava
+  have run.
+- `.search <radius>` flies a widening square around you and saves every place with a lot of chests,
+  shulker boxes and the like as a waypoint.
+- **Xray** draws ores and what you put on its list, fully lit, and nothing else.
+
+### More for the pathfinder to do
+- `.follow <player> [distance]` stays close to somebody. `.patrol <waypoint> <waypoint> ...` does a round.
+- `.clear` digs out a box and `.tunnel` a tunnel. Chests and the like stay where they are.
+- A bridge started from the back edge of a block no longer stops there.
+- Gathering no longer stands still for ever over a block that is just at the edge of reach.
+- What has just been dug is given time to land. `.mine log 5` could come back with four, because the last
+  one was written off while it was still falling.
+- Something lying on the edge between higher and lower ground, such as grass beside farmland, is picked up.
+  It used to walk off to the edge of the loaded world in search of a way to it.
+- It walks round the water in a field instead of through it, since climbing out of there tramples the farmland.
+- A shut door is opened from behind as well. It used to stand in front of one for ever when the door
+  lay along the far side of its block.
+
+### Schematics
+- `.build <file>` loads a `.schem`, `.litematic` or `.nbt` file from the `schematics` folder, where you
+  stand or where you say, turned by 90, 180 or 270 degrees if you like. Files from older versions of the
+  game are brought up to date.
+- `.build start` builds it: digs out what is in the way, lays one layer after another with every stair,
+  log, door and bed the right way round, climbs on scaffolding where it has to and takes that away again.
+  What runs out it fetches from chests near the site, or digs up when it can be dug up; for the rest it
+  tells you what it needs and goes on once you have it.
+- `.build materials` lists what is still needed, and **Schematic** shows what is missing or wrong.
+
+### Supplies
+- `.kit save <name>` remembers what you carry; `.kit get <name>` stocks up to it again from the chests
+  around, or at your waypoint called `base`. `.kit swap <name>` puts everything else away first.
+- `.farm` walks the field around you, harvests, plants again and puts the harvest into the chests beside it.
+  AutoFarm now takes nether wart and sugar cane as well.
+- **AutoTrade** sells and buys what is on its lists as soon as a villager is open, enchanted books by
+  enchantment included. `.trade` calls on every villager around.
+
+### AutoGrind after diamond
+- `.grind survival max` finds the netherite upgrade template by itself: it looks for a bastion, goes
+  through its chests until one has it, and copies it. Before, it stopped and asked you to get one. A
+  bastion stays the most dangerous place of all, and it may well die there more than once.
+- It fights piglin brutes, hoglins, ravagers and vindicators from three blocks up, where they cannot reach
+  it, leaves piglins alone that leave it alone, and gets out of lava before anything else.
+- After dying in the Nether it goes back through its portal for what it dropped.
+- A monster that sees it but cannot get to it, as from down a pit or over a gap, no longer keeps it from
+  its work for ever. It waited for the monster to come, and the monster could not.
+- It no longer digs away what holds lava back when the lava arrived after the way was planned, nor gravel
+  with lava on top of it.
+- It no longer digs up the last block it has just placed, clears the opening of its portal before
+  lighting it, waits in the portal instead of asking for help, and never digs through a portal's frame.
+
+### Addons: API 2
+- Addons can listen to events, put widgets on the HUD that you can move in the editor, and show
+  notices. One that fails is switched off by itself.
+- An addon written for API 1 still works, but one that asks for exactly version 1 has to ask
+  `AgalarHackApi.supports(1)` instead.
+
 ## [2.1.00] - 2026-12-24
 
 ### Minecraft 26.4.1

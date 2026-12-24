@@ -78,6 +78,23 @@ final class LiveTerrain implements Terrain {
         return last;
     }
 
+    /** One block out of its frame and the whole portal is gone, and with it the way home. */
+    private boolean framesPortal(int x, int y, int z) {
+        for (net.minecraft.core.Direction side : net.minecraft.core.Direction.values()) {
+            BlockState beside = state(x + side.getStepX(), y + side.getStepY(), z + side.getStepZ());
+            if (beside != null && beside.is(net.minecraft.world.level.block.Blocks.NETHER_PORTAL)) return true;
+        }
+        return false;
+    }
+
+    private boolean besideField(int x, int y, int z) {
+        for (net.minecraft.core.Direction side : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+            BlockState beside = state(x + side.getStepX(), y, z + side.getStepZ());
+            if (beside != null && beside.is(net.minecraft.world.level.block.Blocks.FARMLAND)) return true;
+        }
+        return false;
+    }
+
     private int read(int x, int y, int z) {
         if (y < bottom) return HURTS;
         if (y > top) return 0;
@@ -85,6 +102,8 @@ final class LiveTerrain implements Terrain {
         if (state == null) return UNKNOWN | KEEP;
         int traits = BlockTraits.of(state);
         if ((traits & BlockTraits.BUILT) != 0 && !breakBuilt) traits |= KEEP;
+        if (state.is(net.minecraft.world.level.block.Blocks.OBSIDIAN) && framesPortal(x, y, z)) traits |= KEEP;
+        if ((traits & WATER) != 0 && besideField(x, y, z)) traits |= BlockTraits.WATERS_FIELD;
         if ((traits & KEEP) == 0 && Terrain.top(traits) > 0 && keep.test(new BlockPos(x, y, z))) traits |= KEEP;
         return traits;
     }
@@ -109,7 +128,10 @@ final class LiveTerrain implements Terrain {
     @Override public double danger(int x, int y, int z) {
         double cost = 0;
         // Straight through a portal is never on the way to anywhere in this dimension.
-        if ((at(x, y, z) & BlockTraits.PORTAL) != 0) cost += 400;
+        int cell = at(x, y, z);
+        if ((cell & BlockTraits.PORTAL) != 0) cost += 400;
+        // Climbing out of there ends in a hop, and a hop tramples the farmland it ends on. Round it, then.
+        if ((cell & BlockTraits.WATERS_FIELD) != 0) cost += 60;
         if (!blamed.isEmpty()) cost += blamed.getOrDefault(BlockPos.asLong(x, y, z), 0.0);
         for (Threat threat : threats) {
             double dx = x + 0.5 - threat.x, dy = y - threat.y, dz = z + 0.5 - threat.z;

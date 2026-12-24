@@ -60,6 +60,11 @@ public final class InventoryTransfers {
         };
     }
 
+    /** Where a slot of the pack is while a chest of so many rows is open: three for a single one, six for a double. */
+    public static int chestMenuSlot(int inventoryIndex, int rows) {
+        return menuSlot(inventoryIndex, PlayerMenuLayout.CHEST) + (rows - 3) * 9;
+    }
+
     /** Inverse of {@link #menuSlot(int)}; -1 for armour, offhand, crafting and unknown ids. */
     public static int inventoryIndex(int menuSlot) {
         if (menuSlot >= MENU_HOTBAR_START && menuSlot < MENU_HOTBAR_END) return menuSlot - MENU_HOTBAR_START;

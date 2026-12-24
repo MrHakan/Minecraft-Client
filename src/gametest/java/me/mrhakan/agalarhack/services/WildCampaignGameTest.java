@@ -27,7 +27,9 @@ public final class WildCampaignGameTest implements FabricClientGameTest {
         String wanted = System.getProperty("agalarhack.campaign", "run iron_pickaxe").replace('+', ' ');
         int budget = Integer.getInteger("agalarhack.campaignTicks", 24_000);
         int view = context.computeOnClient(client -> client.options.renderDistance().get());
-        context.runOnClient(client -> client.options.renderDistance().set(6));
+        int width = context.computeOnClient(client -> client.getWindow().getScreenWidth()), height = context.computeOnClient(client -> client.getWindow().getScreenHeight());
+        // Nobody looks at this one, and a small picture is drawn several times as fast.
+        context.runOnClient(client -> { client.options.renderDistance().set(6); client.getWindow().setWindowed(320, 240); });
         try (TestSingleplayerContext world = context.worldBuilder().setUseConsistentSettings(false).adjustSettings(WildCampaignGameTest::wild).create()) {
             context.waitFor(client -> client.level != null && client.player != null && around(client), 6000);
             context.waitTicks(40);
@@ -65,7 +67,7 @@ public final class WildCampaignGameTest implements FabricClientGameTest {
             context.runOnClient(client -> grind.stop());
             if (end != TaskRunner.State.DONE) throw new AssertionError("'" + wanted + "' ended " + end + " after " + tick + " of " + budget + " ticks: " + last + " / " + why);
         } finally {
-            context.runOnClient(client -> client.options.renderDistance().set(view));
+            context.runOnClient(client -> { client.options.renderDistance().set(view); client.getWindow().setWindowed(width, height); });
         }
     }
 

@@ -56,11 +56,13 @@ public final class WorldActions {
     }
 
     /** Uses the held item on a block, and swings when vanilla would. */
-    public static boolean use(Minecraft mc, BlockHitResult hit) {
+    public static boolean use(Minecraft mc, BlockHitResult hit) { return use(mc, hit, InteractionHand.MAIN_HAND); }
+
+    public static boolean use(Minecraft mc, BlockHitResult hit, InteractionHand hand) {
         if (mc.player == null || mc.gameMode == null) return false;
-        InteractionResult result = mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND, hit);
+        InteractionResult result = mc.gameMode.useItemOn(mc.player, hand, hit);
         if (!result.consumesAction()) return false;
-        mc.player.swing(InteractionHand.MAIN_HAND, mc.player.getMainHandItem().getInteractAnimation(), false);
+        mc.player.swing(hand, mc.player.getItemInHand(hand).getInteractAnimation(), false);
         return true;
     }
 }

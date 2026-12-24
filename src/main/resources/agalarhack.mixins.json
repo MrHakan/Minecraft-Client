@@ -4,6 +4,9 @@
   "package": "me.mrhakan.agalarhack.mixin",
   "compatibilityLevel": "JAVA_25",
   "client": [
+    "BlockItemAccessor",
+    "BlockLightCacheMixin",
+    "BlockMixin",
     "CameraMixin",
     "ChatComponentMixin",
     "ClientPacketListenerMixin",
@@ -14,7 +17,8 @@
     "MinecraftAccessor",
     "MinecraftMixin",
     "MultiPlayerGameModeAccessor",
-    "PlayerEdgeMixin"
+    "PlayerEdgeMixin",
+    "SectionCompilerMixin"
   ],
   "injectors": {
     "defaultRequire": 1

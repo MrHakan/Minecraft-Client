@@ -72,6 +72,7 @@ public final class NavigatorGameTest implements FabricClientGameTest {
             parts.put("water", this::water);
             parts.put("trouble", this::trouble);
             parts.put("gathering", this::gathering);
+            parts.put("errands", this::errands);
             // For working on one of them: -Dagalarhack.courses=gathering. Without it, all of them.
             String only = System.getProperty("agalarhack.courses", "");
             parts.forEach((name, part) -> { if (only.isEmpty() || only.contains(name)) part.run(); });
@@ -133,9 +134,10 @@ public final class NavigatorGameTest implements FabricClientGameTest {
             }
         }, () -> to(18, 1, 2));
 
-        course("opens a wooden door", 140, () -> {
+        // Shut, a door is a sheet along the side it was placed from. From behind, that is the far side of its block.
+        for (Direction facing : new Direction[] { Direction.EAST, Direction.WEST }) course("opens a wooden door " + (facing == Direction.EAST ? "from the front" : "from behind"), 140, () -> {
             box(6, 1, -WIDTH, 6, 3, WIDTH, Blocks.BEDROCK);
-            BlockState door = Blocks.OAK_DOOR.defaultBlockState().setValue(DoorBlock.FACING, Direction.EAST);
+            BlockState door = Blocks.OAK_DOOR.defaultBlockState().setValue(DoorBlock.FACING, facing);
             set(6, 1, 0, door);
             set(6, 2, 0, door.setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER));
         }, () -> to(12, 1, 0));
@@ -175,6 +177,12 @@ public final class NavigatorGameTest implements FabricClientGameTest {
             box(8, -DEPTH, -WIDTH, 13, 0, WIDTH, Blocks.AIR);
             give(Items.COBBLESTONE, 32);
         }, () -> to(18, 1, 0));
+
+        course("bridges on from the back of the last block", 420, () -> {
+            box(1, -DEPTH, -WIDTH, 6, 0, WIDTH, Blocks.AIR);
+            onServer(player -> player.teleportTo(base.getX() + 0.3, base.getY() + 1, base.getZ() + 0.5));
+            give(Items.COBBLESTONE, 32);
+        }, () -> to(9, 1, 0));
 
         course("bridges over lava", 560, () -> {
             box(8, 0, -WIDTH, 13, 0, WIDTH, Blocks.LAVA);
@@ -252,6 +260,35 @@ public final class NavigatorGameTest implements FabricClientGameTest {
             box(-5, 5, -WIDTH - 1, 6, 5, WIDTH + 1, Blocks.BEDROCK);
         }, () -> to(12, 1, 0));
 
+        guarded("gets into a portal from above and leaves its frame whole", () -> {
+            reset();
+            box(6, 1, 0, 6, 5, 3, Blocks.OBSIDIAN);
+            // Steps down beside it, which are the longer way and the only right one.
+            box(5, 1, 4, 7, 3, 4, Blocks.STONE);
+            box(5, 1, 5, 7, 1, 5, Blocks.STONE);
+            onServer(player -> {
+                var lit = Blocks.NETHER_PORTAL.defaultBlockState().setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_AXIS, Direction.Axis.Z);
+                for (int z = 1; z <= 2; z++) for (int y = 2; y <= 4; y++) player.level().setBlock(base.offset(6, y, z), lit, net.minecraft.world.level.block.Block.UPDATE_CLIENTS | net.minecraft.world.level.block.Block.UPDATE_KNOWN_SHAPE);
+                player.teleportTo(base.getX() + 6.5, base.getY() + 6, base.getZ() + 1.5);
+            });
+            give(Items.DIAMOND_PICKAXE, 1);
+            settle();
+            context.waitTicks(5);
+            Goal inside = to(6, 2, 1);
+            context.runOnClient(client -> navigator().go("test", inside));
+            int tick = 0;
+            while (tick++ < 400 && context.computeOnClient(client -> navigator().active())) context.waitTick();
+            Navigator.State state = context.computeOnClient(client -> navigator().state());
+            context.runOnClient(client -> navigator().stop());
+            int frame = world.getServer().computeOnServer(server -> {
+                int count = 0;
+                for (BlockPos pos : BlockPos.betweenClosed(base.offset(6, 1, 0), base.offset(6, 5, 3))) if (level().getBlockState(pos).is(Blocks.OBSIDIAN)) count++;
+                return count;
+            });
+            LOGGER.info("    gets into a portal from above: {} in {} ticks, {} of 14 blocks of its frame", state, tick, frame);
+            return frame == 14 && state == Navigator.State.ARRIVED ? null : state + " with " + frame + " of 14 blocks of the frame left";
+        });
+
         refused("leaves an iron door and a house alone", () -> {
             box(-5, 1, -WIDTH - 1, 6, 4, WIDTH + 1, Blocks.OAK_PLANKS);
             box(-4, 1, -WIDTH, 5, 3, WIDTH, Blocks.AIR);
@@ -286,6 +323,10 @@ public final class NavigatorGameTest implements FabricClientGameTest {
             box(20, 1, -3, 20, 1, -3, Blocks.STRIPPED_OAK_LOG);
         }, state -> state.is(BlockTags.OVERWORLD_NATURAL_LOGS), Items.OAK_LOG, 5);
 
+        // High enough to be in the air for a while, low enough to be dug from the ground. There is no way to
+        // where it is until it has landed, which used to be taken for no way to it at all.
+        harvest("waits for what is still falling", 300, () -> set(6, 4, 0, Blocks.OAK_LOG.defaultBlockState()), state -> state.is(Blocks.OAK_LOG), Items.OAK_LOG, 1);
+
         harvest("digs out ore that is walled in", 1200, () -> {
             box(6, 1, -5, 20, 6, 5, Blocks.STONE);
             for (int x : new int[] { 12, 13, 14 }) set(x, 3, 2, Blocks.IRON_ORE.defaultBlockState());
@@ -307,6 +348,104 @@ public final class NavigatorGameTest implements FabricClientGameTest {
             context.runOnClient(client -> harvester().stop());
             LOGGER.info("    {}: {} of {} in {} ticks", name, carried, count, tick);
             return carried >= count && problem == null && tick < budget ? null : carried + " of " + count + " after " + tick + " ticks, " + problem + ", " + where();
+        });
+    }
+
+    // ---------------------------------------------------------------- errands
+
+    private static final java.util.UUID GUIDE = java.util.UUID.fromString("0f0a7c52-6a1b-4a7e-8a55-3d2b9c1e7f11");
+
+    private void errands() {
+        guarded("follows somebody round a corner", () -> {
+            reset();
+            box(8, 1, -WIDTH, 8, 3, 4, Blocks.STONE_BRICKS);
+            settle();
+            onServer(player -> {
+                var guide = net.fabricmc.fabric.api.entity.FakePlayer.get(player.level(), new com.mojang.authlib.GameProfile(GUIDE, "Guide"));
+                guide.setPos(base.getX() + 4.5, base.getY() + 1, base.getZ() + 0.5);
+                player.level().getServer().getPlayerList().broadcastAll(net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket.createPlayerInitializing(List.of(guide)));
+                player.level().addNewPlayer(guide);
+            });
+            context.waitFor(client -> client.level.getPlayerByUUID(GUIDE) != null, 100);
+            chat("follow Guide 2");
+            double furthest = 0;
+            // Along the wall, round the end of it, and back on the other side.
+            for (int tick = 0; tick < 260; tick++) {
+                double way = Math.min(tick * 0.12, 24);
+                double x = way < 6 ? 4.5 : way < 14 ? 4.5 + way - 6 : 12.5, z = way < 6 ? 0.5 + way : way < 14 ? 6.5 : 6.5 - (way - 14);
+                onServer(player -> { if (player.level().getPlayerByUUID(GUIDE) != null) player.level().getPlayerByUUID(GUIDE).teleportTo(base.getX() + x, base.getY() + 1, base.getZ() + z); });
+                context.waitTick();
+                if (tick > 60) furthest = Math.max(furthest, context.computeOnClient(client -> (double) client.player.distanceTo(client.level.getPlayerByUUID(GUIDE))));
+            }
+            double end = context.computeOnClient(client -> (double) client.player.distanceTo(client.level.getPlayerByUUID(GUIDE)));
+            chat("follow stop");
+            onServer(player -> {
+                if (player.level().getPlayerByUUID(GUIDE) instanceof ServerPlayer guide) player.level().removePlayerImmediately(guide, Entity.RemovalReason.DISCARDED);
+                player.level().getServer().getPlayerList().broadcastAll(new net.minecraft.network.protocol.game.ClientboundPlayerInfoRemovePacket(List.of(GUIDE)));
+            });
+            LOGGER.info("    follows somebody round a corner: {} blocks behind at the most, {} at the end", Math.round(furthest), Math.round(end));
+            return furthest > 9 ? "fell " + furthest + " blocks behind" : end > 4 ? "ended " + end + " blocks away" : null;
+        });
+
+        dug("digs out a box and leaves the chest in it", 1500, () -> {
+            box(3, 1, -1, 5, 3, 1, Blocks.STONE);
+            set(4, 2, 0, Blocks.CHEST.defaultBlockState());
+        }, () -> "clear " + (base.getX() + 3) + " " + (base.getY() + 1) + " " + (base.getZ() - 1) + " " + (base.getX() + 5) + " " + (base.getY() + 3) + " " + (base.getZ() + 1),
+                () -> count(3, 1, -1, 5, 3, 1) == 1 ? null : count(3, 1, -1, 5, 3, 1) + " blocks left where only the chest should be");
+
+        dug("digs a tunnel two wide", 1500, () -> {
+            box(2, 1, -4, 14, 6, 4, Blocks.STONE);
+            context.getInput().lookAt(-90, 0);
+            context.waitTicks(3);
+        }, () -> "tunnel 8 2 3", () -> {
+            int left = count(2, 1, 0, 8, 3, 1), around = count(2, 1, -1, 8, 3, -1) + count(2, 4, 0, 8, 4, 1);
+            return left > 0 ? left + " blocks left in the tunnel" : around < 7 * 3 + 7 * 2 ? "dug into the walls" : null;
+        });
+
+        guarded("walks its round", () -> {
+            reset();
+            var waypoints = ClientServices.require(me.mrhakan.agalarhack.services.WaypointService.class);
+            int[][] stops = { { 8, 5 }, { 14, -5 }, { 2, -5 } };
+            context.runOnClient(client -> { for (int i = 0; i < 3; i++) waypoints.add(me.mrhakan.agalarhack.services.Waypoint.of("round" + i, base.getX() + stops[i][0], base.getY() + 1, base.getZ() + stops[i][1], me.mrhakan.agalarhack.module.render.Waypoints.currentDimension(client))); });
+            chat("patrol round0 round1 round2");
+            int next = 0;
+            for (int tick = 0; tick < 700 && next < 6; tick++) {
+                context.waitTick();
+                int[] stop = stops[next % 3];
+                if (context.computeOnClient(client -> Math.hypot(client.player.getX() - base.getX() - stop[0] - 0.5, client.player.getZ() - base.getZ() - stop[1] - 0.5)) < 1.8) next++;
+            }
+            chat("patrol stop");
+            context.runOnClient(client -> { for (int i = 0; i < 3; i++) waypoints.remove("round" + i, me.mrhakan.agalarhack.module.render.Waypoints.currentDimension(client)); });
+            return next >= 6 ? null : "came by " + next + " of the 6 stops of two rounds";
+        });
+    }
+
+    private void chat(String command) { context.runOnClient(client -> me.mrhakan.agalarhack.managers.CommandManager.handleChat(me.mrhakan.agalarhack.AgalarHackClient.prefix + command)); }
+
+    private int count(int x0, int y0, int z0, int x1, int y1, int z1) {
+        return world.getServer().computeOnServer(server -> {
+            int count = 0;
+            for (BlockPos pos : BlockPos.betweenClosed(base.offset(x0, y0, z0), base.offset(x1, y1, z1))) if (!level().getBlockState(pos).isAir()) count++;
+            return count;
+        });
+    }
+
+    private void dug(String name, int budget, Runnable build, java.util.function.Supplier<String> command, Check check) {
+        guarded(name, () -> {
+            reset();
+            give(Items.IRON_PICKAXE, 1);
+            build.run();
+            settle();
+            var errands = ClientServices.require(me.mrhakan.agalarhack.services.Errands.class);
+            chat(command.get());
+            int tick = 0;
+            while (tick++ < budget && context.computeOnClient(client -> errands.doing() != null)) {
+                context.waitTick();
+                if (tick % 100 == 0) LOGGER.info("      {} at {}, {}", tick, where(), context.<String, RuntimeException>computeOnClient(client -> harvester().describe()));
+            }
+            context.runOnClient(client -> errands.stop());
+            LOGGER.info("    {}: {} ticks", name, tick);
+            return tick >= budget ? "was still at it after " + budget + " ticks" : check.run();
         });
     }
 

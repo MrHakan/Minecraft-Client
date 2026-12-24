@@ -28,6 +28,8 @@ final class BlockTraits {
     static final int BUILT = 1 << 20;
     /** Stepping in takes you to another dimension. */
     static final int PORTAL = 1 << 21;
+    /** Water beside farmland. Not a trait of the block but of where it is; see {@link LiveTerrain}. */
+    static final int WATERS_FIELD = 1 << 22;
     private static final int KNOWN = 1 << 30;
 
     /** What the world is made of before anyone builds in it. Anything else is taken to be somebody's. */

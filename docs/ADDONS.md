@@ -4,7 +4,7 @@ An addon is an ordinary Fabric mod that declares one extra entrypoint. There is 
 jar scanner and no separate class loader: discovery is the Fabric loader's job, so dependency
 versions, load order and mod metadata all work the way they already do for every other mod.
 
-This document describes API version `1`. It is **provisional** — see
+This document describes API version `2`, which came with 2.2.00 — see
 [What is published, and what is not](#what-is-published-and-what-is-not).
 
 ## The shortest addon that does something
@@ -22,7 +22,7 @@ This document describes API version `1`. It is **provisional** — see
     "agalarhack": ["com.example.MyAddon"]
   },
   "depends": {
-    "agalarhack": "*"
+    "agalarhack": ">=2.2.00"
   }
 }
 ```
@@ -39,13 +39,17 @@ initialised in.
 public class MyAddon implements AgalarHackAddon {
     @Override
     public void onAgalarHackReady(AddonContext context) {
-        if (AgalarHackApi.version() != 1) {
-            context.logger().warn("built against API 1, found {}; not registering",
+        if (!AgalarHackApi.supports(2)) {
+            context.logger().warn("built against API 2, found {}; not registering",
                     AgalarHackApi.version());
             return;
         }
         context.addModule(new MyModule());
         context.addCommand(new MyCommand());
+        context.addWidget(new MyWidget());
+        context.events().onChat(chat -> {
+            if (chat.text().contains("restarting")) context.notify(AddonContext.Notice.WARNING, "The server is about to restart");
+        });
     }
 }
 ```
@@ -60,7 +64,7 @@ This client is not on a Maven repository, so depend on the jar you have:
 
 ```gradle
 dependencies {
-    modImplementation files("libs/agalarhack-2.0.13.jar")
+    modImplementation files("libs/agalarhack-2.2.00.jar")
 }
 ```
 
@@ -78,16 +82,27 @@ resolve the Minecraft types it inherits.
 | `logger()` | an SLF4J logger named `agalarhack-addon/<your id>`, so your output is attributable |
 | `addModule(Module)` | a module that appears in the ClickGUI, the module list and the config like any other |
 | `addCommand(Command)` | a command under this client's prefix |
+| `addWidget(AddonWidget)` | something on the HUD, which the player can move, hide and layer in the HUD editor (API 2) |
+| `events()` | `onTick`, `onWorldJoined`, `onWorldLeft` and `onChat`, each giving back a subscription you can close (API 2) |
+| `notify(Notice, String)` | a short message where the client shows its own (API 2) |
 
 A module you register is a first-class one: it gets a keybind setting, a HUD toggle, saved settings
 and a ClickGUI entry, because it goes through the same `ModuleManager.register` every built-in module
-does. Register settings in `selfSettings()` as usual.
+does. Register settings in `selfSettings()` as usual: `addBooleanSetting`, `addNumberSetting` and
+`addChoiceSetting` on the module, `settings.addStringSetting` for free text. The menu draws the right
+control for each, checks what is typed into it, and saves it.
+
+A widget draws with its own top left corner at 0, 0 and says how big it is. Its id is put behind your mod
+id, so two addons may both call theirs `clock`. The position the player gives it is saved with the layout.
 
 ## Rules the loader enforces
 
 - **One turn each, in a guard.** If your addon throws, the exception is logged against your mod id,
   your registrations stop there, and the client and every other addon carry on. You will not take
   anybody down, and you will not be told nicely — check the log.
+- **What fails is switched off.** If a listener of yours throws later on, it is logged against your mod
+  id, the player is told, and all your listeners and widgets stop until the next start. Your modules and
+  commands stay, each in the same guard as the built-in ones.
 - **Names are unique.** A module name or a command name or alias that is already taken is refused
   with an `IllegalStateException`. Prefix yours if you are worried; `.addons` and the log will tell
   you which one collided.
@@ -102,18 +117,20 @@ registered, and the failure text for any that threw.
 
 ## What is published, and what is not
 
-Published: `AgalarHackApi`, `AgalarHackAddon`, `AddonContext`, and — stated plainly because it is a
-real commitment — the existing `Module` and `Command` classes, which the two `add` methods take.
+Published: `AgalarHackApi`, `AgalarHackAddon`, `AddonContext`, `AddonEvents`, `AddonWidget`, and — stated
+plainly because it is a real commitment — the existing `Module` and `Command` classes, which two of the
+`add` methods take.
 
-Not published, deliberately: the event bus, the service registry, the scan scheduler, the rotation
+Not published, deliberately: the event bus itself, the service registry, the scan scheduler, the rotation
 service, the HUD layout manager, the config codecs. Every one of those would be frozen the day an
 addon touched it, and they are still moving. If you need one, say which and why — that is how
-version 2 gets decided, rather than by guessing.
+version 3 gets decided, rather than by guessing.
 
-`AgalarHackApi.version()` is raised whenever a change could break an addon written against the
-previous number; additive changes keep it. Check it and refuse to register against a number you do
-not know, as in the example above — a module that half-loads is worse than one that says why it did
-not.
+`AgalarHackApi.version()` goes up whenever something is added that an addon has to be able to ask for, or
+changed. `supports(n)` says whether an addon written for version `n` finds all it needs here: today that is
+1 and 2. Ask it and refuse to register when the answer is no, as in the example above — a module that
+half-loads is worse than one that says why it did not. An addon from before 2.2.00 that compares
+`version()` with 1 has to be changed to ask `supports(1)`, which needs this version to build against.
 
 It is a method rather than a constant for a reason worth knowing, because the obvious design is
 broken: a `public static final int` is a compile-time constant, so javac would bake the value into
@@ -130,7 +147,8 @@ test with a hand-made context would only prove the hand-made context works.
 
 `ExternalAddonGameTest` additionally checks two separately compiled fixture jars outside the client
 package: jar-origin loading (with the client itself as a negative control), module/command registration,
-settings and collision/failure containment. They enter the development launch through its classpath.
+settings, events, the widget's place on the screen, notices, being switched off after a failure, and
+collision/failure containment. They enter the development launch through its classpath.
 
 CI also runs `productionAddonInstallationTest` with Loom's production client launcher. Minecraft
 Minecraft since 26.1 uses Loom's non-obfuscated plugin, so the production `jar` and the separately packaged addon

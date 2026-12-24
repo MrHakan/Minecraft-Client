@@ -57,6 +57,7 @@ public class ExternalAddonGameTest implements FabricClientGameTest {
         installedFromAJar(context);
         registeredWhatItDeclared(context);
         settingsReachedIt(context);
+        whatApi2AddsWorks(context);
         aBrokenAddonIsContained(context);
         collisionsAreRefused(context);
         LOGGER.info("  external addon jars: one loaded and registered, one contained");
@@ -147,6 +148,95 @@ public class ExternalAddonGameTest implements FabricClientGameTest {
             throw new AssertionError("the external addon's module has " + missing + ", so addons "
                     + "register too late for loadModules to apply settings to them");
         }
+    }
+
+    /**
+     * Events, a widget and a notice, all from the other jar, and what is left of it once it throws.
+     *
+     * <p>The fixture's command says out loud what it has counted, because nothing here can see into
+     * its classes.
+     */
+    private void whatApi2AddsWorks(ClientGameTestContext context) {
+        if (recordsFor(context, GOOD_ID).get(0).widgets() != 1) throw new AssertionError("the external addon's widget was not recorded");
+        // An addon's notices are switched off along with the client's own, and an earlier test may have done that.
+        boolean notices = context.computeOnClient(client -> AgalarHackClient.moduleManager.getModule("Notifications").isToggled());
+        context.runOnClient(client -> AgalarHackClient.moduleManager.getModule("Notifications").setToggled(true, false));
+        int[] before = counts(fixture(context, ""));
+        try (var world = context.worldBuilder().setUseConsistentSettings(true).create()) {
+            world.getConnection().waitForChunksRender();
+            context.waitTicks(10);
+            came(context, before, 1, 0, "after joining a world");
+            world.getServer().runOnServer(server -> {
+                var player = server.getPlayerList().getPlayers().getFirst();
+                player.teleportTo(server.getLevel(net.minecraft.world.level.Level.NETHER), 0.5, 80, 0.5, java.util.Set.of(), 0, 0, true);
+            });
+            context.waitFor(client -> client.level != null && client.level.dimension() == net.minecraft.world.level.Level.NETHER && client.player != null, 1200);
+            context.waitTicks(10);
+            came(context, before, 2, 1, "after going to the Nether");
+        }
+        context.waitTicks(5);
+        came(context, before, 2, 2, "after leaving the world");
+        try (var world = context.worldBuilder().setUseConsistentSettings(true).create()) {
+            world.getConnection().waitForChunksRender();
+            context.waitTicks(20);
+            world.getServer().runOnServer(server -> server.getPlayerList().broadcastSystemMessage(net.minecraft.network.chat.Component.literal("fixture-hide this"), false));
+            context.waitTicks(10);
+            var said = fixture(context, "");
+            LOGGER.info("    {}", said);
+            int[] now = counts(said);
+            if (now[0] - before[0] < 40 || now[3] - before[3] != 1 || now[4] - before[4] < 5) throw new AssertionError("the external addon heard and drew this: " + said);
+            boolean shown = context.computeOnClient(client -> ChatView.contains(client, "fixture-hide"));
+            if (shown) throw new AssertionError("a message the addon hid was shown");
+            // Moved where the player put it, and drawn from its own corner.
+            context.runOnClient(client -> { var at = AgalarHackClient.HUD_LAYOUT.get(GOOD_ID + ".box"); at.offsetX = 100; at.offsetY = 90; });
+            context.waitTicks(3);
+            var where = context.takeScreenshot("visual-addon-widget");
+            if (!greenAt(where, context, 101, 91) || !greenAt(where, context, 122, 100) || greenAt(where, context, 98, 91)) throw new AssertionError("the addon's widget is not at 100, 90; see " + where);
+            fixture(context, " break");
+            context.waitTicks(5);
+            var record = recordsFor(context, GOOD_ID).get(0);
+            if (record.ok() || !record.failure().contains("told to break")) throw new AssertionError("an addon that threw in a tick is recorded as " + record);
+            String after = fixture(context, "");
+            context.waitTicks(20);
+            String later = fixture(context, "");
+            if (!after.equals(later)) throw new AssertionError("an addon that was switched off still counts: " + after + " and then " + later);
+            if (greenAt(context.takeScreenshot("visual-addon-widget-gone"), context, 110, 95)) throw new AssertionError("an addon that was switched off still draws");
+            LOGGER.info("    switched off after it threw: {}", record.failure());
+        } finally {
+            context.runOnClient(client -> AgalarHackClient.moduleManager.getModule("Notifications").setToggled(notices, false));
+        }
+    }
+
+    /** Ticks, worlds joined, worlds left, messages heard and frames drawn. */
+    private static int[] counts(String said) {
+        var found = java.util.regex.Pattern.compile("fixture: (\\d+) ticks, (\\d+) joined, (\\d+) left, heard (\\d+), drawn (\\d+)").matcher(said);
+        if (!found.matches()) throw new AssertionError("the external addon answered: " + said);
+        return java.util.stream.IntStream.rangeClosed(1, 5).map(group -> Integer.parseInt(found.group(group))).toArray();
+    }
+
+    private void came(ClientGameTestContext context, int[] before, int joined, int left, String when) {
+        String said = fixture(context, "");
+        int[] now = counts(said);
+        if (now[1] - before[1] != joined || now[2] - before[2] != left) throw new AssertionError(when + " the external addon should have seen " + joined + " joined and " + left + " left, but went from "
+                + before[1] + " and " + before[2] + " to: " + said);
+    }
+
+    /** Runs the fixture's command and gives back the notice it answers with. */
+    private String fixture(ClientGameTestContext context, String argument) {
+        return context.computeOnClient(client -> {
+            me.mrhakan.agalarhack.managers.CommandManager.handleChat(AgalarHackClient.prefix + GOOD_COMMAND + argument);
+            var visible = me.mrhakan.agalarhack.services.ClientServices.require(me.mrhakan.agalarhack.services.NotificationService.class).visible();
+            return visible.stream().map(me.mrhakan.agalarhack.services.NotificationService.Notice::text).filter(text -> text.startsWith("fixture: ")).reduce((first, second) -> second).orElse("nothing");
+        });
+    }
+
+    private boolean greenAt(java.nio.file.Path picture, ClientGameTestContext context, int x, int y) {
+        int scale = context.computeOnClient(client -> client.getWindow().getGuiScale());
+        try {
+            var image = javax.imageio.ImageIO.read(picture.toFile());
+            int color = image.getRGB(x * scale + scale / 2, y * scale + scale / 2);
+            return (color >> 16 & 255) < 60 && (color >> 8 & 255) > 200 && (color & 255) < 60;
+        } catch (java.io.IOException failure) { throw new AssertionError(failure); }
     }
 
     /**

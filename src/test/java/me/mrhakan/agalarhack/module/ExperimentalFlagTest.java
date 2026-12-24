@@ -80,7 +80,8 @@ class ExperimentalFlagTest {
 
     /** Modules whose scenarios fill a game test of their own. */
     private static final java.util.Map<String, String> OWN_TEST = java.util.Map.of(
-            "AutoLog.java", "DedicatedServerGameTest.java", "Pathfinder.java", "NavigatorGameTest.java");
+            "AutoLog.java", "DedicatedServerGameTest.java", "Pathfinder.java", "NavigatorGameTest.java",
+            "Schematic.java", "BuilderGameTest.java");
 
     /** Modules that predate this work and were shipped before; they are not marked. */
     private static final List<String> PRE_EXISTING = List.of(

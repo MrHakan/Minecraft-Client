@@ -130,9 +130,25 @@ public class AgalarHackClient implements ClientModInitializer {
                 new me.mrhakan.agalarhack.services.nav.Navigator(Minecraft.getInstance(), inventory, rotations));
         var harvester = services.register(me.mrhakan.agalarhack.services.nav.Harvester.class,
                 new me.mrhakan.agalarhack.services.nav.Harvester(Minecraft.getInstance(), navigator));
+        services.register(me.mrhakan.agalarhack.services.KitService.class, new me.mrhakan.agalarhack.services.KitService(
+                net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir().resolve("agalarhack-kits.json"))).load();
+        var errands = services.register(me.mrhakan.agalarhack.services.Errands.class, new me.mrhakan.agalarhack.services.Errands(navigator, harvester, inventory, rotations, UTILITY_ACTIONS));
+        // Ahead of the harvester and the navigator, which do what it says.
+        EVENTS.subscribe(ClientEvents.ClientTick.class, "errands", 46, event -> errands.tick());
+        EVENTS.subscribe(ClientEvents.WorldChanged.class, "errands", 95, event -> errands.stop());
+        EVENTS.subscribe(ClientEvents.Disconnected.class, "errands", 95, event -> errands.stop());
+        var flyer = services.register(me.mrhakan.agalarhack.services.nav.Flyer.class,
+                new me.mrhakan.agalarhack.services.nav.Flyer(Minecraft.getInstance(), navigator, inventory, rotations));
+        EVENTS.subscribe(ClientEvents.ClientTick.class, "flyer", 42, event -> flyer.tick());
         navigator.preferences(() -> moduleManager.getModule("Pathfinder") instanceof me.mrhakan.agalarhack.module.movement.Pathfinder pathfinder
                 ? pathfinder.preferences() : me.mrhakan.agalarhack.services.nav.Navigator.Preferences.DEFAULT);
         navigator.listener(me.mrhakan.agalarhack.commands.impl.Goto::ended);
+        var builder = services.register(me.mrhakan.agalarhack.services.builder.Builder.class,
+                new me.mrhakan.agalarhack.services.builder.Builder(navigator, harvester, inventory, rotations, UTILITY_ACTIONS));
+        builder.preferences(() -> ((me.mrhakan.agalarhack.module.world.Schematic) moduleManager.getModule("Schematic")).preferences());
+        EVENTS.subscribe(ClientEvents.ClientTick.class, "builder", 46, event -> builder.tick());
+        EVENTS.subscribe(ClientEvents.WorldChanged.class, "builder", 95, event -> builder.unload());
+        EVENTS.subscribe(ClientEvents.Disconnected.class, "builder", 95, event -> builder.unload());
         harvester.listener(me.mrhakan.agalarhack.commands.impl.Mine::ended);
         var grind = services.register(me.mrhakan.agalarhack.services.GrindExecutor.class,
                 new me.mrhakan.agalarhack.services.GrindExecutor(Minecraft.getInstance(), inventory,
@@ -141,8 +157,8 @@ public class AgalarHackClient implements ClientModInitializer {
         // After AutoGrind has said what it wants, and ahead of the aim being settled for the tick.
         EVENTS.subscribe(ClientEvents.ClientTick.class, "harvester", 44, event -> harvester.tick());
         EVENTS.subscribe(ClientEvents.ClientTick.class, "navigator", 43, event -> navigator.tick());
-        EVENTS.subscribe(ClientEvents.WorldChanged.class, "navigator-world", 90, event -> { harvester.stop(); navigator.worldChanged(); });
-        EVENTS.subscribe(ClientEvents.Disconnected.class, "navigator-disconnect", 90, event -> { harvester.stop(); navigator.worldChanged(); });
+        EVENTS.subscribe(ClientEvents.WorldChanged.class, "navigator-world", 90, event -> { harvester.stop(); flyer.stop(); navigator.worldChanged(); });
+        EVENTS.subscribe(ClientEvents.Disconnected.class, "navigator-disconnect", 90, event -> { harvester.stop(); flyer.stop(); navigator.worldChanged(); });
         EVENTS.subscribe(ClientEvents.WorldChanged.class, "autogrind-world", 100, event -> grind.worldChanged());
         EVENTS.subscribe(ClientEvents.Disconnected.class, "autogrind-disconnect", 100, event -> grind.reset());
         var look = services.register(me.mrhakan.agalarhack.services.LookController.class,
@@ -194,6 +210,11 @@ public class AgalarHackClient implements ClientModInitializer {
         var themes=services.register(me.mrhakan.agalarhack.services.ThemeService.class,new me.mrhakan.agalarhack.services.ThemeService());
         var waypoints = services.register(me.mrhakan.agalarhack.services.WaypointService.class,
                 new me.mrhakan.agalarhack.services.WaypointService());
+        var scout = services.register(me.mrhakan.agalarhack.services.Scout.class, new me.mrhakan.agalarhack.services.Scout(flyer, waypoints));
+        EVENTS.subscribe(ClientEvents.ClientTick.class, "scout", 41, event -> scout.tick());
+        EVENTS.subscribe(ClientEvents.ChunkLoaded.class, "scout", 0, event -> scout.saw(event.chunk()));
+        EVENTS.subscribe(ClientEvents.WorldChanged.class, "scout", 95, event -> scout.stop());
+        EVENTS.subscribe(ClientEvents.Disconnected.class, "scout", 95, event -> scout.stop());
         var timings = services.register(me.mrhakan.agalarhack.services.ModuleTimings.class,
                 new me.mrhakan.agalarhack.services.ModuleTimings());
         var overlayTimings = services.register(me.mrhakan.agalarhack.services.OverlayTimings.class,

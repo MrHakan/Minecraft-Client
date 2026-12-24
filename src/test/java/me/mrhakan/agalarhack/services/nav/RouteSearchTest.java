@@ -69,6 +69,15 @@ class RouteSearchTest {
                 .box(-21, 1, -21, 61, 4, -21, '#').box(-21, 1, 21, 61, 4, 21, '#').box(-21, 4, -21, 61, 4, 21, '#');
     }
 
+    /** A drop on the rim of a field lies one cell above where whoever picks it up stands. */
+    @Test void picksUpWhatLiesALittleAboveTheGround() {
+        Goal goal = Goal.lying(10, 2, 0);
+        assertTrue(goal.reached(10, 2, 0) && goal.reached(10, 1, 0));
+        assertTrue(!goal.reached(10, 0, 0) && !goal.reached(10, 3, 0) && !goal.reached(9, 1, 0));
+        assertEquals(Status.UNREACHABLE, search(room(), Goal.at(10, 2, 0), WALK, 0, 1, 0).status());
+        assertEquals(10 * Costs.SPRINT, route(room(), goal, WALK, 0, 1, 0).cost(), 1e-6);
+    }
+
     @Test void neverDigsWhatHasToStay() {
         Sketch world = room().box(5, 1, -5, 5, 3, 5, '=');
         assertEquals(Status.UNREACHABLE, search(world, Goal.at(10, 1, 0), DIG, 0, 1, 0).status());
@@ -89,6 +98,16 @@ class RouteSearchTest {
                             "opened a wall that held lava back at " + step);
                 }
             }
+        }
+    }
+
+    @Test void leavesTheGravelAloneThatHoldsLavaUp() {
+        for (char above : new char[] { 'L', '.' }) {
+            Sketch world = room().box(5, 1, -5, 5, 3, 5, 'B').box(5, 1, 0, 5, 3, 0, 'v').set(5, 4, 0, above);
+            var search = new RouteSearch(world, Goal.at(9, 1, 0), DIG, 0, 1, 0, 0);
+            var state = RouteSearch.Status.RUNNING;
+            while (state == RouteSearch.Status.RUNNING) state = search.advance(50_000_000);
+            assertEquals(above == '.', state == RouteSearch.Status.FOUND, "with " + above + " on top of the gravel it ended " + state);
         }
     }
 

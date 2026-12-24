@@ -1,6 +1,45 @@
 # Agalar Hack — AI agent handover
 
-## CURRENT STATE — 2.1.00 (2026-12-24)
+## CURRENT STATE — 2.2.00 (2026-12-24)
+
+Seven things the owner asked for in one go, on top of 2.1.00: crystal PvP, elytra travel, base hunting,
+schematics, more pathfinder commands, AutoGrind past diamond, and Addon API 2.
+
+- **Explosions** (`services/combat`): `BlastMath` is pure and unit tested, `Blasts` reads the world.
+  Difficulty scaling applies to players only and always. `NewModulesGameTest` compares it with real damage.
+- **Flight** (`services/nav`): `Glider`, `Pilot`, `AirSearch`, `SearchPattern` are pure; change them with
+  `PilotTest`, then `FlightGameTest`. Climbing on a swing costs no rocket; that is why one lasts so long.
+- **Errands** is the place for a new long job of the navigator. One at a time, and it yields to anybody
+  else who starts to travel. `ChestRun` is how anything takes from or puts into chests.
+- **Builder** (`services/builder`): never teach it about a kind of block. `Placing` asks the item. A click
+  once chosen is kept: sneaking lowers the eyes, and choosing anew every tick went back and forth for ever.
+  The package is not called `build` because `.gitignore` leaves out every folder of that name.
+- **Block states in files**: 26.4 writes `id`/`properties`, everything before `Name`/`Properties`. `Site.state`
+  gives the data fixer both.
+- **Xray** hooks `Block.shouldRenderFace` and `BlockModelLighter$Cache`, because Fabric's renderer replaces
+  `ModelBlockRenderer` and a mixin there compiles, applies and does nothing.
+- **Hands.visible** goes by a block's shape. By its cell, a shut door is invisible from behind.
+- **Addons**: `AddonLoader.Registrar` is the whole surface. Extend `FixtureAddon` along with it;
+  `ExternalAddonGameTest` can only read what the fixture says out loud.
+- `NetherCampaignGameTest` starts at diamond and runs the portal, debris, bastion and smithing, without
+  monsters: 10,076 ticks, no deaths. `-Dagalarhack.nether=normal` adds them and is a gamble; `bastion` skips
+  the debris. `survival diamond` from iron gear was run once by hand, with monsters: 17,602 ticks, no deaths.
+- **GrindGuard** fights from a column of three blocks whatever wins on the ground. Up there the enemy below is
+  out of sight and must still count, and no column goes up over a cliff while something shoots.
+- When a run stands still and the log says nothing, look into the client: `jcmd <pid> GC.heap_dump`, and read
+  the fields of the task. Two standstills were found that way, and neither would have been by reading.
+- Between scenarios in one client, settings and kept chunks survive. Wait for what a scenario needs, and set
+  every setting it depends on; a count of ticks fails as soon as the machine is busy.
+  So does what a scenario did to the ground around it: grass a bed had set on fire gave light for minutes and
+  kept AutoTorch from placing anything. Put what was seen into the failure message before guessing.
+- Farmland is 15/16 high. Whoever stands on it counts as one cell down, and what lies on its rim one cell up:
+  go for things with `Goal.lying`. Water beside farmland is expensive for routes, because climbing out tramples it.
+
+**Not covered by a test**: binds and click counters on real mouse buttons, third-party servers and their
+anti-cheats, and a whole `survival max` from bare hands, which takes hours. Of it, the full set of netherite
+armour and the enchanting at the end have only been tested piece by piece.
+
+## 2.1.00 (2026-12-24)
 
 Minecraft 26.4.1, a new interface, 37 modules and our own pathfinder, in one release at the owner's
 request. Sections below this one describe 26.2 and Baritone where they mention them; this one wins.
@@ -50,7 +89,6 @@ request. Sections below this one describe 26.2 and Baritone where they mention t
 **Not covered by a test**: binds and click counters on real mouse buttons (the harness cannot press
 them through SDL), and what third-party servers and anti-cheats make of any of this.
 
-**Next**: Addon API 2 (docs/MAJOR_GELISTIRME_PLANI.md, B).
 
 ## Earlier — optimization batch (2026-10-07)
 

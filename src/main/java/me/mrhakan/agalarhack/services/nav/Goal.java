@@ -21,6 +21,13 @@ public interface Goal {
     /** Close enough to touch a block: beside it, on top of it, or under it. */
     static Goal touching(int gx, int gy, int gz) { return new Touching(gx, gy, gz); }
 
+    /**
+     * Where to stand to pick up what lies in a cell. Something on the edge of a field is held up by the
+     * grass beside it, while whoever stands there stands in the farmland, which counts as one cell further
+     * down. Nobody ever gets to the cell it lies in, and the search would go on to the end of the world.
+     */
+    static Goal lying(int gx, int gy, int gz) { return any(List.of(at(gx, gy, gz), at(gx, gy - 1, gz))); }
+
     /** Whichever of several is cheapest to get to. */
     static Goal any(List<? extends Goal> goals) {
         if (goals.isEmpty()) throw new IllegalArgumentException("a goal needs somewhere to go");

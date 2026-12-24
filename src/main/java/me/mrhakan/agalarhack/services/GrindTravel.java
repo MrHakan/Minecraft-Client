@@ -48,7 +48,7 @@ final class GrindTravel {
     boolean moveBeside(BlockPos to, int radius) {
         return travel(to, radius > 1 ? WANDER : 0, () ->
                 // Near enough and still not there means something stands between. Closer, then.
-                g.loaded(to) ? Goal.near(to.getX(), to.getY(), to.getZ(), Math.max(0, radius - tries)) : Goal.column(to.getX(), to.getZ()));
+                !g.loaded(to) ? Goal.column(to.getX(), to.getZ()) : radius > tries ? Goal.near(to.getX(), to.getY(), to.getZ(), radius - tries) : Goal.lying(to.getX(), to.getY(), to.getZ()));
     }
 
     /** Towards a column wherever its ground turns out to be, for looking around rather than reaching a block. */

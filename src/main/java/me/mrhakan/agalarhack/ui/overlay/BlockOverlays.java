@@ -6,6 +6,8 @@ import me.mrhakan.agalarhack.module.render.BlockESP;
 import me.mrhakan.agalarhack.module.render.HoleESP;
 import me.mrhakan.agalarhack.module.render.SpawnESP;
 import me.mrhakan.agalarhack.module.render.StorageESP;
+import me.mrhakan.agalarhack.module.world.NewChunks;
+import me.mrhakan.agalarhack.module.world.Schematic;
 import me.mrhakan.agalarhack.services.scanning.HoleDetector;
 import me.mrhakan.agalarhack.services.scanning.SpawnLightRules;
 import me.mrhakan.agalarhack.services.scanning.StorageKind;
@@ -57,6 +59,34 @@ final class BlockOverlays {
         HoleOverlay() { super("HoleESP", HoleESP.class); }
         @Override protected void drawLines(OverlayFrame frame, HoleESP module, PoseStack.Pose pose, VertexConsumer buffer) {
             renderHoles(module, frame.camera(), pose, buffer, frame.culling());
+        }
+    }
+
+    static final class ChunkOverlay extends WorldOverlay<NewChunks> {
+        ChunkOverlay() { super("NewChunks", NewChunks.class); }
+        @Override protected void drawLines(OverlayFrame frame, NewChunks module, PoseStack.Pose pose, VertexConsumer buffer) {
+            Vec3 camera = frame.camera();
+            double fixed = module.getNumberSetting("height", 0), y = (fixed == 0 ? frame.mc().player.getY() - 0.02 : fixed) - camera.y;
+            int range = (int) Math.round(module.getNumberSetting("range", 12)), cx = frame.mc().player.getBlockX() >> 4, cz = frame.mc().player.getBlockZ() >> 4;
+            for (int x = cx - range; x <= cx + range; x++) for (int z = cz - range; z <= cz + range; z++) {
+                NewChunks.Kind kind = module.kind(x, z);
+                if (kind == null || !module.getBooleanSetting(kind == NewChunks.Kind.NEW ? "new" : "old", true)) continue;
+                box(buffer, pose, new AABB(x * 16 + 0.3 - camera.x, y, z * 16 + 0.3 - camera.z, x * 16 + 15.7 - camera.x, y, z * 16 + 15.7 - camera.z),
+                        kind == NewChunks.Kind.NEW ? 0xFFD9634A : 0xFF2FB5A8);
+            }
+        }
+    }
+
+    static final class SchematicOverlay extends WorldOverlay<Schematic> {
+        SchematicOverlay() { super("Schematic", Schematic.class); }
+        @Override protected void drawLines(OverlayFrame frame, Schematic module, PoseStack.Pose pose, VertexConsumer buffer) {
+            var site = module.site();
+            if (site == null) return;
+            Vec3 camera = frame.camera();
+            box(buffer, pose, new AABB(site.origin.getX(), site.origin.getY(), site.origin.getZ(), site.origin.getX() + site.width, site.origin.getY() + site.height, site.origin.getZ() + site.length)
+                    .inflate(0.01).move(-camera.x, -camera.y, -camera.z), 0xFF8AB4F8);
+            for (BlockPos pos : module.missing()) if (frame.culling().isVisible(pos)) box(buffer, pose, new AABB(pos).inflate(-0.08).move(-camera.x, -camera.y, -camera.z), 0xB04FA3FF);
+            for (BlockPos pos : module.wrong()) if (frame.culling().isVisible(pos)) box(buffer, pose, new AABB(pos).inflate(0.01).move(-camera.x, -camera.y, -camera.z), 0xE0F2555A);
         }
     }
 

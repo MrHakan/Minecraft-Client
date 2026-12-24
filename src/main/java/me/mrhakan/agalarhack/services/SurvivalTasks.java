@@ -36,13 +36,23 @@ final class SurvivalTasks {
     TaskRunner storageWork, foraging;
     final List<SurvivalProgression.Goal> taskGoals = new ArrayList<>();
 
-    SurvivalTasks(GrindExecutor grind, SurvivalProgression.Tier tier, BlockPos base) {
-        this.grind = grind; this.tier = tier; this.base = base.immutable();
+    private final List<SurvivalProgression.Goal> goals;
+
+    SurvivalTasks(GrindExecutor grind, SurvivalProgression.Tier tier, BlockPos base) { this(grind, tier, base, SurvivalProgression.goals(tier)); }
+
+    /** @param goals what to do, when that is not the whole of the tier */
+    SurvivalTasks(GrindExecutor grind, SurvivalProgression.Tier tier, BlockPos base, List<SurvivalProgression.Goal> goals) {
+        this.grind = grind; this.tier = tier; this.base = base.immutable(); this.goals = List.copyOf(goals);
+    }
+    /** The same again from the beginning. What is there already is passed over. */
+    SurvivalTasks afresh(BlockPos base) {
+        SurvivalTasks again = new SurvivalTasks(grind, tier, base, goals);
+        again.netherEntry = netherEntry;
+        return again;
     }
     List<TaskRunner.Task> tasks() {
         List<TaskRunner.Task> tasks = new ArrayList<>();
         taskGoals.clear();
-        List<SurvivalProgression.Goal> goals = SurvivalProgression.goals(tier);
         for (int index = 0; index < goals.size(); index++) {
             SurvivalProgression.Goal goal = goals.get(index);
             switch (goal.kind()) {
@@ -334,7 +344,7 @@ final class SurvivalTasks {
                     ItemStack held = g.inventory.stackAt(destination);
                     int room = held.isEmpty() ? stored.getMaxStackSize() : held.getMaxStackSize() - held.getCount();
                     int amount = Math.min(Math.min(entry.getValue(), stored.getCount()), room);
-                    int target = InventoryTransfers.menuSlot(destination, InventoryTransfers.PlayerMenuLayout.CHEST);
+                    int target = InventoryTransfers.chestMenuSlot(destination, menu.getRowCount());
                     List<ContainerTransferController.Click> clicks = new ArrayList<>();
                     clicks.add(new ContainerTransferController.Click(slot, 0));
                     if (amount == stored.getCount() && held.isEmpty()) clicks.add(new ContainerTransferController.Click(target, 0));
@@ -702,7 +712,8 @@ final class SurvivalTasks {
                 placement = new PlaceTask(g, origin.offset(next.x(), next.y(), next.z()), item);
             }
             if (placement.satisfied()) { index++; placement = null; return true; }
-            if (g.items.count(placement.item) < 1) {
+            // The last one leaves the pack before it counts as placed. Looking for another then finds the one just put down.
+            if (g.items.count(placement.item) < 1 && !placement.issued && !placement.matches()) {
                 // Small live batches avoid filling inventory with an entire building's materials.
                 int remaining = (int) blueprint.subList(index, blueprint.size()).stream().filter(p -> p.item().equals(next.item())).count();
                 supply = new ItemGoalTask(g, placement.item, Math.min(32, remaining), false); return true;
@@ -951,8 +962,9 @@ final class SurvivalTasks {
         static final String TEMPLATE = "netherite_upgrade_smithing_template";
         final GrindExecutor g; final int wanted;
         ItemGoalTask supplies; PlaceTask place; OpenTask open; String blocked; int wait;
-        TemplateTask(GrindExecutor g, int wanted) { this.g = g; this.wanted = wanted; }
-        public String name() { return "duplicate upgrade templates " + g.items.count(TEMPLATE) + "/" + wanted; }
+        final GrindLootTask loot;
+        TemplateTask(GrindExecutor g, int wanted) { this.g = g; this.wanted = wanted; loot = g.loot(TEMPLATE); }
+        public String name() { return g.items.count(TEMPLATE) == 0 && g.autoTravel ? loot.name() : "duplicate upgrade templates " + g.items.count(TEMPLATE) + "/" + wanted; }
         public boolean satisfied() { return g.items.count(TEMPLATE) >= wanted && !g.inventory.transfers().owns(OWNER); }
         public int budgetTicks() { return 180_000; }
         public boolean tick() {
@@ -961,6 +973,9 @@ final class SurvivalTasks {
             if (supplies != null) {
                 if (!supplies.satisfied()) { boolean result = supplies.tick(); blocked = supplies.blockedReason(); return result; }
                 supplies = null;
+            }
+            if (g.items.count(TEMPLATE) < 1 && g.autoTravel && !(g.client.player.containerMenu instanceof net.minecraft.world.inventory.CraftingMenu)) {
+                boolean result = loot.tick(); blocked = loot.blockedReason(); return result;
             }
             if (g.items.count(TEMPLATE) < 1 && !(g.client.player.containerMenu instanceof net.minecraft.world.inventory.CraftingMenu)) {
                 blocked = "Loot one Netherite Upgrade template from a bastion, then .grind resume; AutoGrind will duplicate the rest."; return true;
@@ -1010,12 +1025,12 @@ final class SurvivalTasks {
         }
         public String blockedReason() { return blocked; }
         public String failureReason() { return supplies == null ? null : supplies.failureReason(); }
-        public void cancel() { if (supplies != null) supplies.cancel(); g.inventory.transfers().release(OWNER); g.stations.closeOwnedStationMenu(); }
+        public void cancel() { loot.cancel(); if (supplies != null) supplies.cancel(); g.inventory.transfers().release(OWNER); g.stations.closeOwnedStationMenu(); }
     }
 
     static final class PortalTask implements TaskRunner.Task {
         final GrindExecutor g; final BlockPos origin; final BuildTask build;
-        int wait; String blocked;
+        int wait, rounds; String blocked; boolean clearing;
         PortalTask(GrindExecutor g, BlockPos origin) { this.g = g; this.origin = origin; build = new BuildTask(g, origin, SurvivalBlueprint.portal(), "Nether portal"); }
         public String name() { return "build and light Nether portal"; }
         public boolean satisfied() { return g.client.level.getBlockState(origin.offset(1, 1, 0)).is(Blocks.NETHER_PORTAL); }
@@ -1023,6 +1038,20 @@ final class SurvivalTasks {
         public boolean tick() {
             blocked = null;
             if (!build.satisfied()) { boolean result = build.tick(); blocked = build.blockedReason(); return result; }
+            // One leaf in the opening is enough for it never to light.
+            List<BlockPos> inside = new ArrayList<>();
+            for (int x = 1; x <= 2; x++) for (int y = 1; y <= 3; y++) {
+                BlockPos pos = origin.offset(x, y, 0);
+                var there = g.client.level.getBlockState(pos);
+                if (there.isAir() || there.is(net.minecraft.tags.BlockTags.FIRE) || there.is(Blocks.NETHER_PORTAL)) continue;
+                if (!Navigator.isNatural(there) || !there.getFluidState().isEmpty()) { blocked = "Clear the inside of the portal at " + GrindExecutor.coordinates(pos) + ", then .grind resume."; return true; }
+                inside.add(pos);
+            }
+            if (!inside.isEmpty() || clearing) {
+                if (!clearing && ++rounds > 5) { rounds = 0; blocked = "Clear the inside of the portal at " + GrindExecutor.coordinates(inside.getFirst()) + ", then .grind resume."; return true; }
+                clearing = !g.travel.clear(inside);
+                return true;
+            }
             BlockPos bottom = origin.offset(1, 0, 0);
             if (!g.reach.withinReach(bottom) || g.reach.hitTarget(bottom) == null) { if (!g.travel.moveNear(bottom)) blocked = g.travel.movementProblem("Move near the portal frame to light it."); return true; }
             g.travel.cancelMovement();
@@ -1031,6 +1060,7 @@ final class SurvivalTasks {
             g.reach.aimAt(bottom); if (!g.reach.aimedAt(bottom)) return true;
             if (++wait % 20 == 0) g.client.gameMode.useItemOn(g.client.player, InteractionHand.MAIN_HAND,
                     new BlockHitResult(Vec3.atBottomCenterOf(bottom.above()), Direction.UP, bottom, false));
+            if (wait > 200) { wait = 0; blocked = "The portal at " + GrindExecutor.coordinates(origin) + " would not light; look at its frame, then .grind resume."; }
             return true;
         }
         public String blockedReason() { return blocked; }
@@ -1049,14 +1079,28 @@ final class SurvivalTasks {
         public int budgetTicks() { return 24_000; }
         public boolean tick() {
             blocked = null; expectingDimension = true;
-            BlockPos portal = entering ? base.offset(SurvivalBlueprint.PORTAL_X + 1, 1, 0) : netherEntry;
+            BlockPos portal = entering ? base.offset(SurvivalBlueprint.PORTAL_X + 1, 1, 0) : besideEntry();
             if (portal == null) { blocked = "Locate a return portal and enter it, then .grind resume."; return true; }
             if (grind.client.player.isOnPortalCooldown()) return true;
-            if (!grind.travel.moveTo(portal)) blocked = grind.travel.movementProblem("Enter the portal at " + GrindExecutor.coordinates(portal) + ", then .grind resume.");
-            if (++wait > 600 && grind.client.player.blockPosition().closerThan(portal, 2)) {
-                blocked = "Stand inside the portal until the dimension changes, then .grind resume."; wait = 0;
+            // In it, all there is to do is to stand still until it takes one along.
+            if (grind.client.level.getBlockState(grind.client.player.blockPosition()).is(Blocks.NETHER_PORTAL)) {
+                grind.travel.cancelMovement();
+                if (++wait > 600) { blocked = "Stand inside the portal until the dimension changes, then .grind resume."; wait = 0; }
+                return true;
             }
+            wait = 0;
+            if (!grind.travel.moveTo(portal)) blocked = grind.travel.movementProblem("Enter the portal at " + GrindExecutor.coordinates(portal) + ", then .grind resume.");
             return true;
+        }
+        /** Where one comes out is next to the portal as often as in it. The lowest block of the nearest one, once that can be seen. */
+        private BlockPos besideEntry() {
+            if (netherEntry == null || !grind.loaded(netherEntry)) return netherEntry;
+            BlockPos best = null;
+            for (BlockPos pos : BlockPos.betweenClosed(netherEntry.offset(-8, -5, -8), netherEntry.offset(8, 5, 8))) {
+                if (!grind.client.level.getBlockState(pos).is(Blocks.NETHER_PORTAL) || grind.client.level.getBlockState(pos.below()).is(Blocks.NETHER_PORTAL)) continue;
+                if (best == null || pos.distSqr(netherEntry) < best.distSqr(netherEntry)) best = pos.immutable();
+            }
+            return best == null ? netherEntry : best;
         }
         public String blockedReason() { return blocked; }
         public void cancel() { expectingDimension = false; grind.travel.cancelMovement(); }

@@ -5,6 +5,7 @@ import me.mrhakan.agalarhack.commands.Command;
 import me.mrhakan.agalarhack.managers.MessageManager;
 import me.mrhakan.agalarhack.services.ClientServices;
 import me.mrhakan.agalarhack.services.GrindExecutor;
+import me.mrhakan.agalarhack.services.nav.Flyer;
 import me.mrhakan.agalarhack.services.nav.Harvester;
 import me.mrhakan.agalarhack.services.nav.Navigator;
 import net.minecraft.ChatFormatting;
@@ -23,8 +24,15 @@ public class Panic extends Command {
 
         // Whatever is moving the player goes first. None of it is a module.
         Navigator navigator = ClientServices.require(Navigator.class);
+        var errands = ClientServices.require(me.mrhakan.agalarhack.services.Errands.class);
+        var builder = ClientServices.require(me.mrhakan.agalarhack.services.builder.Builder.class);
+        Flyer flyer = ClientServices.require(Flyer.class);
         Harvester harvester = ClientServices.require(Harvester.class);
-        boolean moving = ClientServices.require(GrindExecutor.class).stop() | harvester.active() | navigator.active();
+        boolean moving = ClientServices.require(GrindExecutor.class).stop() | harvester.active() | navigator.active() | flyer.active() | errands.doing() != null | builder.running();
+        errands.stop();
+        builder.stop();
+        ClientServices.require(me.mrhakan.agalarhack.services.Scout.class).stop();
+        flyer.stop();
         harvester.stop();
         navigator.stop();
         int disabled = AgalarHackClient.moduleManager.disableAll();
