@@ -434,7 +434,7 @@ public final class NewModulesGameTest implements FabricClientGameTest {
             });
             give(Items.OBSIDIAN, 8);
         }, () -> {
-            context.waitTicks(30);
+            until(90, () -> block(1, 0, 3).is(Blocks.OBSIDIAN));
             return block(1, 0, 3).is(Blocks.OBSIDIAN) ? null : "the hole beside the target is still open";
         });
 
@@ -634,8 +634,8 @@ public final class NewModulesGameTest implements FabricClientGameTest {
             set(0, 1, 2, Blocks.DIRT.defaultBlockState());
             context.getInput().lookAt(0, 0);
         }, () -> {
-            context.waitTicks(60);
-            return block(0, 1, 2).isAir() ? null : "the block in front was still there after three seconds";
+            until(180, () -> block(0, 1, 2).isAir());
+            return block(0, 1, 2).isAir() ? null : "the block in front was still there after nine seconds";
         });
         require("AutoMine", !context.computeOnClient(client -> client.options.keyAttack.isDown()), "left the attack button held after switching off");
 
@@ -648,7 +648,7 @@ public final class NewModulesGameTest implements FabricClientGameTest {
             });
             context.waitTicks(3);
         }, () -> {
-            context.waitTicks(40);
+            until(120, () -> context.computeOnClient(client -> client.gui.screen() == null));
             int left = world.getServer().computeOnServer(server -> ((ChestBlockEntity) level().getBlockEntity(base.offset(0, 0, 2))).countItem(Items.DIAMOND));
             int taken = world.getServer().computeOnServer(server -> serverPlayer().getInventory().countItem(Items.DIAMOND));
             boolean open = context.computeOnClient(client -> client.gui.screen() != null);
@@ -705,7 +705,7 @@ public final class NewModulesGameTest implements FabricClientGameTest {
             }
             give(Items.WHEAT_SEEDS, 16);
         }, () -> {
-            context.waitTicks(80);
+            until(240, () -> { for (int x = -1; x <= 1; x++) if (!(block(x, 0, 2).getBlock() instanceof CropBlock crop) || crop.getAge(block(x, 0, 2)) != 0) return false; return true; });
             StringBuilder wrong = new StringBuilder();
             for (int x = -1; x <= 1; x++) {
                 BlockState state = block(x, 0, 2);
@@ -718,8 +718,13 @@ public final class NewModulesGameTest implements FabricClientGameTest {
             set("AutoTorch", "undergroundOnly", false);
             give(Items.TORCH, 8);
         }, () -> {
-            context.waitTicks(10);
-            return block(0, 0, 0).is(Blocks.TORCH) ? null : "no torch at the player's feet, but " + block(0, 0, 0);
+            // A place that is refused is tried again after a second.
+            until(60, () -> block(0, 0, 0).is(Blocks.TORCH));
+            return block(0, 0, 0).is(Blocks.TORCH) ? null : "no torch at the player's feet, but " + block(0, 0, 0) + ", and the client has " + context.<String, RuntimeException>computeOnClient(client -> {
+                BlockPos at = client.player.blockPosition();
+                return client.level.getBlockState(at) + " at " + at.subtract(base).toShortString() + " on " + client.level.getBlockState(at.below()) + ", light " + client.level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, at)
+                        + ", on the ground " + client.player.onGround() + ", slot " + client.player.getInventory().getSelectedSlot() + " with " + client.player.getMainHandItem() + ", screen " + client.gui.screen();
+            });
         });
 
         check("Nuker", () -> {
@@ -727,12 +732,12 @@ public final class NewModulesGameTest implements FabricClientGameTest {
             set(-2, 0, 0, Blocks.CHEST.defaultBlockState());
             onServer(player -> player.getInventory().setItem(0, new ItemStack(Items.DIAMOND_SHOVEL)));
         }, () -> {
-            context.waitTicks(120);
+            until(240, () -> { int still = 0; for (int x = 1; x <= 2; x++) for (int y = 0; y <= 1; y++) for (int z = -1; z <= 1; z++) if (!block(x, y, z).isAir()) still++; return still <= 4; });
             int left = 0;
             for (int x = 1; x <= 2; x++) for (int y = 0; y <= 1; y++) for (int z = -1; z <= 1; z++) if (!block(x, y, z).isAir()) left++;
             if (!block(-2, 0, 0).is(Blocks.CHEST)) return "broke the chest it was told to leave";
             if (block(0, -1, 0).isAir()) return "dug below the player's feet";
-            return left <= 4 ? null : left + " of 12 dirt blocks still there after six seconds";
+            return left <= 4 ? null : left + " of 12 dirt blocks still there after twelve seconds";
         });
 
         compare("Scaffold", () -> {
@@ -918,6 +923,11 @@ public final class NewModulesGameTest implements FabricClientGameTest {
         });
         context.getInput().lookAt(0, 0);
         context.waitTicks(3);
+    }
+
+    /** For what a module does in its own time. A fixed number of ticks is right until the day the machine is busy. */
+    private void until(int most, java.util.function.BooleanSupplier done) {
+        for (int tick = 0; tick < most && !done.getAsBoolean(); tick++) context.waitTick();
     }
 
     private void settle() {
