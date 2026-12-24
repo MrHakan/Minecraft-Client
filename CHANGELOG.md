@@ -4,6 +4,13 @@ Releases are numbered **2.x.yy**: `x` is the major version and `yy` a two-digit 
 [Versioning](README.md#versioning)). Every version needs a section here before it can be merged; CI
 publishes the section as the GitHub release notes.
 
+## [2.2.01] - 2026-12-24
+
+### AutoGrind
+- When a creeper takes the furnace and the crafting table along in the middle of smelting, it makes new
+  ones and goes on. It used to stand at the new crafting table for good, waiting for you to close a screen
+  it had opened itself, and would then have left the new furnace without fuel.
+
 ## [2.2.00] - 2026-12-24
 
 ### Crystal PvP

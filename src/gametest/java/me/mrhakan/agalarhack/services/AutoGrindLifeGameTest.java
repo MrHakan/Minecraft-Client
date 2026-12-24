@@ -75,6 +75,7 @@ public final class AutoGrindLifeGameTest implements FabricClientGameTest {
             check("puts what it makes on top of more of the same", this::stacks);
             check("clears the plot and nothing somebody built", this::clears);
             check("takes ore that is at hand", this::takesOre);
+            check("makes a new table and furnace when both go in the middle of smelting", this::stationsGone);
             check("goes on by itself when a screen closes", this::triesAgain);
         } finally {
             context.runOnClient(client -> { if (grind != null) grind.stop(); });
@@ -429,6 +430,26 @@ public final class AutoGrindLifeGameTest implements FabricClientGameTest {
         context.runOnClient(client -> harvester.stop());
         int coal = count(Items.COAL), stone = count(Items.COBBLESTONE);
         return coal > 0 && stone >= 9 ? null : coal + " coal and " + stone + " cobblestone" + trail;
+    }
+
+    /** As when a creeper takes both along. The new furnace needs a new table first, and that one's screen closed again. */
+    private String stationsGone() {
+        BlockPos table = base.offset(-2, 0, 0), furnace = base.offset(-2, 0, 1);
+        stone(6);
+        onServer(player -> { put(table, Blocks.CRAFTING_TABLE); put(furnace, Blocks.FURNACE); });
+        // Enough for twice the batch of eight, because what is in the furnace goes with it.
+        give(new ItemStack(Items.STONE_PICKAXE), new ItemStack(Items.RAW_IRON, 16), new ItemStack(Items.COAL, 4), new ItemStack(Items.OAK_PLANKS, 8));
+        run("iron_ingot", 8);
+        for (int tick = 0; tick < 600 && count(Items.IRON_INGOT) < 1; tick++) context.waitTick();
+        int before = count(Items.IRON_INGOT);
+        if (before < 1 || before > 7) return "had " + before + " of 8 ingots when the furnace was to go, which proves nothing";
+        onServer(player -> {
+            put(table, Blocks.AIR);
+            put(furnace, Blocks.AIR);
+            for (Entity lying : level().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, player.getBoundingBox().inflate(8))) lying.discard();
+        });
+        String end = finish(3000, () -> true);
+        return end != null ? end : count(Items.IRON_INGOT) >= 8 ? null : "said it was done with " + count(Items.IRON_INGOT) + " ingots";
     }
 
     private String triesAgain() {

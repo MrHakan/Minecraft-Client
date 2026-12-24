@@ -1,6 +1,15 @@
 # Agalar Hack — AI agent handover
 
-## CURRENT STATE — 2.2.00 (2026-12-24)
+## CURRENT STATE — 2.2.01 (2026-12-24)
+
+2.2.01 is one fix in AutoGrind on top of 2.2.00, which the rest of this section describes.
+
+- **Tasks within tasks and screens**: `GrindSmeltTask` and `GrindCraftTask` get a lost station back through a
+  nested `reopen` task, which may open screens of its own, such as the table a new furnace is made at. While
+  there is one, the outer task must not call `closeOwnedStationMenu()`: it closed the table as soon as it was open.
+  And once the menu is open, `reopen.satisfied()` has to be asked again, because that is what records the
+  screen as AutoGrind's. Left out, nobody closes it, and the next task waits for the player to.
+- Coal spent in a furnace that is gone is not in the new one. `GrindSmeltTask` looks at whether the furnace is lit.
 
 Seven things the owner asked for in one go, on top of 2.1.00: crystal PvP, elytra travel, base hunting,
 schematics, more pathfinder commands, AutoGrind past diamond, and Addon API 2.
