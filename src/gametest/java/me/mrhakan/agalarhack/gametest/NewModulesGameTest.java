@@ -172,10 +172,14 @@ public final class NewModulesGameTest implements FabricClientGameTest {
             chest(5, 0, 6);
             give(Items.WHEAT_SEEDS, 20);
             chat("farm 14");
+            double farthest = 0;
             int tick = 0, bare = 99, ripe = 99;
             while (tick++ < 1600 && (bare > 0 || ripe > 0 || stored(5, 0, 6, Items.WHEAT) < 40)) {
                 context.waitTicks(10);
                 tick += 9;
+                // There is always something in the air. Whoever sets out for where that is goes looking for a way into the sky.
+                if (tick < 400) onServer(player -> player.level().addFreshEntity(new net.minecraft.world.entity.item.ItemEntity(player.level(), player.getX() + 1.5, base.getY() + 10, player.getZ(), new ItemStack(Items.WHEAT), 0, 0, 0)));
+                farthest = Math.max(farthest, context.computeOnClient(client -> client.player.position().distanceTo(net.minecraft.world.phys.Vec3.atCenterOf(base))));
                 bare = ripe = 0;
                 for (int x = -3; x <= 3; x++) for (int z = 2; z <= 12; z++) {
                     if (x == 0 && z % 4 == 3) continue;
@@ -185,7 +189,8 @@ public final class NewModulesGameTest implements FabricClientGameTest {
             }
             chat("farm stop");
             int wheat = stored(5, 0, 6, Items.WHEAT), seeds = carried(Items.WHEAT_SEEDS);
-            LOGGER.info("    farming, {} ticks: {} bare, {} ripe, {} wheat in the chest, {} seeds left to plant", tick, bare, ripe, wheat, seeds);
+            LOGGER.info("    farming, {} ticks: {} bare, {} ripe, {} wheat in the chest, {} seeds left to plant, never more than {} blocks away", tick, bare, ripe, wheat, seeds, Math.round(farthest));
+            if (farthest > 24) return "wandered " + Math.round(farthest) + " blocks away from its field";
             return bare == 0 && ripe == 0 && wheat >= 40 ? null : bare + " places bare, " + ripe + " still ripe and " + wheat + " wheat in the chest after " + tick + " ticks";
         });
 

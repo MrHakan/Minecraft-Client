@@ -237,8 +237,22 @@ public final class Errands {
             private final java.util.Set<BlockPos> skip = new java.util.HashSet<>();
             private int rest, wait, taken;
             private boolean storing;
+            /** What it is on its way to pick up, where that lay when it set out, and for how long it has been at it. */
+            private ItemEntity fetching;
+            private BlockPos lay;
+            private int chasing;
+            private final java.util.Set<Integer> left = new java.util.HashSet<>();
             @Override public boolean tick() {
                 if (storing) { if (!chests.tick()) { storing = false; rest = 0; } return true; }
+                if (fetching != null) {
+                    boolean gone = !fetching.isAlive() || !fetching.blockPosition().equals(lay);
+                    // The way there leads nowhere any more, or to something that cannot be had.
+                    if (gone || ++chasing > 300) {
+                        if (!gone) left.add(fetching.getId());
+                        navigator.cancel(OWNER);
+                        fetching = null;
+                    }
+                }
                 if (wait > 0) { wait--; return true; }
                 double reach = mc.player.blockInteractionRange() - 0.3;
                 Vec3 eye = mc.player.getEyePosition();
@@ -253,8 +267,15 @@ public final class Errands {
                     going = null;
                 }
                 if (pack() && !near(24).isEmpty()) { store(); return true; }
-                ItemEntity loot = lying(radius);
-                if (loot != null) { navigator.go(OWNER, Goal.near(loot.getBlockX(), loot.getBlockY(), loot.getBlockZ(), 0)); wait = 4; return true; }
+                ItemEntity loot = lying(radius, left);
+                if (loot != null) {
+                    if (loot != fetching) chasing = 0;
+                    fetching = loot;
+                    lay = loot.blockPosition();
+                    navigator.go(OWNER, Goal.lying(loot.getBlockX(), loot.getBlockY(), loot.getBlockZ()));
+                    wait = 4;
+                    return true;
+                }
                 if (rest > 0) { rest--; return true; }
                 work.removeIf(pos -> !pending(pos) || skip.contains(pos));
                 if (work.isEmpty()) {
@@ -262,6 +283,7 @@ public final class Errands {
                     if (work.isEmpty()) {
                         // Nothing is ripe. Things grow slowly, so there is no hurry to look again.
                         skip.clear();
+                        left.clear();
                         if (taken > 0 && !near(24).isEmpty()) { store(); return true; }
                         rest = 200;
                         return true;
@@ -293,6 +315,7 @@ public final class Errands {
             private void store() {
                 taken = 0;
                 storing = true;
+                fetching = null;
                 chests.forget();
                 chests.begin(Map.of(), stack -> CROPS.contains(stack.getItem()) && (stack.is(Items.WHEAT) || stack.is(Items.SUGAR_CANE) || count(mc.player, stack.getItem()) - stack.getCount() >= 32), near(24));
             }
@@ -301,11 +324,13 @@ public final class Errands {
 
     private static final java.util.Set<Item> CROPS = java.util.Set.of(Items.WHEAT, Items.WHEAT_SEEDS, Items.CARROT, Items.POTATO, Items.POISONOUS_POTATO, Items.BEETROOT, Items.BEETROOT_SEEDS, Items.NETHER_WART, Items.SUGAR_CANE);
 
-    private ItemEntity lying(double radius) {
+    /** The nearest thing off a field that has come to rest. While it falls there is no way to where it is. */
+    private ItemEntity lying(double radius, java.util.Set<Integer> without) {
         ItemEntity best = null;
         double nearest = radius * radius;
         for (var entity : mc.level.entitiesForRendering()) {
-            if (!(entity instanceof ItemEntity item) || !CROPS.contains(item.getItem().getItem()) || item.distanceToSqr(mc.player) >= nearest || item.getAge() < 10) continue;
+            if (!(entity instanceof ItemEntity item) || !CROPS.contains(item.getItem().getItem()) || item.distanceToSqr(mc.player) >= nearest || item.getAge() < 10
+                    || without.contains(item.getId()) || !item.onGround() && !item.isInWater() && item.getAge() < 200) continue;
             nearest = item.distanceToSqr(mc.player);
             best = item;
         }

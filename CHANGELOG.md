@@ -42,6 +42,8 @@ publishes the section as the GitHub release notes.
 - Gathering no longer stands still for ever over a block that is just at the edge of reach.
 - What has just been dug is given time to land. `.mine log 5` could come back with four, because the last
   one was written off while it was still falling.
+- Something lying on the edge between higher and lower ground, such as grass beside farmland, is picked up.
+  It used to walk off to the edge of the loaded world in search of a way to it.
 - A shut door is opened from behind as well. It used to stand in front of one for ever when the door
   lay along the far side of its block.
 

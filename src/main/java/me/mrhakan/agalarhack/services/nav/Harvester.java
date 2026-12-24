@@ -365,7 +365,7 @@ public final class Harvester {
         if (!loot.onGround() && !loot.isInWater() && loot.getAge() < FALLING && !navigator.active()) return true;
         BlockPos at = loot.blockPosition();
         // Things are picked up from a little over a block away, which the next cell is not always near enough for.
-        Goal goal = besideIt ? Goal.near(at.getX(), at.getY(), at.getZ(), 1) : Goal.at(at.getX(), at.getY(), at.getZ());
+        Goal goal = besideIt ? Goal.near(at.getX(), at.getY(), at.getZ(), 1) : Goal.lying(at.getX(), at.getY(), at.getZ());
         if (navigator.active()) return true;
         if (navigator.state() == Navigator.State.FAILED && navigator.owns(owner)) {
             // No standing where it lies, as with something that fell into a crack. Beside it, then, or not at all.
