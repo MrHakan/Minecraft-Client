@@ -718,7 +718,6 @@ public final class NewModulesGameTest implements FabricClientGameTest {
             set("AutoTorch", "undergroundOnly", false);
             give(Items.TORCH, 8);
         }, () -> {
-            // A place that is refused is tried again after a second.
             until(60, () -> block(0, 0, 0).is(Blocks.TORCH));
             return block(0, 0, 0).is(Blocks.TORCH) ? null : "no torch at the player's feet, but " + block(0, 0, 0) + ", and the client has " + context.<String, RuntimeException>computeOnClient(client -> {
                 BlockPos at = client.player.blockPosition();
@@ -902,6 +901,10 @@ public final class NewModulesGameTest implements FabricClientGameTest {
             for (Entity entity : present) if (!(entity instanceof ServerPlayer)) entity.discard();
             for (BlockPos pos : BlockPos.betweenClosed(base.offset(-6, 0, -6), base.offset(6, 26, 14))) {
                 if (!level.getBlockState(pos).isAir()) level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+            }
+            // A bed sets fire to the grass further out than that, and what burns there gives light for minutes.
+            for (BlockPos pos : BlockPos.betweenClosed(base.offset(-20, -1, -20), base.offset(20, 8, 28))) {
+                if (level.getBlockState(pos).getBlock() instanceof net.minecraft.world.level.block.BaseFireBlock) level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
             }
             for (BlockPos pos : BlockPos.betweenClosed(base.offset(-6, -1, -6), base.offset(6, -1, 14))) {
                 if (!level.getBlockState(pos).is(Blocks.GRASS_BLOCK)) level.setBlock(pos, Blocks.GRASS_BLOCK.defaultBlockState(), Block.UPDATE_CLIENTS);
