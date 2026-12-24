@@ -15,7 +15,7 @@ import org.objectweb.asm.MethodVisitor;
 import org.objectweb.asm.Opcodes;
 
 /**
- * Checks the simulator's constants against Minecraft 26.2's own.
+ * Checks the simulator's constants against Minecraft 26.4's own.
  *
  * <p>A trajectory overlay that is subtly wrong is worse than none: it looks authoritative and lands
  * the arrow somewhere else, and nothing about it says it is stale. Gravity and drag are the values
@@ -27,7 +27,7 @@ import org.objectweb.asm.Opcodes;
  * into a computation, this fails loudly rather than reading the wrong number out of it.
  *
  * <p>Launch speeds are not checked this way, because they sit inside long methods alongside other
- * constants and any extraction would be guesswork. They were verified by reading the 26.2 bytecode
+ * constants and any extraction would be guesswork. They were verified by reading the 26.4 bytecode
  * directly: {@code BowItem} 3.0 times charge, {@code CrossbowItem} 3.15 for arrows, {@code
  * TridentItem} 2.5, {@code SnowballItem}/{@code EggItem}/{@code EnderpearlItem} 1.5, {@code
  * ThrowablePotionItem} 0.5 at -20 degrees, {@code ExperienceBottleItem} 0.7 at -20 degrees.

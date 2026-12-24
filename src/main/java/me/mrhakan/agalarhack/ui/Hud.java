@@ -64,6 +64,10 @@ public class Hud implements HudElement {
         textComponent("light","Light Level","Light",Hud::lightLine);
         registry.register(new me.mrhakan.agalarhack.ui.hud.HudRegistry.Component("ping_graph","Ping Graph",()->104,()->34,event->renderPingGraph(event.graphics())),
                 new me.mrhakan.agalarhack.managers.HudLayoutManager.WidgetState(me.mrhakan.agalarhack.managers.HudLayoutManager.Anchor.TOP_LEFT,8,150,false));
+        registry.register(new me.mrhakan.agalarhack.ui.hud.HudRegistry.Component("radar","Radar",()->RADAR,()->RADAR,event->renderRadar(event.graphics())),
+                new me.mrhakan.agalarhack.managers.HudLayoutManager.WidgetState(me.mrhakan.agalarhack.managers.HudLayoutManager.Anchor.TOP_RIGHT,8,120,true));
+        registry.register(new me.mrhakan.agalarhack.ui.hud.HudRegistry.Component("keystrokes","Keystrokes",()->KEYS_WIDTH,()->KEYS_HEIGHT,event->renderKeystrokes(event.graphics())),
+                new me.mrhakan.agalarhack.managers.HudLayoutManager.WidgetState(me.mrhakan.agalarhack.managers.HudLayoutManager.Anchor.BOTTOM_LEFT,8,60,true));
         textComponent("direction","Direction","Facing",()->Minecraft.getInstance().player==null?"Facing --":"Facing "+Minecraft.getInstance().player.getDirection());
         registry.register(new me.mrhakan.agalarhack.ui.hud.HudRegistry.Component(
                         "inventory", "Inventory", () -> INVENTORY_WIDTH, () -> INVENTORY_HEIGHT,
@@ -134,7 +138,7 @@ public class Hud implements HudElement {
     /**
      * The overworld clock, even in another dimension.
      *
-     * <p>26.2 has no {@code getDayTime()}: it is {@code getOverworldClockTime()} and
+     * <p>26.4 has no {@code getDayTime()}: it is {@code getOverworldClockTime()} and
      * {@code getDefaultClockTime()}. The overworld one is what a player actually wants - the local
      * sky in the nether says nothing, while "is it night back home" decides when to go through.
      */
@@ -223,6 +227,56 @@ public class Hud implements HudElement {
         for(int index=0;index<lines.size();index++){
             g.text(font,lines.get(index),x+5,y+3+index*(font.lineHeight+2),ClientUiTheme.TEXT,true);
         }
+    }
+
+    private static final int RADAR = 80, KEY = 18, KEYS_WIDTH = KEY * 3 + 4, KEYS_HEIGHT = KEY * 3 + 16;
+
+    /** North turns around the player, who always looks up. */
+    private static void renderRadar(GuiGraphicsExtractor g) {
+        var mc = Minecraft.getInstance();
+        if (!(AgalarHackClient.moduleManager.getModule("Radar") instanceof me.mrhakan.agalarhack.module.render.Radar radar)
+                || !radar.isToggled() || mc.player == null) return;
+        int x = AgalarHackClient.HUD_LAYOUT.resolveX("radar", g.guiWidth(), RADAR), y = AgalarHackClient.HUD_LAYOUT.resolveY("radar", g.guiHeight(), RADAR);
+        int cx = x + RADAR / 2, cy = y + RADAR / 2, reach = RADAR / 2 - 4;
+        ClientUiTheme.surface(g, x, y, RADAR, RADAR, ClientUiTheme.PANEL, ClientUiTheme.BORDER);
+        g.fill(cx, y + 4, cx + 1, y + RADAR - 4, ClientUiTheme.withAlpha(ClientUiTheme.TEXT, 0x20));
+        g.fill(x + 4, cy, x + RADAR - 4, cy + 1, ClientUiTheme.withAlpha(ClientUiTheme.TEXT, 0x20));
+        double[] north = me.mrhakan.agalarhack.module.render.Radar.rotate(0, -1, mc.player.getYRot());
+        g.text(mc.font, "N", cx - 2 + (int) Math.round(north[0] * (reach - 3)), cy - 3 + (int) Math.round(north[1] * (reach - 3)), ClientUiTheme.MUTED, false);
+        for (var dot : radar.dots()) {
+            int dx = cx + (int) Math.round(dot.x() * reach), dy = cy + (int) Math.round(dot.y() * reach);
+            g.fill(dx - 1, dy - 1, dx + 1, dy + 1, dot.color());
+        }
+        ClientUiTheme.star(g, cx, cy, 2, ClientUiTheme.ACCENT);
+    }
+
+    private static void renderKeystrokes(GuiGraphicsExtractor g) {
+        var mc = Minecraft.getInstance();
+        if (!(AgalarHackClient.moduleManager.getModule("Keystrokes") instanceof me.mrhakan.agalarhack.module.render.Keystrokes keys)
+                || !keys.isToggled() || mc.player == null) return;
+        int x = AgalarHackClient.HUD_LAYOUT.resolveX("keystrokes", g.guiWidth(), KEYS_WIDTH);
+        int y = AgalarHackClient.HUD_LAYOUT.resolveY("keystrokes", g.guiHeight(), KEYS_HEIGHT);
+        key(g, x + KEY + 2, y, KEY, KEY, mc.options.keyUp, null);
+        key(g, x, y + KEY + 2, KEY, KEY, mc.options.keyLeft, null);
+        key(g, x + KEY + 2, y + KEY + 2, KEY, KEY, mc.options.keyDown, null);
+        key(g, x + (KEY + 2) * 2, y + KEY + 2, KEY, KEY, mc.options.keyRight, null);
+        int half = (KEYS_WIDTH - 2) / 2, row = y + (KEY + 2) * 2;
+        if (keys.getBooleanSetting("mouse", true)) {
+            key(g, x, row, half, KEY - 2, mc.options.keyAttack, "L " + keys.clicksPerSecond(true));
+            key(g, x + half + 2, row, half, KEY - 2, mc.options.keyUse, "R " + keys.clicksPerSecond(false));
+            row += KEY;
+        }
+        if (keys.getBooleanSetting("space", true)) key(g, x, row, KEYS_WIDTH, KEY - 6, mc.options.keyJump, "");
+    }
+
+    private static void key(GuiGraphicsExtractor g, int x, int y, int width, int height, net.minecraft.client.KeyMapping mapping, String label) {
+        var font = Minecraft.getInstance().font;
+        boolean down = mapping.isDown();
+        ClientUiTheme.surface(g, x, y, width, height, down ? ClientUiTheme.ACCENT : ClientUiTheme.PANEL, down ? ClientUiTheme.ACCENT : ClientUiTheme.BORDER);
+        String text = label != null ? label : ClientUiTheme.truncate(font, mapping.getTranslatedKeyMessage().getString(), width - 2);
+        int ink = down ? ClientUiTheme.ON_ACCENT : ClientUiTheme.TEXT;
+        if (text.isEmpty()) g.fill(x + width / 2 - 8, y + height / 2, x + width / 2 + 8, y + height / 2 + 1, ink);
+        else g.text(font, text, x + (width - font.width(text) + 1) / 2, ClientUiTheme.textY(y, height), ink, false);
     }
 
     private static me.mrhakan.agalarhack.module.misc.ServerInfo serverInfo() {

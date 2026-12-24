@@ -209,7 +209,7 @@ public final class RemainingSafetyGameTest implements FabricClientGameTest {
                 throw new AssertionError(label + " fixture did not place the player on the actual surface: " + player.getY());
             var box = player.getBoundingBox();
             var feet = new AABB(box.minX, box.minY - 0.2, box.minZ, box.maxX, box.minY, box.maxZ);
-            // This exercises the actual 26.2 API before changing Parkour's production predicate.
+            // This exercises the actual 26.4 API before changing Parkour's production predicate.
             if (!client.level.getBlockCollisions(player, feet).iterator().hasNext())
                 throw new AssertionError(label + " fixture has no vanilla collision support");
             AgalarHackClient.moduleManager.getModule("Parkour").setToggled(enabled, false);

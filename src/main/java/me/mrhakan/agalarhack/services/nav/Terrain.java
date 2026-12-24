@@ -1,0 +1,58 @@
+package me.mrhakan.agalarhack.services.nav;
+
+/**
+ * What a route search needs to know about the world, one block at a time.
+ *
+ * <p>Each block is one {@code int}: the low bits are how high its collision box reaches in
+ * sixteenths, the rest are the flags below. Nothing here names a Minecraft class, so searches run
+ * against a drawing of a few blocks in a unit test exactly as they run against loaded chunks.
+ */
+public interface Terrain {
+    /** Mask for the height of the collision box, in sixteenths of a block. 0 is nothing to bump into. */
+    int TOP = 0x3f;
+    int FULL = 16;
+
+    /** Something is in the way that is no floor: a fence, a pane, an open trapdoor. */
+    int OBSTACLE = 1 << 6;
+    int WATER = 1 << 7;
+    int LAVA = 1 << 8;
+    /** Being inside it does damage or traps you: fire, berry bushes, cobwebs, powder snow. */
+    int HURTS = 1 << 9;
+    /** Standing on it does damage: magma, campfires, cactus. */
+    int HOT = 1 << 10;
+    int CLIMB = 1 << 11;
+    /** Walking on it is slow: soul sand, honey. */
+    int SLOW = 1 << 12;
+    /** A block can be placed straight into it. */
+    int REPLACEABLE = 1 << 13;
+    /** Drops when what holds it up is removed. */
+    int FALLS = 1 << 14;
+    /** Not loaded, or outside the world. */
+    int UNKNOWN = 1 << 15;
+    /** Must never be broken: it holds something, belongs to a building, or cannot be broken. */
+    int KEEP = 1 << 16;
+    /** A door or gate in its present position stops movement along this axis. */
+    int SHUT_X = 1 << 17;
+    int SHUT_Z = 1 << 18;
+    /** That door or gate opens by hand. */
+    int OPENS = 1 << 19;
+
+    /** Set on everything a body cannot simply be inside of. */
+    int UNSAFE = LAVA | HURTS | UNKNOWN;
+
+    int at(int x, int y, int z);
+
+    /** Ticks to dig the block with the best tool carried, the pause after it included. Infinite when it cannot be dug. */
+    double digTicks(int x, int y, int z);
+
+    /** Extra cost of standing in a cell, for keeping away from things that move. */
+    default double danger(int x, int y, int z) { return 0; }
+
+    static int top(int cell) { return cell & TOP; }
+
+    /** Nothing solid and nothing harmful: a body fits here. Doors count as open; see {@link #SHUT_X}. */
+    static boolean open(int cell) { return (cell & (TOP | OBSTACLE | UNSAFE)) == 0; }
+
+    /** A full, safe floor for the cell above. */
+    static boolean floor(int cell) { return (cell & TOP) == FULL && (cell & (OBSTACLE | UNSAFE | HOT)) == 0; }
+}

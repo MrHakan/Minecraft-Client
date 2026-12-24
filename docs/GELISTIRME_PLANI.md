@@ -108,7 +108,7 @@ temalarda görsel kontrol, doğal balık tutma, gecikmeli çok oyunculu sunucu, 
   üzerinde geçti. Tüm modül senaryoları, mixin doğrulaması ve log taraması dahil.
 - `./gradlew productionAddonInstallationTest`: üretim jar'ı ile addon kurulumu, yeniden başlatma
   ve kaldırma geçti.
-- `tools/test-baritone.sh`: gerçek Baritone 1.19.0 ile 384 blok yolculuk, uzak madencilik, alet
+- `tools/test-baritone.sh` (2.1.00'da kaldırıldı, yerini `TravelCampaignGameTest` aldı): gerçek Baritone 1.19.0 ile 384 blok yolculuk, uzak madencilik, alet
   yenileme, yüklenmemiş üsse dönüş, kapı/sandık erişimi ve hedef sahipliği geçti.
 - Dedicated server senaryoları EULA onayı gerektirdiği için çalıştırılmadı.
 

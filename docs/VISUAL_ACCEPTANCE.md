@@ -9,7 +9,7 @@ the automatic checks passed.
 
 `VisualAcceptanceGameTest` writes every frame it checks as
 `build/run/clientGameTest/screenshots/NNNN_visual-*.png`. CI copies them out right after the game
-tests (the Baritone run that follows recreates that directory) and uploads them as the
+tests and uploads them as the
 `visual-acceptance` artifact of each run, for pull requests and `main` alike. Locally,
 `./gradlew runClientGameTest` (or `tools/smoke-client.sh` on Linux) produces the same files; the next
 game-test run deletes them.
@@ -36,12 +36,8 @@ arithmetic; see [CLIENT_GAME_TESTS.md](CLIENT_GAME_TESTS.md#render-modules-witho
 
 Recorded from the first runs, for the person reviewing; each stays here until fixed or accepted.
 
-- **Light theme, all scales** (`visual-clickgui-light-x*`): the search box stays vanilla black on
-  white panels.
-- **GUI scale 4** (`visual-clickgui-*-x4`, 320x240 of scaled space, the smallest the game allows):
-  the quick-action buttons cut their labels ("Targe", "Profil"), and in the module rows the on/off
-  button overlaps the module's name and description. Every widget is still inside the window, which
-  is all the automatic check asks; overlap between a widget and text is not something it measures.
+None open. The two from the first runs, the black search box on the Light theme and the cut labels at
+GUI scale 4, went with the screens they were found on in 2.1.00.
 
 ## Running a human review
 

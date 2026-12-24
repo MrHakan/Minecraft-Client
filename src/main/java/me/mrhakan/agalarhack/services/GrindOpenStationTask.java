@@ -52,7 +52,7 @@ final class GrindOpenStationTask implements TaskRunner.Task {
             g.stations.stationPosition(station, pos);
         }
         if (pos == null) {
-            if (g.useBaritone || g.survival) {
+            if (g.autoTravel || g.survival) {
                 if (portableSupply == null) portableSupply = new SurvivalTasks.ItemGoalTask(g, station.item, 1, false);
                 if (!portableSupply.satisfied()) {
                     boolean progress = portableSupply.tick(); movementReason = portableSupply.blockedReason();
@@ -71,7 +71,7 @@ final class GrindOpenStationTask implements TaskRunner.Task {
         if (!g.reach.withinReach(pos)) {
             if (g.travel.moveNear(pos)) return true;
             movementReason = "Target " + station.item + " at " + GrindExecutor.coordinates(pos)
-                    + " is outside reach; enable Baritone or move closer.";
+                    + " is outside reach; switch on .grind travel or move closer.";
             return true;
         }
         g.travel.cancelMovement();

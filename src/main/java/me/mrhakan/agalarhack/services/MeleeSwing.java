@@ -18,9 +18,14 @@ public final class MeleeSwing {
 
     public static void attack(Minecraft mc, Entity target) {
         if (mc.player == null || mc.gameMode == null || target == null) return;
-        var animation = mc.player.getItemInHand(InteractionHand.MAIN_HAND).getAttackAnimation();
         mc.gameMode.attack(mc.player, target);
-        mc.player.swing(InteractionHand.MAIN_HAND, animation, false);
+        swing(mc);
+    }
+
+    /** The swing alone, which is also what mining a block looks like. */
+    public static void swing(Minecraft mc) {
+        if (mc.player == null) return;
+        mc.player.swing(InteractionHand.MAIN_HAND, mc.player.getItemInHand(InteractionHand.MAIN_HAND).getAttackAnimation(), false);
         mc.player.connection.send(ServerboundPunchPacket.INSTANCE);
     }
 }

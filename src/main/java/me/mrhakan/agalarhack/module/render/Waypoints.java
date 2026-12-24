@@ -75,7 +75,7 @@ public class Waypoints extends Module {
                         : "Waypoint store is full; death position not saved");
     }
 
-    /** Current dimension id, or null when there is no world; 26.2 uses identifier(), not location(). */
+    /** Current dimension id, or null when there is no world; 26.4 uses identifier(), not location(). */
     public static String currentDimension(Minecraft client) {
         return client.level == null ? null : client.level.dimension().identifier().toString();
     }

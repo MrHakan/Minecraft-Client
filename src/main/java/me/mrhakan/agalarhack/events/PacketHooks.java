@@ -11,7 +11,7 @@ import net.minecraft.world.level.block.state.BlockState;
 /**
  * Bridge between the packet mixin and the internal event bus.
  *
- * <p>Fabric API 26.2 exposes chunk, block-entity and player-break events, but nothing for
+ * <p>Fabric API 26.4 exposes chunk, block-entity and player-break events, but nothing for
  * server-sent block updates, entity events or time updates, so the packet handlers are the only
  * honest producer for those. This class keeps the mixin trivial: it holds no state, resolves the bus
  * defensively, and never lets a listener failure escape into Minecraft's packet handling.

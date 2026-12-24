@@ -65,7 +65,7 @@ dependencies {
 ```
 
 Use the same Minecraft version, the same mappings and the same Java release as this project —
-Minecraft 26.2, Mojang mappings, Java 25. A module compiled against different mappings will not
+Minecraft 26.4.1, Mojang mappings, Java 25. A module compiled against different mappings will not
 resolve the Minecraft types it inherits.
 
 ## What you get
@@ -133,7 +133,7 @@ package: jar-origin loading (with the client itself as a negative control), modu
 settings and collision/failure containment. They enter the development launch through its classpath.
 
 CI also runs `productionAddonInstallationTest` with Loom's production client launcher. Minecraft
-26.2 uses Loom's non-obfuscated plugin, so the production `jar` and the separately packaged addon
+Minecraft since 26.1 uses Loom's non-obfuscated plugin, so the production `jar` and the separately packaged addon
 and monitor fixtures need no remapping ([Loom documentation](https://docs.fabricmc.net/develop/loom/)).
 The test puts those jars and Fabric API in an isolated real `mods/` directory, then performs three
 launches with the same game directory:

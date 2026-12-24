@@ -7,6 +7,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import me.mrhakan.agalarhack.services.nav.Harvester;
+import me.mrhakan.agalarhack.services.nav.Navigator;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
@@ -52,8 +54,10 @@ public final class GrindExecutor {
     final InventoryService inventory;
     final ScannerService scanner;
     final RotationService rotations;
-    final BaritoneBridge baritone;
-    boolean useBaritone;
+    final Navigator navigator;
+    final Harvester harvester;
+    /** Whether tasks may walk anywhere by themselves. Without it they pause and say where to go. */
+    boolean autoTravel = true;
     Map<String, Integer> campaignReserves = Map.of();
     boolean survival;
     private boolean changingDimension;
@@ -74,13 +78,11 @@ public final class GrindExecutor {
     final GrindStorage storage = new GrindStorage(this);
 
     public GrindExecutor(Minecraft client, InventoryService inventory, ScannerService scanner,
-            RotationService rotations) {
-        this(client, inventory, scanner, rotations, new BaritoneBridge());
-    }
-
-    public GrindExecutor(Minecraft client, InventoryService inventory, ScannerService scanner,
-            RotationService rotations, BaritoneBridge baritone) {
-        this.baritone = baritone;
+            RotationService rotations, Navigator navigator, Harvester harvester) {
+        this.navigator = navigator;
+        this.harvester = harvester;
+        navigator.keep(this::protectedBlock);
+        harvester.leave(this::protectedBlock);
         this.client = client;
         this.inventory = inventory;
         this.scanner = scanner;
@@ -132,7 +134,7 @@ public final class GrindExecutor {
         stop();
         survival = true;
         campaignReserves = Map.of();
-        useBaritone = true;
+        autoTravel = true;
         ownerPlayer = client.player;
         ownerLevel = client.level;
         String plotProblem = null;
@@ -195,9 +197,8 @@ public final class GrindExecutor {
             return new int[]{GrindPlot.UNKNOWN, 0};
         }
     }
-    public boolean baritoneAvailable() { return baritone.available(); }
-    public void useBaritone(boolean enabled) { useBaritone = enabled; if (!enabled) travel.cancelAutomation(); }
-    public boolean usingBaritone() { return useBaritone; }
+    public void autoTravel(boolean enabled) { autoTravel = enabled; if (!enabled) travel.cancelAutomation(); }
+    public boolean autoTravel() { return autoTravel; }
     public String survivalTier() { return survival && survivalTasks != null ? survivalTasks.tier.name().toLowerCase(java.util.Locale.ROOT) : null; }
 
     /** Resume a task paused for direct reach, an open screen, or a missing free inventory slot. */
@@ -281,10 +282,10 @@ public final class GrindExecutor {
     public String baseCoordinates() { return survivalBase == null ? "unset" : coordinates(survivalBase); }
     void pause(String reason) { travel.cancelAutomation(); releaseControls(); inventory.transfers().release(OWNER); stations.closeOwnedStationMenu(); runner.pause(reason); }
 
-    /** ClientLevel.hasChunk always returns true in 26.2; use the shared non-loading lookup. */
+    /** ClientLevel.hasChunk always returns true in 26.4; use the shared non-loading lookup. */
     boolean loaded(BlockPos pos) { return scanner.loadedChunk(pos.getX() >> 4, pos.getZ() >> 4) != null; }
     void protect(BlockPos pos) { protectedBlocks.computeIfAbsent(client.level.dimension(), ignored -> new java.util.HashSet<>()).add(pos.immutable()); }
-    boolean protectedBlock(BlockPos pos) { return protectedBlocks.getOrDefault(client.level.dimension(), Set.of()).contains(pos); }
+    boolean protectedBlock(BlockPos pos) { return client.level != null && protectedBlocks.getOrDefault(client.level.dimension(), Set.of()).contains(pos); }
     void registerStorage(List<BlockPos> chests) {
         if (survival && survivalTasks != null) storage.register(chests);
     }
@@ -382,6 +383,15 @@ public final class GrindExecutor {
             case "flint" -> path.equals("gravel");
             case "wheat" -> state.getBlock() instanceof net.minecraft.world.level.block.CropBlock crop && crop.isMaxAge(state);
             default -> false;
+        };
+    }
+
+    /** {@link #isTarget}, less what is likely to be part of somebody's house. For gathering unattended. */
+    static boolean isSource(String generic, BlockState state) {
+        return switch (generic) {
+            case GrindBook.LOG -> state.is(BlockTags.OVERWORLD_NATURAL_LOGS) || state.is(Blocks.CRIMSON_STEM) || state.is(Blocks.WARPED_STEM);
+            case GrindBook.COBBLESTONE -> state.is(Blocks.STONE) || state.is(Blocks.DEEPSLATE);
+            default -> isTarget(generic, state);
         };
     }
 

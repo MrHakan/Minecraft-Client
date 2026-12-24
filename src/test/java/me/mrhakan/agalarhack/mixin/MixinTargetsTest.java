@@ -36,6 +36,15 @@ class MixinTargetsTest {
                     "net.minecraft.network.protocol.game.ClientboundEntityEventPacket"),
             new Target("net.minecraft.client.multiplayer.ClientPacketListener", "handleSetTime",
                     "net.minecraft.network.protocol.game.ClientboundSetTimePacket"),
+            // Everything that pushes the player, for Velocity.
+            new Target("net.minecraft.client.multiplayer.ClientPacketListener", "handleSetEntityMotion",
+                    "net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket"),
+            new Target("net.minecraft.client.multiplayer.ClientPacketListener", "handleAddEntityMotion",
+                    "net.minecraft.network.protocol.game.ClientboundAddEntityMotionPacket"),
+            new Target("net.minecraft.client.multiplayer.ClientPacketListener", "handleExplosion",
+                    "net.minecraft.network.protocol.game.ClientboundExplodePacket"),
+            new Target("net.minecraft.client.Camera", "calculateFov", "float"),
+            new Target("net.minecraft.client.Minecraft", "continueAttack", "boolean"),
             new Target("net.minecraft.world.entity.player.Player", "isStayingOnGroundSurface"),
             // Where the keyboard is turned into the movement record. Modules run a tick earlier, so
             // this is the only point at which a requested key survives to be read.
@@ -48,7 +57,7 @@ class MixinTargetsTest {
             new Target("net.minecraft.network.Connection", "channelRead0",
                     "io.netty.channel.ChannelHandlerContext",
                     "net.minecraft.network.protocol.Packet"),
-            // The three-argument send, which is where both other overloads end up in 26.2. Counting
+            // The three-argument send, which is where both other overloads end up in 26.4. Counting
             // on a different one would either miss packets or count them twice.
             new Target("net.minecraft.network.Connection", "send",
                     "net.minecraft.network.protocol.Packet",
@@ -60,6 +69,18 @@ class MixinTargetsTest {
                     "net.minecraft.network.chat.MessageSignature",
                     "net.minecraft.client.multiplayer.chat.GuiMessageSource",
                     "net.minecraft.client.multiplayer.chat.GuiMessageTag"));
+
+    /** Fields an {@code @Accessor} reaches into. Renamed ones stop the client just as a missing method does. */
+    private record Field(String owner, String name, Class<?> type) { }
+
+    private static final List<Field> FIELDS = List.of(
+            new Field("net.minecraft.world.entity.LivingEntity", "noJumpDelay", int.class),
+            new Field("net.minecraft.client.multiplayer.MultiPlayerGameMode", "destroyDelay", int.class),
+            new Field("net.minecraft.client.Minecraft", "rightClickDelay", int.class));
+
+    @Test void everyAccessedFieldExists() throws Exception {
+        for (Field field : FIELDS) assertEquals(field.type(), load(field.owner()).getDeclaredField(field.name()).getType(), field.toString());
+    }
 
     /** Loads without running static initialisers, so no Minecraft bootstrap is needed. */
     private static Class<?> load(String name) throws ClassNotFoundException {
@@ -104,6 +125,7 @@ class MixinTargetsTest {
         assertFalse(declared.isEmpty(), "the mixin config lists no client mixins");
 
         var owners = TARGETS.stream().map(Target::owner).collect(java.util.stream.Collectors.toSet());
+        FIELDS.forEach(field -> owners.add(field.owner()));
         List<String> uncovered = new ArrayList<>();
         for (String simple : declared) {
             java.nio.file.Path source =

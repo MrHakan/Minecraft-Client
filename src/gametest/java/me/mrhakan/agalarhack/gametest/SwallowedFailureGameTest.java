@@ -62,7 +62,8 @@ public class SwallowedFailureGameTest implements FabricClientGameTest {
             "Command registration failed for",
             "Could not read addon entrypoints",
             "failed to load; it has been skipped",
-            "Baritone is installed but this client could not");
+            "Navigator failed",
+            "Harvester failed");
 
     /**
      * The one deliberate failure in the run: the broken addon fixture, which exists to prove a

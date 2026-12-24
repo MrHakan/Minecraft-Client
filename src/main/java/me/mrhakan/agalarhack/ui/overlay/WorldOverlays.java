@@ -12,7 +12,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 
 /**
- * World-space overlays built for Minecraft 26.2's submit-node render pipeline.
+ * World-space overlays built for Minecraft 26.4's submit-node render pipeline.
  *
  * <p>Adding an overlay means writing one {@link WorldOverlay} and listing it here. The list order is
  * the draw order: labels are submitted in it, then every overlay's lines go into the one shared
@@ -33,8 +33,11 @@ public final class WorldOverlays {
             new EntityOverlays.ProjectileOverlay(),
             new EntityOverlays.TracerOverlay(),
             new PathOverlays.BreadcrumbOverlay(),
+            new PathOverlays.RouteOverlay(),
             new EntityOverlays.NametagOverlay(),
             new EntityOverlays.ItemOverlay(),
+            new EntityOverlays.LogoutOverlay(),
+            new EntityOverlays.TntOverlay(),
             new PathOverlays.WaypointOverlay(),
             new PathOverlays.FreecamBodyOverlay());
 

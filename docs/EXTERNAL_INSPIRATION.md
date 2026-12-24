@@ -16,7 +16,7 @@ licenses into Agalar Hack.
   say "client-visible". No packet mixin or hidden server state is inferred.
 - The surrounding client already contains the deeper utility foundations those addons often
   duplicate: shared target selection, scanner budgets, inventory arbitration, waypoints,
-  AutoGrind and the optional Baritone bridge.
+  AutoGrind and the pathfinder.
 
 ## Deliberately excluded
 

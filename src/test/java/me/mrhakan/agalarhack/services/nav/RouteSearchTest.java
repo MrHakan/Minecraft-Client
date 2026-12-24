@@ -1,0 +1,249 @@
+package me.mrhakan.agalarhack.services.nav;
+
+import java.util.List;
+import me.mrhakan.agalarhack.services.nav.Route.Move;
+import me.mrhakan.agalarhack.services.nav.RouteSearch.Rules;
+import me.mrhakan.agalarhack.services.nav.RouteSearch.Status;
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class RouteSearchTest {
+    private static final Rules WALK = Rules.WALK_ONLY, DIG = new Rules(true, 0, 3, false),
+            BUILD = new Rules(false, 64, 3, false), LEAP = new Rules(false, 0, 3, true);
+
+    /** A floor at y = 0 to stand on at y = 1, wide enough to walk round things. */
+    private static Sketch plain() { return Sketch.inTheAir().box(-20, 0, -20, 60, 0, 20, '#'); }
+
+    private static RouteSearch search(Terrain world, Goal goal, Rules rules, int x, int y, int z) {
+        RouteSearch search = new RouteSearch(world, goal, rules, x, y, z, 0);
+        search.finish();
+        return search;
+    }
+
+    private static Route route(Terrain world, Goal goal, Rules rules, int x, int y, int z) {
+        RouteSearch search = search(world, goal, rules, x, y, z);
+        assertEquals(Status.FOUND, search.status());
+        assertTrue(search.route().complete());
+        return search.route();
+    }
+
+    private static List<Move> moves(Route route) { return route.steps().stream().map(Route.Step::move).toList(); }
+    private static long count(Route route, Move move) { return moves(route).stream().filter(move::equals).count(); }
+
+    @Test void straightAcrossFlatGroundCostsWhatSprintingDoes() {
+        Route route = route(plain(), Goal.at(20, 1, 0), WALK, 0, 1, 0);
+        assertEquals(21, route.steps().size());
+        assertEquals(20 * Costs.SPRINT, route.cost(), 1e-6);
+        assertEquals(20, count(route, Move.WALK));
+    }
+
+    @Test void cutsCornersOnTheDiagonal() {
+        Route route = route(plain(), Goal.at(10, 1, 10), WALK, 0, 1, 0);
+        assertEquals(10, count(route, Move.WALK));
+        assertEquals(10 * Costs.DIAGONAL * Costs.SPRINT, route.cost(), 1e-6);
+    }
+
+    @Test void neverCutsACornerThroughAWall() {
+        Sketch world = plain().box(1, 1, 0, 1, 2, 0, '#');
+        Route route = route(world, Goal.at(1, 1, 1), WALK, 0, 1, 0);
+        assertEquals(2, count(route, Move.WALK));
+    }
+
+    @Test void walksRoundAWallThatMayNotBeDug() {
+        Sketch world = plain().box(5, 1, -6, 5, 3, 6, '#');
+        Route route = route(world, Goal.at(10, 1, 0), WALK, 0, 1, 0);
+        assertTrue(route.steps().stream().noneMatch(step -> step.x() == 5 && Math.abs(step.z()) <= 6));
+    }
+
+    @Test void digsThroughAWallWhenRoundIsLonger() {
+        Sketch world = plain().box(5, 1, -20, 5, 3, 20, '#');
+        assertEquals(Status.UNREACHABLE, search(boxed(world), Goal.at(10, 1, 0), WALK, 0, 1, 0).status());
+        Route route = route(world, Goal.at(10, 1, 0), DIG, 0, 1, 0);
+        assertEquals(10 * Costs.SPRINT + 60, route.cost(), 1e-6);
+    }
+
+    /** Closes the plain in, so a search that finds nothing ends. */
+    private static Sketch boxed(Sketch world) {
+        return world.box(-21, 1, -21, -21, 4, 21, '#').box(61, 1, -21, 61, 4, 21, '#')
+                .box(-21, 1, -21, 61, 4, -21, '#').box(-21, 1, 21, 61, 4, 21, '#').box(-21, 4, -21, 61, 4, 21, '#');
+    }
+
+    @Test void neverDigsWhatHasToStay() {
+        Sketch world = room().box(5, 1, -5, 5, 3, 5, '=');
+        assertEquals(Status.UNREACHABLE, search(world, Goal.at(10, 1, 0), DIG, 0, 1, 0).status());
+    }
+
+    /** A room of bedrock, so that there is no way round, over or under. */
+    private static Sketch room() { return new Sketch('B').box(-5, 1, -5, 15, 3, 5, '.'); }
+
+    @Test void neverLetsLavaOut() {
+        // The only way on is through one block with lava behind it.
+        Sketch world = new Sketch('#').box(0, 1, 0, 3, 2, 0, '.').box(5, 1, 0, 5, 2, 0, 'L').box(7, 1, 0, 9, 2, 0, '.');
+        Route route = route(world, Goal.at(8, 1, 0), DIG, 0, 1, 0);
+        for (Route.Step step : route.steps()) {
+            for (int[] beside : new int[][] { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }) {
+                for (int up = 0; up <= 1; up++) {
+                    boolean dug = world.block(step.x(), step.y() + up, step.z()) == '#';
+                    assertFalse(dug && world.block(step.x() + beside[0], step.y() + up, step.z() + beside[1]) == 'L',
+                            "opened a wall that held lava back at " + step);
+                }
+            }
+        }
+    }
+
+    @Test void climbsAStaircaseAndStepsDownAgain() {
+        Sketch world = plain();
+        for (int i = 1; i <= 3; i++) world.box(4 + i, 1, -20, 4 + i, i, 20, '#');
+        Route route = route(world, Goal.at(12, 1, 0), WALK, 0, 1, 0);
+        assertEquals(3, count(route, Move.JUMP));
+        assertTrue(count(route, Move.DROP) >= 1);
+    }
+
+    @Test void walksOntoASlabWithoutJumping() {
+        Sketch world = plain().box(3, 1, -20, 3, 1, 20, 's');
+        Route route = route(world, Goal.at(6, 1, 0), WALK, 0, 1, 0);
+        assertEquals(0, count(route, Move.JUMP));
+        assertEquals(8, route.steps().get(3).rise());
+        assertEquals(1.5, route.steps().get(3).floorY());
+    }
+
+    @Test void aFenceIsNoStep() {
+        Sketch world = boxed(plain()).box(5, 1, -20, 5, 1, 20, 'f');
+        assertEquals(Status.UNREACHABLE, search(world, Goal.at(10, 1, 0), WALK, 0, 1, 0).status());
+    }
+
+    @Test void dropsNoFurtherThanAllowed() {
+        for (int depth = 1; depth <= 5; depth++) {
+            Sketch world = Sketch.inTheAir().box(0, 10, 0, 3, 10, 0, '#').box(4, 10 - depth, 0, 8, 10 - depth, 0, '#');
+            Status status = search(world, Goal.at(6, 11 - depth, 0), WALK, 0, 11, 0).status();
+            assertEquals(depth <= 3 ? Status.FOUND : Status.UNREACHABLE, status, "a drop of " + depth);
+        }
+    }
+
+    @Test void dropsAnyDistanceIntoWater() {
+        Sketch world = Sketch.inTheAir().box(0, 40, 0, 3, 40, 0, '#').box(4, 0, 0, 8, 0, 0, '#').box(4, 1, 0, 4, 2, 0, '~');
+        Route route = route(world, Goal.at(4, 2, 0), WALK, 0, 41, 0);
+        assertEquals(Move.DROP, route.end().move());
+    }
+
+    @Test void swimsAcrossAndClimbsOut() {
+        Sketch world = plain().box(5, 0, -20, 9, 0, 20, '~').box(5, -1, -20, 9, -1, 20, '#');
+        Route route = route(world, Goal.at(14, 1, 0), WALK, 0, 1, 0);
+        assertTrue(count(route, Move.SWIM) >= 4);
+        assertTrue(route.steps().stream().filter(step -> step.move() == Move.SWIM).allMatch(step -> step.y() == 0));
+    }
+
+    @Test void climbsALadder() {
+        Sketch world = plain().box(5, 1, -20, 5, 6, 20, '#').box(4, 1, 0, 4, 6, 0, 'H');
+        Route route = route(world, Goal.at(5, 7, 0), WALK, 0, 1, 0);
+        // Six up and one across: a jump gets onto the second rung, and another off the last one.
+        assertEquals(4, count(route, Move.CLIMB));
+        assertEquals(2, count(route, Move.JUMP));
+    }
+
+    @Test void opensAWoodenDoorButNotAnIronOne() {
+        Sketch wood = room().box(5, 1, -5, 5, 3, 5, '=').box(5, 1, 0, 5, 2, 0, 'D');
+        assertEquals(10 * Costs.SPRINT + 2 * Costs.DOOR, route(wood, Goal.at(10, 1, 0), DIG, 0, 1, 0).cost(), 1e-6);
+        Sketch iron = room().box(5, 1, -5, 5, 3, 5, '=').box(5, 1, 0, 5, 2, 0, 'I');
+        assertEquals(Status.UNREACHABLE, search(iron, Goal.at(10, 1, 0), DIG, 0, 1, 0).status());
+    }
+
+    @Test void bridgesAGapWithTheBlocksItHas() {
+        Sketch world = Sketch.inTheAir().box(0, 10, 0, 3, 10, 0, '#').box(10, 10, 0, 14, 10, 0, '#');
+        Route route = route(world, Goal.at(12, 11, 0), BUILD, 0, 11, 0);
+        assertEquals(6, count(route, Move.BRIDGE));
+        assertEquals(Status.UNREACHABLE, search(world, Goal.at(12, 11, 0), new Rules(false, 5, 3, false), 0, 11, 0).status());
+    }
+
+    @Test void buildsUpToALedge() {
+        Sketch world = plain().box(3, 1, -20, 60, 4, 20, '#');
+        Route route = route(world, Goal.at(6, 5, 0), BUILD, 0, 1, 0);
+        // The last block up is a jump; the three before it have to be built.
+        assertEquals(3, count(route, Move.PILLAR));
+    }
+
+    @Test void digsAWayDown() {
+        Sketch world = new Sketch('#').box(0, 20, 0, 2, 21, 2, '.');
+        Route route = route(world, Goal.at(1, 10, 1), DIG, 1, 20, 1);
+        assertEquals(10, count(route, Move.DIG_DOWN) + count(route, Move.DROP));
+    }
+
+    @Test void leapsGapsOfUpToThree() {
+        for (int gap = 1; gap <= 4; gap++) {
+            Sketch world = Sketch.inTheAir().box(0, 10, 0, 3, 10, 0, '#').box(4 + gap, 10, 0, 9 + gap, 10, 0, '#');
+            RouteSearch search = search(world, Goal.at(6 + gap, 11, 0), LEAP, 0, 11, 0);
+            assertEquals(gap <= 3 ? Status.FOUND : Status.UNREACHABLE, search.status(), "a gap of " + gap);
+            if (gap <= 3) assertEquals(1, count(search.route(), Move.LEAP));
+        }
+    }
+
+    @Test void walksRoundLavaRatherThanAlongIt() {
+        Sketch world = plain().box(3, 0, -3, 17, 0, 0, 'L').box(3, -1, -3, 17, -1, 0, '#');
+        Route route = route(world, Goal.at(20, 1, 1), WALK, 0, 1, 1);
+        assertTrue(route.steps().stream().filter(step -> step.x() > 4 && step.x() < 16).noneMatch(step -> step.z() == 1),
+                "walked the edge of the lava");
+    }
+
+    @Test void staysOutOfFire() {
+        Sketch world = plain().box(5, 1, -2, 5, 1, 2, '*');
+        for (Route.Step step : route(world, Goal.at(10, 1, 0), WALK, 0, 1, 0).steps()) {
+            assertNotEquals('*', world.block(step.x(), step.y(), step.z()));
+        }
+    }
+
+    @Test void sandComingDownIsCounted() {
+        Sketch world = boxed(plain()).box(5, 1, -20, 5, 3, 20, '=').box(5, 1, 0, 5, 1, 0, '.').set(5, 2, 0, 'v').set(5, 3, 0, 'v');
+        // The block at head height, and the one that falls into its place.
+        assertEquals(10 * Costs.SPRINT + 12 + 12 + 4, route(world, Goal.at(10, 1, 0), DIG, 0, 1, 0).cost(), 1e-6);
+    }
+
+    @Test void goesToTheEdgeOfWhatIsLoadedAndStopsThere() {
+        Sketch world = new Sketch('?').box(-20, 0, -20, 30, 0, 20, '#').box(-20, 1, -20, 30, 6, 20, '.');
+        RouteSearch search = search(world, Goal.at(400, 1, 0), WALK, 0, 1, 0);
+        assertEquals(Status.PARTIAL, search.status());
+        assertFalse(search.route().complete());
+        assertEquals(30, search.route().end().x());
+        assertTrue(search.expanded() < 500, "looked at " + search.expanded() + " cells to walk straight ahead");
+    }
+
+    @Test void aColumnIsReachedAtWhateverHeightItsGroundIs() {
+        Sketch world = plain();
+        for (int i = 1; i <= 3; i++) world.box(4 + i, 1, -20, 60, i, 20, '#');
+        assertEquals(4, route(world, Goal.column(20, 5), WALK, 0, 1, 0).end().y());
+    }
+
+    @Test void touchingEndsBesideTheBlock() {
+        Sketch world = plain().set(10, 2, 3, '=');
+        Route.Step end = route(world, Goal.touching(10, 2, 3), WALK, 0, 1, 0).end();
+        assertTrue(Math.abs(10 - end.x()) + Math.abs(3 - end.z()) <= 1);
+    }
+
+    @Test void theNearestOfSeveralWins() {
+        Goal both = Goal.any(List.of(Goal.at(-15, 1, 0), Goal.at(12, 1, 0)));
+        assertEquals(12, route(plain(), both, WALK, 0, 1, 0).end().x());
+    }
+
+    @Test void twoRoutesJoinWhereTheyMeet() {
+        Route first = route(plain(), Goal.at(10, 1, 0), WALK, 0, 1, 0), second = route(plain(), Goal.at(20, 1, 0), WALK, 10, 1, 0);
+        Route joined = first.then(second);
+        assertEquals(21, joined.steps().size());
+        assertEquals(first.cost() + second.cost(), joined.cost(), 1e-9);
+        assertThrows(IllegalArgumentException.class, () -> second.then(second));
+    }
+
+    @Test void aLongSearchIsQuick() {
+        // Rolling ground, 400 blocks across: what a journey over real hills looks like.
+        Terrain hills = new Terrain() {
+            private int height(int x, int z) { return (int) Math.round(8 * Math.sin(x / 9.0) + 8 * Math.cos(z / 11.0)); }
+            @Override public int at(int x, int y, int z) { return y <= height(x, z) ? FULL : REPLACEABLE; }
+            @Override public double digTicks(int x, int y, int z) { return 30; }
+        };
+        int y = (int) Math.round(8 * Math.sin(0) + 8 * Math.cos(0)) + 1;
+        RouteSearch search = new RouteSearch(hills, Goal.column(400, 40), new Rules(true, 64, 3, true), 0, y, 0, 0);
+        long started = System.nanoTime();
+        assertEquals(Status.FOUND, search.finish());
+        long took = (System.nanoTime() - started) / 1_000_000;
+        assertTrue(took < 5000, "took " + took + " ms for " + search.expanded() + " cells");
+    }
+}

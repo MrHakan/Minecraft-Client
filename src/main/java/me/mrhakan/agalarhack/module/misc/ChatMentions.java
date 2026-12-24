@@ -11,7 +11,7 @@ import me.mrhakan.agalarhack.services.NotificationSounds;
 /**
  * Notifies when your name, a friend's name, or a configured keyword appears in chat.
  *
- * <p>Observation only: messages are never modified or hidden by this module. Fabric 26.2 has no
+ * <p>Observation only: messages are never modified or hidden by this module. Fabric 26.4 has no
  * client hook for rewriting a chat line, so adding timestamps or inline highlighting would need a
  * mixin into chat rendering; that is deliberately left out rather than done fragilely.
  */

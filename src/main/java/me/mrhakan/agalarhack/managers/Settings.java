@@ -202,6 +202,11 @@ public class Settings {
         return settings.putIfAbsent(settingName, defaultValue);
     }
 
+    public Object addStringSetting(String settingName, String defaultValue, String description) {
+        registerSpec(new SettingSpec(settingName, SettingType.STRING, defaultValue, description, null, null, List.of()));
+        return settings.putIfAbsent(settingName, defaultValue);
+    }
+
     public Object addNumberSetting(String settingName, double defaultValue, double min, double max, String description) {
         if (!Double.isFinite(defaultValue) || !Double.isFinite(min) || !Double.isFinite(max) || min > max
                 || defaultValue < min || defaultValue > max) {

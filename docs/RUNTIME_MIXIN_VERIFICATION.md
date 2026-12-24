@@ -6,7 +6,7 @@
 > this page when you need to know *which* injection landed *where* — the script only answers pass or
 > fail, and the manual procedure below drives a plain `runClient` rather than the game tests.
 
-`MixinTargetsTest` proves every injection target *exists* in the 26.2 jar, which is what CI can check
+`MixinTargetsTest` proves every injection target *exists* in the Minecraft jar, which is what CI can check
 without a display. It cannot prove the injections are actually **applied** by Mixin when the game
 runs. This document records how that second check was done, and how to repeat it.
 
@@ -20,7 +20,7 @@ target class. Until the game runs, nothing does.
 
 ## Historical manual procedure (not the current acceptance gate)
 
-The client runs headless under `xvfb-run` with Mesa's software rasteriser. Minecraft 26.2 needs an
+The client runs headless under `xvfb-run` with Mesa's software rasteriser. Minecraft needs an
 OpenGL 3.3 core context, so the overrides below are not optional; asking llvmpipe for 3.2 makes the
 window creation fail with a misleading error.
 
@@ -30,6 +30,7 @@ export MESA_GL_VERSION_OVERRIDE=4.5
 export MESA_GLSL_VERSION_OVERRIDE=450
 export GALLIUM_DRIVER=llvmpipe
 export LIBGL_ALWAYS_SOFTWARE=1
+export SDL_VIDEO_FORCE_EGL=1   # since 26.3, which uses SDL
 
 # -Dmixin.debug.export=true writes every transformed class to run/.mixin.out/class
 cat > /tmp/mixindbg.gradle <<'GRADLE'

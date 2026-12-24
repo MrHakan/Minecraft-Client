@@ -38,7 +38,7 @@ public final class ClientEvents {
      * A received chat or game message, as plain text.
      *
      * <p>Listeners may veto display by calling {@code veto()}; nothing can rewrite the message,
-     * because Fabric 26.2 exposes no hook for that.
+     * because Fabric 26.4 exposes no hook for that.
      */
     public static final class ChatReceived {
         private final String message;

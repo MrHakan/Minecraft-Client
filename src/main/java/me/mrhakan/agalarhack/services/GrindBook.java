@@ -39,26 +39,6 @@ public final class GrindBook {
 
     private static final Map<String, CraftingPlan.Recipe> RECIPES = build();
 
-    private static final Map<String, String[]> BARITONE_TARGETS = Map.ofEntries(
-            Map.entry(LOG, new String[]{
-                    "oak_log", "spruce_log", "birch_log", "jungle_log", "acacia_log", "dark_oak_log",
-                    "mangrove_log", "cherry_log", "pale_oak_log",
-                    "oak_wood", "spruce_wood", "birch_wood", "jungle_wood", "acacia_wood", "dark_oak_wood",
-                    "mangrove_wood", "cherry_wood", "pale_oak_wood",
-                    "crimson_stem", "warped_stem", "crimson_hyphae", "warped_hyphae"
-            }),
-            Map.entry(COBBLESTONE, new String[]{"stone", "deepslate"}),
-            Map.entry(COAL, new String[]{"coal_ore", "deepslate_coal_ore"}),
-            Map.entry(RAW_IRON, new String[]{"iron_ore", "deepslate_iron_ore"}),
-            Map.entry("diamond", new String[]{"diamond_ore", "deepslate_diamond_ore"}),
-            Map.entry("raw_gold", new String[]{"gold_ore", "deepslate_gold_ore"}),
-            Map.entry("ancient_debris", new String[]{"ancient_debris"}),
-            Map.entry("obsidian", new String[]{"obsidian"}),
-            Map.entry("lapis_lazuli", new String[]{"lapis_ore", "deepslate_lapis_ore"}),
-            Map.entry("netherrack", new String[]{"netherrack"}),
-            Map.entry("sugar_cane", new String[]{"sugar_cane"})
-    );
-
     private static Map<String, CraftingPlan.Recipe> build() {
         Map<String, CraftingPlan.Recipe> book = new LinkedHashMap<>();
         book.put(PLANKS, new CraftingPlan.Recipe(PLANKS, 4, Map.of(LOG, 1), false));
@@ -132,20 +112,6 @@ public final class GrindBook {
     /** Names with no recipe that a grind can still be asked for, so a typo is still refused. */
     private static boolean isRaw(String name) {
         return RAW.contains(name) || "oak_log".equals(name);
-    }
-
-    /**
-     * Returns the real block names accepted by Baritone for a raw resource goal.
-     *
-     * <p>A copy is returned so callers cannot mutate the shared recipe vocabulary. Crafted goals
-     * intentionally return an empty array: the executor must not pretend that mining alone can make
-     * a pickaxe, furnace or other crafted item.
-     */
-    public static String[] baritoneNames(String genericName) {
-        if ("oak_log".equals(genericName)) return new String[]{"oak_log"};
-        String normalized = generic(genericName);
-        String[] names = BARITONE_TARGETS.get(normalized);
-        return names == null ? new String[0] : names.clone();
     }
 
     /**

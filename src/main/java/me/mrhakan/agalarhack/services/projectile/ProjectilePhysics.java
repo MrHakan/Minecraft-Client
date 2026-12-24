@@ -9,7 +9,7 @@ package me.mrhakan.agalarhack.services.projectile;
  *
  * <p>Free of Minecraft types so the families and the integration can be tested directly.
  *
- * <p>Every constant here was checked against Minecraft 26.2's own classes, and the gravity and drag
+ * <p>Every constant here was checked against Minecraft 26.4's own classes, and the gravity and drag
  * figures are re-checked on every build: {@code ProjectilePhysicsAuditTest} reads them out of the
  * game's bytecode rather than trusting this file. A trajectory overlay that is subtly wrong is worse
  * than none, because it looks authoritative and nothing about it says it is stale.
@@ -37,9 +37,9 @@ public record ProjectilePhysics(double speed, double gravity, double drag, doubl
         XP_BOTTLE
     }
 
-    /** {@code AbstractArrow.getDefaultGravity} in 26.2. Crossbow bolts and tridents are arrows too. */
+    /** {@code AbstractArrow.getDefaultGravity} in 26.4. Crossbow bolts and tridents are arrows too. */
     private static final double ARROW_GRAVITY = 0.05;
-    /** {@code getAirDrag} on both the arrow and throwable hierarchies in 26.2. */
+    /** {@code getAirDrag} on both the arrow and throwable hierarchies in 26.4. */
     private static final double AIR_DRAG = 0.99;
 
     /**
@@ -47,7 +47,7 @@ public record ProjectilePhysics(double speed, double gravity, double drag, doubl
      */
     public static ProjectilePhysics of(Family family, double speed) {
         return switch (family) {
-            // Speeds read from the 26.2 item classes: BowItem multiplies charge by 3.0 and the
+            // Speeds read from the 26.4 item classes: BowItem multiplies charge by 3.0 and the
             // caller has already done that; CrossbowItem uses 3.15 for arrows and TridentItem 2.5.
             case BOW -> new ProjectilePhysics(speed, ARROW_GRAVITY, AIR_DRAG, 0, false);
             case CROSSBOW -> new ProjectilePhysics(3.15, ARROW_GRAVITY, AIR_DRAG, 0, false);

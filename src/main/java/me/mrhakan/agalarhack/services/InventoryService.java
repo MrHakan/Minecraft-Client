@@ -114,14 +114,7 @@ public final class InventoryService {
             public int selected(LocalPlayer player) { return player.getInventory().getSelectedSlot(); }
             public void select(LocalPlayer player, int slot) { player.getInventory().setSelectedSlot(slot); }
             public void use(boolean down) { mc.options.keyUse.setDown(down); }
-            public boolean physicalUseDown() {
-                var key = net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper.getBoundKeyOf(mc.options.keyUse);
-                if (key.getType() == com.mojang.blaze3d.platform.InputConstants.Type.MOUSE) {
-                    return InputStateService.mouseButtonDown(key.getValue());
-                }
-                return key.getType() == com.mojang.blaze3d.platform.InputConstants.Type.KEYBOARD && key.getValue() > 0
-                        && com.mojang.blaze3d.platform.InputConstants.isKeyDown(key.getValue());
-            }
+            public boolean physicalUseDown() { return InputStateService.physicallyDown(mc.options.keyUse); }
         }, actions);
     }
     public int selectedSlot() { return mc.player == null ? -1 : mc.player.getInventory().getSelectedSlot(); }
@@ -252,7 +245,7 @@ public final class InventoryService {
     public void reset() { transfers.clear(); leases.clear(); observedPlayer = null; observedSlot = -1; observed.clear(); equipment.clear(); }
 
     // --- Item scoring adapters -------------------------------------------------------------
-    // These translate live 26.2 component data into the pure records in ItemScoring. Attribute
+    // These translate live 26.4 component data into the pure records in ItemScoring. Attribute
     // values come from the item's own modifiers for the slot it would occupy, so an item that
     // grants nothing in that slot correctly scores as worthless there.
 

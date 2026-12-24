@@ -1,0 +1,482 @@
+package me.mrhakan.agalarhack.services.nav;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+import me.mrhakan.agalarhack.services.nav.Route.Move;
+
+import static me.mrhakan.agalarhack.services.nav.Terrain.*;
+
+/**
+ * Finds the quickest way from one cell to a goal: A* over the moves a player can make, each priced
+ * in the ticks it takes.
+ *
+ * <p>A search is advanced a slice at a time so that it never holds up a frame; the caller decides how
+ * long a slice is. It reads the world through {@link Terrain} only.
+ *
+ * <p>The world ends where it stops being loaded. A search that runs into that edge does not go on
+ * filling in everything behind it: the first time the most promising cell left borders on the
+ * unknown, that cell is the way out, and the route ends there to be carried on once more has loaded.
+ */
+public final class RouteSearch {
+    /**
+     * What the player may do to get there.
+     *
+     * @param blocks  how many blocks may be placed; 0 for none
+     * @param maxDrop furthest fall onto solid ground, in blocks
+     */
+    public record Rules(boolean dig, int blocks, int maxDrop, boolean leap) {
+        public static final Rules WALK_ONLY = new Rules(false, 0, 3, false);
+    }
+
+    public enum Status {
+        RUNNING,
+        /** All the way to the goal. */
+        FOUND,
+        /** As far as can be seen, or as far as was worth working out. */
+        PARTIAL,
+        /** Everywhere that can be reached was tried and the goal was not there. */
+        UNREACHABLE
+    }
+
+    private static final int MAX_EXPANDED = 160_000;
+    /**
+     * How much more a tick still to come counts than one already spent. At 1 the route is the very best
+     * one and the search fills everything around it. Measured over hills, 1.4 costs at most 3% in route
+     * length for 256 blocks and looks at an eighth to a twentieth of the cells.
+     */
+    private static final double GREED = 1.4;
+    /** A route shorter than this, squared, is not worth starting on when it does not reach the goal. */
+    private static final int WORTHWHILE = 25;
+    /** How much a detour may cost against the ground it gains, tried in this order for a partial route. */
+    private static final double[] PATIENCE = { 0.6, 0.3, 0.1, 0.02 };
+    private static final int HALF = FULL / 2;
+    /** Highest rise walked up without a jump, and with one: 0.6 and 1.25 blocks. */
+    private static final int STEP = 9, JUMP = 20;
+    private static final int[][] SIDES = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } };
+    private static final int[][] CORNERS = { { 1, 1 }, { 1, -1 }, { -1, 1 }, { -1, -1 } };
+    private static final int NONE = -1;
+    private static final Move[] MOVES = Move.values();
+
+    private final Terrain terrain;
+    private final Goal goal;
+    private final Rules rules;
+    private Status status = Status.RUNNING;
+    private Route route;
+    private int expanded;
+
+    // Nodes, in parallel arrays: a search makes tens of thousands and an object each would be most of its time.
+    private int count;
+    private int[] nx = new int[4096], ny = new int[4096], nz = new int[4096], parent = new int[4096], slot = new int[4096];
+    private byte[] move = new byte[4096], rise = new byte[4096];
+    private short[] placed = new short[4096];
+    private double[] spent = new double[4096], left = new double[4096];
+    private int[] table = new int[16384];
+    private int[] heap = new int[4096];
+    private int heaped;
+
+    private final int[] best = new int[PATIENCE.length];
+    private final double[] bestScore = new double[PATIENCE.length];
+
+    // The node being expanded.
+    private int from;
+    private boolean edge;
+
+    /** @param startRise how far above the bottom of its cell the player stands, in sixteenths */
+    public RouteSearch(Terrain terrain, Goal goal, Rules rules, int x, int y, int z, int startRise) {
+        this.terrain = terrain;
+        this.goal = goal;
+        this.rules = rules;
+        Arrays.fill(table, NONE);
+        Arrays.fill(bestScore, Double.POSITIVE_INFINITY);
+        from = NONE;
+        offer(Move.START, x, y, z, startRise, 0, 0);
+    }
+
+    public Status status() { return status; }
+    /** The route once there is one, or null. */
+    public Route route() { return route; }
+    public int expanded() { return expanded; }
+
+    /** Works for about this long. */
+    public Status advance(long nanos) {
+        long until = System.nanoTime() + nanos;
+        do {
+            for (int i = 0; i < 64 && status == Status.RUNNING; i++) step();
+        } while (status == Status.RUNNING && System.nanoTime() - until < 0);
+        return status;
+    }
+
+    /** Works until there is an answer. For tests and for places that can wait. */
+    public Status finish() {
+        while (status == Status.RUNNING) step();
+        return status;
+    }
+
+    private void step() {
+        if (heaped == 0) { end(edge ? partial() : NONE, edge ? Status.PARTIAL : Status.UNREACHABLE); return; }
+        int node = pop();
+        if (goal.reached(nx[node], ny[node], nz[node])) { end(node, Status.FOUND); return; }
+        if (++expanded > MAX_EXPANDED) { end(partial(), Status.PARTIAL); return; }
+        from = node;
+        boolean atEdge = expand(nx[node], ny[node], nz[node], rise[node]);
+        edge |= atEdge;
+        if (atEdge && far(node)) end(node, Status.PARTIAL);
+    }
+
+    private void end(int node, Status result) {
+        if (node == NONE) { status = Status.UNREACHABLE; return; }
+        List<Route.Step> steps = new ArrayList<>();
+        for (int at = node; at != NONE; at = parent[at]) {
+            steps.add(new Route.Step(MOVES[move[at]], nx[at], ny[at], nz[at], rise[at],
+                    parent[at] == NONE ? 0 : spent[at] - spent[parent[at]]));
+        }
+        Collections.reverse(steps);
+        route = new Route(steps, result == Status.FOUND, spent[node]);
+        status = result;
+    }
+
+    /** The best place to have got to without reaching the goal, or {@link #NONE}. */
+    private int partial() {
+        for (int i = 0; i < PATIENCE.length; i++) if (far(best[i])) return best[i];
+        return NONE;
+    }
+
+    private boolean far(int node) {
+        long dx = nx[node] - nx[0], dy = ny[node] - ny[0], dz = nz[node] - nz[0];
+        return dx * dx + dy * dy + dz * dz >= WORTHWHILE;
+    }
+
+    // ---------------------------------------------------------------- what can be done from a cell
+
+    /** Offers every move out of a cell. Returns whether the cell borders on what is not loaded. */
+    private boolean expand(int x, int y, int z, int h) {
+        int here = terrain.at(x, y, z), above = terrain.at(x, y + 1, z);
+        boolean water = (here & WATER) != 0, climb = !water && (here & CLIMB) != 0;
+        // At the surface of water the feet float about half a block up, which is what a bank is climbed from.
+        if (water) h = (above & WATER) != 0 ? 0 : HALF;
+        boolean loose = water || climb;
+        double headroom = clear(x, y + 2, z);
+        boolean unloaded = false;
+        for (int[] side : SIDES) {
+            int tx = x + side[0], tz = z + side[1];
+            if ((terrain.at(tx, y, tz) & UNKNOWN) != 0) { unloaded = true; continue; }
+            straight(x, y, z, h, here, above, tx, tz, side, loose, water, headroom);
+        }
+        if ((here & (SHUT_X | SHUT_Z)) == 0) {
+            for (int[] corner : CORNERS) diagonal(x, y, z, h, corner[0], corner[1], headroom);
+        }
+        if (water) {
+            if ((above & WATER) != 0) offer(Move.SWIM, x, y + 1, z, 0, Costs.SWIM, 0);
+            else if ((above & CLIMB) != 0) offer(Move.CLIMB, x, y + 1, z, 0, Costs.CLIMB_UP, 0);
+            if ((terrain.at(x, y - 1, z) & WATER) != 0) offer(Move.SWIM, x, y - 1, z, 0, Costs.SWIM + Costs.UNDERWATER, 0);
+        } else if (climb) {
+            if ((above & CLIMB) != 0) offer(Move.CLIMB, x, y + 1, z, 0, Costs.CLIMB_UP + clear(x, y + 2, z), 0);
+            int below = terrain.at(x, y - 1, z);
+            if ((below & (CLIMB | WATER)) != 0) offer(Move.CLIMB, x, y - 1, z, 0, Costs.CLIMB_DOWN, 0);
+        } else if (h == 0) {
+            pillar(x, y, z, here, headroom);
+            digDown(x, y, z);
+        }
+        return unloaded;
+    }
+
+    private void straight(int x, int y, int z, int h, int here, int above, int tx, int tz, int[] side,
+            boolean loose, boolean water, double headroom) {
+        int axis = side[0] != 0 ? SHUT_X : SHUT_Z;
+        int feet = terrain.at(tx, y, tz), head = terrain.at(tx, y + 1, tz);
+        double doors = door(here, axis) + door(feet, axis) + door(above, axis) + door(head, axis);
+        // Upper and lower half are one door, and opening either opens both.
+        if (doors > Costs.DOOR) doors = doors == Costs.INFINITE ? doors : Costs.DOOR;
+        if (doors != Costs.INFINITE) {
+            int stand = stand(tx, y, tz);
+            if (stand != NONE) {
+                double open = clear(tx, y + 1, tz) + (stand > 3 ? clear(tx, y + 2, tz) : 0);
+                int up = stand - h;
+                if (loose || up <= STEP) offer(water || (feet & WATER) != 0 ? Move.SWIM : Move.WALK, tx, y, tz, stand, pace(tx, y, tz, feet) + open + doors, 0);
+                else if (up <= JUMP) offer(Move.JUMP, tx, y, tz, stand, pace(tx, y, tz, feet) + Costs.JUMP + open + headroom + doors, 0);
+            } else if (!open(feet) && floor(terrain.at(tx, y - 1, tz))) {
+                offer(Move.WALK, tx, y, tz, 0, pace(tx, y, tz, 0) + clear(tx, y, tz) + clear(tx, y + 1, tz) + doors, 0);
+            }
+        }
+
+        // Up one, off the floor or out of the water.
+        if (!water || (above & WATER) == 0) up(tx, y + 1, tz, h, headroom);
+
+        if (doors == Costs.INFINITE || !(open(feet) || (feet & (KEEP | UNSAFE)) == 0)) return;
+        double through = clear(tx, y, tz) + clear(tx, y + 1, tz);
+        if (through == Costs.INFINITE) return;
+        int under = terrain.at(tx, y - 1, tz);
+        if (open(under) || (under & (KEEP | UNSAFE)) == 0) drop(x, y, z, h, tx, tz, side, through + doors);
+        if (loose || h != 0 || top(under) != 0 || (under & REPLACEABLE) == 0) return;
+        if (placed[from] < rules.blocks()) {
+            double risk = (under & LAVA) != 0 || !survivable(tx, y - 1, tz) ? Costs.OVER_DEATH / 2 : 0;
+            offer(Move.BRIDGE, tx, y, tz, 0, Costs.BRIDGE + risk + through, 1);
+        }
+        if (rules.leap() && headroom == 0 && through == 0 && doors == 0 && (under & WATER) == 0) leap(x, y, z, side);
+    }
+
+    private void up(int tx, int ty, int tz, int h, double headroom) {
+        if (headroom == Costs.INFINITE) return;
+        int stand = stand(tx, ty, tz);
+        double open;
+        if (stand != NONE) {
+            if ((terrain.at(tx, ty, tz) & WATER) != 0) return;
+            open = 0;
+        } else if (floor(terrain.at(tx, ty - 1, tz)) && !open(terrain.at(tx, ty, tz))) {
+            stand = 0;
+            open = clear(tx, ty, tz);
+        } else return;
+        if (FULL + stand - h > JUMP) return;
+        open += clear(tx, ty + 1, tz) + (stand > 3 ? clear(tx, ty + 2, tz) : 0);
+        offer(Move.JUMP, tx, ty, tz, stand, pace(tx, ty, tz, 0) + Costs.JUMP + open + headroom, 0);
+    }
+
+    /** Over the edge: the first cell down may have to be dug, everything under that has to be open already. */
+    private void drop(int x, int y, int z, int h, int tx, int tz, int[] side, double through) {
+        double dig = clear(tx, y - 1, tz);
+        if (dig == Costs.INFINITE) return;
+        int stand = dig > 0 ? floor(terrain.at(tx, y - 2, tz)) ? 0 : NONE : stand(tx, y - 1, tz);
+        if (stand != NONE) {
+            offer(Move.DROP, tx, y - 1, tz, stand, pace(tx, y - 1, tz, 0) + Costs.fall(1) + through + dig, 0);
+            return;
+        }
+        if (dig == 0) fall(Move.DROP, x, y, z, h, tx, tz, y - 2, Costs.WALK + through);
+    }
+
+    /** Down an open shaft from {@code ty} to whatever is at the bottom, if that can be survived. */
+    private void fall(Move how, int x, int y, int z, int h, int tx, int tz, int ty, double cost) {
+        for (int fallen = y - ty; fallen < 64; fallen++, ty--) {
+            int cell = terrain.at(tx, ty, tz);
+            int stand = stand(tx, ty, tz);
+            if (stand != NONE) {
+                if ((cell & WATER) == 0 && fallen * FULL + h - stand > rules.maxDrop() * FULL) return;
+                offer(how, tx, ty, tz, stand, cost + Costs.fall(fallen) + 2, 0);
+                return;
+            }
+            if (!open(cell)) return;
+        }
+    }
+
+    private boolean survivable(int x, int y, int z) {
+        for (int fallen = 1; fallen < 64; fallen++, y--) {
+            int cell = terrain.at(x, y, z);
+            if ((cell & WATER) != 0) return true;
+            if (stand(x, y, z) != NONE) return fallen <= rules.maxDrop();
+            if (!open(cell)) return false;
+        }
+        return false;
+    }
+
+    /** Across a gap of one to three blocks, onto ground level with this or one lower. */
+    private void leap(int x, int y, int z, int[] side) {
+        for (int far = 2; far <= 4; far++) {
+            int tx = x + side[0] * far, tz = z + side[1] * far, over = far - 1;
+            int ox = x + side[0] * over, oz = z + side[1] * over;
+            // The whole arc has to be open, a block higher than walking would need.
+            for (int up = 0; up <= 2; up++) if (!clean(terrain.at(ox, y + up, oz))) return;
+            if (!clean(terrain.at(tx, y + 1, tz)) || !clean(terrain.at(tx, y + 2, tz))) return;
+            for (int down = 0; down <= 1; down++) {
+                int cell = terrain.at(tx, y - down, tz);
+                if (!open(cell) || (cell & (WATER | SHUT_X | SHUT_Z)) != 0) break;
+                if (stand(tx, y - down, tz) != 0) continue;
+                boolean deadly = false;
+                for (int gap = 1; gap < far && !deadly; gap++) deadly = !survivable(x + side[0] * gap, y - 1, z + side[1] * gap);
+                offer(Move.LEAP, tx, y - down, tz, 0, Costs.SPRINT * far + Costs.LEAP + (deadly ? Costs.OVER_DEATH : 0), 0);
+                return;
+            }
+        }
+    }
+
+    private static boolean clean(int cell) { return open(cell) && (cell & (SHUT_X | SHUT_Z | WATER)) == 0; }
+
+    private void diagonal(int x, int y, int z, int h, int dx, int dz, double headroom) {
+        int tx = x + dx, tz = z + dz;
+        // Both corners passed on the way have to leave room for the shoulders.
+        if (!clean2(tx, y + 1, z) || !clean2(x, y + 1, tz)) return;
+        boolean low = clean2(tx, y, z) && clean2(x, y, tz);
+        int head = terrain.at(tx, y + 1, tz);
+        if (!open(head) || (head & (SHUT_X | SHUT_Z)) != 0) return;
+        int feet = terrain.at(tx, y, tz);
+        if ((feet & (SHUT_X | SHUT_Z)) != 0) return;
+        if (low) {
+            int stand = stand(tx, y, tz);
+            if (stand != NONE) {
+                if (stand > 3 && !open(terrain.at(tx, y + 2, tz))) return;
+                if (stand - h <= STEP) offer((feet & WATER) != 0 ? Move.SWIM : Move.WALK, tx, y, tz, stand, pace(tx, y, tz, feet) * Costs.DIAGONAL, 0);
+                return;
+            }
+            if (open(feet)) {
+                int lower = stand(tx, y - 1, tz);
+                if (lower != NONE) offer(Move.DROP, tx, y - 1, tz, lower, pace(tx, y - 1, tz, 0) * Costs.DIAGONAL + Costs.fall(1), 0);
+                return;
+            }
+        }
+        int upper = stand(tx, y + 1, tz);
+        if (upper == NONE || (terrain.at(tx, y + 1, tz) & WATER) != 0 || FULL + upper - h > JUMP || headroom != 0) return;
+        if (!open(terrain.at(tx, y + 2, tz)) || !clean2(tx, y + 2, z) || !clean2(x, y + 2, tz)) return;
+        if (upper > 3 && !open(terrain.at(tx, y + 3, tz))) return;
+        offer(Move.JUMP, tx, y + 1, tz, upper, pace(tx, y + 1, tz, 0) * Costs.DIAGONAL + Costs.JUMP, 0);
+    }
+
+    /** Open to squeeze past, and not something that hurts to brush against. */
+    private boolean clean2(int x, int y, int z) {
+        int cell = terrain.at(x, y, z);
+        return open(cell) && (cell & (SHUT_X | SHUT_Z)) == 0;
+    }
+
+    private void pillar(int x, int y, int z, int here, double headroom) {
+        if (placed[from] >= rules.blocks() || (here & REPLACEABLE) == 0) return;
+        offer(Move.PILLAR, x, y + 1, z, 0, Costs.PILLAR + headroom, 1);
+    }
+
+    private void digDown(int x, int y, int z) {
+        int under = terrain.at(x, y - 1, z);
+        if (open(under)) return;
+        double dig = clear(x, y - 1, z);
+        if (dig == Costs.INFINITE) return;
+        if (floor(terrain.at(x, y - 2, z))) offer(Move.DIG_DOWN, x, y - 1, z, 0, dig + Costs.fall(1) + 2, 0);
+        else fall(Move.DIG_DOWN, x, y, z, 0, x, z, y - 2, dig);
+    }
+
+    // ---------------------------------------------------------------- what a cell is like
+
+    /** How high above the bottom of this cell the feet would rest, or {@link #NONE} when they would not. */
+    private int stand(int x, int y, int z) { return stand(terrain, x, y, z); }
+
+    static int stand(Terrain terrain, int x, int y, int z) {
+        int cell = terrain.at(x, y, z);
+        if ((cell & (OBSTACLE | UNSAFE)) != 0 || top(cell) >= FULL) return NONE;
+        if ((cell & (WATER | CLIMB)) != 0) return 0;
+        if (top(cell) > 0) return (cell & HOT) != 0 ? NONE : top(cell);
+        return floor(terrain.at(x, y - 1, z)) ? 0 : NONE;
+    }
+
+    /** Ticks to make a cell something a body fits in: nothing when it is, infinite when it never will be. */
+    private double clear(int x, int y, int z) {
+        int cell = terrain.at(x, y, z);
+        if (open(cell)) return 0;
+        if (!rules.dig() || (cell & (KEEP | UNSAFE)) != 0) return Costs.INFINITE;
+        // Taking away what holds a liquid back lets it in.
+        int above = terrain.at(x, y + 1, z);
+        int around = above | terrain.at(x + 1, y, z) | terrain.at(x - 1, y, z) | terrain.at(x, y, z + 1) | terrain.at(x, y, z - 1);
+        if ((around & (LAVA | WATER)) != 0) return Costs.INFINITE;
+        double cost = terrain.digTicks(x, y, z);
+        // Gravel and sand come down into the hole, one after another.
+        for (int up = 1; up <= 12 && (above & FALLS) != 0; above = terrain.at(x, y + ++up, z)) cost += terrain.digTicks(x, y + up, z) + 4;
+        return cost;
+    }
+
+    private double door(int cell, int axis) {
+        if ((cell & axis) == 0) return 0;
+        return (cell & OPENS) != 0 ? Costs.DOOR : Costs.INFINITE;
+    }
+
+    /** Ticks to cross one block of this floor, and what it costs to be there. */
+    private double pace(int x, int y, int z, int cell) {
+        double ticks;
+        if ((cell & WATER) != 0) {
+            ticks = Costs.SWIM + ((terrain.at(x, y + 1, z) & WATER) != 0 ? Costs.UNDERWATER : 0);
+        } else {
+            ticks = Costs.SPRINT * (((cell | terrain.at(x, y - 1, z)) & SLOW) != 0 ? 2.5 : 1);
+        }
+        int around = terrain.at(x + 1, y, z) | terrain.at(x - 1, y, z) | terrain.at(x, y, z + 1) | terrain.at(x, y, z - 1)
+                | terrain.at(x + 1, y - 1, z) | terrain.at(x - 1, y - 1, z) | terrain.at(x, y - 1, z + 1) | terrain.at(x, y - 1, z - 1);
+        if ((around & LAVA) != 0) ticks += Costs.NEAR_LAVA;
+        return ticks + terrain.danger(x, y, z);
+    }
+
+    // ---------------------------------------------------------------- the open list
+
+    private void offer(Move how, int x, int y, int z, int height, double cost, int blocks) {
+        if (cost == Costs.INFINITE || Double.isNaN(cost)) return;
+        double total = (from == NONE ? 0 : spent[from]) + cost;
+        int node = find(x, y, z);
+        if (node == NONE) node = add(x, y, z);
+        else if (total >= spent[node] - 1e-9) return;
+        spent[node] = total;
+        parent[node] = from;
+        move[node] = (byte) how.ordinal();
+        rise[node] = (byte) height;
+        placed[node] = (short) ((from == NONE ? 0 : placed[from]) + blocks);
+        for (int i = 0; i < PATIENCE.length; i++) {
+            double score = left[node] + PATIENCE[i] * total;
+            if (score < bestScore[i]) { bestScore[i] = score; best[i] = node; }
+        }
+        if (slot[node] == NONE) { if (heaped == heap.length) heap = Arrays.copyOf(heap, heaped * 2); slot[node] = heaped; heap[heaped++] = node; }
+        rise(slot[node]);
+    }
+
+    private int find(int x, int y, int z) {
+        for (int at = hash(x, y, z) & table.length - 1; table[at] != NONE; at = at + 1 & table.length - 1) {
+            int node = table[at];
+            if (nx[node] == x && ny[node] == y && nz[node] == z) return node;
+        }
+        return NONE;
+    }
+
+    private int add(int x, int y, int z) {
+        if (count == nx.length) grow();
+        int node = count++;
+        nx[node] = x; ny[node] = y; nz[node] = z;
+        slot[node] = NONE;
+        left[node] = goal.estimate(x, y, z);
+        insert(node);
+        return node;
+    }
+
+    private void insert(int node) {
+        int at = hash(nx[node], ny[node], nz[node]) & table.length - 1;
+        while (table[at] != NONE) at = at + 1 & table.length - 1;
+        table[at] = node;
+    }
+
+    private void grow() {
+        int size = count * 2;
+        nx = Arrays.copyOf(nx, size); ny = Arrays.copyOf(ny, size); nz = Arrays.copyOf(nz, size);
+        parent = Arrays.copyOf(parent, size); slot = Arrays.copyOf(slot, size);
+        move = Arrays.copyOf(move, size); rise = Arrays.copyOf(rise, size); placed = Arrays.copyOf(placed, size);
+        spent = Arrays.copyOf(spent, size); left = Arrays.copyOf(left, size);
+        table = new int[size * 4];
+        Arrays.fill(table, NONE);
+        for (int node = 0; node < count; node++) insert(node);
+    }
+
+    private static int hash(int x, int y, int z) {
+        int mixed = x * 0x9E3779B1 ^ z * 0x85EBCA77 ^ y * 0xC2B2AE3D;
+        return mixed ^ mixed >>> 15;
+    }
+
+    private double score(int node) { return spent[node] + GREED * left[node]; }
+
+    private int pop() {
+        int first = heap[0], last = heap[--heaped];
+        slot[first] = NONE;
+        if (heaped > 0) { heap[0] = last; slot[last] = 0; sink(0); }
+        return first;
+    }
+
+    private void rise(int at) {
+        int node = heap[at];
+        double score = score(node);
+        while (at > 0) {
+            int up = at - 1 >> 1;
+            if (score(heap[up]) <= score) break;
+            heap[at] = heap[up]; slot[heap[at]] = at;
+            at = up;
+        }
+        heap[at] = node; slot[node] = at;
+    }
+
+    private void sink(int at) {
+        int node = heap[at];
+        double score = score(node);
+        for (int down; (down = 2 * at + 1) < heaped; at = down) {
+            if (down + 1 < heaped && score(heap[down + 1]) < score(heap[down])) down++;
+            if (score(heap[down]) >= score) break;
+            heap[at] = heap[down]; slot[heap[at]] = at;
+        }
+        heap[at] = node; slot[node] = at;
+    }
+}

@@ -21,7 +21,7 @@ re-checked for a higher one. Disconnecting or loading an unrelated world clears 
 | `.grind survival` | Same as `max`. |
 | `.grind run <item> [count]` | Execute one supported item goal, including its tools, stations, crafting, smelting or smithing prerequisites. |
 | `.grind <item> [count]` / `.grind plan <item> [count]` | Read-only inventory plan. |
-| `.grind baritone on` / `.grind baritone off` | Enable/disable optional mining and travel for individual goals. Campaigns enable it automatically. |
+| `.grind travel on` / `.grind travel off` | Let it walk, dig and gather by itself (the default), or stay put and say where to go. Campaigns switch it on. |
 
 ## Progression and world interactions
 
@@ -31,7 +31,7 @@ satisfies earlier-tier campaign milestones, and equipment tasks wear stronger ar
 shield through `InventoryService`. Worn diamond armor is safely moved into inventory before smithing.
 A resource goal can rebuild its prerequisites if its pickaxe breaks, with bounded retries.
 Pickaxes with at most one durability point remaining do not satisfy gear goals or planning stock;
-installed-Baritone mining also checks harvesting capability and Silk Touch before continuing.
+gathering also checks harvesting capability and Silk Touch before it starts.
 
 Food tasks hunt loaded adult cows/pigs/sheep/chickens, excluding named animals. They use vanilla
 attack cooldown, line of sight and `RotationService`, then walk to the real drops of the hunted
@@ -44,7 +44,7 @@ Buildings use ordered, exact world placements: a raised floor, walls, roof, door
 fixtures. The annex contains three separated single chests for building materials, minerals and
 other surplus. Sorting keeps equipment, templates, food and useful supplies carried and preserves
 custom-named items. Transfers use captured menu ownership, one click per tick and cursor recovery;
-full chests or blocked plots pause without erasing terrain. Local gathering excludes recorded campaign placements; Baritone cobblestone requests target natural stone/deepslate, and portal/enchanting obsidian is collected together before building the portal. A build requests small batches of
+full chests or blocked plots pause without erasing terrain. Gathering leaves everything the campaign placed alone; cobblestone comes from natural stone and deepslate and logs from trees, never from a house, and portal/enchanting obsidian is collected together before building the portal. A build requests small batches of
 materials rather than filling inventory with an entire house at once.
 
 The max campaign gathers spare diamonds for copying templates before entering the Nether. **The
@@ -63,22 +63,25 @@ insufficient, the campaign mines coal in small batches and stores surplus before
 Enchantment rolls are vanilla RNG: this provides level-30 enchanted equipment, not a guarantee of
 specific maximum-level enchantments, Mending, or a complete villager/anvil optimization pipeline.
 
-## Optional Baritone
+## Travelling and gathering
 
-Install a Baritone build compatible with your Minecraft version separately. It is an optional
-runtime API, not a bundled dependency. Raw gathering delegates to its mining process when enabled;
-live AutoGrind inventory totals determine completion, and only the owned mining process is stopped.
-Quantity zero lets AutoGrind own the stopping condition across mixed log/stone variants. Task tick
-budgets still bound every attempt. Wood-specific door recipes count exact oak inputs without
-counting the same stacks again through their generic aliases.
+AutoGrind goes where it needs to by itself, with the client's own pathfinder
+(`services/nav`, described in [FOUNDATION_SERVICES.md](FOUNDATION_SERVICES.md#travelling)). Up to
+2.0.13 this needed Baritone; it is no longer used, and installing it changes nothing.
 
-Travel uses the documented custom-goal API and clear standing positions near stations/build cells.
-AutoGrind relinquishes only its custom goal; it never sends Baritone commands or coordinates to
-server chat, and it refuses to take over an already-active mining/pathing/custom-goal process.
+Gathering a resource hands over to `Harvester`: it looks through the loaded chunks for the nearest
+blocks of the kind, walks and digs to whichever is cheapest to reach, digs what it can touch from
+there, and walks over the drops. When there are none left it heads for the direction with the most
+country it has not looked at. What is carried decides when there is enough, so gravel is dug until
+flint has actually dropped. It leaves blocks next to lava where they are.
+
+To use a station, a chest or a building cell, it goes to a place from which that block can be seen and
+touched, worked out from the blocks around it. Chunks far away are not loaded yet; it heads for the
+column first and looks again when they are. A journey is only ever stopped by whoever started it: if
+you send yourself somewhere with `.goto` during a run, AutoGrind pauses and says so instead of taking
+the wheel back. What a journey may do on the way, such as digging or bridging, is set in the
+**Pathfinder** module, and a journey that cannot be finished pauses with the reason.
 Lost portable crafting/furnace stations can be recreated near the player after a mining journey.
-Distant unloaded build/storage chunks are approached by column first, then a standing cell is resolved
-from loaded collision data. Replaced goals are left with their new owner. A minute without movement
-pauses travel with a resumable route diagnostic instead of waiting for the entire milestone budget.
 
 Campaign inventory pressure interrupts work when fewer than two slots remain. After base storage is
 built, its chest locations are reused when restarting in the same loaded world. Overworld trips
@@ -91,7 +94,7 @@ insufficient space, free two slots manually and resume.
 
 Stored supplies come back when a goal needs them. Before a campaign goal gathers anything it cannot
 make from what is carried, it visits base storage chests that hold part of its recipe chain, nearest
-first: within 64 blocks with Baritone, within reach without it. At each item of the chain carried
+first: within 64 blocks with automatic travel on, within reach without it. At each item of the chain carried
 stock is spent first, then stored stock, and only the rest is crafted or gathered, so a stored ingot
 is taken rather than smelting carried ore. What to take is recomputed from the chest's live contents
 once it is open. Renamed, enchanted and nearly broken stacks are never taken, and a stack only goes
@@ -101,36 +104,32 @@ visited once, and items added by hand are noticed the next time it opens that ch
 shortcut, never a new pause: a chest that cannot be reached or opened is skipped and the goal
 gathers as before. Mining coal for enchanting experience never takes coal from storage.
 
-Without Baritone, resource scans remain bounded to loaded chunks within 6 horizontal / 4 vertical
-blocks and use `ScannerService`'s shared budget. Direct interactions stay within vanilla reach.
-Outside reach, occluded interactions, uncollected drops and absent local resources pause for manual
-movement and `.grind resume`. A compatible Baritone installation is required for continuous travel
-and remote mining. Hunting chases adult animals within 64 blocks. With none in sight and Baritone
-available, it walks a fixed round of lookouts around where it started, eight on a ring 48 blocks out
-and eight at 96, clockwise from east, and hunts the first suitable animal that comes into sight; a
-lookout Baritone cannot reach is skipped, and after the full round, about 160 blocks out, it pauses.
-Without Baritone it pauses as soon as no animal is in sight. Loot is never inferred.
+With `.grind travel off`, resource scans remain bounded to loaded chunks within 6 horizontal / 4
+vertical blocks and use `ScannerService`'s shared budget. Direct interactions stay within vanilla
+reach. Outside reach, occluded interactions, uncollected drops and absent local resources pause for
+manual movement and `.grind resume`. Hunting chases adult animals within 64 blocks. With none in sight
+it walks a fixed round of lookouts around where it started, eight on a ring 48 blocks out and eight at
+96, clockwise from east, and hunts the first suitable animal that comes into sight; a lookout it cannot
+get to is skipped, and after the full round, about 160 blocks out, it pauses. With travel off it pauses
+as soon as no animal is in sight. Loot is never inferred.
 
 ## Validation and limits
 
 Unit tests cover all campaign item prerequisite chains, gear tiers, crafting layouts, smithing
-ordering, building/portal geometry, storage reserves, station slot arithmetic and owned Baritone
-process cancellation. Real-client scenarios cover ordinary resource breaking and pickup, crafting,
+ordering, building/portal geometry, storage reserves and station slot arithmetic, and
+route searches over drawn worlds. Real-client scenarios cover ordinary resource breaking and pickup, crafting,
 station placement, cooking, diamond/iron equipment recipes, Netherite smithing, survival startup and
 stop, exact building placements, build plot choice on rough ground, chest transfers, storage
 withdrawal and automatic equipment.
 
-The regular client suite verifies Baritone absence; bridge unit tests also use API-shaped stubs.
-`tools/test-baritone.sh` runs a separate installed-Baritone 1.19.0 / Minecraft 26.2 fixture with a
-checksum-pinned upstream Fabric jar. It covers a 384-block journey, actual remote iron/diamond mining, mid-goal pickaxe rebuilding, return
-to an unloaded base chunk, door/chest access, deposit accounting and player replacement-goal ownership.
-It runs in CI before publication and never adds Baritone to the distributable jar. Baritone 1.19.0
-leaves non-daemon cache workers alive at client shutdown under 26.2; the fixture closes its pinned
-executor after the world is saved/closed so Minecraft's shutdown watchdog can exit cleanly. This
-test-only cleanup does not fix or establish clean shutdown for a normal installed-Baritone client. The regular client
+`TravelCampaignGameTest` covers a 384-block journey, actual remote iron/diamond mining, mid-goal
+pickaxe rebuilding, return to an unloaded base chunk, door/chest access without breaking the room,
+deposit accounting, leaving somebody else's journey alone, and hunting beyond sight.
+`NavigatorGameTest` runs obstacle courses for each kind of move, and `JourneyGameTest` crosses a
+generated world and digs there for coal and iron. The regular client
 suite also exercises pressure storage, full-chest stack merging and near-broken tool replacement. A complete randomly generated survival world from empty
 inventory through the Nether and all enchants is not a deterministic integration-test fixture.
-Baritone availability, terrain access, animal/resource availability and server interaction rules
+Terrain access, animal/resource availability and server interaction rules
 can require manual intervention. Existing blocks are never removed: rough ground with no level plot
 in reach pauses the campaign at its start rather than later at a blocked placement. Full chests, unrelated station contents, and server-rejected placements remain resumable
 pauses or specific failures. Eight-item smelting batches can exceed the requested minimum.

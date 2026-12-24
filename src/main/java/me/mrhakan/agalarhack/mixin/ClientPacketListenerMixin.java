@@ -1,6 +1,10 @@
 package me.mrhakan.agalarhack.mixin;
 
 import me.mrhakan.agalarhack.events.PacketHooks;
+import me.mrhakan.agalarhack.module.combat.Velocity;
+import net.minecraft.client.Minecraft;
+import net.minecraft.world.phys.Vec3;
+import org.spongepowered.asm.mixin.Unique;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket;
 import net.minecraft.network.protocol.game.ClientboundEntityEventPacket;
@@ -21,6 +25,22 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  */
 @Mixin(ClientPacketListener.class)
 public abstract class ClientPacketListenerMixin {
+    /** The player's motion from just before a packet that may push them, so Velocity can tell the two apart. */
+    @Unique private Vec3 agalarhack$motionBefore;
+
+    /**
+     * These handlers run twice: once on the network thread, which only hands the packet over, and then
+     * on the client thread. Only the second one is about the player.
+     */
+    @Inject(method = {"handleSetEntityMotion", "handleAddEntityMotion", "handleExplosion"}, at = @At("HEAD"))
+    private void agalarhack$beforePush(CallbackInfo info) {
+        Minecraft client = Minecraft.getInstance();
+        if (client.isSameThread()) agalarhack$motionBefore = client.player == null ? null : client.player.getDeltaMovement();
+    }
+
+    @Inject(method = {"handleSetEntityMotion", "handleAddEntityMotion", "handleExplosion"}, at = @At("TAIL"))
+    private void agalarhack$afterPush(CallbackInfo info) { Velocity.afterPush(agalarhack$motionBefore); }
+
     @Inject(method = "handleBlockUpdate", at = @At("TAIL"))
     private void agalarhack$onBlockUpdate(ClientboundBlockUpdatePacket packet, CallbackInfo info) {
         ClientPacketListener self = (ClientPacketListener) (Object) this;

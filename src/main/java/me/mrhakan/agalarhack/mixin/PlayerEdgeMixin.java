@@ -9,7 +9,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
- * Makes SafeWalk reuse vanilla's own edge protection instead of reimplementing it.
+ * Makes SafeWalk, and Scaffold while it builds, reuse vanilla's own edge protection instead of reimplementing it.
  *
  * <p>{@code isStayingOnGroundSurface} is the gate vanilla already consults before backing the player
  * off a ledge while sneaking. Forcing it true is therefore exactly the sneaking behaviour, with none
@@ -24,6 +24,6 @@ public abstract class PlayerEdgeMixin {
     private void agalarhack$holdEdge(CallbackInfoReturnable<Boolean> info) {
         Minecraft client = Minecraft.getInstance();
         if (client == null || (Object) this != client.player) return;
-        if (SafeWalk.shouldHoldEdge()) info.setReturnValue(true);
+        if (SafeWalk.shouldHoldEdge() || me.mrhakan.agalarhack.module.world.Scaffold.holdsEdge()) info.setReturnValue(true);
     }
 }

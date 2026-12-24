@@ -27,6 +27,11 @@ invisible to it:
 | `ClientScreensGameTest` | Opens every screen the mod can show — the ClickGUI, the HUD editor, profiles, themes, the target policy, the colour picker, and each module's settings, actions and keybind screens — against the title screen, where there is no player and no level. |
 | `ModuleLifecycleGameTest` | Creates a flat, fixed-seed world, builds a scene around the player, then enables each module in turn, ticks it, and disables it. |
 | `ModuleBehaviourGameTest` | One scenario per module, asserting the effect a player would actually notice — a totem moved into the offhand, a player who walked, a death screen that closed, pixels that changed where an overlay should be. Every scenario first asserts that effect is *absent* with the module off. Commands and the addon entrypoint are covered the same way: `.look` turns the real view, `.goto` refuses without Baritone and puts nothing in chat, `.grind` plans around held wood, mines nearby logs/stone/coal/iron through vanilla interaction, waits for real drops, crafts 2×2 and 3×3 recipes, places stations, smelts iron, and proves stop/restart recounts carried items. The game test mod declares its own `agalarhack` entrypoint so a **real addon, loaded by the real Fabric loader**, is asserted to have registered a real module and command. |
+| `NewModulesGameTest` | The modules added in 2.1.00, each measured twice in the same place: how high, how far, how many hits, how many blocks, with the module off and then on. |
+| `ModuleBrowserGameTest` | Works the menu with a real mouse and keyboard in all three layouts: switching, binding a key in the settings, searching, sliders and dragging panels. |
+| `NavigatorGameTest` | Obstacle courses in the air, one for each thing the pathfinder can do, and the things that go wrong: knocked away, a wall that was not there, a screen opened, no way at all. `-Dagalarhack.courses=water` runs one part. |
+| `JourneyGameTest` | Walks a square across a generated world, then digs there for coal and iron and comes back up. |
+| `TravelCampaignGameTest` | AutoGrind travelling: 384 blocks out, gathering there, a worn-out pickaxe, home through a door, hunting beyond sight. |
 | `InventoryRecoveryGameTest` | Interrupts a real AutoArmor pickup with its settings screen and module disable; checks deferred recovery, both cursors and server-side item conservation. |
 | `WorldTransitionGameTest` | Travels to the Nether through the server, observes held-look cleanup before/after real world replacement, checks Freecam restoration and closes the actual connection. |
 | `InventoryContentionGameTest` | Changes the inventory through vanilla commands **between two clicks of a plan** and asserts item conservation, empty cursors and a released channel. Runs the identical change with nothing in flight first, as a control: the accounting has to be shown trustworthy before its verdict means anything. |
@@ -73,7 +78,7 @@ with no chests, and "it ran without throwing" collapses to "its inner loop never
 ## Production add-on installation test
 
 `productionAddonInstallationTest` uses Loom's production client launcher and the production
-`jar` output, not the development classpath. Minecraft 26.2 uses Loom's non-obfuscated plugin, so
+`jar` output, not the development classpath. Minecraft uses Loom's non-obfuscated plugin, so
 the client and separately packaged addon fixtures need no remapping ([Loom documentation](https://docs.fabricmc.net/develop/loom/)).
 They run under an isolated game directory: the addon setting is saved, a second launch verifies that
 it survived, and a third launch removes the addon jar and verifies that a built-in setting still
@@ -172,8 +177,8 @@ Neither proves general correctness: scene assertions cover their explicit contro
 Pixel differences do not establish face UVs, box placement or trajectory accuracy. The 0 UNTESTED count
 includes 22 baseline exemptions; do not interpret it as 53 independently comprehensive scenarios.
 
-Two more limits worth knowing. The world is superflat, so there are no natural ores, structures or
-caves beyond what `TestScene` places. And the run is single-player against an integrated server, so
+Two more limits worth knowing. Except in `JourneyGameTest` the world is superflat, so there are no
+natural ores, structures or caves beyond what `TestScene` places. And the run is single-player against an integrated server, so
 nothing here exercises the network paths a busy multiplayer server produces.
 
 ## Running it locally
@@ -182,18 +187,15 @@ nothing here exercises the network paths a busy multiplayer server produces.
 export JAVA_HOME=/path/to/jdk-25
 ./tools/smoke-client.sh            # game tests + mixin verification, as CI runs it
 ./gradlew runClientGameTest        # just the game tests
-./tools/test-baritone.sh          # separate real Baritone 1.19.0 / 26.2 travel/mining/return fixture
 ```
 
-Headless machines need `xvfb` and Mesa's software rasteriser; `tools/smoke-client.sh` sets the
-OpenGL overrides itself. Minecraft 26.2 needs an OpenGL 3.3 core context, so asking llvmpipe for 3.2
+Headless machines need `xvfb`, EGL (`libegl1 libegl-mesa0`) and Mesa's software rasteriser; `tools/smoke-client.sh` sets the
+OpenGL overrides itself, and `SDL_VIDEO_FORCE_EGL=1`, without which no window opens under Xvfb. Minecraft 26.4 falls back to an OpenGL 3.3 core context when there is no Vulkan, so asking llvmpipe for 3.2
 makes window creation fail with a misleading error.
 
-Locally the run takes about two minutes. On a GitHub runner the whole step is **2m41s**, including
-installing xvfb and downloading Minecraft's assets, against **7m11s** for the timeout-driven check it
-replaced. The saving is not incidental: the client shuts itself down as soon as the tests finish, so
-a slow exit is a real failure rather than the normal way the run ends.
-
+The client shuts itself down as soon as the tests finish, so a slow exit is a real failure rather than
+the normal way the run ends. `tools/smoke-client.sh` gives the run 45 minutes (`SMOKE_TIMEOUT` to change
+it), which is a ceiling and not what it takes.
 
 ## Regression controls and reproducible counts
 

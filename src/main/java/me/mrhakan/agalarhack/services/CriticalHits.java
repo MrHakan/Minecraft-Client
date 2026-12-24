@@ -1,11 +1,11 @@
 package me.mrhakan.agalarhack.services;
 
 /**
- * Minecraft 26.2's own critical-hit rule, restated so a module can wait for the moment.
+ * Minecraft 26.4's own critical-hit rule, restated so a module can wait for the moment.
  *
  * <p>This is <em>not</em> a guess or a carried-over rule from an older version: it mirrors
- * {@code Player.canCriticalAttack} in 26.2 exactly, read from the deobfuscated jar. That matters
- * because the rule has changed — 26.2 has no blindness term, which older clients' crit checks
+ * {@code Player.canCriticalAttack} in 26.4 exactly, read from the deobfuscated jar. That matters
+ * because the rule has changed — 26.4 has no blindness term, which older clients' crit checks
  * include, and {@code fallDistance} is a {@code double} here rather than a {@code float}. A module
  * waiting on the wrong condition would hold its attack for a crit that was never coming.
  *

@@ -21,7 +21,7 @@ class PortalMathTest {
     }
 
     /**
-     * The pairing floors, because that is what the game does - checked against 26.2 rather than
+     * The pairing floors, because that is what the game does - checked against 26.4 rather than
      * assumed.
      *
      * <p>`NetherPortalBlock` multiplies the entity's position by the coordinate scale as a double

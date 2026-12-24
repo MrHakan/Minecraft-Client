@@ -45,6 +45,13 @@ public final class InputStateService {
     /** Reads one mouse button right now, for callers that cannot wait for the next tick's sample. */
     public static boolean mouseButtonDown(int button) { return isPressed(pressedMouseButtons(), button); }
 
+    /** Whether the player is really holding a key mapping, whatever a module has set it to. */
+    public static boolean physicallyDown(net.minecraft.client.KeyMapping mapping) {
+        var key = net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper.getBoundKeyOf(mapping);
+        return key.getType() == InputConstants.Type.MOUSE ? mouseButtonDown(key.getValue())
+                : key.getValue() >= KeyChord.FIRST_KEY && InputConstants.isKeyDown(key.getValue());
+    }
+
     public int modifiers() {
         return KeyChord.modifiers(
                 keyDown(InputConstants.KEY_LSHIFT) || keyDown(InputConstants.KEY_RSHIFT),

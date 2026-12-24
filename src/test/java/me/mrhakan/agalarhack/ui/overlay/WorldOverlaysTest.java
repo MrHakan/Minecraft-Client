@@ -18,14 +18,14 @@ class WorldOverlaysTest {
         List<String> drawn = WorldOverlays.overlays().stream()
                 .filter(WorldOverlay::hasLines).map(WorldOverlay::moduleName).toList();
         assertEquals(List.of("ESP", "StorageESP", "BlockESP", "Trajectories", "SpawnESP", "HoleESP",
-                "ProjectileESP", "Tracers", "Breadcrumbs", "ItemESP", "Waypoints", "Freecam"), drawn);
+                "ProjectileESP", "Tracers", "Breadcrumbs", "Pathfinder", "ItemESP", "LogoutSpots", "Waypoints", "Freecam"), drawn);
     }
 
     @Test
     void labelsAreSubmittedInTheOriginalOrder() {
         List<String> labelled = WorldOverlays.overlays().stream()
                 .filter(WorldOverlay::hasLabels).map(WorldOverlay::moduleName).toList();
-        assertEquals(List.of("ESP", "StorageESP", "Nametags", "ItemESP", "Waypoints"), labelled);
+        assertEquals(List.of("ESP", "StorageESP", "Nametags", "ItemESP", "LogoutSpots", "TntTimer", "Waypoints"), labelled);
     }
 
     @Test

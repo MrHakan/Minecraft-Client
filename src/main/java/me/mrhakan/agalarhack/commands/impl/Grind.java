@@ -37,7 +37,7 @@ public class Grind extends Command {
 
     public Grind() {
         super("grind", "Plans or executes a bounded resource grind",
-                "grind survival [iron|diamond|max] | grind run <item> [count] | grind baritone on|off | grind resume|stop|status", "plan");
+                "grind survival [iron|diamond|max] | grind run <item> [count] | grind travel on|off | grind resume|stop|status", "plan");
     }
 
     @Override
@@ -58,17 +58,17 @@ public class Grind extends Command {
                 if (result == GrindExecutor.StartResult.INVALID) { MessageManager.sendMessagePrefix(ChatFormatting.RED + "Start the survival campaign in the Overworld."); return; }
                 MessageManager.sendMessagePrefix((result == GrindExecutor.StartResult.STARTED ? ChatFormatting.GREEN : ChatFormatting.RED)
                         + "Survival " + tier.name().toLowerCase(Locale.ROOT) + ": " + result
-                        + (result == GrindExecutor.StartResult.STARTED ? ". Baritone " + (executor.baritoneAvailable() ? "available" : "absent; movement pauses need manual help")
-                        + ". Base floor corner: " + executor.baseCoordinates() + ". Use .grind status, .grind stop or .grind resume." : ""));
+                        + (result == GrindExecutor.StartResult.STARTED ? ". Base floor corner: " + executor.baseCoordinates() + ". Use .grind status, .grind stop or .grind resume." : ""));
             } catch (IllegalArgumentException invalid) { sendUsage(); }
             return;
         }
-        if ("baritone".equals(selector)) {
+        // "baritone" is what this was called while travelling was left to that mod.
+        if ("travel".equals(selector) || "baritone".equals(selector)) {
             GrindExecutor executor = ClientServices.require(GrindExecutor.class);
             if (args.length != 3 || !(args[2].equalsIgnoreCase("on") || args[2].equalsIgnoreCase("off"))) { sendUsage(); return; }
-            executor.useBaritone(args[2].equalsIgnoreCase("on"));
-            MessageManager.sendMessagePrefix(ChatFormatting.GRAY + "AutoGrind Baritone " + (executor.usingBaritone() ? "enabled" : "disabled")
-                    + "; API " + (executor.baritoneAvailable() ? "available" : "absent") + ".");
+            executor.autoTravel(args[2].equalsIgnoreCase("on"));
+            MessageManager.sendMessagePrefix(ChatFormatting.GRAY + "AutoGrind " + (executor.autoTravel()
+                    ? "walks, digs and builds its own way to what it needs." : "stays where it is and says where to go."));
             return;
         }
         if ("stop".equals(selector)) {

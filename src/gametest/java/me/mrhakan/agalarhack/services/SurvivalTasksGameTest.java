@@ -38,7 +38,7 @@ public final class SurvivalTasksGameTest implements FabricClientGameTest {
             });
             context.waitTicks(20);
             GrindExecutor g = context.computeOnClient(client -> ClientServices.require(GrindExecutor.class));
-            context.runOnClient(client -> g.useBaritone(false));
+            context.runOnClient(client -> g.autoTravel(false));
             BlockPos foundation = base.offset(2, 0, 0), chest = foundation.above();
             run(context, new SurvivalTasks.PlaceTask(g, foundation, "cobblestone"), 160);
             run(context, new SurvivalTasks.PlaceTask(g, chest, "chest"), 160);
@@ -101,7 +101,7 @@ public final class SurvivalTasksGameTest implements FabricClientGameTest {
                 // Should no plot fit the MAX buildings around this arena, the campaign starts paused;
                 // resuming accepts the default corner, which is all this scenario needs.
                 g.resume();
-                g.useBaritone(false);
+                g.autoTravel(false);
             });
             for (int i = 0; i < 300; i++) {
                 context.waitTicks(1);
@@ -193,7 +193,7 @@ public final class SurvivalTasksGameTest implements FabricClientGameTest {
             g.startSurvival(SurvivalProgression.Tier.IRON);
             g.registerStorage(List.of(chest));
             g.stop();
-            g.useBaritone(false);
+            g.autoTravel(false);
         });
         run(context, new SurvivalTasks.StorageTask(g, List.of(chest)), 240);
         int[] deposited = chestContents(world, chest);

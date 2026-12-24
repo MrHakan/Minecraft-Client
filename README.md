@@ -2,11 +2,11 @@
 
 # Agalar Hack
 
-**An anarchy utility mod for Minecraft 26.2 (Fabric).**
+**An anarchy utility mod for Minecraft 26.4.1 (Fabric).**
 
 [![Downloads](https://img.shields.io/github/downloads/MrHakan/Minecraft-Client/total?style=for-the-badge&logo=github&color=e94b4b)](https://github.com/MrHakan/Minecraft-Client/releases)
 [![Build](https://img.shields.io/github/actions/workflow/status/MrHakan/Minecraft-Client/build.yml?style=for-the-badge&logo=gradle&label=build)](https://github.com/MrHakan/Minecraft-Client/actions/workflows/build.yml)
-[![Minecraft](https://img.shields.io/badge/Minecraft-26.2-62b132?style=for-the-badge&logo=minecraft&logoColor=white)](https://fabricmc.net/use/)
+[![Minecraft](https://img.shields.io/badge/Minecraft-26.4.1-62b132?style=for-the-badge&logo=minecraft&logoColor=white)](https://fabricmc.net/use/)
 
 </div>
 
@@ -19,16 +19,16 @@ AI contributors: read [handover.md](handover.md) for current progress, architect
 
 | Dependency | Version |
 | --- | --- |
-| Minecraft | **26.2** |
-| Fabric Loader | 0.19.3+ |
-| Fabric API | 0.157.0+26.2+ |
+| Minecraft | **26.4.1** |
+| Fabric Loader | 0.20.1+ |
+| Fabric API | 0.170.1+26.4.1+ |
 | Java | 25 |
 
 ## Installation
 
-1. Install Fabric Loader for Minecraft 26.2.
+1. Install Fabric Loader for Minecraft 26.4.1.
 2. Put Fabric API and `agalarhack-*.jar` in `.minecraft/mods/`.
-3. Launch the Fabric profile. The HUD should report **Agalar Hack 2.0.13**.
+3. Launch the Fabric profile. No other mod is needed. The HUD should report **Agalar Hack 2.1.00**.
 
 ## Versioning
 
@@ -41,21 +41,32 @@ Releases are numbered **2.x.yy**:
 | `yy` | Two-digit minor update, `00` to `99`, raised for each regular release |
 
 Examples: `2.0.00` → `2.0.01` → … → `2.0.12` → `2.1.00`. The Minecraft version the client targets
-(26.2) is independent of this number. Releases up to 26.2.7 used the earlier Minecraft-derived
+(26.4.1) is independent of this number; 2.0.13 is the last release for 26.2. Releases up to 26.2.7 used the earlier Minecraft-derived
 numbering; 2.0.00 is the first release under this scheme. The build fails if `mod_version` in
 `gradle.properties` does not follow it.
 
-## Control Center
+## The menu
 
-Press **Right Shift** or use `.gui` / `.clickgui`.
+Press **Right Shift** or use `.gui` / `.clickgui`. Pick the menu you like under **Layout**, or with
+`.gui window`, `.gui panels` or `.gui split`:
 
-26.2.5 introduces a rebuilt dark Control Center with a persistent category sidebar, searchable module/settings metadata, module cards, typed settings editing and matching themed screens for Profiles and Global Target Policy. HUD, Profiles and Targets remain directly accessible from the header.
+| Layout | What it is |
+| --- | --- |
+| **Window** | One window: categories on a rail, module cards beside it |
+| **Panels** | A panel per category that you drag where you want it and fold away |
+| **Split** | A list of modules with the chosen one's settings next to it |
+
+Left-click a module to switch it on, right-click for its settings. To bind a key, click the key in the
+module's settings and press the new one: Escape cancels, Delete unbinds. Typing in any layout searches
+names, descriptions and settings. Themes, HUD, profiles and the target policy are reached from the
+menu too; a theme is seven colours, and everything on screen is derived from them.
 
 ## HUD editor
 
-Open **Control Center → HUD**. Branding, Module List, Info and Target HUD are draggable independently.
+Open **HUD** from the menu. Branding, Module List, Info, Target HUD, Radar, Keystrokes and the rest are
+dragged independently, and the tool panel itself can be moved out of the way.
 
-The editor now provides:
+The editor provides:
 
 - a visible 10 px placement grid;
 - grid snapping plus sibling edge/center alignment snapping;
@@ -87,14 +98,37 @@ Profiles store complete module state/settings/keybinds, Global Target Policy and
 | `.grind <item> [count]` / `.grind plan <item> [count]` | Plans what it would take to obtain an item, counting what you already carry (planning only) |
 | `.grind survival [tier]` | Runs live survival milestones: `iron`, `diamond`, or `max` (default), including food, equipment, a starter house, storage annex, Netherite and enchanting |
 | `.grind run <item> [count]` | Executes a supported item goal with gathering, tool/station preparation, crafting, cooking or smithing |
-| `.grind baritone on` / `.grind baritone off` | Enables/disables optional Baritone mining and travel; survival campaigns enable it automatically |
+| `.grind travel on` / `.grind travel off` | Lets AutoGrind walk, dig and gather by itself, or has it say where to go; survival campaigns switch it on |
 | `.grind resume` / `.grind stop` / `.grind status` | Resumes after resolving a pause, cancels a run, or reports the current milestone and pause reason |
-| `.gui` | Opens the Control Center |
+| `.goto <x> <z>` / `.goto <x> <y> <z>` / `.goto <waypoint>` / `.goto stop` | Walks you there: digging, bridging, climbing, swimming and opening doors on the way |
+| `.mine <block> [count]` / `.mine stop` | Finds, digs and picks up blocks, e.g. `.mine diamond 8` or `.mine log 32` |
+| `.gui [window|panels|split]` | Opens the menu, or changes its layout |
 | `.panic` | Disables all active modules |
 
-See [AutoGrind](docs/AUTOGRIND.md) for setup, progression, inventory-pressure recovery and limits. Start on a flat, clear Overworld plot. Continuous travel requires a separately installed compatible Baritone; the first Netherite Upgrade template requires player looting, and enchantments use vanilla level-30 offers.
+See [AutoGrind](docs/AUTOGRIND.md) for setup, progression, inventory-pressure recovery and limits. Start on a flat, clear Overworld plot. It travels and gathers by itself; the first Netherite Upgrade template requires player looting, and enchantments use vanilla level-30 offers.
+
+## Getting around
+
+`.goto`, `.mine` and AutoGrind share one pathfinder, written for this client. It plans in ticks: every
+move is priced by how long it takes with the tools and blocks you carry, so it digs through a wall when
+that is quicker and walks round it when it is not. It looks at the world again before each move, and
+plans anew when something has changed.
+
+- It moves with your movement keys and turns your view to what it digs or places. Nothing is ever said
+  in chat, so your coordinates stay with you.
+- It never digs next to lava or water that would come in, never breaks chests and the like, and leaves
+  anything that looks built alone unless **Pathfinder → breakBuildings** is on.
+- It sees only what your client has loaded. A long journey is planned in stretches, the next one while
+  you are still walking this one.
+- Switch the **Pathfinder** module on to see the way drawn. Its settings count either way.
+
+It cannot use boats, elytra, minecarts, trapdoors or pistons, and it does not fight; AutoGrind pauses
+when you are hurt.
 
 ## Modules
+
+The table shows the ones most people start with. [docs/MODULES.md](docs/MODULES.md) lists every module
+with all of its settings, generated from the code.
 
 | Category | Module | Highlights |
 | --- | --- | --- |
@@ -118,6 +152,14 @@ See [AutoGrind](docs/AUTOGRIND.md) for setup, progression, inventory-pressure re
 | Render | **TargetHUD** | Health bar, equipment and known effect icons |
 | Render | **Freecam** | Detached camera with acceleration, deceleration, smoothing and body marker |
 | World | **AutoTool** | Correct-tool selection with durability protection |
+| World | **Scaffold** | Builds a floor under you as you walk |
+| World | **AutoFarm** | Harvests ripe crops around you and plants them again |
+| World | **Nuker** | Mines the blocks around you, nearest first, leaving storage alone |
+| Movement | **Pathfinder** | Draws the way `.goto`, `.mine` and AutoGrind take, and sets what they may do |
+| Player | **ChestStealer** | Takes everything out of the chest you open |
+| Player | **AutoLog** | Leaves the server when you are about to die |
+| Render | **Radar** | A small map of the players and mobs around you |
+| Render | **LogoutSpots** | Marks where players logged out near you |
 
 ### ESP behavior
 
@@ -129,7 +171,7 @@ Friend coloring takes priority over scoreboard-team coloring. Distance fading be
 
 ### TargetHUD effect note
 
-Minecraft 26.2 multiplayer does not always synchronize complete active-effect state for remote living entities. TargetHUD displays only effects actually known by the client and never invents missing effect data.
+Minecraft multiplayer does not always synchronize complete active-effect state for remote living entities. TargetHUD displays only effects actually known by the client and never invents missing effect data.
 
 ## Configuration
 
@@ -138,22 +180,10 @@ Minecraft 26.2 multiplayer does not always synchronize complete active-effect st
 | `config/agalarhack.json` | Module state, keybinds and settings |
 | `config/agalarhack-friends.json` | Friend list |
 | `config/agalarhack-hud.json` | HUD layout |
+| `config/agalarhack-menu.json` | Menu layout and where its panels are |
 | `config/agalarhack-target-policy.json` | Shared target filter |
 | `config/agalarhack-profiles/*.json` | Named complete snapshots |
 | `config/agalarhack-server-profiles.json` | Server → profile bindings |
-
-## 26.2.5 polish
-
-- Added friend/team-aware ESP coloring and distance fading.
-- Added bounded **StorageESP** and incremental **BlockESP**.
-- Added HUD grid snapping, sibling alignment snapping and overlap diagnostics.
-- Reworked held-projectile prediction around vanilla bow/crossbow/trident launch behavior and source motion.
-- Added Freecam acceleration/deceleration before final positional smoothing.
-- Rebuilt the Control Center and settings surfaces around a shared dark UI theme.
-
-### Earlier 26.2.x work
-
-26.2.4 added drag-and-drop HUD positioning, ESP tracers/name labels, collision-aware Trajectories, richer TargetHUD, Freecam smoothing/body marker and full profile import/export/duplicate/rename. 26.2.3 introduced profiles/per-server configs, the HUD layout manager, shared target policy/tracker and utility/render modules. 26.2.2 established typed settings, friends, Aura/TriggerBot improvements, safer module lifecycle and modern CI.
 
 ## Addons
 
@@ -162,12 +192,11 @@ module and a command registered alongside the built-in ones. The published surfa
 loader enforces and a complete minimal example are in [Writing an addon](docs/ADDONS.md). The API is
 version 1 and still marked provisional.
 
-## Foundation development branch
+## Inside
 
-The shared service foundation and its current limitations are documented in
-[Foundation services](docs/FOUNDATION_SERVICES.md). This branch introduces an internal event
-bridge, inventory/target/rotation services, notifications, lifecycle cleanup and explicit
-module-config migration while preserving the existing 26.2 rendering pipeline.
+The services modules are built on, and what they do not cover, are described in
+[Foundation services](docs/FOUNDATION_SERVICES.md). What the game tests do and how to run them is in
+[Client game tests](docs/CLIENT_GAME_TESTS.md).
 
 ## Building
 
@@ -177,12 +206,12 @@ module-config migration while preserving the existing 26.2 rendering pipeline.
 
 The jar is written to `build/libs/agalarhack-<version>.jar`.
 
-To cut a release, raise `mod_version` in `gradle.properties` (for example `2.0.01` → `2.0.02`), add
-a `## [2.0.02] - <date>` section to [CHANGELOG.md](CHANGELOG.md) and merge to `main`. CI then
-publishes release `v2.0.02` with that section as its notes. It publishes each version once: a push
+To cut a release, raise `mod_version` in `gradle.properties` (for example `2.1.00` → `2.1.01`), add
+a `## [2.1.01] - <date>` section to [CHANGELOG.md](CHANGELOG.md) and merge to `main`. CI then
+publishes release `v2.1.01` with that section as its notes. It publishes each version once: a push
 that leaves `mod_version` alone publishes nothing, and a pull request whose version has no
 changelog section fails. Do not push `v*` tags by hand; CI creates them.
 
-`main` targets Minecraft 26.2 Fabric; `og` keeps the historical 1.12.2 Forge client.
+`main` targets Minecraft 26.4.1 Fabric; `og` keeps the historical 1.12.2 Forge client.
 
 _Use responsibly. Client-side mods can violate server rules and may result in bans where prohibited._

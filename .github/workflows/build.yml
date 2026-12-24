@@ -104,7 +104,7 @@ jobs:
           AGALARHACK_ACCEPT_SERVER_EULA: "true"
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends xvfb mesa-utils libgl1-mesa-dri
+          sudo apt-get install -y --no-install-recommends xvfb mesa-utils libgl1-mesa-dri libegl1 libegl-mesa0
           ./tools/smoke-client.sh
 
       # The next game-test run recreates build/run/clientGameTest, screenshots included, so the frames
@@ -116,10 +116,6 @@ jobs:
           cp build/run/clientGameTest/screenshots/*_visual-*.png build/visual-acceptance/ 2>/dev/null || true
           ls build/visual-acceptance | wc -l
 
-      - name: Installed Baritone 26.2 campaign acceptance
-        if: github.event_name == 'pull_request' || github.event_name == 'push'
-        run: ./tools/test-baritone.sh
-
       - name: Production-like addon install and removal
         timeout-minutes: 15
         if: github.event_name == 'pull_request' || github.event_name == 'push'
@@ -128,6 +124,8 @@ jobs:
           MESA_GLSL_VERSION_OVERRIDE: "450"
           GALLIUM_DRIVER: llvmpipe
           LIBGL_ALWAYS_SOFTWARE: "1"
+          # 26.3 moved from GLFW to SDL, which finds no usable GLX visual under Xvfb. EGL works.
+          SDL_VIDEO_FORCE_EGL: "1"
         run: ./gradlew productionAddonInstallationTest --stacktrace
 
       - name: Print production addon startup diagnostics
@@ -158,7 +156,6 @@ jobs:
           name: smoke-client-log
           path: |
             build/smoke-client.log
-            build/baritone-client.log
             build/run/clientGameTest/logs/latest.log
             build/production-addon-install/game/logs/latest.log
             build/production-addon-install/launch-logs/*.log

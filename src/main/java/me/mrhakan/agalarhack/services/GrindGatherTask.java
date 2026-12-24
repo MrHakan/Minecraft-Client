@@ -41,7 +41,7 @@ final class GrindGatherTask implements TaskRunner.Task {
     @Override public String name() { return "gather " + resource + " (" + g.items.count(resource) + "/" + goal + ")"; }
     @Override public boolean satisfied() {
         if (g.items.count(resource) < goal) return false;
-        g.travel.cancelOwnedMining();
+        g.travel.cancelGathering();
         g.travel.cancelMovement();
         return true;
     }
@@ -67,14 +67,8 @@ final class GrindGatherTask implements TaskRunner.Task {
             movementReason = "Enter the Nether to gather ancient debris, then .grind resume.";
             return true;
         }
-        if (resource.equals("flint") && g.useBaritone && g.baritone.available()) {
-            // Gravel drops flint probabilistically; live flint count is the completion signal.
-            return tickBaritone(new String[]{"gravel"});
-        }
-        String[] names = GrindBook.baritoneNames(resource);
-        if (g.useBaritone && g.baritone.available() && names.length > 0) {
-            return tickBaritone(names);
-        }
+        // Whether gravel gives flint is up to chance; the flint carried is what says when to stop.
+        if (g.autoTravel) return harvest();
 
         if (target != null) {
             if (!GrindExecutor.isTarget(resource, g.client.level.getBlockState(target))) {
@@ -112,13 +106,9 @@ final class GrindGatherTask implements TaskRunner.Task {
                     failureReason = "lost the active game mode while breaking " + GrindExecutor.coordinates(target);
                     return false;
                 }
-                if (!mining) {
-                    inventoryBeforeMining = g.items.count(resource);
-                    g.client.gameMode.startDestroyBlock(target, hit.getDirection());
-                    mining = true;
-                } else {
-                    g.client.gameMode.continueDestroyBlock(target, hit.getDirection());
-                }
+                if (!mining) inventoryBeforeMining = g.items.count(resource);
+                mining = true;
+                BlockDigging.dig(g.client, target, hit.getDirection());
                 return true;
             }
         }
@@ -150,13 +140,13 @@ final class GrindGatherTask implements TaskRunner.Task {
             target = nearestInReach != null ? nearestInReach : nearestOverall;
             if (target == null) {
                 movementReason = "found no " + resource + " block in loaded chunks within "
-                        + GrindExecutor.SCAN_HORIZONTAL + " blocks; move to resources or enable Baritone, then .grind resume.";
+                        + GrindExecutor.SCAN_HORIZONTAL + " blocks; move to resources or switch on .grind travel, then .grind resume.";
                 scanStarted = false;
                 return true;
             }
             if (!g.reach.withinReach(target)) {
                 movementReason = movementMessage(target,
-                        "movement automation unavailable; move closer and run .grind resume");
+                        "too far to reach");
                 return true;
             }
         } else {
@@ -166,45 +156,34 @@ final class GrindGatherTask implements TaskRunner.Task {
         return true;
     }
 
-    private boolean tickBaritone(String[] names) {
-            g.scanner.cancel(this);
-            g.rotations.release(GrindExecutor.OWNER); g.inventory.release(GrindExecutor.OWNER);
-            if (GrindExecutionPlan.toolTierFor(resource) > 0) {
-                var state = switch (resource) {
-                    case "cobblestone" -> Blocks.STONE.defaultBlockState();
-                    case "coal" -> Blocks.COAL_ORE.defaultBlockState();
-                    case "raw_iron" -> Blocks.IRON_ORE.defaultBlockState();
-                    case "diamond" -> Blocks.DIAMOND_ORE.defaultBlockState();
-                    case "raw_gold" -> Blocks.GOLD_ORE.defaultBlockState();
-                    case "lapis_lazuli" -> Blocks.LAPIS_ORE.defaultBlockState();
-                    case "ancient_debris" -> Blocks.ANCIENT_DEBRIS.defaultBlockState();
-                    default -> Blocks.OBSIDIAN.defaultBlockState();
-                };
-                boolean tool = GrindItems.validTool(g.inventory.equipped(EquipmentSlot.OFFHAND), state, resource);
-                for (int slot = 0; slot < InventoryTransfers.INVENTORY_SIZE && !tool; slot++)
-                    tool = GrindItems.validTool(g.inventory.stackAt(slot), state, resource);
-                if (!tool) {
-                    g.travel.cancelAutomation();
-                    failureReason = "no carried pickaxe can harvest " + resource;
-                    return false;
-                }
-            }
-            if (!g.travel.ownsMining) {
-                if (g.travel.awaitCancellation()) return true;
-                if (g.baritone.mining() || g.baritone.pathing() || g.baritone.goalActive()) {
-                    movementReason = "Another Baritone process is active; stop it before .grind resume.";
-                    return true;
-                }
-                if (g.baritone.mineByName(0, names) != BaritoneBridge.Result.STARTED) {
-                    movementReason = "Baritone could not start " + resource + " mining; inspect its log or disable it.";
-                    return true;
-                }
-                g.travel.ownsMining = true;
-            } else if (!g.baritone.mining()) {
-                g.travel.ownsMining = false;
-                movementReason = "Baritone ended mining before " + resource + " reached its inventory goal; .grind resume to retry.";
-            }
-            return true;
+    /** Leaves the finding, walking and digging to the harvester, once there is a tool that makes it worth it. */
+    private boolean harvest() {
+        g.scanner.cancel(this);
+        if (GrindExecutionPlan.toolTierFor(resource) > 0 && !carriesTool()) {
+            g.travel.cancelAutomation();
+            failureReason = "no carried pickaxe can harvest " + resource;
+            return false;
+        }
+        if (!g.travel.gather(resource)) movementReason = g.travel.movementProblem("Could not start gathering " + resource + "; .grind resume to retry.");
+        return true;
+    }
+
+    private boolean carriesTool() {
+        var state = switch (resource) {
+            case "cobblestone" -> Blocks.STONE.defaultBlockState();
+            case "coal" -> Blocks.COAL_ORE.defaultBlockState();
+            case "raw_iron" -> Blocks.IRON_ORE.defaultBlockState();
+            case "diamond" -> Blocks.DIAMOND_ORE.defaultBlockState();
+            case "raw_gold" -> Blocks.GOLD_ORE.defaultBlockState();
+            case "lapis_lazuli" -> Blocks.LAPIS_ORE.defaultBlockState();
+            case "ancient_debris" -> Blocks.ANCIENT_DEBRIS.defaultBlockState();
+            default -> Blocks.OBSIDIAN.defaultBlockState();
+        };
+        if (GrindItems.validTool(g.inventory.equipped(EquipmentSlot.OFFHAND), state, resource)) return true;
+        for (int slot = 0; slot < InventoryTransfers.INVENTORY_SIZE; slot++) {
+            if (GrindItems.validTool(g.inventory.stackAt(slot), state, resource)) return true;
+        }
+        return false;
     }
 
     private ScanScheduler.Result scanStep(ScanScheduler.Budget budget) {
@@ -279,7 +258,7 @@ final class GrindGatherTask implements TaskRunner.Task {
 
     private String movementMessage(BlockPos pos, String reason) {
         return "Target " + resource + " block at " + GrindExecutor.coordinates(pos) + " — " + reason
-                + "; movement automation unavailable without a verified 26.2 pathing backend.";
+                + "; move closer or switch on .grind travel, then .grind resume.";
     }
 
     @Override public String blockedReason() { return movementReason; }
@@ -288,7 +267,7 @@ final class GrindGatherTask implements TaskRunner.Task {
     @Override
     public void cancel() {
         g.scanner.cancel(this);
-        g.travel.cancelOwnedMining();
+        g.travel.cancelGathering();
         g.travel.cancelMovement();
         stopBreaking();
         g.rotations.release(GrindExecutor.OWNER);
@@ -296,7 +275,7 @@ final class GrindGatherTask implements TaskRunner.Task {
     }
 
     private void stopBreaking() {
-        if (mining && g.client.gameMode != null) g.client.gameMode.stopDestroyBlock();
+        if (mining) BlockDigging.stop(g.client);
         mining = false;
         g.inventory.release(GrindExecutor.OWNER);
     }

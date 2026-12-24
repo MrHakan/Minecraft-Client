@@ -89,7 +89,7 @@ final class GrindStorage {
      * The chests worth visiting before a goal gathers, nearest first.
      *
      * <p>Storage is only visited when what the player carries cannot make the goal, so a plan that
-     * only crafts never makes a detour. Without Baritone only a chest already within reach counts,
+     * only crafts never makes a detour. Without automatic travel only a chest already within reach counts,
      * because walking to one would be a new reason to pause.
      */
     List<BlockPos> worthVisiting(String item, int wanted, Map<String, Integer> carried) {
@@ -97,7 +97,7 @@ final class GrindStorage {
                 || g.client.level.dimension() != Level.OVERWORLD) return List.of();
         List<CraftingPlan.Step> plan = CraftingPlan.plan(item, wanted, carried, GrindBook.recipes());
         if (plan.stream().noneMatch(step -> step.kind() == CraftingPlan.Kind.GATHER)) return List.of();
-        boolean travel = g.useBaritone && g.baritone.available();
+        boolean travel = g.autoTravel;
         Vec3 player = g.client.player.position();
         List<BlockPos> visit = new ArrayList<>();
         for (BlockPos chest : chests) {

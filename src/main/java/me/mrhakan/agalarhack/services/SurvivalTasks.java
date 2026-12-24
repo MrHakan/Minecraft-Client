@@ -448,12 +448,12 @@ final class SurvivalTasks {
             return best;
         }
         /**
-         * With Baritone, walk the lookouts until an animal comes into sight; without it, or once
-         * every lookout has been visited, pause for the player. A lookout Baritone cannot reach is
+         * With automatic travel on, walk the lookouts until an animal comes into sight; without it, or once
+         * every lookout has been visited, pause for the player. A lookout that cannot be reached is
          * skipped. Finding an animal keeps the place in the round, so the next one continues it.
          */
         private void search() {
-            if (!g.useBaritone || !g.baritone.available()) {
+            if (!g.autoTravel) {
                 blocked = "No loaded animals for " + item + "; travel to animals or supply food, then .grind resume.";
                 return;
             }
@@ -469,7 +469,7 @@ final class SurvivalTasks {
             double dx = g.client.player.getX() - (x + 0.5), dz = g.client.player.getZ() - (z + 0.5);
             if (dx * dx + dz * dz <= 9) { lookout++; return; }
             if (!g.travel.moveToColumn(x, z)) {
-                GrindExecutor.LOGGER.info("AutoGrind skipped hunting lookout {} {}: {}", x, z, g.travel.movementProblem("Baritone could not start"));
+                GrindExecutor.LOGGER.info("AutoGrind skipped hunting lookout {} {}: {}", x, z, g.travel.movementProblem("could not set off"));
                 lookout++;
             }
         }
@@ -852,7 +852,7 @@ final class SurvivalTasks {
             BlockPos portal = entering ? base.offset(SurvivalBlueprint.PORTAL_X + 1, 1, 0) : netherEntry;
             if (portal == null) { blocked = "Locate a return portal and enter it, then .grind resume."; return true; }
             if (grind.client.player.isOnPortalCooldown()) return true;
-            if (!grind.travel.moveTo(portal)) blocked = grind.travel.movementProblem("Enter the portal at " + GrindExecutor.coordinates(portal) + "; Baritone pathing is unavailable.");
+            if (!grind.travel.moveTo(portal)) blocked = grind.travel.movementProblem("Enter the portal at " + GrindExecutor.coordinates(portal) + ", then .grind resume.");
             if (++wait > 600 && grind.client.player.blockPosition().closerThan(portal, 2)) {
                 blocked = "Stand inside the portal until the dimension changes, then .grind resume."; wait = 0;
             }

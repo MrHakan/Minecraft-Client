@@ -126,12 +126,23 @@ public class AgalarHackClient implements ClientModInitializer {
                 new me.mrhakan.agalarhack.services.RotationService(Minecraft.getInstance()));
         // Between the modules at 40 and the resolve at 20, so a command's aim is arbitrated against
         // a module's on the same tick rather than a tick behind it.
-        var baritone = services.register(me.mrhakan.agalarhack.services.BaritoneBridge.class,
-                new me.mrhakan.agalarhack.services.BaritoneBridge());
+        var navigator = services.register(me.mrhakan.agalarhack.services.nav.Navigator.class,
+                new me.mrhakan.agalarhack.services.nav.Navigator(Minecraft.getInstance(), inventory, rotations));
+        var harvester = services.register(me.mrhakan.agalarhack.services.nav.Harvester.class,
+                new me.mrhakan.agalarhack.services.nav.Harvester(Minecraft.getInstance(), navigator));
+        navigator.preferences(() -> moduleManager.getModule("Pathfinder") instanceof me.mrhakan.agalarhack.module.movement.Pathfinder pathfinder
+                ? pathfinder.preferences() : me.mrhakan.agalarhack.services.nav.Navigator.Preferences.DEFAULT);
+        navigator.listener(me.mrhakan.agalarhack.commands.impl.Goto::ended);
+        harvester.listener(me.mrhakan.agalarhack.commands.impl.Mine::ended);
         var grind = services.register(me.mrhakan.agalarhack.services.GrindExecutor.class,
                 new me.mrhakan.agalarhack.services.GrindExecutor(Minecraft.getInstance(), inventory,
-                        scanners, rotations, baritone));
+                        scanners, rotations, navigator, harvester));
         EVENTS.subscribe(ClientEvents.ClientTick.class, "autogrind", 45, event -> grind.tick());
+        // After AutoGrind has said what it wants, and ahead of the aim being settled for the tick.
+        EVENTS.subscribe(ClientEvents.ClientTick.class, "harvester", 44, event -> harvester.tick());
+        EVENTS.subscribe(ClientEvents.ClientTick.class, "navigator", 43, event -> navigator.tick());
+        EVENTS.subscribe(ClientEvents.WorldChanged.class, "navigator-world", 90, event -> { harvester.stop(); navigator.worldChanged(); });
+        EVENTS.subscribe(ClientEvents.Disconnected.class, "navigator-disconnect", 90, event -> { harvester.stop(); navigator.worldChanged(); });
         EVENTS.subscribe(ClientEvents.WorldChanged.class, "autogrind-world", 100, event -> grind.worldChanged());
         EVENTS.subscribe(ClientEvents.Disconnected.class, "autogrind-disconnect", 100, event -> grind.reset());
         var look = services.register(me.mrhakan.agalarhack.services.LookController.class,
