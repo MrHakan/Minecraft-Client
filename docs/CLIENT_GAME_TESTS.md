@@ -35,7 +35,7 @@ invisible to it:
 | `FlightGameTest` | Flies: against the game's own physics tick by tick, then a thousand blocks of generated country, out from under a roof on an elytra that gives out, and through the Nether. `-Dagalarhack.flights=nether` runs one. |
 | `BuilderGameTest` | Builds from files written by the test: a furnished house turned round and out of a chest, a tower with its scaffolding gone afterwards, a floor of what has to be dug first, and waiting for what is missing. The server says whether every block is the right way round. `-Dagalarhack.builds=house` runs one. |
 | `TravelCampaignGameTest` | AutoGrind travelling: 384 blocks out, gathering there, a worn-out pickaxe, home through a door, hunting beyond sight. |
-| `AutoGrindLifeGameTest` | What AutoGrind does when something happens to it: attacked, hurt, killed, out of room, a hill on the plot, a screen opened over it. |
+| `AutoGrindLifeGameTest` | What AutoGrind does when something happens to it: attacked, hurt, killed, out of room, a hill on the plot, a screen opened over it, its furnace and table blown up. `-Dagalarhack.life=lava+above` runs those with that in their name. |
 | `WildCampaignGameTest` | AutoGrind bare-handed in a generated world, with its nights and monsters, and nobody touching anything until it is done. |
 | `NetherCampaignGameTest` | AutoGrind after diamond: builds a portal, goes through, digs ancient debris, finds a bastion and the template in it, comes home and smiths a netherite pickaxe. |
 | `InventoryRecoveryGameTest` | Interrupts a real AutoArmor pickup with its settings screen and module disable; checks deferred recovery, both cursors and server-side item conservation. |

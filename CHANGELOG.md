@@ -26,6 +26,11 @@ publishes the section as the GitHub release notes.
   try to swim up into the lintel. It swims into a current by as much as the current carries it aside, sprints
   against it where the water is deep enough, and goes another way when running water makes that the quicker one.
 
+### AutoGrind
+- When a creeper takes the furnace and the crafting table along in the middle of smelting, it makes new
+  ones and goes on. It used to stand at the new crafting table for good, waiting for you to close a screen
+  it had opened itself, and would then have left the new furnace without fuel.
+
 ## [2.2.00] - 2026-12-24
 
 ### Crystal PvP

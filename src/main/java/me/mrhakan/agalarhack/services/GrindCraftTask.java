@@ -46,7 +46,8 @@ final class GrindCraftTask implements TaskRunner.Task {
         }
         boolean tableMenu = g.client.player.containerMenu instanceof CraftingMenu;
         if (requiresTable && !tableMenu) {
-            if (g.stations.closeOwnedStationMenu()) return true;
+            // While a table is being got, whatever is open belongs to that, and is that task's to close.
+            if (reopen == null && g.stations.closeOwnedStationMenu()) return true;
             if (g.autoTravel) {
                 if (reopen == null) reopen = new GrindOpenStationTask(g, GrindExecutor.Station.TABLE);
                 if (reopen.satisfied()) { reopen = null; return true; }
@@ -57,6 +58,11 @@ final class GrindCraftTask implements TaskRunner.Task {
             }
             movementReason = "Open the nearby crafting table and run .grind resume.";
             return true;
+        }
+        if (tableMenu && reopen != null) {
+            // Asked once more now that it is open: that is when it takes note that the screen is AutoGrind's.
+            reopen.satisfied();
+            reopen = null;
         }
         if (!tableMenu && (g.client.gui.screen() != null || g.client.player.containerMenu != g.client.player.inventoryMenu)) {
             if (g.stations.closeOwnedStationMenu()) return true;
