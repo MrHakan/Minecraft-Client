@@ -142,6 +142,8 @@ public final class AutoGrindLifeGameTest implements FabricClientGameTest {
                 brute.setImmuneToZombification(true);
                 brute.setPersistenceRequired();
                 brute.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, new ItemStack(Items.GOLDEN_AXE));
+                // Left to itself, one in ten or so wanders off without ever having seen anybody.
+                brute.getBrain().setMemoryWithExpiry(net.minecraft.world.entity.ai.memory.MemoryModuleType.ANGRY_AT, player.getUUID(), 3000);
             }
         });
         boolean[] died = new boolean[1], above = new boolean[1];
