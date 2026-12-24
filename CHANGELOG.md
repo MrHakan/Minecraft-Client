@@ -45,6 +45,8 @@ publishes the section as the GitHub release notes.
 - Something lying on the edge between higher and lower ground, such as grass beside farmland, is picked up.
   It used to walk off to the edge of the loaded world in search of a way to it.
 - It walks round the water in a field instead of through it, since climbing out of there tramples the farmland.
+- What failed once is not tried the same way again, whatever kind of move it was. It could share a hole with a
+  piglin for ever, trying to put a block where the piglin stood, with a step out right beside it.
 - A shut door is opened from behind as well. It used to stand in front of one for ever when the door
   lay along the far side of its block.
 

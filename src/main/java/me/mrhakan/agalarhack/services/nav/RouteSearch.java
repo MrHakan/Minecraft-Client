@@ -407,7 +407,7 @@ public final class RouteSearch {
 
     private void offer(Move how, int x, int y, int z, int height, double cost, int blocks) {
         if (cost == Costs.INFINITE || Double.isNaN(cost)) return;
-        double total = (from == NONE ? 0 : spent[from]) + cost, breath = 0;
+        double total = from == NONE ? cost : spent[from] + cost + terrain.blame(x, y, z), breath = 0;
         if (from != NONE && (terrain.at(x, y + 1, z) & WATER) != 0) {
             // The time it takes, without what was put on top to make a dive unattractive.
             breath = held[from] + (cost > Costs.UNDERWATER ? Math.max(Costs.SWIM_DEEP, cost - Costs.UNDERWATER) : cost);

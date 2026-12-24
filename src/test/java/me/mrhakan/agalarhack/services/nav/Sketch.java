@@ -18,6 +18,7 @@ import java.util.Map;
 final class Sketch implements Terrain {
     private final Map<Long, Character> blocks = new HashMap<>();
     private final char outside;
+    private final Map<Long, Double> blamed = new HashMap<>();
     private int layers;
 
     /** @param outside what everything not drawn is made of */
@@ -38,6 +39,11 @@ final class Sketch implements Terrain {
         for (int x = x0; x <= x1; x++) for (int y = y0; y <= y1; y++) for (int z = z0; z <= z1; z++) set(x, y, z, block);
         return this;
     }
+
+    /** A cell that did not work out before. */
+    Sketch blame(int x, int y, int z, double cost) { blamed.put(key(x, y, z), cost); return this; }
+
+    @Override public double blame(int x, int y, int z) { return blamed.getOrDefault(key(x, y, z), 0.0); }
 
     char block(int x, int y, int z) { return blocks.getOrDefault(key(x, y, z), outside); }
 

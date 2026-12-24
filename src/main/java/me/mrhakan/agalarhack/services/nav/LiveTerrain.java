@@ -125,6 +125,8 @@ final class LiveTerrain implements Terrain {
         return state == null ? Costs.INFINITE : tools.ticks(state);
     }
 
+    @Override public double blame(int x, int y, int z) { return blamed.isEmpty() ? 0 : blamed.getOrDefault(BlockPos.asLong(x, y, z), 0.0); }
+
     @Override public double danger(int x, int y, int z) {
         double cost = 0;
         // Straight through a portal is never on the way to anywhere in this dimension.
@@ -132,7 +134,6 @@ final class LiveTerrain implements Terrain {
         if ((cell & BlockTraits.PORTAL) != 0) cost += 400;
         // Climbing out of there ends in a hop, and a hop tramples the farmland it ends on. Round it, then.
         if ((cell & BlockTraits.WATERS_FIELD) != 0) cost += 60;
-        if (!blamed.isEmpty()) cost += blamed.getOrDefault(BlockPos.asLong(x, y, z), 0.0);
         for (Threat threat : threats) {
             double dx = x + 0.5 - threat.x, dy = y - threat.y, dz = z + 0.5 - threat.z;
             double far = Math.sqrt(dx * dx + dy * dy + dz * dz);

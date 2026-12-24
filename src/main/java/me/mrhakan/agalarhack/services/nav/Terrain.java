@@ -48,6 +48,9 @@ public interface Terrain {
     /** Extra cost of standing in a cell, for keeping away from things that move. */
     default double danger(int x, int y, int z) { return 0; }
 
+    /** Extra cost of getting into a cell by whatever move, because that has failed on this journey before. */
+    default double blame(int x, int y, int z) { return 0; }
+
     static int top(int cell) { return cell & TOP; }
 
     /** Nothing solid and nothing harmful: a body fits here. Doors count as open; see {@link #SHUT_X}. */

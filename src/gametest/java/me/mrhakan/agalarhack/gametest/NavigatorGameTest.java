@@ -204,6 +204,23 @@ public final class NavigatorGameTest implements FabricClientGameTest {
             give(Items.COBBLESTONE, 32);
         }, () -> to(7, 8, 0));
 
+        // Where somebody stands no block can be placed, and down there neither of the two can step aside.
+        course("gets out of a hole it shares with a piglin", 700, () -> {
+            box(5, 1, -WIDTH, LENGTH, 2, WIDTH, Blocks.BEDROCK);
+            box(-6, 1, -WIDTH, 4, 2, WIDTH, Blocks.BEDROCK);
+            box(0, 1, 0, 0, 2, 0, Blocks.AIR);
+            box(0, 2, 1, 0, 2, 1, Blocks.AIR);
+            give(Items.COBBLESTONE, 32);
+            onServer(player -> {
+                player.teleportTo(base.getX() + 0.5, base.getY() + 1, base.getZ() + 0.5);
+                var piglin = net.minecraft.world.entity.EntityTypes.PIGLIN.spawn(player.level(), base.offset(0, 1, 0), net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+                piglin.setImmuneToZombification(true);
+                piglin.setPersistenceRequired();
+                piglin.setBaby(true);
+                piglin.setNoAi(true);
+            });
+        }, () -> to(12, 3, 0));
+
         course("pillars up out of a pit", 460, () -> {
             box(5, 1, -WIDTH, LENGTH, 6, WIDTH, Blocks.BEDROCK);
             give(Items.COBBLESTONE, 32);
