@@ -42,6 +42,7 @@ final class GrindGuard {
     private boolean fighting, resting;
     private int rested, hurtAgo = 1000;
     private float lastHealth = 20;
+    private int sinceLava = 1000;
     private String doing;
     /** Where the column stands that is climbed to be out of reach, and for how many ticks not to try that again. */
     private BlockPos perch;
@@ -57,7 +58,7 @@ final class GrindGuard {
         fighting = resting = false;
         rested = climbs = onTheGround = 0;
         perch = null;
-        hurtAgo = 1000;
+        hurtAgo = sinceLava = 1000;
         doing = null;
     }
 
@@ -69,7 +70,9 @@ final class GrindGuard {
         lastHealth = health;
         if (onTheGround > 0) onTheGround--;
         // Before anything else. It leaves a few seconds, whatever one wears.
-        if (player.isInLava()) {
+        // At its surface one bobs up out of it and down again. Out is on the ground.
+        sinceLava = player.isInLava() ? 0 : player.onGround() || player.isInWater() ? 1000 : sinceLava + 1;
+        if (sinceLava < 30) {
             begin("getting out of the lava");
             g.travel.cancelMovement();
             g.navigator.outOfLava();

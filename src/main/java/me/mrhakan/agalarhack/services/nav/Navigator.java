@@ -223,7 +223,11 @@ public final class Navigator {
             }
         }
         PlayerInputOverrides.hold(Key.JUMP);
-        if (dry == null) return;
+        if (dry == null) {
+            // No edge low enough to climb. One block in it beside a wall makes a step.
+            for (net.minecraft.core.Direction side : net.minecraft.core.Direction.Plane.HORIZONTAL) if (hands.place(start.relative(side)) != Hands.Place.CANNOT_SEE) return;
+            return;
+        }
         BlockPos next = dry;
         for (BlockPos back = dry; !back.equals(start); back = from.get(back)) if (back.getX() != start.getX() || back.getZ() != start.getZ()) next = back;
         press(Hands.yaw(next.getX() + 0.5 - mc.player.getX(), next.getZ() + 0.5 - mc.player.getZ()), false);

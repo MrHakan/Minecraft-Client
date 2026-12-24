@@ -93,7 +93,8 @@ Netherite Upgrade template comes out of a bastion chest, and until 2.1.00 that w
 Now `GrindLootTask` looks for a bastion along a widening square, tells one by its bricks in the loaded
 chunks, and goes through its chests, nearest first, until one has a template; chests among other blocks
 are left alone. `NetherCampaignGameTest` puts a bastion near the portal and plays this through to a
-netherite pickaxe. A natural one may be a long way off, and after 800 blocks in every direction it says
+netherite pickaxe, without monsters. With them a bastion stays the most dangerous part of a campaign:
+there are brutes, crossbows and lava, and AutoGrind may well die there and stop after the fifth time. A natural one may be a long way off, and after 800 blocks in every direction it says
 so and stops. The remaining templates are copied with the vanilla seven-diamond/netherrack recipe.
 Smithing uses the real template/base/ingot menu slots. The Nether portal is built and lit with
 vanilla interactions, and campaign-controlled dimension transitions preserve the runner. Other

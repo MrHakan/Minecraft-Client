@@ -52,6 +52,8 @@ public final class Harvester {
     private List<BlockPos> known = new ArrayList<>();
     private BlockPos centre;
     private int age, settle, chasing, digging;
+    /** How often in a row a block was let go of again as soon as it was chosen. */
+    private int fumbled;
     private BlockPos target;
     private ItemEntity loot;
     private final Set<Long> givenUp = new HashSet<>();
@@ -257,6 +259,7 @@ public final class Harvester {
             target = null;
             digging = 0;
             settle = SETTLE;
+            fumbled = 0;
             dug++;
             breather = Math.min(40, refused * 6);
         }
@@ -297,7 +300,7 @@ public final class Harvester {
         if (++digging > 40 + 4 * Math.min(2000, now.digTicks(target.getX(), target.getY(), target.getZ())) || !hands.inReach(target)
                 || hands.dig(target, now) == Hands.Dig.BLOCKED) {
             // Seen from where it was chosen, and not any more. The route will come closer.
-            if (digging > 40) forget(target);
+            if (digging > 40 || ++fumbled > 40) { forget(target); fumbled = 0; }
             hands.stopDigging();
             target = null;
         }
@@ -321,7 +324,8 @@ public final class Harvester {
     private BlockPos glance(Hands hands) {
         for (BlockPos pos : WorldActions.nearest(mc.player.getEyePosition(), hands.reach())) {
             BlockState state = mc.level.getBlockState(pos);
-            if (onTheWay.test(state) && takeable(pos) && navigator.tools().canHarvest(state) && hands.visible(pos) != null) return pos;
+            // By the same measure as the digging goes by, or it is taken up and dropped again every tick, for ever.
+            if (onTheWay.test(state) && hands.inReach(pos) && takeable(pos) && navigator.tools().canHarvest(state) && hands.visible(pos) != null) return pos;
         }
         return null;
     }

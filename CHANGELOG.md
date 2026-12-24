@@ -39,6 +39,7 @@ publishes the section as the GitHub release notes.
 - `.follow <player> [distance]` stays close to somebody. `.patrol <waypoint> <waypoint> ...` does a round.
 - `.clear` digs out a box and `.tunnel` a tunnel. Chests and the like stay where they are.
 - A bridge started from the back edge of a block no longer stops there.
+- Gathering no longer stands still for ever over a block that is just at the edge of reach.
 - A shut door is opened from behind as well. It used to stand in front of one for ever when the door
   lay along the far side of its block.
 

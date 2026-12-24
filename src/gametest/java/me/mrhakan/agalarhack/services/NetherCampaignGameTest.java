@@ -29,7 +29,7 @@ import org.slf4j.LoggerFactory;
  *
  * <p>The bastion is put near the portal, on the side away from a fortress that is there, since a natural
  * one may be a thousand blocks off. Its chests are
- * the game's own but for one, which is sure to have the template.
+ * the game's own but for one, which is sure to have the template. There are no monsters unless asked for.
  */
 public final class NetherCampaignGameTest implements FabricClientGameTest {
     private static final Logger LOGGER = LoggerFactory.getLogger("agalarhack-gametest");
@@ -45,6 +45,9 @@ public final class NetherCampaignGameTest implements FabricClientGameTest {
             context.waitTicks(40);
             world.getServer().runOnServer(server -> {
                 server.getGameRules().set(GameRules.ADVANCE_TIME, false, server);
+                // A bastion is a gamble for anybody. What is asked here is whether every step leads to the next; how it
+                // fights has scenarios of its own in AutoGrindLifeGameTest. With -Dagalarhack.nether=normal it has to do both.
+                if (!System.getProperty("agalarhack.nether", "").contains("normal")) server.setDifficulty(Difficulty.PEACEFUL, true);
                 var player = world.getConnection().getServerPlayer();
                 // Where one spawns is up to chance, and not every such place has room for a portal.
                 player.teleportTo(-103.5, player.level().getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, -104, 1), 1.5);
@@ -57,7 +60,7 @@ public final class NetherCampaignGameTest implements FabricClientGameTest {
                         new ItemStack(Items.COOKED_BEEF, 48), new ItemStack(Items.COBBLESTONE, 64), new ItemStack(Items.OBSIDIAN, 14), new ItemStack(Items.FLINT_AND_STEEL), new ItemStack(Items.DIAMOND, 7),
                         new ItemStack(Items.RAW_GOLD, 4), new ItemStack(Items.COAL, 16), new ItemStack(Items.OAK_PLANKS, 32), new ItemStack(Items.STICK, 8), new ItemStack(Items.CRAFTING_TABLE), new ItemStack(Items.FURNACE), new ItemStack(Items.SMITHING_TABLE) }) player.addItem(stack);
                 // For working on the bastion without digging for debris first: -Dagalarhack.nether=bastion.
-                if (System.getProperty("agalarhack.nether", "").equals("bastion")) player.addItem(new ItemStack(Items.ANCIENT_DEBRIS, 4));
+                if (System.getProperty("agalarhack.nether", "").contains("bastion")) player.addItem(new ItemStack(Items.ANCIENT_DEBRIS, 4));
                 player.inventoryMenu.broadcastChanges();
             });
             context.waitTicks(10);
