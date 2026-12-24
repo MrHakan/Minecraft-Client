@@ -22,6 +22,8 @@ final class GrindStations {
         this.g = g;
     }
 
+    /** Stations there turned out to be no way to. */
+    final java.util.Set<BlockPos> outOfReach = new java.util.HashSet<>();
     boolean ownsMenu() { return ownedStationMenuId >= 0; }
     void ownMenu() { ownedStationMenuId = g.client.player.containerMenu.containerId; }
 

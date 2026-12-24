@@ -71,6 +71,8 @@ final class GrindItems {
     int prepareHotbarItem(String generic) {
         int hotbar = findHotbarItem(generic);
         if (hotbar >= 0) return hotbar;
+        // Halfway through being moved it is on the cursor and in no slot at all. That is not the same as gone.
+        if (g.inventory.transfers().busy()) return GrindExecutor.HOTBAR_PENDING;
         int source = findCarriedSlot(generic);
         if (source < 0 && source != SOURCE_OFFHAND) return -1;
         if (g.inventory.transfers().busy()) return GrindExecutor.HOTBAR_PENDING;
@@ -96,6 +98,7 @@ final class GrindItems {
             if (speed > bestSpeed) { bestSpeed = speed; bestSlot = slot; }
         }
         if (bestSlot >= 0) return bestSlot;
+        if (g.inventory.transfers().busy()) return GrindExecutor.HOTBAR_PENDING;
 
         int bestStorage = -1;
         bestSpeed = -1;

@@ -2677,6 +2677,12 @@ public class ModuleBehaviourGameTest implements FabricClientGameTest {
         BlockPos stood = context.computeOnClient(client -> client.player.blockPosition());
         if (stood.getX() != to.getX() || stood.getZ() != to.getZ()) throw new AssertionError("goto said it had arrived at " + to + " while standing at " + stood);
         if (!heard.isEmpty()) throw new AssertionError("the server was told something: " + heard);
+        // Panic is not only about modules: it has to stop whatever is moving the player.
+        context.runOnClient(client -> {
+            me.mrhakan.agalarhack.managers.CommandManager.handleChat(me.mrhakan.agalarhack.AgalarHackClient.prefix + "goto " + (to.getX() + 200) + " " + to.getZ());
+            me.mrhakan.agalarhack.managers.CommandManager.handleChat(me.mrhakan.agalarhack.AgalarHackClient.prefix + "panic");
+            if (me.mrhakan.agalarhack.services.ClientServices.require(me.mrhakan.agalarhack.services.nav.Navigator.class).active()) throw new AssertionError("panic left the player walking");
+        });
         LOGGER.info("  goto walked there and the server heard nothing of it");
     }
 

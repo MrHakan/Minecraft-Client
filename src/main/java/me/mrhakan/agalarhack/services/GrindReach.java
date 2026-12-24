@@ -35,7 +35,7 @@ final class GrindReach {
                     LevelChunk chunk = g.scanner.loadedChunk(x >> 4, z >> 4);
                     if (chunk == null || y < g.client.level.getMinY() || y >= g.client.level.getMaxY()) continue;
                     BlockPos pos = new BlockPos(x, y, z);
-                    if (!chunk.getBlockState(pos).is(block)) continue;
+                    if (!chunk.getBlockState(pos).is(block) || g.stations.outOfReach.contains(pos)) continue;
                     double distance = eye.distanceToSqr(Vec3.atCenterOf(pos));
                     if (distance < nearestDistance) { nearestDistance = distance; nearest = pos.immutable(); }
                 }

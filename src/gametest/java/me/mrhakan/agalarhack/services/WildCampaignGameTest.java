@@ -17,10 +17,11 @@ import org.slf4j.LoggerFactory;
  *
  * <p>What it is asked for is {@code -Dagalarhack.campaign}, {@code run iron_pickaxe} unless said
  * otherwise. The whole {@code survival iron} takes far longer than a build should wait, so that one is
- * for running by hand; {@code -Dagalarhack.campaignTools=true} starts it with stone tools and dinner.
+ * for running by hand; {@code -Dagalarhack.campaignKit=stone_pickaxe+cooked_beef*8} starts it with something in hand.
  */
 public final class WildCampaignGameTest implements FabricClientGameTest {
     private static final Logger LOGGER = LoggerFactory.getLogger("agalarhack-gametest");
+    private static final int LOG_EVERY = Integer.getInteger("agalarhack.campaignLog", 400);
 
     @Override public void runTest(ClientGameTestContext context) {
         String wanted = System.getProperty("agalarhack.campaign", "run iron_pickaxe").replace('+', ' ');
@@ -30,13 +31,19 @@ public final class WildCampaignGameTest implements FabricClientGameTest {
         try (TestSingleplayerContext world = context.worldBuilder().setUseConsistentSettings(false).adjustSettings(WildCampaignGameTest::wild).create()) {
             context.waitFor(client -> client.level != null && client.player != null && around(client), 6000);
             context.waitTicks(40);
-            if (Boolean.getBoolean("agalarhack.campaignTools")) world.getServer().runOnServer(server -> {
-                var inventory = world.getConnection().getServerPlayer().getInventory();
-                inventory.setItem(0, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.STONE_PICKAXE));
-                inventory.setItem(1, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.STONE_AXE));
-                inventory.setItem(2, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.STONE_SWORD));
-                inventory.setItem(3, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.COOKED_BEEF, 10));
+            // Things to start with, for working on a later stage without playing through the earlier ones.
+            String[] kit = System.getProperty("agalarhack.campaignKit", "").split("\\+");
+            world.getServer().runOnServer(server -> {
+                var player = world.getConnection().getServerPlayer();
+                for (String entry : kit) {
+                    if (entry.isEmpty()) continue;
+                    String[] parts = entry.split("\\*");
+                    var item = net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(net.minecraft.resources.Identifier.withDefaultNamespace(parts[0]));
+                    player.addItem(new net.minecraft.world.item.ItemStack(item, parts.length > 1 ? Integer.parseInt(parts[1]) : 1));
+                }
+                player.inventoryMenu.broadcastChanges();
             });
+            context.waitTicks(10);
             GrindExecutor grind = context.computeOnClient(client -> ClientServices.require(GrindExecutor.class));
             context.runOnClient(client -> me.mrhakan.agalarhack.managers.CommandManager.handleChat(me.mrhakan.agalarhack.AgalarHackClient.prefix + "grind " + wanted));
             String last = "";
@@ -49,7 +56,7 @@ public final class WildCampaignGameTest implements FabricClientGameTest {
                 if (paused > 200) break;
                 String now = context.computeOnClient(client -> grind.completed() + "/" + grind.total() + " " + (state == TaskRunner.State.NEEDS_MOVEMENT ? "PAUSED " + grind.blockedReason() : grind.currentTask()));
                 if (!strip(now).equals(strip(last))) { LOGGER.info("  [{}] {} | {}", tick, now, player(context)); last = now; }
-                if (tick % 400 == 399) LOGGER.info("  [{}] still {} | {}", tick, now, player(context));
+                if (tick % LOG_EVERY == LOG_EVERY - 1) LOGGER.info("  [{}] still {} | {}", tick, now, player(context));
             }
             TaskRunner.State end = context.computeOnClient(client -> grind.state());
             String why = context.computeOnClient(client -> grind.failure() + " / " + grind.blockedReason());
@@ -77,6 +84,9 @@ public final class WildCampaignGameTest implements FabricClientGameTest {
             carried.append(" | ").append(grind.navigator.state()).append(grind.navigator.problem() == null ? "" : " (" + grind.navigator.problem() + ")")
                     .append(way.size() < 2 ? "" : ", " + (way.size() - 1) + " left, " + way.get(1).move() + " to " + way.get(1).x() + " " + way.get(1).y() + " " + way.get(1).z())
                     .append(grind.harvester.active() ? " | " + grind.harvester.describe() : "");
+            int lying = 0;
+            for (var entity : client.level.entitiesForRendering()) if (entity instanceof net.minecraft.world.entity.item.ItemEntity item && item.distanceTo(client.player) < 12) lying += item.getItem().getCount();
+            carried.append(" | ").append(lying).append(" on the ground");
             return String.format(Locale.ROOT, "%s hp %.0f food %d time %d%s", client.player.blockPosition().toShortString(), client.player.getHealth(),
                     client.player.getFoodData().getFoodLevel(), client.level.getOverworldClockTime() % 24000, carried);
         });

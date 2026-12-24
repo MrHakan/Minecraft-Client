@@ -63,6 +63,10 @@ public final class Harvester {
     /** Given exact blocks to remove, it looks for no others. */
     private boolean given;
     private int glance;
+    /** When each block was last dug, to notice the ones that come back. */
+    private final Map<Long, Integer> dugAt = new HashMap<>();
+    /** How often that has happened lately, and the ticks to wait before the next dig because of it. */
+    private int clock, refused, breather;
     /** How many more items are wanted, so that digging stops once enough is lying about. */
     private IntSupplier needed = () -> Integer.MAX_VALUE;
     private Listener listener = (owner, dug, problem) -> { };
@@ -103,6 +107,8 @@ public final class Harvester {
         known = new ArrayList<>();
         centre = null;
         givenUp.clear();
+        dugAt.clear();
+        refused = breather = 0;
         lootGivenUp.clear();
         chunksSeen.clear();
         legs = 0;
@@ -138,7 +144,7 @@ public final class Harvester {
     public String describe() {
         if (!active()) return problem == null ? "idle" : "stopped: " + problem;
         return "known " + known.size() + ", given up " + givenUp.size() + ", dug " + dug + ", target " + (target == null ? "none" : target.toShortString() + " for " + digging)
-                + ", loot " + (loot == null ? "none" : loot.getItem() + " at " + loot.blockPosition().toShortString() + " for " + chasing) + ", settling " + settle
+                + ", loot " + (loot == null ? "none" : loot.getItem() + " at " + loot.blockPosition().toShortString() + " for " + chasing) + ", settling " + settle + ", refused " + refused + ", " + enoughLying() + " " + needed.getAsInt()
                 + ", " + (leg != null ? "exploring" : "gathering") + ", navigator " + navigator.state() + " " + navigator.problem();
     }
 
@@ -175,6 +181,7 @@ public final class Harvester {
         if (mc.gui.screen() != null) { navigator.hands().stopDigging(); return; }
         // Somebody else took the wheel. This is theirs now.
         if (navigator.active() && !navigator.owns(owner)) { end("something else started travelling"); return; }
+        clock++;
         try {
             search();
             if (target == null && enoughLying() && collect()) return;
@@ -222,19 +229,28 @@ public final class Harvester {
         Hands hands = navigator.hands();
         if (target != null && !still(target) && !onTheWay.test(mc.level.getBlockState(target))) {
             known.remove(target);
+            dugAt.put(target.asLong(), clock);
+            if (dugAt.size() > 512) dugAt.clear();
             target = null;
             digging = 0;
             settle = SETTLE;
             dug++;
+            breather = Math.min(40, refused * 6);
         }
         if (target == null) {
             if (limit > 0 && dug >= limit || !steady()) return false;
+            if (breather > 0) { breather--; return true; }
             known.removeIf(pos -> !still(pos));
-            for (BlockPos pos : known) {
+            // Before what was asked for, or a face full of stone would be dug away around the coal in it.
+            if (--glance <= 0) {
+                target = glance(hands);
+                glance = target == null ? 10 : 0;
+            }
+            for (BlockPos pos : target == null ? known : List.<BlockPos>of()) {
                 if (hands.inReach(pos) && hands.visible(pos) != null) { target = pos; break; }
             }
-            if (target == null && ++glance % 8 == 0) target = glance(hands);
             if (target == null) return false;
+            noticeRefusal(target);
             navigator.cancel(owner);
             leg = null;
             digging = 0;
@@ -248,6 +264,19 @@ public final class Harvester {
             target = null;
         }
         return true;
+    }
+
+    /**
+     * A server that runs behind counts fewer ticks of digging than were spent, finds the block not dug
+     * yet when it is reported gone, and puts it back. Going on at the same speed gets nothing at all, so
+     * every block that comes back makes the next ones wait a little longer for the server to catch up.
+     */
+    private void noticeRefusal(BlockPos pos) {
+        Integer when = dugAt.remove(pos.asLong());
+        if (when != null && clock - when < 400) {
+            refused = Math.min(8, refused + 1);
+            dug = Math.max(0, dug - 1);
+        } else if (clock % 4 == 0) refused = Math.max(0, refused - 1);
     }
 
     /** Something useful within arm's length that nobody asked for by name. */
@@ -276,25 +305,44 @@ public final class Harvester {
             navigator.cancel(owner);
             loot = null;
         }
+        // What was out of reach once may not be after some more digging.
+        if (clock % 600 == 0) lootGivenUp.clear();
         if (loot == null) {
             loot = nearestLoot();
             if (loot == null) return false;
             navigator.cancel(owner);
             chasing = 0;
+            besideIt = false;
+            reachedLoot = 0;
         }
         BlockPos at = loot.blockPosition();
-        Goal goal = Goal.near(at.getX(), at.getY(), at.getZ(), 1);
+        // Things are picked up from a little over a block away, which the next cell is not always near enough for.
+        Goal goal = besideIt ? Goal.near(at.getX(), at.getY(), at.getZ(), 1) : Goal.at(at.getX(), at.getY(), at.getZ());
         if (navigator.active()) return true;
-        if (navigator.state() == Navigator.State.FAILED && navigator.owns(owner) && goal.equals(navigator.goal())) {
-            lootGivenUp.add(loot.getId());
+        if (navigator.state() == Navigator.State.FAILED && navigator.owns(owner)) {
+            // No standing where it lies, as with something that fell into a crack. Beside it, then, or not at all.
             navigator.cancel(owner);
-            loot = null;
+            if (besideIt) leaveLoot();
+            besideIt = !besideIt;
             return false;
         }
-        // Standing on it without it going in means the pack is full, and that is not for this to solve.
-        if (goal.reached(mc.player.getBlockX(), mc.player.getBlockY(), mc.player.getBlockZ()) && chasing > 40) { lootGivenUp.add(loot.getId()); loot = null; return false; }
+        if (goal.reached(mc.player.getBlockX(), mc.player.getBlockY(), mc.player.getBlockZ())) {
+            // In a niche beside the player, it can be just too far to go in by itself.
+            if (reachedLoot++ < 40) { navigator.lean(loot.position()); return true; }
+            // Standing on it without it going in means the pack is full, and that is not for this to solve.
+            leaveLoot();
+            return false;
+        }
         navigator.go(owner, goal);
         return true;
+    }
+
+    private boolean besideIt;
+    private int reachedLoot;
+
+    private void leaveLoot() {
+        if (loot != null) lootGivenUp.add(loot.getId());
+        loot = null;
     }
 
     /**

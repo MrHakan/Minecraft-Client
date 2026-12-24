@@ -20,6 +20,8 @@ final class GrindTravel {
     /** How far something may wander before the way to it is worked out again. */
     private static final double WANDER = 3;
     private static final int TRIES = 4;
+    /** Of something not needed yet, this much is enough to stop picking it up along the way. */
+    private static final int PLENTY = 24;
 
     private final GrindExecutor g;
     private BlockPos target;
@@ -38,7 +40,7 @@ final class GrindTravel {
         if (target != null && unseen && g.loaded(to)) cancelMovement();
         return travel(to, WANDER, () -> {
             unseen = !g.loaded(to);
-            return unseen ? Goal.column(to.getX(), to.getZ()) : g.navigator.within(to);
+            return unseen ? Goal.column(to.getX(), to.getZ()) : g.navigator.within(to, tries);
         });
     }
 
@@ -111,7 +113,7 @@ final class GrindTravel {
         if (!g.harvester.start(GrindExecutor.OWNER, state -> GrindExecutor.isSource(resource, state), stack -> GrindItems.countStack(stack, resource) > 0, 0)) return false;
         g.harvester.needing(() -> goal - g.items.count(resource));
         Set<String> later = g.wantedLater();
-        g.harvester.alsoTake(state -> later.stream().anyMatch(item -> GrindExecutor.isSource(item, state)),
+        g.harvester.alsoTake(state -> later.stream().anyMatch(item -> GrindExecutor.isSource(item, state) && g.items.count(item) < PLENTY),
                 stack -> later.stream().anyMatch(item -> GrindItems.countStack(stack, item) > 0));
         return true;
     }

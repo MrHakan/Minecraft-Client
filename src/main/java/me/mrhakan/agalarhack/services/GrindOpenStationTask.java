@@ -33,6 +33,9 @@ final class GrindOpenStationTask implements TaskRunner.Task {
         movementReason = null;
         if (failureReason != null) return false;
         if (satisfied()) return true;
+        // Making the station first may need another one's screen, which is that task's to open and close.
+        if (portableSupply != null && portablePlacement == null && !portableSupply.satisfied()) return supply();
+        if (portablePlacement != null && !portablePlacement.satisfied()) return place();
         if (g.client.gui.screen() != null) {
             if (g.stations.closeOwnedStationMenu()) return true;
             movementReason = "Close the open screen before AutoGrind can open " + station.item + ".";
@@ -47,22 +50,18 @@ final class GrindOpenStationTask implements TaskRunner.Task {
             return true;
         }
         BlockPos pos = g.stations.stationPosition(station);
-        if (pos == null || !g.client.level.getBlockState(pos).is(station.block)) {
+        if (pos == null || !g.client.level.getBlockState(pos).is(station.block) || g.stations.outOfReach.contains(pos)) {
             pos = g.reach.findNearbyBlock(station.block);
             g.stations.stationPosition(station, pos);
         }
+        // One left behind further than this is not worth walking back to with the makings of another in the pack.
+        if (pos != null && g.autoTravel && portablePlacement == null && g.client.player.blockPosition().distManhattan(pos) > FAR && canMakeAnother()) pos = null;
         if (pos == null) {
             if (g.autoTravel || g.survival) {
                 if (portableSupply == null) portableSupply = new SurvivalTasks.ItemGoalTask(g, station.item, 1, false);
-                if (!portableSupply.satisfied()) {
-                    boolean progress = portableSupply.tick(); movementReason = portableSupply.blockedReason();
-                    failureReason = portableSupply.failureReason(); return progress;
-                }
+                if (!portableSupply.satisfied()) return supply();
                 if (portablePlacement == null) portablePlacement = new GrindPlaceStationTask(g, station);
-                if (!portablePlacement.satisfied()) {
-                    boolean progress = portablePlacement.tick(); movementReason = portablePlacement.blockedReason();
-                    failureReason = portablePlacement.failureReason(); return progress;
-                }
+                if (!portablePlacement.satisfied()) return place();
                 pos = g.stations.stationPosition(station);
             } else {
                 failureReason = "no placed " + station.item + " was found in loaded chunks nearby"; return false;
@@ -70,6 +69,14 @@ final class GrindOpenStationTask implements TaskRunner.Task {
         }
         if (!g.reach.withinReach(pos) || g.reach.hitTarget(pos) == null) {
             if (g.travel.moveNear(pos)) return true;
+            if (g.autoTravel && !g.navigator.active()) {
+                // No way to this one. Another, or a new one right here.
+                g.stations.outOfReach.add(pos.immutable());
+                g.stations.stationPosition(station, null);
+                portableSupply = null;
+                portablePlacement = null;
+                return true;
+            }
             movementReason = g.travel.movementProblem("Target " + station.item + " at " + GrindExecutor.coordinates(pos)
                     + " is out of reach or out of sight; switch on .grind travel or move closer.");
             return true;
@@ -95,6 +102,27 @@ final class GrindOpenStationTask implements TaskRunner.Task {
         g.rotations.release(GrindExecutor.OWNER);
         interactionIssued = true;
         return true;
+    }
+
+    private boolean supply() {
+        boolean going = portableSupply.tick();
+        movementReason = portableSupply.blockedReason();
+        failureReason = portableSupply.failureReason();
+        return going;
+    }
+
+    private boolean place() {
+        boolean going = portablePlacement.tick();
+        movementReason = portablePlacement.blockedReason();
+        failureReason = portablePlacement.failureReason();
+        return going;
+    }
+
+    private static final int FAR = 24;
+
+    private boolean canMakeAnother() {
+        return g.items.count(station.item) > 0 || (station == GrindExecutor.Station.TABLE
+                ? g.items.count(GrindBook.PLANKS) + 4 * g.items.count(GrindBook.LOG) >= 8 : g.items.count(GrindBook.COBBLESTONE) >= 16);
     }
 
     private int safeInteractionSlot() {

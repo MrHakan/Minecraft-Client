@@ -136,12 +136,14 @@ public final class Navigator {
     /**
      * Somewhere a block can be seen and touched from, or an empty cell filled. When no such place is
      * known, right beside it.
+     *
+     * @param closer how many blocks nearer than arm's length to be, for when further off was not enough
      */
-    public Goal within(BlockPos block) {
+    public Goal within(BlockPos block, int closer) {
         LiveTerrain look = look();
         List<Goal> places = new ArrayList<>();
         Vec3 middle = Vec3.atCenterOf(block);
-        double reach = Math.min(4.2, mc.player.blockInteractionRange() - 0.3);
+        double reach = Math.min(4.2, mc.player.blockInteractionRange() - 0.3) - closer;
         for (BlockPos feet : BlockPos.betweenClosed(block.offset(-4, -5, -4), block.offset(4, 3, 4))) {
             if (places.size() == 64) break;
             int stand = RouteSearch.stand(look, feet.getX(), feet.getY(), feet.getZ());
@@ -177,6 +179,13 @@ public final class Navigator {
             if (to.distanceToSqr(from) > furthest) { furthest = to.distanceToSqr(from); best = to; }
         }
         if (best != null) press(Hands.yaw(best.x - at.x, best.z - at.z), true);
+    }
+
+    /** One tick of leaning towards a point as far as the ground allows, without stepping off it. */
+    public void lean(Vec3 to) {
+        if (mc.player == null) return;
+        PlayerInputOverrides.hold(Key.SNEAK);
+        creep(to.x, to.z);
     }
 
     /** Whether a block is part of the world rather than something somebody built, as far as its kind can tell. */

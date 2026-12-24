@@ -26,8 +26,10 @@ public final class SurvivalProgression {
         end(result, stone);
         end(result, stage);
         result.add(new Goal(Kind.FOOD, "food reserve", 8));
+        // First of all, because a stone one is worn out before the iron for the rest is dug.
+        item(result, "iron_pickaxe", 1);
         stage = begin(result, "the iron age");
-        item(result, "iron_pickaxe", 1); item(result, "shield", 1);
+        item(result, "shield", 1);
         gear(result, "iron"); item(result, "bucket", 1); item(result, "torch", 32);
         result.add(new Goal(Kind.HOUSE, "starter house", 1));
         end(result, stage);

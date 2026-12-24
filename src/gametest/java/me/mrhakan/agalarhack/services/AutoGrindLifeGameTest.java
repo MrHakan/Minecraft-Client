@@ -61,6 +61,7 @@ public final class AutoGrindLifeGameTest implements FabricClientGameTest {
             check("stops until it has healed", this::heals);
             check("gets up again and fetches what it dropped", this::revives);
             check("throws away what a campaign has no use for", this::throwsAway);
+            check("makes what it needs with a full pack", this::fullPack);
             check("clears the plot and nothing somebody built", this::clears);
             check("takes ore that is at hand", this::takesOre);
             check("goes on by itself when a screen closes", this::triesAgain);
@@ -135,6 +136,22 @@ public final class AutoGrindLifeGameTest implements FabricClientGameTest {
         for (int tick = 0; tick < 100; tick++) { context.runOnClient(client -> tasks.maintain()); context.waitTick(); }
         int free = context.computeOnClient(client -> { int n = 0; for (int i = 0; i < 36; i++) if (client.player.getInventory().getItem(i).isEmpty()) n++; return n; });
         return free < 2 ? "only " + free + " slots free" : count(Items.RAW_IRON) != 20 || count(Items.COOKED_BEEF) != 8 || count(Items.STONE_PICKAXE) != 1 ? "threw away something it needs" : null;
+    }
+
+    /** Every hotbar slot taken and one slot free: what is made has to be fetched out of the pack to be used. */
+    private String fullPack() {
+        onServer(player -> {
+            var inventory = player.getInventory();
+            for (int slot = 0; slot < 36; slot++) inventory.setItem(slot, new ItemStack(slot % 2 == 0 ? Items.COBBLESTONE : Items.DIRT, 64));
+            inventory.setItem(20, new ItemStack(Items.OAK_LOG, 6));
+            inventory.setItem(21, ItemStack.EMPTY);
+            inventory.setItem(22, ItemStack.EMPTY);
+            inventory.setItem(23, ItemStack.EMPTY);
+            player.inventoryMenu.broadcastChanges();
+        });
+        run("stone_pickaxe", 1);
+        String end = finish(1500, () -> true);
+        return end != null ? end : count(Items.STONE_PICKAXE) == 1 ? null : "said it was done without a pickaxe";
     }
 
     private String clears() {

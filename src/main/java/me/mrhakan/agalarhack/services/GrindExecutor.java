@@ -427,7 +427,7 @@ public final class GrindExecutor {
         return wasActive;
     }
 
-    public void reset() { stop(); survivalBase = null; provisionalBase = false; homeWorld = null; storage.clear(); protectedBlocks.clear(); }
+    public void reset() { stop(); survivalBase = null; provisionalBase = false; homeWorld = null; storage.clear(); protectedBlocks.clear(); stations.outOfReach.clear(); }
     public boolean running() { return runner.running() || revival.active(); }
     boolean runnerActive() { return runner.running() || runner.state() == TaskRunner.State.NEEDS_MOVEMENT; }
     ClientLevel ownerLevel() { return ownerLevel; }

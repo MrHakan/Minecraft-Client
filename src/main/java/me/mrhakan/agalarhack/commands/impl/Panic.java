@@ -3,11 +3,15 @@ package me.mrhakan.agalarhack.commands.impl;
 import me.mrhakan.agalarhack.AgalarHackClient;
 import me.mrhakan.agalarhack.commands.Command;
 import me.mrhakan.agalarhack.managers.MessageManager;
+import me.mrhakan.agalarhack.services.ClientServices;
+import me.mrhakan.agalarhack.services.GrindExecutor;
+import me.mrhakan.agalarhack.services.nav.Harvester;
+import me.mrhakan.agalarhack.services.nav.Navigator;
 import net.minecraft.ChatFormatting;
 
 public class Panic extends Command {
     public Panic() {
-        super("panic", "Disables every active module at once", "panic", "disableall", "off");
+        super("panic", "Stops AutoGrind and travelling where you are, and disables every module", "panic", "disableall", "off");
     }
 
     @Override
@@ -17,12 +21,18 @@ public class Panic extends Command {
             return;
         }
 
+        // Whatever is moving the player goes first. None of it is a module.
+        Navigator navigator = ClientServices.require(Navigator.class);
+        Harvester harvester = ClientServices.require(Harvester.class);
+        boolean moving = ClientServices.require(GrindExecutor.class).stop() | harvester.active() | navigator.active();
+        harvester.stop();
+        navigator.stop();
         int disabled = AgalarHackClient.moduleManager.disableAll();
-        if (disabled == 0) {
-            MessageManager.sendMessagePrefix(ChatFormatting.GRAY + "No modules were enabled.");
+        if (disabled == 0 && !moving) {
+            MessageManager.sendMessagePrefix(ChatFormatting.GRAY + "Nothing was on.");
             return;
         }
-
-        MessageManager.sendMessagePrefix(ChatFormatting.GREEN + "Disabled " + disabled + " active module" + (disabled == 1 ? "." : "s."));
+        MessageManager.sendMessagePrefix(ChatFormatting.GREEN + (moving ? "Stopped where you are. " : "")
+                + "Disabled " + disabled + " active module" + (disabled == 1 ? "." : "s."));
     }
 }
