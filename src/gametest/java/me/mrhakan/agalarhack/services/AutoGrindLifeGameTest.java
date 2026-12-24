@@ -139,21 +139,24 @@ public final class AutoGrindLifeGameTest implements FabricClientGameTest {
         return free < 2 ? "only " + free + " slots free" : count(Items.RAW_IRON) != 20 || count(Items.COOKED_BEEF) != 8 || count(Items.STONE_PICKAXE) != 1 ? "threw away something it needs" : null;
     }
 
-    /** Hurt and at the bottom of a pool: standing still to heal there is how one drowns. */
+    /** Hurt and at the bottom of a tank of water: standing still to heal there is how one drowns. */
     private String drowning() {
         onServer(player -> {
-            for (BlockPos pos : BlockPos.betweenClosed(base.offset(-4, -10, -4), base.offset(4, -1, 4))) {
-                boolean wall = Math.abs(pos.getX() - base.getX()) == 4 || Math.abs(pos.getZ() - base.getZ()) == 4 || pos.getY() == base.getY() - 10;
-                player.level().setBlockAndUpdate(pos, (wall ? net.minecraft.world.level.block.Blocks.STONE : net.minecraft.world.level.block.Blocks.WATER).defaultBlockState());
+            for (BlockPos pos : BlockPos.betweenClosed(base.offset(-3, 0, -3), base.offset(3, 7, 3))) {
+                boolean wall = Math.abs(pos.getX() - base.getX()) == 3 || Math.abs(pos.getZ() - base.getZ()) == 3;
+                player.level().setBlock(pos, (wall ? Blocks.STONE : Blocks.WATER).defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
             }
-            player.teleportTo(base.getX() + 0.5, base.getY() - 9, base.getZ() + 0.5);
+            player.teleportTo(base.getX() + 0.5, base.getY(), base.getZ() + 0.5);
             player.setAirSupply(200);
             player.setHealth(6);
             player.addItem(new ItemStack(Items.COOKED_BEEF, 8));
+            player.addItem(new ItemStack(Items.OAK_PLANKS, 2));
         });
+        context.waitFor(client -> client.player.getHealth() <= 6 && client.player.isUnderWater(), 60);
         run("stick", 4);
         String end = finish(2400, () -> true);
-        return end != null ? end : world.getServer().computeOnServer(server -> serverPlayer().getHealth()) >= 15 ? null : "did not heal";
+        float health = context.computeOnClient(client -> client.player.getHealth());
+        return end != null ? end : health < GrindGuard.HEALED ? "went back to work with " + health + " health" : null;
     }
 
     /** Every hotbar slot taken and one slot free: what is made has to be fetched out of the pack to be used. */
