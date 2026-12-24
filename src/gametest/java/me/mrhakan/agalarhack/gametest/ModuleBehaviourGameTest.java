@@ -2726,10 +2726,16 @@ public class ModuleBehaviourGameTest implements FabricClientGameTest {
         LOGGER.info("  grind planned a stone pickaxe around the wood already carried");
 
         LOGGER.info("  AutoGrind planner counted existing resources without starting execution");
+        // Told to stay where it is, it has to ask for every step. TravelCampaignGameTest and the ones
+        // after it cover the same work with it walking by itself.
+        context.runOnClient(client -> me.mrhakan.agalarhack.managers.CommandManager.handleChat(
+                me.mrhakan.agalarhack.AgalarHackClient.prefix + "grind travel off"));
         grindExecutesNearbyLogs(context, singleplayer);
         grindExecutesBasicResources(context, singleplayer);
         grindExecutesRecipesAndSmelting(context, singleplayer);
         grindExecutesSurvivalRecipes(context, singleplayer);
+        context.runOnClient(client -> me.mrhakan.agalarhack.managers.CommandManager.handleChat(
+                me.mrhakan.agalarhack.AgalarHackClient.prefix + "grind travel on"));
     }
 
     /** A real planner-to-world-to-inventory run, then an inventory-based restart after interruption. */
@@ -2897,8 +2903,8 @@ public class ModuleBehaviourGameTest implements FabricClientGameTest {
                         me.mrhakan.agalarhack.services.GrindExecutor.class).blockedReason());
         if (!waitingForMovement || blocked == null
                 || !blocked.contains(target.getX() + " " + target.getY() + " " + target.getZ())
-                || !blocked.contains("movement automation unavailable")) {
-            throw new AssertionError("AutoGrind did not expose the distant target and unavailable movement: "
+                || !blocked.contains("switch on .grind travel")) {
+            throw new AssertionError("AutoGrind did not say where the distant target is and how to have it walk there: "
                     + blocked);
         }
         if (context.computeOnClient(client -> !client.level.getBlockState(target).is(Blocks.OAK_LOG))

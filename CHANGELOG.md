@@ -74,6 +74,8 @@ publishes the section as the GitHub release notes.
 ### Fixed
 - Blocks dug by AutoGrind reach the server as one uninterrupted dig. Until now vanilla called each one
   off a tick after it began, so the server was told start, stop and then finished.
+- AutoEat and whatever else uses an item for you no longer opens the furnace, chest or door you happen
+  to be looking at. It sneaks first.
 
 ### Internal
 - Digging, bridging and travelling are covered by obstacle courses and by journeys across generated

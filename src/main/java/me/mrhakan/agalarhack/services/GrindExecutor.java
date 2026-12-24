@@ -303,9 +303,9 @@ public final class GrindExecutor {
         if (state == TaskRunner.State.NEEDS_MOVEMENT) {
             // A paused task owns no player controls. The player needs to be free to move and look.
             rotations.release(OWNER);
-        } else if (state == TaskRunner.State.FAILED && survival && autoTravel && ++startedOver <= MAX_STARTED_OVER) {
-            // A campaign judges by what there is, not by what it did, so it can always be begun again.
-            LOGGER.info("AutoGrind begins the campaign again from what is carried: {}", runner.failure());
+        } else if (state == TaskRunner.State.FAILED && (survival || runTarget != null) && autoTravel && ++startedOver <= MAX_STARTED_OVER) {
+            // A plan starts from what there is, not from what was done, so it can always be made anew.
+            LOGGER.info("AutoGrind begins again from what is carried: {}", runner.failure());
             travel.cancelAutomation();
             stations.closeOwnedStationMenu();
             planAgain();

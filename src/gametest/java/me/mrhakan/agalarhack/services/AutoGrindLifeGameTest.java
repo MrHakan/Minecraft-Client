@@ -62,6 +62,8 @@ public final class AutoGrindLifeGameTest implements FabricClientGameTest {
             check("gets up again and fetches what it dropped", this::revives);
             check("throws away what a campaign has no use for", this::throwsAway);
             check("makes what it needs with a full pack", this::fullPack);
+            check("makes a new table rather than walking far back to one", this::farTable);
+            check("eats in front of a furnace without opening it", this::eatsAtTheFurnace);
             check("gets out of the water to heal", this::drowning);
             check("clears the plot and nothing somebody built", this::clears);
             check("takes ore that is at hand", this::takesOre);
@@ -137,6 +139,44 @@ public final class AutoGrindLifeGameTest implements FabricClientGameTest {
         for (int tick = 0; tick < 100; tick++) { context.runOnClient(client -> tasks.maintain()); context.waitTick(); }
         int free = context.computeOnClient(client -> { int n = 0; for (int i = 0; i < 36; i++) if (client.player.getInventory().getItem(i).isEmpty()) n++; return n; });
         return free < 2 ? "only " + free + " slots free" : count(Items.RAW_IRON) != 20 || count(Items.COOKED_BEEF) != 8 || count(Items.STONE_PICKAXE) != 1 ? "threw away something it needs" : null;
+    }
+
+    private String eatsAtTheFurnace() {
+        onServer(player -> {
+            player.level().setBlockAndUpdate(base.offset(0, 1, 1), Blocks.FURNACE.defaultBlockState());
+            player.addItem(new ItemStack(Items.COOKED_BEEF, 8));
+            player.getFoodData().setFoodLevel(8);
+        });
+        context.waitFor(client -> client.player.getFoodData().getFoodLevel() <= 8 && client.level.getBlockState(base.offset(0, 1, 1)).is(Blocks.FURNACE), 60);
+        context.getInput().lookAt(base.offset(0, 1, 1));
+        context.waitTicks(3);
+        boolean opened = false;
+        for (int tick = 0; tick < 200 && !opened && context.computeOnClient(client -> client.player.getFoodData().getFoodLevel()) < 16; tick++) {
+            context.runOnClient(client -> grind.eat(16));
+            context.waitTick();
+            opened = context.computeOnClient(client -> client.gui.screen() != null);
+        }
+        context.runOnClient(client -> { grind.inventory.release(GrindExecutor.OWNER); client.gui.setScreen(null); });
+        int food = context.computeOnClient(client -> client.player.getFoodData().getFoodLevel());
+        return opened ? "opened the furnace" : food < 16 ? "ate up to " + food + " only" : null;
+    }
+
+    private String farTable() {
+        onServer(player -> {
+            player.level().setBlockAndUpdate(base.offset(-40, 0, 0), Blocks.CRAFTING_TABLE.defaultBlockState());
+            player.addItem(new ItemStack(Items.OAK_LOG, 2));
+            player.addItem(new ItemStack(Items.OAK_PLANKS, 1));
+            player.addItem(new ItemStack(Items.COBBLESTONE, 8));
+        });
+        context.waitFor(client -> client.level.getBlockState(base.offset(-40, 0, 0)).is(Blocks.CRAFTING_TABLE), 60);
+        double[] furthest = new double[1];
+        run("furnace", 1);
+        String end = finish(1200, () -> {
+            furthest[0] = Math.max(furthest[0], Math.sqrt(net.minecraft.client.Minecraft.getInstance().player.distanceToSqr(net.minecraft.world.phys.Vec3.atBottomCenterOf(base))));
+            return true;
+        });
+        onServer(player -> player.level().setBlockAndUpdate(base.offset(-40, 0, 0), Blocks.AIR.defaultBlockState()));
+        return end != null ? end : furthest[0] > 12 ? "walked " + Math.round(furthest[0]) + " blocks for it" : null;
     }
 
     /** Hurt and at the bottom of a tank of water: standing still to heal there is how one drowns. */

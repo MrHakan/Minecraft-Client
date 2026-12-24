@@ -310,7 +310,9 @@ public final class DedicatedServerGameTest implements FabricClientGameTest {
      * itself and AutoReconnect off so that neither undoes what it did.
      */
     private void autoLogLeavesBeforeTheEnd(ClientGameTestContext context, TestDedicatedServerContext server) {
-        try (var connection = server.connect()) {
+        // Not closed by a try: closing insists on still being connected, and leaving is what is tried here.
+        var connection = server.connect();
+        try {
             connection.waitForChunksRender();
             server.runOnServer(unused -> {
                 var player = connection.getServerPlayer();
@@ -344,6 +346,8 @@ public final class DedicatedServerGameTest implements FabricClientGameTest {
                 AgalarHackClient.moduleManager.getModule("AutoLog").setToggled(false, false);
                 AgalarHackClient.moduleManager.getModule("AutoReconnect").setToggled(false, false);
             });
+            if (context.computeOnClient(client -> client.level != null)) connection.close();
+            else context.setScreen(net.minecraft.client.gui.screens.TitleScreen::new);
         }
     }
 

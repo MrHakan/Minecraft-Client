@@ -2,6 +2,7 @@ package me.mrhakan.agalarhack.services;
 
 import java.util.function.Predicate;
 import me.mrhakan.agalarhack.managers.UtilityActionManager;
+import me.mrhakan.agalarhack.services.nav.Navigator;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.component.DataComponents;
@@ -20,6 +21,8 @@ import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 
 /** Bounded local inventory queries and persistent hotbar/use leases.
  * The original player owns the snapshot. Preemption restores before the next owner captures.
@@ -239,7 +242,17 @@ public final class InventoryService {
     }
     public boolean select(String owner, int priority, int slot, boolean use, boolean restore) {
         if (mc.player == null || mc.level == null || !mc.player.isAlive() || mc.gui.screen() != null) return false;
-        return leases.select(owner, priority, slot, use, restore);
+        return leases.select(owner, priority, slot, use && !sneaksFirst(), restore);
+    }
+    /**
+     * With a furnace or a door under the crosshair, using what is in the hand works the furnace or the
+     * door instead, unless one is sneaking. Asks for that, and says whether it has yet to take effect.
+     */
+    private boolean sneaksFirst() {
+        if (mc.player.isUsingItem() || !(mc.hitResult instanceof BlockHitResult hit) || hit.getType() != HitResult.Type.BLOCK
+                || Navigator.isNatural(mc.level.getBlockState(hit.getBlockPos()))) return false;
+        PlayerInputOverrides.hold(PlayerInputOverrides.Key.SNEAK);
+        return !mc.player.isShiftKeyDown();
     }
     public void release(String owner) { leases.release(owner); }
     public void reset() { transfers.clear(); leases.clear(); observedPlayer = null; observedSlot = -1; observed.clear(); equipment.clear(); }
