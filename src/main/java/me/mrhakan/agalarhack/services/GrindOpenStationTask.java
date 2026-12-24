@@ -55,7 +55,11 @@ final class GrindOpenStationTask implements TaskRunner.Task {
             g.stations.stationPosition(station, pos);
         }
         // One left behind further than this is not worth walking back to with the makings of another in the pack.
-        if (pos != null && g.autoTravel && portablePlacement == null && g.client.player.blockPosition().distManhattan(pos) > FAR && canMakeAnother()) pos = null;
+        if (pos != null && g.autoTravel && portablePlacement == null && g.client.player.blockPosition().distManhattan(pos) > FAR && canMakeAnother()) {
+            pos = null;
+            // Forgotten altogether, or the old one would pass for the new one having been put down.
+            g.stations.stationPosition(station, null);
+        }
         if (pos == null) {
             if (g.autoTravel || g.survival) {
                 if (portableSupply == null) portableSupply = new SurvivalTasks.ItemGoalTask(g, station.item, 1, false);

@@ -196,6 +196,8 @@ public final class AutoGrindLifeGameTest implements FabricClientGameTest {
         context.waitFor(client -> client.level.getBlockState(base.offset(-40, 0, 0)).is(Blocks.CRAFTING_TABLE), 60);
         double[] furthest = new double[1];
         run("furnace", 1);
+        // As after having worked at it.
+        context.runOnClient(client -> grind.stations.stationPosition(GrindExecutor.Station.TABLE, base.offset(-40, 0, 0)));
         String end = finish(1200, () -> {
             furthest[0] = Math.max(furthest[0], Math.sqrt(net.minecraft.client.Minecraft.getInstance().player.distanceToSqr(net.minecraft.world.phys.Vec3.atBottomCenterOf(base))));
             return true;
