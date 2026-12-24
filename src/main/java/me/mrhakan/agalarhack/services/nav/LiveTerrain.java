@@ -103,7 +103,12 @@ final class LiveTerrain implements Terrain {
         int traits = BlockTraits.of(state);
         if ((traits & BlockTraits.BUILT) != 0 && !breakBuilt) traits |= KEEP;
         if (state.is(net.minecraft.world.level.block.Blocks.OBSIDIAN) && framesPortal(x, y, z)) traits |= KEEP;
-        if ((traits & WATER) != 0 && besideField(x, y, z)) traits |= BlockTraits.WATERS_FIELD;
+        if ((traits & WATER) != 0) {
+            if (besideField(x, y, z)) traits |= BlockTraits.WATERS_FIELD;
+            BlockPos pos = new BlockPos(x, y, z);
+            var flow = state.getFluidState().getFlow(level, pos);
+            traits |= Terrain.flowing(flow.x, flow.z);
+        }
         if ((traits & KEEP) == 0 && Terrain.top(traits) > 0 && keep.test(new BlockPos(x, y, z))) traits |= KEEP;
         return traits;
     }

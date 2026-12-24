@@ -4,6 +4,12 @@ Releases are numbered **2.x.yy**: `x` is the major version and `yy` a two-digit 
 [Versioning](README.md#versioning)). Every version needs a section here before it can be merged; CI
 publishes the section as the GitHub release notes.
 
+## [2.2.01] - 2026-12-24
+
+- The pathfinder gets out at a doorway that water comes in at. It used to hang on the door jamb for ever, or
+  try to swim up into the lintel. It swims into a current by as much as the current carries it aside, sprints
+  against it where the water is deep enough, and goes another way when running water makes that the quicker one.
+
 ## [2.2.00] - 2026-12-24
 
 ### Crystal PvP

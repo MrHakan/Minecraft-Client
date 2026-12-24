@@ -175,8 +175,9 @@ public final class RouteSearch {
             for (int[] corner : CORNERS) diagonal(x, y, z, h, corner[0], corner[1], headroom);
         }
         if (water) {
-            if ((above & WATER) != 0) offer(Move.SWIM, x, y + 1, z, 0, Costs.SWIM + ((terrain.at(x, y + 2, z) & WATER) != 0 ? Costs.UNDERWATER : 0), 0);
-            else if ((above & CLIMB) != 0) offer(Move.CLIMB, x, y + 1, z, 0, Costs.CLIMB_UP, 0);
+            // Up is only a way to go with room for the head there: under a lintel or a sheet of ice there is none.
+            if ((above & WATER) != 0) offer(Move.SWIM, x, y + 1, z, 0, Costs.SWIM + headroom + ((terrain.at(x, y + 2, z) & WATER) != 0 ? Costs.UNDERWATER : 0), 0);
+            else if ((above & CLIMB) != 0) offer(Move.CLIMB, x, y + 1, z, 0, Costs.CLIMB_UP + headroom, 0);
             if ((terrain.at(x, y - 1, z) & WATER) != 0) offer(Move.SWIM, x, y - 1, z, 0, Costs.SWIM + Costs.UNDERWATER, 0);
         } else if (climb) {
             if ((above & CLIMB) != 0) offer(Move.CLIMB, x, y + 1, z, 0, Costs.CLIMB_UP + clear(x, y + 2, z), 0);
@@ -201,7 +202,7 @@ public final class RouteSearch {
             if (stand != NONE) {
                 double open = clear(tx, y + 1, tz) + (stand > 3 ? clear(tx, y + 2, tz) : 0);
                 int up = stand - h;
-                if (loose || up <= STEP) offer(water || (feet & WATER) != 0 ? Move.SWIM : Move.WALK, tx, y, tz, stand, pace(tx, y, tz, feet) + open + doors, 0);
+                if (loose || up <= STEP) offer(water || (feet & WATER) != 0 ? Move.SWIM : Move.WALK, tx, y, tz, stand, pace(tx, y, tz, feet) + upstream(x, y, z, tx, tz) + open + doors, 0);
                 else if (up <= JUMP) offer(Move.JUMP, tx, y, tz, stand, pace(tx, y, tz, feet) + Costs.JUMP + open + headroom + doors, 0);
             } else if (!open(feet) && floor(terrain.at(tx, y - 1, tz))) {
                 offer(Move.WALK, tx, y, tz, 0, pace(tx, y, tz, 0) + clear(tx, y, tz) + clear(tx, y + 1, tz) + doors, 0);
@@ -313,7 +314,7 @@ public final class RouteSearch {
             int stand = stand(tx, y, tz);
             if (stand != NONE) {
                 if (stand > 3 && !open(terrain.at(tx, y + 2, tz))) return;
-                if (stand - h <= STEP) offer((feet & WATER) != 0 ? Move.SWIM : Move.WALK, tx, y, tz, stand, pace(tx, y, tz, feet) * Costs.DIAGONAL, 0);
+                if (stand - h <= STEP) offer((feet & WATER) != 0 ? Move.SWIM : Move.WALK, tx, y, tz, stand, pace(tx, y, tz, feet) * Costs.DIAGONAL + upstream(x, y, z, tx, tz), 0);
                 return;
             }
             if (open(feet)) {
@@ -401,6 +402,22 @@ public final class RouteSearch {
                 | terrain.at(x + 1, y - 1, z) | terrain.at(x - 1, y - 1, z) | terrain.at(x, y - 1, z + 1) | terrain.at(x, y - 1, z - 1);
         if ((around & LAVA) != 0) ticks += Costs.NEAR_LAVA;
         return ticks + terrain.danger(x, y, z);
+    }
+
+    /** Ticks lost to water running the other way, half of them in the cell left and half in the one swum to. */
+    private double upstream(int x, int y, int z, int tx, int tz) {
+        return upstreamIn(x, y, z, tx - x, tz - z) + upstreamIn(tx, y, tz, tx - x, tz - z);
+    }
+
+    private double upstreamIn(int x, int y, int z, int dx, int dz) {
+        int feet = terrain.at(x, y, z), head = terrain.at(x, y + 1, z);
+        if (((feet | head) & FLOWS) == 0) return 0;
+        double far = dx != 0 && dz != 0 ? Costs.DIAGONAL : 1;
+        boolean under = (head & WATER) != 0;
+        // The body is in both cells, and the game takes the mean of what they do to it.
+        double push = push(feet, dx / far, dz / far);
+        if (under) push = (push + push(head, dx / far, dz / far)) / 2;
+        return Costs.upstream(((terrain.at(x, y - 1, z) & WATER) != 0 ? Costs.SWIM_DEEP : Costs.SWIM) * far / 2, -push, under);
     }
 
     // ---------------------------------------------------------------- the open list

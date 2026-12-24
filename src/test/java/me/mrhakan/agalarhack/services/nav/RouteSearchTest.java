@@ -169,6 +169,37 @@ class RouteSearchTest {
         assertTrue(route.steps().stream().allMatch(step -> step.y() >= 0), "went under for nothing");
     }
 
+    @Test void goesRoundRatherThanAgainstTheCurrentWhenItCan() {
+        // Two ways through a wall three thick: a flooded one straight ahead, and a dry one off to the side.
+        for (char water : new char[] { '~', '>', '<' }) for (boolean dry : new boolean[] { true, false }) {
+            Sketch world = plain().box(5, 1, -20, 7, 3, 20, 'B').box(5, 1, 0, 7, 2, 0, water);
+            if (dry) world.box(5, 1, 12, 7, 2, 12, '.');
+            Route route = route(world, Goal.at(12, 1, 0), WALK, 0, 1, 0);
+            boolean swam = route.steps().stream().anyMatch(step -> step.x() == 6 && step.z() == 0);
+            assertEquals(water != '<' || !dry, swam, "water " + water + ", another way: " + dry);
+        }
+    }
+
+    @Test void runningWaterIsPricedByWhichWayItGoes() {
+        // One deep and with the head out, across a pool and back.
+        double[] ticks = new double[3];
+        for (int i = 0; i < 3; i++) {
+            Sketch world = plain().box(5, 0, -20, 9, 0, 20, "~><".charAt(i)).box(5, -1, -20, 9, -1, 20, '#');
+            ticks[i] = route(world, Goal.at(14, 1, 0), WALK, 0, 1, 0).cost();
+        }
+        assertEquals(ticks[0], ticks[1], 1e-6, "with the current");
+        assertTrue(ticks[2] > ticks[0] + 9, "against it: " + ticks[2] + " for " + ticks[0]);
+        // The figures of the game: 0.098 blocks a tick in still water, 0.028 against running water.
+        assertEquals(0.098 / 0.028, 1 + Costs.upstream(1, 1, true), 1e-6);
+    }
+
+    @Test void doesNotSwimUpIntoALintel() {
+        // A doorway two high with water to the top of it, and open water behind.
+        Sketch world = Sketch.inTheAir().box(-3, 0, -3, 12, 5, 3, 'B').box(-2, 1, -2, 3, 4, 2, '.').box(4, 1, 0, 4, 2, 0, '~').box(5, 1, -2, 8, 2, 2, '~').box(5, 3, -2, 11, 5, 2, '.');
+        Route route = route(world, Goal.at(10, 3, 0), DIG, 0, 1, 0);
+        assertTrue(route.steps().stream().noneMatch(step -> step.x() == 4 && step.y() != 1), () -> "through the lintel: " + route.steps());
+    }
+
     @Test void aPocketOfAirIsAsGoodAsTheSurface() {
         // Thirty blocks of flooded tunnel, two high, with and without room for the head halfway.
         for (boolean pocket : new boolean[] { false, true }) {

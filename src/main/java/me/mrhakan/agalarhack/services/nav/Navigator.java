@@ -16,10 +16,14 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.tags.FluidTags;
+import net.minecraft.util.Mth;
 import net.minecraft.world.effect.MobEffectUtil;
 import net.minecraft.world.entity.Pose;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.FluidState;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -639,13 +643,87 @@ public final class Navigator {
     private void swim(Step from, Step to) {
         if (!clear(to.x(), to.y(), to.z(), to.rise()) || !doors(from, to)) return;
         double y = mc.player.getY();
-        if (crawl()) return;
-        if (to.x() == from.x() && to.z() == from.z()) approach(to.x() + 0.5, to.z() + 0.5, 0.2);
-        else steer(to.x() + 0.5, to.z() + 0.5, false);
+        boolean along = to.x() != from.x() || to.z() != from.z(), under = (now.at(to.x(), to.y() + 1, to.z()) & Terrain.WATER) != 0;
+        if (!along || !shoulders(from, to)) {
+            if (along && under && dash(to) || crawl()) return;
+            if (along) steer(to.x() + 0.5, to.z() + 0.5, false);
+            else approach(to.x() + 0.5, to.z() + 0.5, 0.2);
+        }
         if (!mc.player.isInWater()) return;
-        boolean under = (now.at(to.x(), to.y() + 1, to.z()) & Terrain.WATER) != 0;
         if (!under || y < to.y() + 0.1) PlayerInputOverrides.hold(Key.JUMP);
-        else if (y > to.y() + 0.6) PlayerInputOverrides.hold(Key.SNEAK);
+        // Sneaking slows down whoever swims, and against running water that is backwards. Sinking does it too.
+        else if (y > to.y() + 0.6 && push() == Vec3.ZERO) PlayerInputOverrides.hold(Key.SNEAK);
+    }
+
+    /**
+     * Gets back onto the line of a step before going in between walls, when running water has carried the
+     * player off it. True while that is what this tick was for: straight on would be into the door jamb.
+     */
+    private boolean shoulders(Step from, Step to) {
+        boolean alongX = from.z() == to.z();
+        if (!alongX && from.x() != to.x()) return false;
+        double across = alongX ? mc.player.getZ() - to.z() - 0.5 : mc.player.getX() - to.x() - 0.5;
+        // A doorway one wide leaves a fifth of a block on either side.
+        if (Math.abs(across) < 0.21) return false;
+        int side = across > 0 ? 1 : -1, x = to.x() + (alongX ? 0 : side), z = to.z() + (alongX ? side : 0);
+        if (Terrain.open(now.at(x, to.y(), z)) && Terrain.open(now.at(x, to.y() + 1, z))) return false;
+        steer(alongX ? mc.player.getX() : to.x() + 0.5, alongX ? to.z() + 0.5 : mc.player.getZ(), false);
+        return true;
+    }
+
+    /**
+     * Flat out against running water, which wants the eyes under it: that way of swimming keeps more of
+     * its speed, and gets on two to three times as fast. False when it is not the thing to do here.
+     */
+    private boolean dash(Step to) {
+        if (!preferences.sprint() || mc.player.getFoodData().getFoodLevel() <= 6 || mc.player.getAirSupply() < 80) return false;
+        if (!mc.player.isSwimming() && !mc.player.isUnderWater()) return false;
+        double dx = to.x() + 0.5 - mc.player.getX(), dz = to.z() + 0.5 - mc.player.getZ(), far = Math.hypot(dx, dz);
+        Vec3 push = push();
+        if (far < 0.05 || (push.x * dx + push.z * dz) / far > -0.004) return false;
+        float yaw = heading(dx, dz);
+        hands.look(yaw, (float) Math.clamp((mc.player.getY() - to.y() - 0.25) * 45, -35, 35), 30);
+        press(yaw, true);
+        return true;
+    }
+
+    /** What running water does to the player's speed this tick, worked out as the game does. */
+    private Vec3 push() {
+        AABB box = mc.player.isInWater() ? mc.player.getFluidInteractionBox() : null;
+        if (box == null) return Vec3.ZERO;
+        Vec3 flow = Vec3.ZERO;
+        double deep = 0, scale = 0;
+        int cells = 0;
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        for (int x = Mth.floor(box.minX); x < box.maxX; x++) for (int y = Mth.floor(box.minY); y < box.maxY; y++) for (int z = Mth.floor(box.minZ); z < box.maxZ; z++) {
+            FluidState fluid = mc.level.getFluidState(pos.set(x, y, z));
+            double top = y + fluid.getHeight(mc.level, pos);
+            if (!fluid.is(FluidTags.WATER) || top < box.minY) continue;
+            deep = Math.max(deep, top - mc.player.getY());
+            scale = fluid.getType().getFlowScale(mc.level);
+            flow = flow.add(fluid.getFlow(mc.level, pos).scale(deep < 0.4 ? deep : 1));
+            cells++;
+        }
+        return cells == 0 || flow.horizontalDistanceSqr() < 1e-5 ? Vec3.ZERO : flow.scale(scale / cells);
+    }
+
+    /**
+     * Which way to swim to end up going in a direction: into running water by as much as it carries the
+     * player aside. A swimmer is always a little stronger than the current, so there is always such a way.
+     */
+    private float heading(double dx, double dz) {
+        Vec3 push = push();
+        double far = Math.hypot(dx, dz);
+        if (push == Vec3.ZERO || far < 1e-6) return Hands.yaw(dx, dz);
+        double x = dx / far, z = dz / far, own = stroke(), aside = Math.clamp(push.z * x - push.x * z, -own * 0.95, own * 0.95);
+        double ahead = Math.sqrt(own * own - aside * aside);
+        return Hands.yaw(x * ahead + z * aside, z * ahead - x * aside);
+    }
+
+    /** The speed a swimmer gains in a tick. */
+    private double stroke() {
+        double wade = mc.player.getAttributeValue(Attributes.WATER_MOVEMENT_EFFICIENCY) * (mc.player.onGround() ? 1 : 0.5);
+        return 0.98 * (0.02 + (mc.player.getSpeed() - 0.02) * wade);
     }
 
     /**
@@ -663,7 +741,7 @@ public final class Navigator {
         if (winded || far - index < (mc.player.isSwimming() ? 3 : 6)) return false;
         Step aim = steps.get(index + 2);
         double depth = mc.player.getY() - to.y() - 0.25;
-        float yaw = Hands.yaw(aim.x() + 0.5 - mc.player.getX(), aim.z() + 0.5 - mc.player.getZ());
+        float yaw = heading(aim.x() + 0.5 - mc.player.getX(), aim.z() + 0.5 - mc.player.getZ());
         hands.look(yaw, (float) Math.clamp(depth * 45, -35, 35), 30);
         press(yaw, true);
         if (!mc.player.isUnderWater() && !mc.player.isSwimming()) PlayerInputOverrides.hold(Key.SNEAK);
@@ -780,7 +858,7 @@ public final class Navigator {
     private void steer(double x, double z, boolean sprint) {
         double dx = x - mc.player.getX(), dz = z - mc.player.getZ();
         if (dx * dx + dz * dz < 0.0025) return;
-        float yaw = Hands.yaw(dx, dz);
+        float yaw = heading(dx, dz);
         if (!hands.looking()) hands.look(yaw, 12, 30);
         press(yaw, sprint);
     }
@@ -801,7 +879,8 @@ public final class Navigator {
         // How much further the speed there already is will carry.
         double towards = far < 1e-6 ? 0 : (motion.x * dx + motion.z * dz) / far;
         if (far <= within || towards * 1.2 >= far) return false;
-        if (far < 0.6) {
+        // Sneaking is too weak against running water, and pulls down in any.
+        if (far < 0.6 && !mc.player.isInWater()) {
             PlayerInputOverrides.hold(Key.SNEAK);
             press(Hands.yaw(dx, dz), false);
         } else steer(x, z, false);

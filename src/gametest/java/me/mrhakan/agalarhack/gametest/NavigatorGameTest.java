@@ -247,6 +247,53 @@ public final class NavigatorGameTest implements FabricClientGameTest {
             box(8, -21, -3, 20, -20, 3, Blocks.BEDROCK);
             box(4, -21, -3, 4, -20, 3, Blocks.BEDROCK);
         }, () -> to(12, -19, 0));
+
+        currents();
+    }
+
+    /** Water that runs, and against the player. */
+    private void currents() {
+        // Ice outside as deep as the lintel, and the hole in it off to one side: out along the door jamb, then.
+        course("goes out at a doorway the sea comes in at", 300, () -> {
+            room(3);
+            sea(3);
+            box(5, 3, -4, 15, 3, WIDTH, Blocks.ICE);
+        }, () -> to(6, 4, -2));
+
+        course("goes out under a lintel with water up to it", 300, () -> {
+            room(2);
+            sea(2);
+        }, () -> to(18, 3, 0));
+
+        // Straight on the water runs at the player, two to the side it stands still. Either is as long as the other.
+        course("keeps out of the way of running water when there is another", 260, () -> {
+            box(4, 1, -WIDTH - 1, 12, 3, WIDTH + 1, Blocks.BEDROCK);
+            box(4, 1, 0, 11, 3, 0, Blocks.AIR);
+            box(12, 2, 0, 12, 3, 0, Blocks.AIR);
+            box(4, 0, 2, 11, 0, 2, Blocks.WATER);
+            box(4, -1, 2, 11, -1, 2, Blocks.BEDROCK);
+            box(4, 1, 2, 12, 3, 2, Blocks.AIR);
+            onServer(player -> player.level().setBlockAndUpdate(base.offset(11, 1, 0), Blocks.WATER.defaultBlockState()));
+            context.waitTicks(60);
+        }, () -> to(18, 1, 0), tick -> {
+            if (context.computeOnClient(client -> client.player.getX() > base.getX() + 6 && client.player.getX() < base.getX() + 11 && client.player.getZ() < base.getZ() + 1)) throw new AssertionError("went against the water");
+        });
+    }
+
+    /** Seven by seven inside, with the player in the middle and a doorway three wide in the wall towards +x. */
+    private void room(int high) {
+        box(-4, 1, -4, 4, 4, 4, Blocks.BEDROCK);
+        box(-3, 1, -3, 3, 3, 3, Blocks.AIR);
+        box(4, 1, -1, 4, high, 1, Blocks.AIR);
+    }
+
+    /** Water outside that doorway with a shore all round, left to run in until it runs no further. */
+    private void sea(int deep) {
+        box(5, 1, -WIDTH, 22, deep, WIDTH, Blocks.BEDROCK);
+        onServer(player -> {
+            for (BlockPos pos : BlockPos.betweenClosed(base.offset(5, 1, -WIDTH + 1), base.offset(15, deep, WIDTH - 1))) player.level().setBlockAndUpdate(pos, Blocks.WATER.defaultBlockState());
+        });
+        context.waitTicks(60);
     }
 
     // ---------------------------------------------------------------- when it does not go to plan
