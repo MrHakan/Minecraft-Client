@@ -67,6 +67,8 @@ publishes the section as the GitHub release notes.
   AutoFarm now takes nether wart and sugar cane as well.
 - **AutoTrade** sells and buys what is on its lists as soon as a villager is open, enchanted books by
   enchantment included. `.trade` calls on every villager around.
+- **AutoFish** reels in once more when the bobber is still out a second after a bite. A click that came to
+  nothing used to cost the fish.
 
 ### AutoGrind after diamond
 - `.grind survival max` finds the netherite upgrade template by itself: it looks for a bastion, goes

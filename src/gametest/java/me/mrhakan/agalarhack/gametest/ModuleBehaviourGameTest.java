@@ -2243,7 +2243,7 @@ public class ModuleBehaviourGameTest implements FabricClientGameTest {
                 for (int one = 0; one < 2; one++) {
                     context.waitTick();
                     trail.append(context.<String, RuntimeException>computeOnClient(client -> client.player.fishing == null ? " gone"
-                            : String.format(java.util.Locale.ROOT, " %.2f%s", client.player.fishing.getDeltaMovement().y, client.player.fishing.isInWater() ? "" : " in the air")));
+                            : String.format(java.util.Locale.ROOT, " %.2f%s%s%s", client.player.fishing.getDeltaMovement().y, client.player.fishing.isInWater() ? "" : " in the air", client.options.keyUse.isDown() ? " clicking" : "", client.gui.screen() == null ? "" : " behind " + client.gui.screen().getClass().getSimpleName())));
                 }
                 deepest = Math.min(deepest, context.computeOnClient(client ->
                         client.player.fishing == null ? 0.0
