@@ -240,12 +240,13 @@ public final class Errands {
             /** What it is on its way to pick up, where that lay when it set out, and for how long it has been at it. */
             private ItemEntity fetching;
             private BlockPos lay;
-            private int chasing;
+            private int chasing, tried;
             private final java.util.Set<Integer> left = new java.util.HashSet<>();
             @Override public boolean tick() {
                 if (storing) { if (!chests.tick()) { storing = false; rest = 0; } return true; }
                 if (fetching != null) {
-                    boolean gone = !fetching.isAlive() || !fetching.blockPosition().equals(lay);
+                    // Up and down does not count. On water it does that all the time.
+                    boolean gone = !fetching.isAlive() || fetching.getBlockX() != lay.getX() || fetching.getBlockZ() != lay.getZ() || Math.abs(fetching.getY() - lay.getY()) > 2;
                     // The way there leads nowhere any more, or to something that cannot be had.
                     if (gone || ++chasing > 300) {
                         if (!gone) left.add(fetching.getId());
@@ -269,12 +270,13 @@ public final class Errands {
                 if (pack() && !near(24).isEmpty()) { store(); return true; }
                 ItemEntity loot = lying(radius, left);
                 if (loot != null) {
-                    if (loot != fetching) chasing = 0;
+                    if (loot != fetching) chasing = tried = 0;
                     fetching = loot;
                     lay = loot.blockPosition();
-                    // Out of the hole that waters a field from beside it. Climbing out again ends in a hop, and that tramples what it lands on.
-                    navigator.go(OWNER, loot.isInWater() && chasing < 100 ? Goal.near(loot.getBlockX(), loot.getBlockY(), loot.getBlockZ(), 1)
-                            : Goal.lying(loot.getBlockX(), loot.getBlockY(), loot.getBlockZ()));
+                    BlockPos hole = hole(loot);
+                    // Reached into from beside, one side after the other. What cannot be had that way stays there.
+                    if (hole != null && tried >= 20) { left.add(loot.getId()); fetching = null; }
+                    else navigator.go(OWNER, hole != null ? Fieldwork.beside(mc.level, hole, tried++ / 5) : Goal.lying(loot.getBlockX(), loot.getBlockY(), loot.getBlockZ()));
                     wait = 4;
                     return true;
                 }
@@ -295,6 +297,14 @@ public final class Errands {
                 going = work.stream().min(java.util.Comparator.comparingDouble(pos -> pos.distSqr(here))).orElseThrow();
                 navigator.go(OWNER, navigator.within(going, 1));
                 return true;
+            }
+            /**
+             * The water it fell into, if that is what waters a field. Climbing out of there ends in a hop, and a
+             * hop tramples the farmland it ends on. Things bob at the surface, in the water one tick and not the next.
+             */
+            private BlockPos hole(ItemEntity loot) {
+                BlockPos in = BlockPos.containing(loot.getX(), loot.getY() - 0.3, loot.getZ());
+                return mc.level.getFluidState(in).is(net.minecraft.tags.FluidTags.WATER) && Fieldwork.beside(mc.level, in, 0) != null ? in : null;
             }
             private boolean pending(BlockPos pos) { return Fieldwork.ripe(mc.level, pos) || Fieldwork.bare(mc.level, pos) && seeds(pos); }
             private boolean seeds(BlockPos ground) {

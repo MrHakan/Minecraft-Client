@@ -1,5 +1,8 @@
 package me.mrhakan.agalarhack.services;
 
+import java.util.ArrayList;
+import java.util.List;
+import me.mrhakan.agalarhack.services.nav.Goal;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -31,6 +34,16 @@ public final class Fieldwork {
     public static boolean bare(BlockGetter level, BlockPos ground) {
         BlockState state = level.getBlockState(ground);
         return (state.is(Blocks.FARMLAND) || state.is(Blocks.SOUL_SAND)) && level.getBlockState(ground.above()).isAir();
+    }
+
+    /** One of the sides of a water block that are farmland, to stand on, or null when none of them is. */
+    public static Goal beside(BlockGetter level, BlockPos water, int which) {
+        List<Goal> sides = new ArrayList<>();
+        for (Direction side : Direction.Plane.HORIZONTAL) {
+            BlockPos at = water.relative(side);
+            if (level.getBlockState(at).is(Blocks.FARMLAND)) sides.add(Goal.at(at.getX(), at.getY(), at.getZ()));
+        }
+        return sides.isEmpty() ? null : sides.get(which % sides.size());
     }
 
     public static boolean seed(BlockState ground, ItemStack stack) {
