@@ -12,7 +12,7 @@ Every module here is enabled, ticked and disabled inside a real world on every p
 request, so an UNTESTED one is known not to crash; what is missing is a check that it
 does the thing it exists to do. The badge is cleared in the commit that adds that check.
 
-100 modules across 6 categories; 0 marked UNTESTED.
+104 modules across 6 categories; 0 marked UNTESTED.
 
 ## Combat
 
@@ -587,6 +587,8 @@ Draws the way .goto, .mine and AutoGrind are taking, and sets what they may do o
 | `leap` | `true` | `true/false or on/off` | Jump across gaps of up to three blocks |
 | `sprint` | `true` | `true/false or on/off` | Run where there is room to |
 | `avoidMobs` | `true` | `true/false or on/off` | Keep away from monsters |
+| `fly` | `true` | `true/false or on/off` | Fly far journeys on elytra when you carry one and rockets |
+| `flyFrom` | `250` | `50..2000` | How far a journey has to be to fly it, in blocks |
 | `maxDrop` | `3` | `1..20` | Furthest fall onto solid ground, in blocks; more than 3 hurts |
 
 ### ReverseStep
@@ -748,6 +750,19 @@ Keeps a totem of undying in the offhand and reports how many are left
 | `falling` | `true` | `true/false or on/off` | Take a totem while falling far enough to die of it |
 | `otherwise` | `leave` | `leave\|golden_apple\|end_crystal\|shield` | What to hold in the offhand while no totem is needed |
 | `warnWhenEmpty` | `true` | `true/false or on/off` | Notify once when no totem is left in the inventory |
+
+### AutoTrade
+
+Sells and buys what is on your lists as soon as a villager is open; .trade calls on all of them
+
+| Setting | Default | Values | Description |
+| --- | --- | --- | --- |
+| `sell` | `wheat,carrot,potato,beetroot,pumpkin,melon,paper,stick,rotten_flesh,string` | `text` | Items to sell for emeralds, separated by commas |
+| `buy` | — | `text` | Items to buy, separated by commas. An enchantment such as mending buys the book |
+| `maxPrice` | `20` | `1..64` | Most emeralds to pay for one trade |
+| `keep` | `0` | `0..64` | How many of each item not to sell |
+| `delay` | `4` | `1..20` | Ticks between trades |
+| `close` | `true` | `true/false or on/off` | Close the villager once there is nothing more to trade |
 
 ### AutoWeapon
 
@@ -1275,6 +1290,17 @@ Shows saved waypoints for the current dimension with optional beams and labels
 | `deathWaypoint` | `false` | `true/false or on/off` | Save a waypoint where you died |
 | `deathWaypointKeep` | `3` | `1..16` | How many death waypoints to keep; the oldest are dropped, hand-made waypoints never are |
 
+### Xray
+
+Draws only ores and other blocks on a list, and nothing in front of them
+
+| Setting | Default | Values | Description |
+| --- | --- | --- | --- |
+| `ores` | `true` | `true/false or on/off` | Every ore, ancient debris and raw metal blocks |
+| `storage` | `true` | `true/false or on/off` | Chests, barrels, shulker boxes and spawners |
+| `lava` | `true` | `true/false or on/off` | Lava, so that you see what you dig towards |
+| `blocks` | — | `text` | — |
+
 ### Zoom
 
 Brings distant things closer while it is on
@@ -1289,14 +1315,14 @@ Brings distant things closer while it is on
 
 ### AutoFarm
 
-Harvests ripe crops around you and plants them again
+Harvests what is ripe around you and plants it again; .farm walks the field too
 
 | Setting | Default | Values | Description |
 | --- | --- | --- | --- |
 | `range` | `4` | `1..5` | How far to reach, in blocks |
 | `delay` | `2` | `0..20` | Ticks between actions |
-| `harvest` | `true` | `true/false or on/off` | Break crops that are fully grown |
-| `replant` | `true` | `true/false or on/off` | Plant seeds from your hotbar on bare farmland |
+| `harvest` | `true` | `true/false or on/off` | Take crops and nether wart that are fully grown, and sugar cane down to its last block |
+| `replant` | `true` | `true/false or on/off` | Plant seeds from your hotbar on bare farmland, and nether wart on soul sand |
 
 ### AutoTool
 
@@ -1335,6 +1361,17 @@ Reports likely bases from storage clusters StorageESP already found; enable that
 | `notify` | `true` | `true/false or on/off` | Notify when a new cluster is found |
 | `createWaypoint` | `false` | `true/false or on/off` | Save a waypoint at each newly reported cluster |
 
+### NewChunks
+
+Marks chunks nobody has been to, and those somebody has, by whether water and lava had started to flow
+
+| Setting | Default | Values | Description |
+| --- | --- | --- | --- |
+| `new` | `true` | `true/false or on/off` | Mark chunks that were just made, in red |
+| `old` | `true` | `true/false or on/off` | Mark chunks somebody has been to, in green |
+| `range` | `12` | `2..32` | How far to draw them, in chunks |
+| `height` | `0` | `-64..320` | Height to draw them at; 0 follows your feet |
+
 ### Nuker
 
 Mines the blocks around you, nearest first
@@ -1354,3 +1391,16 @@ Builds a floor under you as you walk
 | `ahead` | `1` | `0..4` | Blocks to lay ahead of you |
 | `tower` | `true` | `true/false or on/off` | Hold jump to build straight up |
 | `safeWalk` | `true` | `true/false or on/off` | Do not walk off the edge while a block is still missing |
+
+### Schematic
+
+Shows what is missing of the build loaded with .build, and sets how .build start builds it
+
+| Setting | Default | Values | Description |
+| --- | --- | --- | --- |
+| `range` | `12` | `4..32` | How far around you to show blocks that are missing or wrong |
+| `shown` | `400` | `50..2000` | Most blocks to show at once |
+| `clear` | `true` | `true/false or on/off` | Dig out what is in the way of the build. Never chests and the like |
+| `chests` | `true` | `true/false or on/off` | Take what is missing from chests, barrels and shulker boxes near the site |
+| `gather` | `true` | `true/false or on/off` | Dig up what is missing when it can be dug up: dirt, sand, stone, logs |
+| `delay` | `2` | `0..10` | Ticks between two blocks |

@@ -30,6 +30,8 @@ public final class WorldOverlays {
             new PathOverlays.TrajectoryOverlay(),
             new BlockOverlays.SpawnOverlay(),
             new BlockOverlays.HoleOverlay(),
+            new BlockOverlays.ChunkOverlay(),
+            new BlockOverlays.SchematicOverlay(),
             new EntityOverlays.ProjectileOverlay(),
             new EntityOverlays.TracerOverlay(),
             new PathOverlays.BreadcrumbOverlay(),

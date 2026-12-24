@@ -3,18 +3,20 @@ package me.mrhakan.agalarhack.api;
 /**
  * What an addon is allowed to assume about this client.
  *
- * <p><strong>This surface is provisional.</strong> It is deliberately small, and it will grow before
- * it settles: publishing an interface other people build against is the hardest decision in this
- * project to walk back, so what is published is the least that is useful rather than everything that
- * exists. Nothing internal is exposed through it — not the event bus, not the service registry, not
- * the scanner — because every one of those would be frozen the day an addon touched it.
+ * <p>It is deliberately small: publishing an interface other people build against is the hardest
+ * decision in this project to walk back, so what is published is the least that is useful rather than
+ * everything that exists. Nothing internal is exposed through it — not the event bus, not the service
+ * registry, not the scanner — because every one of those would be frozen the day an addon touched it.
  *
- * <p>Addons should check {@link #version()} and refuse to register against a number they do not know.
- * Additive changes keep the number; anything that could break an existing addon raises it.
+ * <p>Addons should ask {@link #supports(int)} with the version they were written for, and register
+ * nothing when the answer is no.
  */
 public final class AgalarHackApi {
     /**
-     * Raised whenever a change could break an addon written against the previous number.
+     * Raised whenever something is added that an addon has to be able to ask for, or changed.
+     *
+     * <p>1 had modules and commands. 2 added events, HUD widgets and notifications, and took nothing
+     * away.
      *
      * <p>Kept private on purpose. A {@code public static final int} is a compile-time constant, so
      * javac bakes its value into every addon that reads it — an addon built against version 1 would
@@ -22,11 +24,18 @@ public final class AgalarHackApi {
      * matter which version of this client it was later dropped into. A method call cannot be
      * inlined that way, so {@link #version()} is the only way to ask.
      */
-    private static final int VERSION = 1;
+    private static final int VERSION = 2;
+    /** The oldest version whose addons still run unchanged. */
+    private static final int OLDEST = 1;
 
     /** The version of this surface, read at runtime. */
     public static int version() {
         return VERSION;
+    }
+
+    /** Whether an addon written for this version of the surface will find all it needs here. */
+    public static boolean supports(int version) {
+        return version >= OLDEST && version <= VERSION;
     }
 
     /**

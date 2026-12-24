@@ -122,6 +122,12 @@ final class Toolbelt {
 
     void promised(ToIntFunction<Item> promised) { this.promised = promised; }
 
+    /** What to build with first when it does not matter what. Null when there is nothing to spare. */
+    Item spare() {
+        for (Item item : SPARE) if (spare(item) > 0) return item;
+        return null;
+    }
+
     /** How many blocks could be placed. */
     int spareBlocks() {
         int count = 0;

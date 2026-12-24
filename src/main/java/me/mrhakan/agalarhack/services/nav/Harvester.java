@@ -85,8 +85,8 @@ public final class Harvester {
 
     public void listener(Listener listener) { this.listener = listener; }
 
-    /** Blocks not to take although they are of the right kind. */
-    public void leave(Predicate<BlockPos> leave) { this.leave = leave; }
+    /** Blocks not to take although they are of the right kind. Added to what is left alone already. */
+    public void leave(Predicate<BlockPos> leave) { this.leave = this.leave.or(leave); }
 
     /**
      * Starts gathering. Asking again for what is already being gathered changes nothing.

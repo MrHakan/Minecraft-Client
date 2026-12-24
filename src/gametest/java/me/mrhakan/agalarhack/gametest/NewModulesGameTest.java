@@ -84,6 +84,8 @@ public final class NewModulesGameTest implements FabricClientGameTest {
             parts.put("movement", this::movement);
             parts.put("combat", this::combat);
             parts.put("explosions", this::explosions);
+            parts.put("hunting", this::hunting);
+            parts.put("supply", this::supply);
             parts.put("player", this::player);
             parts.put("world", this::world);
             parts.put("render", this::render);
@@ -97,6 +99,112 @@ public final class NewModulesGameTest implements FabricClientGameTest {
             failures.forEach((name, reason) -> report.append("\n  ").append(name).append(": ").append(reason));
             throw new AssertionError(report.toString());
         }
+    }
+
+    // ---------------------------------------------------------------- supply
+
+    private void chat(String command) { context.runOnClient(client -> me.mrhakan.agalarhack.managers.CommandManager.handleChat(AgalarHackClient.prefix + command)); }
+    private String busy() { return context.computeOnClient(client -> me.mrhakan.agalarhack.services.ClientServices.require(me.mrhakan.agalarhack.services.Errands.class).doing()); }
+    private int carried(net.minecraft.world.item.Item item) { return world.getServer().computeOnServer(server -> serverPlayer().getInventory().countItem(item)); }
+
+    private int stored(int x, int y, int z, net.minecraft.world.item.Item item) {
+        return world.getServer().computeOnServer(server -> level().getBlockEntity(base.offset(x, y, z)) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity chest ? chest.countItem(item) : -1);
+    }
+
+    private void chest(int x, int y, int z, ItemStack... stacks) {
+        onServer(player -> {
+            player.level().setBlockAndUpdate(base.offset(x, y, z), Blocks.CHEST.defaultBlockState());
+            var chest = (net.minecraft.world.level.block.entity.ChestBlockEntity) player.level().getBlockEntity(base.offset(x, y, z));
+            for (int slot = 0; slot < stacks.length; slot++) chest.setItem(slot, stacks[slot]);
+        });
+        settle();
+    }
+
+    private void supply() {
+        check("AutoTrade", () -> {
+            set("AutoTrade", "buy", "bread, mending");
+            onServer(player -> {
+                for (int i = 0; i < 2; i++) {
+                    var villager = EntityTypes.VILLAGER.spawn(player.level(), base.offset(i == 0 ? -4 : 4, 0, 9), EntitySpawnReason.COMMAND);
+                    villager.setNoAi(true);
+                    var offers = new net.minecraft.world.item.trading.MerchantOffers();
+                    if (i == 0) {
+                        offers.add(new net.minecraft.world.item.trading.MerchantOffer(new net.minecraft.world.item.trading.ItemCost(Items.WHEAT, 20), new ItemStack(Items.EMERALD), 16, 2, 0));
+                        offers.add(new net.minecraft.world.item.trading.MerchantOffer(new net.minecraft.world.item.trading.ItemCost(Items.EMERALD, 1), new ItemStack(Items.COOKIE, 18), 16, 2, 0));
+                    } else {
+                        var mending = new net.minecraft.world.item.enchantment.EnchantmentInstance(player.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT)
+                                .getOrThrow(net.minecraft.world.item.enchantment.Enchantments.MENDING), 1);
+                        offers.add(new net.minecraft.world.item.trading.MerchantOffer(new net.minecraft.world.item.trading.ItemCost(Items.EMERALD, 5), net.minecraft.world.item.enchantment.EnchantmentHelper.createBook(mending), 1, 2, 0));
+                        offers.add(new net.minecraft.world.item.trading.MerchantOffer(new net.minecraft.world.item.trading.ItemCost(Items.EMERALD, 1), new ItemStack(Items.BREAD, 6), 2, 2, 0));
+                    }
+                    villager.setOffers(offers);
+                }
+                player.addItem(new ItemStack(Items.WHEAT, 64));
+                player.addItem(new ItemStack(Items.WHEAT, 64));
+                player.addItem(new ItemStack(Items.WHEAT, 17));
+            });
+            settle();
+        }, () -> {
+            chat("trade 20");
+            int tick = 0;
+            while (tick++ < 500 && busy() != null) context.waitTick();
+            chat("trade stop");
+            // 145 wheat is seven trades. Five of the emeralds go for the book and two for bread; none for cookies.
+            String got = carried(Items.WHEAT) + " wheat, " + carried(Items.EMERALD) + " emeralds, " + carried(Items.ENCHANTED_BOOK) + " books, " + carried(Items.BREAD) + " bread, " + carried(Items.COOKIE) + " cookies";
+            LOGGER.info("    trading, {} ticks: {}", tick, got);
+            return got.equals("5 wheat, 0 emeralds, 1 books, 12 bread, 0 cookies") ? null : "came back with " + got;
+        });
+
+        guarded("farm", () -> {
+            reset();
+            for (int x = -3; x <= 3; x++) for (int z = 2; z <= 12; z++) {
+                boolean water = x == 0 && z % 4 == 3;
+                int cx = x, cz = z;
+                onServer(player -> {
+                    player.level().setBlock(base.offset(cx, -1, cz), water ? Blocks.WATER.defaultBlockState() : Blocks.FARMLAND.defaultBlockState().setValue(net.minecraft.world.level.block.FarmlandBlock.MOISTURE, 7), Block.UPDATE_CLIENTS);
+                    // Ripe for the most part, with some that are not and some bare.
+                    if (!water && cz < 11) player.level().setBlock(base.offset(cx, 0, cz), ((CropBlock) Blocks.WHEAT).getStateForAge(cx == 3 ? 3 : 7), Block.UPDATE_CLIENTS);
+                });
+            }
+            chest(5, 0, 6);
+            give(Items.WHEAT_SEEDS, 20);
+            chat("farm 14");
+            int tick = 0, bare = 99, ripe = 99;
+            while (tick++ < 1600 && (bare > 0 || ripe > 0 || stored(5, 0, 6, Items.WHEAT) < 40)) {
+                context.waitTicks(10);
+                tick += 9;
+                bare = ripe = 0;
+                for (int x = -3; x <= 3; x++) for (int z = 2; z <= 12; z++) {
+                    if (x == 0 && z % 4 == 3) continue;
+                    BlockState state = block(x, 0, z);
+                    if (!(state.getBlock() instanceof CropBlock crop)) bare++; else if (crop.isMaxAge(state)) ripe++;
+                }
+            }
+            chat("farm stop");
+            int wheat = stored(5, 0, 6, Items.WHEAT), seeds = carried(Items.WHEAT_SEEDS);
+            LOGGER.info("    farming, {} ticks: {} bare, {} ripe, {} wheat in the chest, {} seeds left to plant", tick, bare, ripe, wheat, seeds);
+            return bare == 0 && ripe == 0 && wheat >= 40 ? null : bare + " places bare, " + ripe + " still ripe and " + wheat + " wheat in the chest after " + tick + " ticks";
+        });
+
+        guarded("kit", () -> {
+            reset();
+            give(Items.GOLDEN_APPLE, 12); give(Items.FIREWORK_ROCKET, 100); give(Items.IRON_SWORD, 1);
+            chat("kit save test-kit");
+            onServer(player -> { player.getInventory().clearContent(); player.addItem(new ItemStack(Items.GOLDEN_APPLE, 2)); player.addItem(new ItemStack(Items.DIRT, 40)); player.addItem(new ItemStack(Items.STONE_SHOVEL)); });
+            chest(-4, 0, 6, new ItemStack(Items.FIREWORK_ROCKET, 64), new ItemStack(Items.COBBLESTONE, 64));
+            chest(4, 0, 8, new ItemStack(Items.FIREWORK_ROCKET, 64), new ItemStack(Items.GOLDEN_APPLE, 64), new ItemStack(Items.IRON_SWORD));
+            settle();
+            chat("kit swap test-kit");
+            int tick = 0;
+            while (tick++ < 700 && busy() != null) context.waitTick();
+            chat("kit stop");
+            int dirt = Math.max(stored(-4, 0, 6, Items.DIRT), stored(4, 0, 8, Items.DIRT));
+            String got = carried(Items.GOLDEN_APPLE) + " apples, " + carried(Items.FIREWORK_ROCKET) + " rockets, " + carried(Items.IRON_SWORD) + " sword, " + carried(Items.STONE_SHOVEL) + " shovel, " + carried(Items.DIRT) + " dirt, " + dirt + " dirt put away";
+            LOGGER.info("    kit, {} ticks: {}", tick, got);
+            boolean short_ = context.computeOnClient(client -> ChatView.contains(client, "You have the kit test-kit"));
+            chat("kit delete test-kit");
+            return carried(Items.GOLDEN_APPLE) >= 12 && carried(Items.FIREWORK_ROCKET) >= 100 && carried(Items.IRON_SWORD) == 1 && carried(Items.STONE_SHOVEL) == 1 && carried(Items.DIRT) == 0 && dirt == 40 && short_ ? null : "came back with " + got + ", said so: " + short_;
+        });
     }
 
     // ---------------------------------------------------------------- movement
@@ -405,6 +513,81 @@ public final class NewModulesGameTest implements FabricClientGameTest {
         }
         onServer(player -> player.level().getServer().setDifficulty(normal, true));
         return wrong.isEmpty() ? null : "predicted " + String.join(", ", wrong);
+    }
+
+    // ---------------------------------------------------------------- looking for bases
+
+    private void hunting() {
+        check("NewChunks", () -> { }, () -> {
+            var chunks = (me.mrhakan.agalarhack.module.world.NewChunks) context.computeOnClient(client -> module("NewChunks"));
+            int cx = base.getX() >> 4, cz = base.getZ() + 40 >> 4;
+            // A spring that has not run yet, the way it is in country that was just made.
+            onServer(player -> player.level().setBlockAndUpdate(new BlockPos((cx << 4) + 8, base.getY(), (cz << 4) + 8), Blocks.WATER.defaultBlockState()));
+            context.waitTicks(30);
+            var fresh = context.computeOnClient(client -> chunks.kind(cx, cz));
+            if (fresh != me.mrhakan.agalarhack.module.world.NewChunks.Kind.NEW) return "called a chunk whose spring had just begun to run " + fresh;
+            // Away until it is forgotten, and back again.
+            onServer(player -> player.teleportTo(base.getX() + 900.5, base.getY(), base.getZ() + 0.5));
+            context.waitFor(client -> client.level.getChunkSource().getChunkNow(cx, cz) == null, 400);
+            raise(0);
+            context.waitFor(client -> client.level.getChunkSource().getChunkNow(cx, cz) != null, 400);
+            context.waitTicks(5);
+            var known = context.computeOnClient(client -> chunks.kind(cx, cz));
+            return known == me.mrhakan.agalarhack.module.world.NewChunks.Kind.OLD ? null : "called a chunk it came back to " + known;
+        });
+        world.getConnection().waitForChunksRender();
+
+        compare("Xray", () -> {
+            // One ore in the middle of a block of stone, where it is dark and behind a wall.
+            box(-4, 0, 3, 4, 8, 9, Blocks.STONE);
+            box(0, 1, 5, 0, 1, 5, Blocks.DIAMOND_ORE);
+            context.getInput().lookAt(base.offset(0, 1, 5));
+        }, () -> {
+            context.waitTicks(20);
+            world.getConnection().waitForChunksRender();
+            return cyan(context.takeScreenshot("xray"));
+        }, (off, on) -> off < 20 && on > 200);
+
+        guarded("search", () -> {
+            reset();
+            BlockPos stash = base.offset(150, 0, -150);
+            onServer(player -> {
+                for (int i = 0; i < 12; i++) {
+                    level().getChunkAt(stash.offset(i * 2, 0, 0));
+                    level().setBlock(stash.offset(i * 2, 0, 0), Blocks.CHEST.defaultBlockState(), Block.UPDATE_CLIENTS);
+                }
+                player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.ELYTRA));
+                player.addItem(new ItemStack(Items.FIREWORK_ROCKET, 64));
+            });
+            settle();
+            var scout = context.computeOnClient(client -> ClientServices.require(me.mrhakan.agalarhack.services.Scout.class));
+            context.runOnClient(client -> me.mrhakan.agalarhack.managers.CommandManager.handleChat(AgalarHackClient.prefix + "search 200 160"));
+            if (!context.computeOnClient(client -> scout.searching())) return "did not set off";
+            int tick = 0;
+            for (; tick < 3000 && context.computeOnClient(client -> scout.searching()); tick++) context.waitTick();
+            var finds = context.computeOnClient(client -> scout.finds());
+            String progress = context.computeOnClient(client -> scout.progress());
+            context.runOnClient(client -> scout.stop());
+            LOGGER.info("    search: {} in {} ticks, found {}", progress, tick, finds);
+            float health = (float) value(client -> client.player.getHealth());
+            if (finds.size() != 1 || Math.hypot(finds.getFirst().x() - stash.getX() - 11, finds.getFirst().z() - stash.getZ()) > 32) return "found " + finds + ", with twelve chests at " + stash;
+            boolean saved = context.computeOnClient(client -> ClientServices.require(me.mrhakan.agalarhack.services.WaypointService.class).all().stream().anyMatch(waypoint -> waypoint.name().startsWith("stash")));
+            return !saved ? "saved no waypoint" : tick >= 3000 ? "was still flying after three thousand ticks" : health < 16 ? "came down with " + health + " health" : null;
+        });
+        onServer(player -> player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, ItemStack.EMPTY));
+    }
+
+    /** Pixels in the colour of diamonds, which neither stone nor sky nor grass has. */
+    private static double cyan(java.nio.file.Path shot) {
+        try {
+            var image = javax.imageio.ImageIO.read(shot.toFile());
+            int count = 0;
+            for (int y = 0; y < image.getHeight(); y++) for (int x = 0; x < image.getWidth(); x++) {
+                int rgb = image.getRGB(x, y), r = rgb >> 16 & 255, g = rgb >> 8 & 255, b = rgb & 255;
+                if (y > 60 && g > 150 && b > 150 && r < g - 50 && b - g < 25) count++;
+            }
+            return count;
+        } catch (java.io.IOException failure) { throw new java.io.UncheckedIOException(failure); }
     }
 
     // ---------------------------------------------------------------- player

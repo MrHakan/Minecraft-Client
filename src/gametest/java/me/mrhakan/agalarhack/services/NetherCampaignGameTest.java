@@ -1,0 +1,126 @@
+package me.mrhakan.agalarhack.services;
+
+import java.util.List;
+import java.util.Locale;
+import me.mrhakan.agalarhack.services.SurvivalProgression.Goal;
+import me.mrhakan.agalarhack.services.SurvivalProgression.Kind;
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.minecraft.world.level.gamerules.GameRules;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/**
+ * The part of AutoGrind that comes after diamond, in a generated world: builds and lights a portal, goes
+ * through, digs up ancient debris, finds a bastion and the template in it, copies that, comes home and
+ * smiths. It starts with what the earlier stages would have left it with.
+ *
+ * <p>The bastion is put near the portal, since a natural one may be a thousand blocks off. Its chests are
+ * the game's own but for one, which is sure to have the template.
+ */
+public final class NetherCampaignGameTest implements FabricClientGameTest {
+    private static final Logger LOGGER = LoggerFactory.getLogger("agalarhack-gametest");
+    private static final String TEMPLATE = "netherite_upgrade_smithing_template";
+
+    @Override public void runTest(ClientGameTestContext context) {
+        int budget = Integer.getInteger("agalarhack.campaignTicks", 40_000), view = context.computeOnClient(client -> client.options.renderDistance().get());
+        context.runOnClient(client -> client.options.renderDistance().set(6));
+        try (TestSingleplayerContext world = context.worldBuilder().setUseConsistentSettings(false).adjustSettings(NetherCampaignGameTest::wild).create()) {
+            context.waitFor(client -> client.level != null && client.player != null && around(client), 6000);
+            context.waitTicks(40);
+            world.getServer().runOnServer(server -> {
+                server.getGameRules().set(GameRules.ADVANCE_TIME, false, server);
+                var player = world.getConnection().getServerPlayer();
+                player.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.DIAMOND_HELMET));
+                player.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.DIAMOND_CHESTPLATE));
+                player.setItemSlot(EquipmentSlot.LEGS, new ItemStack(Items.DIAMOND_LEGGINGS));
+                player.setItemSlot(EquipmentSlot.FEET, new ItemStack(Items.DIAMOND_BOOTS));
+                player.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
+                for (ItemStack stack : new ItemStack[] { new ItemStack(Items.DIAMOND_SWORD), new ItemStack(Items.DIAMOND_PICKAXE), new ItemStack(Items.DIAMOND_AXE), new ItemStack(Items.DIAMOND_SHOVEL),
+                        new ItemStack(Items.COOKED_BEEF, 48), new ItemStack(Items.COBBLESTONE, 64), new ItemStack(Items.OBSIDIAN, 14), new ItemStack(Items.FLINT_AND_STEEL), new ItemStack(Items.DIAMOND, 7),
+                        new ItemStack(Items.RAW_GOLD, 4), new ItemStack(Items.COAL, 16), new ItemStack(Items.OAK_PLANKS, 32), new ItemStack(Items.STICK, 8), new ItemStack(Items.CRAFTING_TABLE), new ItemStack(Items.FURNACE), new ItemStack(Items.SMITHING_TABLE) }) player.addItem(stack);
+                player.inventoryMenu.broadcastChanges();
+            });
+            context.waitTicks(10);
+            GrindExecutor grind = context.computeOnClient(client -> ClientServices.require(GrindExecutor.class));
+            var started = context.computeOnClient(client -> grind.startSurvival(SurvivalProgression.Tier.MAX, List.of(new Goal(Kind.PORTAL, "Nether portal", 1), new Goal(Kind.NETHER, "enter Nether", 1),
+                    new Goal(Kind.ITEM, "ancient_debris", 4), new Goal(Kind.ITEM, TEMPLATE, 2), new Goal(Kind.OVERWORLD, "return home", 1), new Goal(Kind.ITEM, "netherite_pickaxe", 1))));
+            if (started != GrindExecutor.StartResult.STARTED) throw new AssertionError("could not start: " + started);
+            String last = "";
+            boolean bastion = false;
+            int tick = 0, paused = 0;
+            for (; tick < budget; tick++) {
+                context.waitTick();
+                TaskRunner.State state = context.computeOnClient(client -> grind.state());
+                if (state == TaskRunner.State.DONE || state == TaskRunner.State.FAILED || state == TaskRunner.State.IDLE && !context.computeOnClient(client -> grind.running())) break;
+                paused = state == TaskRunner.State.NEEDS_MOVEMENT && !context.computeOnClient(client -> grind.retries()) ? paused + 1 : 0;
+                if (paused > 200) break;
+                if (!bastion && context.computeOnClient(client -> client.level != null && client.level.dimension() == Level.NETHER && client.player != null)) {
+                    bastion = true;
+                    LOGGER.info("  through the portal after {} ticks", tick);
+                    placeBastion(context, world);
+                }
+                String now = context.computeOnClient(client -> client.player == null ? "between worlds" : grind.completed() + "/" + grind.total() + " " + (state == TaskRunner.State.NEEDS_MOVEMENT ? "PAUSED " + grind.blockedReason() : grind.currentTask()));
+                if (!now.replaceAll("[0-9]+", "").equals(last.replaceAll("[0-9]+", "")) || tick % 1000 == 999) LOGGER.info("  [{}] {} | {}", tick, now, where(context, grind));
+                last = now;
+            }
+            TaskRunner.State end = context.computeOnClient(client -> grind.state());
+            String why = context.computeOnClient(client -> grind.failure() + " / " + grind.blockedReason());
+            boolean smithed = context.computeOnClient(client -> grind.items.count("netherite_pickaxe") > 0);
+            LOGGER.info("AutoGrind through the Nether: {} after {} ticks and {} deaths, {}", end, tick, context.<Integer, RuntimeException>computeOnClient(client -> grind.revival.deaths()), smithed ? "with a netherite pickaxe" : "without a netherite pickaxe");
+            context.runOnClient(client -> grind.stop());
+            if (end != TaskRunner.State.DONE || !smithed) throw new AssertionError("ended " + end + " after " + tick + " of " + budget + " ticks at " + last + ": " + why);
+        } finally {
+            context.runOnClient(client -> client.options.renderDistance().set(view));
+        }
+    }
+
+    private static void placeBastion(ClientGameTestContext context, TestSingleplayerContext world) {
+        String placed = world.getServer().computeOnServer(server -> {
+            ServerLevel nether = server.getLevel(Level.NETHER);
+            BlockPos at = world.getConnection().getServerPlayer().blockPosition().offset(110, 0, 40);
+            for (int x = -8; x <= 8; x++) for (int z = -8; z <= 8; z++) nether.getChunk((at.getX() >> 4) + x, (at.getZ() >> 4) + z);
+            var source = server.createCommandSourceStack().withLevel(nether).withSuppressedOutput();
+            server.getCommands().performPrefixedCommand(source, "place structure minecraft:bastion_remnant " + at.getX() + " " + at.getY() + " " + at.getZ());
+            List<ChestBlockEntity> chests = new java.util.ArrayList<>();
+            for (int x = -8; x <= 8; x++) for (int z = -8; z <= 8; z++) nether.getChunk((at.getX() >> 4) + x, (at.getZ() >> 4) + z).getBlockEntities().values().forEach(entity -> { if (entity instanceof ChestBlockEntity chest) chests.add(chest); });
+            if (chests.isEmpty()) return null;
+            ChestBlockEntity sure = chests.get(chests.size() / 2);
+            sure.setLootTable(null, 0);
+            sure.setItem(13, new ItemStack(Items.NETHERITE_UPGRADE_SMITHING_TEMPLATE));
+            return chests.size() + " chests around " + at.toShortString() + ", the sure one at " + sure.getBlockPos().toShortString();
+        });
+        if (placed == null) throw new AssertionError("no bastion could be placed, so there is nothing to find");
+        LOGGER.info("  a bastion with {}", placed);
+    }
+
+    private static String where(ClientGameTestContext context, GrindExecutor grind) {
+        return context.computeOnClient(client -> client.player == null ? "" : String.format(Locale.ROOT, "%s in %s hp %.0f food %d, %s %s%s", client.player.blockPosition().toShortString(), client.level.dimension().identifier().getPath(), client.player.getHealth(),
+                client.player.getFoodData().getFoodLevel(), grind.navigator.state(), grind.navigator.problem(), grind.harvester.active() ? ", " + grind.harvester.describe() : ""));
+    }
+
+    private static boolean around(net.minecraft.client.Minecraft client) {
+        int x = client.player.getBlockX() >> 4, z = client.player.getBlockZ() >> 4;
+        for (int dx = -3; dx <= 3; dx++) for (int dz = -3; dz <= 3; dz++) if (client.level.getChunkSource().getChunkNow(x + dx, z + dz) == null) return false;
+        return true;
+    }
+
+    private static void wild(WorldCreationUiState settings) {
+        settings.setSeed("agalar");
+        settings.setGameMode(WorldCreationUiState.SelectedGameMode.SURVIVAL);
+        settings.setDifficulty(Difficulty.NORMAL);
+        settings.setWorldType(new WorldCreationUiState.WorldTypeEntry(settings.getSettings().worldgenLoadContext().lookupOrThrow(Registries.WORLD_PRESET).getOrThrow(WorldPresets.NORMAL)));
+    }
+}

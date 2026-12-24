@@ -72,6 +72,7 @@ public final class NavigatorGameTest implements FabricClientGameTest {
             parts.put("water", this::water);
             parts.put("trouble", this::trouble);
             parts.put("gathering", this::gathering);
+            parts.put("errands", this::errands);
             // For working on one of them: -Dagalarhack.courses=gathering. Without it, all of them.
             String only = System.getProperty("agalarhack.courses", "");
             parts.forEach((name, part) -> { if (only.isEmpty() || only.contains(name)) part.run(); });
@@ -175,6 +176,12 @@ public final class NavigatorGameTest implements FabricClientGameTest {
             box(8, -DEPTH, -WIDTH, 13, 0, WIDTH, Blocks.AIR);
             give(Items.COBBLESTONE, 32);
         }, () -> to(18, 1, 0));
+
+        course("bridges on from the back of the last block", 420, () -> {
+            box(1, -DEPTH, -WIDTH, 6, 0, WIDTH, Blocks.AIR);
+            onServer(player -> player.teleportTo(base.getX() + 0.3, base.getY() + 1, base.getZ() + 0.5));
+            give(Items.COBBLESTONE, 32);
+        }, () -> to(9, 1, 0));
 
         course("bridges over lava", 560, () -> {
             box(8, 0, -WIDTH, 13, 0, WIDTH, Blocks.LAVA);
@@ -307,6 +314,104 @@ public final class NavigatorGameTest implements FabricClientGameTest {
             context.runOnClient(client -> harvester().stop());
             LOGGER.info("    {}: {} of {} in {} ticks", name, carried, count, tick);
             return carried >= count && problem == null && tick < budget ? null : carried + " of " + count + " after " + tick + " ticks, " + problem + ", " + where();
+        });
+    }
+
+    // ---------------------------------------------------------------- errands
+
+    private static final java.util.UUID GUIDE = java.util.UUID.fromString("0f0a7c52-6a1b-4a7e-8a55-3d2b9c1e7f11");
+
+    private void errands() {
+        guarded("follows somebody round a corner", () -> {
+            reset();
+            box(8, 1, -WIDTH, 8, 3, 4, Blocks.STONE_BRICKS);
+            settle();
+            onServer(player -> {
+                var guide = net.fabricmc.fabric.api.entity.FakePlayer.get(player.level(), new com.mojang.authlib.GameProfile(GUIDE, "Guide"));
+                guide.setPos(base.getX() + 4.5, base.getY() + 1, base.getZ() + 0.5);
+                player.level().getServer().getPlayerList().broadcastAll(net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket.createPlayerInitializing(List.of(guide)));
+                player.level().addNewPlayer(guide);
+            });
+            context.waitFor(client -> client.level.getPlayerByUUID(GUIDE) != null, 100);
+            chat("follow Guide 2");
+            double furthest = 0;
+            // Along the wall, round the end of it, and back on the other side.
+            for (int tick = 0; tick < 260; tick++) {
+                double way = Math.min(tick * 0.12, 24);
+                double x = way < 6 ? 4.5 : way < 14 ? 4.5 + way - 6 : 12.5, z = way < 6 ? 0.5 + way : way < 14 ? 6.5 : 6.5 - (way - 14);
+                onServer(player -> { if (player.level().getPlayerByUUID(GUIDE) != null) player.level().getPlayerByUUID(GUIDE).teleportTo(base.getX() + x, base.getY() + 1, base.getZ() + z); });
+                context.waitTick();
+                if (tick > 60) furthest = Math.max(furthest, context.computeOnClient(client -> (double) client.player.distanceTo(client.level.getPlayerByUUID(GUIDE))));
+            }
+            double end = context.computeOnClient(client -> (double) client.player.distanceTo(client.level.getPlayerByUUID(GUIDE)));
+            chat("follow stop");
+            onServer(player -> {
+                if (player.level().getPlayerByUUID(GUIDE) instanceof ServerPlayer guide) player.level().removePlayerImmediately(guide, Entity.RemovalReason.DISCARDED);
+                player.level().getServer().getPlayerList().broadcastAll(new net.minecraft.network.protocol.game.ClientboundPlayerInfoRemovePacket(List.of(GUIDE)));
+            });
+            LOGGER.info("    follows somebody round a corner: {} blocks behind at the most, {} at the end", Math.round(furthest), Math.round(end));
+            return furthest > 9 ? "fell " + furthest + " blocks behind" : end > 4 ? "ended " + end + " blocks away" : null;
+        });
+
+        dug("digs out a box and leaves the chest in it", 1500, () -> {
+            box(3, 1, -1, 5, 3, 1, Blocks.STONE);
+            set(4, 2, 0, Blocks.CHEST.defaultBlockState());
+        }, () -> "clear " + (base.getX() + 3) + " " + (base.getY() + 1) + " " + (base.getZ() - 1) + " " + (base.getX() + 5) + " " + (base.getY() + 3) + " " + (base.getZ() + 1),
+                () -> count(3, 1, -1, 5, 3, 1) == 1 ? null : count(3, 1, -1, 5, 3, 1) + " blocks left where only the chest should be");
+
+        dug("digs a tunnel two wide", 1500, () -> {
+            box(2, 1, -4, 14, 6, 4, Blocks.STONE);
+            context.getInput().lookAt(-90, 0);
+            context.waitTicks(3);
+        }, () -> "tunnel 8 2 3", () -> {
+            int left = count(2, 1, 0, 8, 3, 1), around = count(2, 1, -1, 8, 3, -1) + count(2, 4, 0, 8, 4, 1);
+            return left > 0 ? left + " blocks left in the tunnel" : around < 7 * 3 + 7 * 2 ? "dug into the walls" : null;
+        });
+
+        guarded("walks its round", () -> {
+            reset();
+            var waypoints = ClientServices.require(me.mrhakan.agalarhack.services.WaypointService.class);
+            int[][] stops = { { 8, 5 }, { 14, -5 }, { 2, -5 } };
+            context.runOnClient(client -> { for (int i = 0; i < 3; i++) waypoints.add(me.mrhakan.agalarhack.services.Waypoint.of("round" + i, base.getX() + stops[i][0], base.getY() + 1, base.getZ() + stops[i][1], me.mrhakan.agalarhack.module.render.Waypoints.currentDimension(client))); });
+            chat("patrol round0 round1 round2");
+            int next = 0;
+            for (int tick = 0; tick < 700 && next < 6; tick++) {
+                context.waitTick();
+                int[] stop = stops[next % 3];
+                if (context.computeOnClient(client -> Math.hypot(client.player.getX() - base.getX() - stop[0] - 0.5, client.player.getZ() - base.getZ() - stop[1] - 0.5)) < 1.8) next++;
+            }
+            chat("patrol stop");
+            context.runOnClient(client -> { for (int i = 0; i < 3; i++) waypoints.remove("round" + i, me.mrhakan.agalarhack.module.render.Waypoints.currentDimension(client)); });
+            return next >= 6 ? null : "came by " + next + " of the 6 stops of two rounds";
+        });
+    }
+
+    private void chat(String command) { context.runOnClient(client -> me.mrhakan.agalarhack.managers.CommandManager.handleChat(me.mrhakan.agalarhack.AgalarHackClient.prefix + command)); }
+
+    private int count(int x0, int y0, int z0, int x1, int y1, int z1) {
+        return world.getServer().computeOnServer(server -> {
+            int count = 0;
+            for (BlockPos pos : BlockPos.betweenClosed(base.offset(x0, y0, z0), base.offset(x1, y1, z1))) if (!level().getBlockState(pos).isAir()) count++;
+            return count;
+        });
+    }
+
+    private void dug(String name, int budget, Runnable build, java.util.function.Supplier<String> command, Check check) {
+        guarded(name, () -> {
+            reset();
+            give(Items.IRON_PICKAXE, 1);
+            build.run();
+            settle();
+            var errands = ClientServices.require(me.mrhakan.agalarhack.services.Errands.class);
+            chat(command.get());
+            int tick = 0;
+            while (tick++ < budget && context.computeOnClient(client -> errands.doing() != null)) {
+                context.waitTick();
+                if (tick % 100 == 0) LOGGER.info("      {} at {}, {}", tick, where(), context.<String, RuntimeException>computeOnClient(client -> harvester().describe()));
+            }
+            context.runOnClient(client -> errands.stop());
+            LOGGER.info("    {}: {} ticks", name, tick);
+            return tick >= budget ? "was still at it after " + budget + " ticks" : check.run();
         });
     }
 

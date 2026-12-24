@@ -44,6 +44,16 @@ class MixinTargetsTest {
             new Target("net.minecraft.client.multiplayer.ClientPacketListener", "handleExplosion",
                     "net.minecraft.network.protocol.game.ClientboundExplodePacket"),
             new Target("net.minecraft.client.Camera", "calculateFov", "float"),
+            new Target("net.minecraft.client.renderer.chunk.SectionCompiler", "compile", "net.minecraft.core.SectionPos",
+                    "net.minecraft.client.renderer.chunk.RenderSectionRegion", "com.mojang.blaze3d.vertex.VertexSorting",
+                    "net.minecraft.client.renderer.SectionBufferBuilderPack"),
+            new Target("net.minecraft.world.item.BlockItem", "getPlacementState", "net.minecraft.world.item.context.BlockPlaceContext"),
+            new Target("net.minecraft.world.level.block.Block", "shouldRenderFace", "net.minecraft.world.level.block.state.BlockState",
+                    "net.minecraft.world.level.block.state.BlockState", "net.minecraft.core.Direction"),
+            new Target("net.minecraft.client.renderer.block.BlockModelLighter$Cache", "getLightCoords", "net.minecraft.world.level.block.state.BlockState",
+                    "net.minecraft.client.renderer.block.BlockAndTintGetter", "net.minecraft.core.BlockPos"),
+            new Target("net.minecraft.client.renderer.block.BlockModelLighter$Cache", "getShadeBrightness", "net.minecraft.world.level.block.state.BlockState",
+                    "net.minecraft.client.renderer.block.BlockAndTintGetter", "net.minecraft.core.BlockPos"),
             new Target("net.minecraft.client.Minecraft", "continueAttack", "boolean"),
             new Target("net.minecraft.world.entity.player.Player", "isStayingOnGroundSurface"),
             // Where the keyboard is turned into the movement record. Modules run a tick earlier, so
@@ -124,7 +134,8 @@ class MixinTargetsTest {
         config.getAsJsonArray("client").forEach(element -> declared.add(element.getAsString()));
         assertFalse(declared.isEmpty(), "the mixin config lists no client mixins");
 
-        var owners = TARGETS.stream().map(Target::owner).collect(java.util.stream.Collectors.toSet());
+        // A nested class is imported with a dot and loaded with a dollar.
+        var owners = TARGETS.stream().map(target -> target.owner().replace('$', '.')).collect(java.util.stream.Collectors.toSet());
         FIELDS.forEach(field -> owners.add(field.owner()));
         List<String> uncovered = new ArrayList<>();
         for (String simple : declared) {

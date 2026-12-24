@@ -17,7 +17,7 @@ class WorldOverlaysTest {
     void linesAreDrawnInTheOriginalOrder() {
         List<String> drawn = WorldOverlays.overlays().stream()
                 .filter(WorldOverlay::hasLines).map(WorldOverlay::moduleName).toList();
-        assertEquals(List.of("ESP", "StorageESP", "BlockESP", "Trajectories", "SpawnESP", "HoleESP",
+        assertEquals(List.of("ESP", "StorageESP", "BlockESP", "Trajectories", "SpawnESP", "HoleESP", "NewChunks", "Schematic",
                 "ProjectileESP", "Tracers", "Breadcrumbs", "Pathfinder", "ItemESP", "LogoutSpots", "Waypoints", "Freecam"), drawn);
     }
 

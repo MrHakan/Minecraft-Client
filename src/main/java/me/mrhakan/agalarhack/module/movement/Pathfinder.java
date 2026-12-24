@@ -21,6 +21,8 @@ public final class Pathfinder extends Module {
         addBooleanSetting("leap", true, "Jump across gaps of up to three blocks");
         addBooleanSetting("sprint", true, "Run where there is room to");
         addBooleanSetting("avoidMobs", true, "Keep away from monsters");
+        addBooleanSetting("fly", true, "Fly far journeys on elytra when you carry one and rockets");
+        addNumberSetting("flyFrom", 250, 50, 2000, "How far a journey has to be to fly it, in blocks");
         addNumberSetting("maxDrop", 3, 1, 20, "Furthest fall onto solid ground, in blocks; more than 3 hurts");
     }
 

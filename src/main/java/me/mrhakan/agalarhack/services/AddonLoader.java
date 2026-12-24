@@ -3,11 +3,18 @@ package me.mrhakan.agalarhack.services;
 import java.util.ArrayList;
 import java.util.List;
 import me.mrhakan.agalarhack.AgalarHackClient;
+import java.util.function.Consumer;
 import me.mrhakan.agalarhack.api.AddonContext;
+import me.mrhakan.agalarhack.api.AddonEvents;
+import me.mrhakan.agalarhack.api.AddonWidget;
 import me.mrhakan.agalarhack.api.AgalarHackApi;
 import me.mrhakan.agalarhack.api.AgalarHackAddon;
 import me.mrhakan.agalarhack.commands.Command;
+import me.mrhakan.agalarhack.events.ClientEvents;
+import me.mrhakan.agalarhack.events.EventBus;
+import me.mrhakan.agalarhack.managers.HudLayoutManager;
 import me.mrhakan.agalarhack.module.Module;
+import me.mrhakan.agalarhack.ui.hud.HudRegistry;
 import net.fabricmc.loader.api.FabricLoader;
 
 /**
@@ -26,7 +33,7 @@ import net.fabricmc.loader.api.FabricLoader;
  */
 public final class AddonLoader {
     /** What loaded, and what did not, for the {@code .addons} command to report. */
-    public record Loaded(String id, String name, String version, int modules, int commands,
+    public record Loaded(String id, String name, String version, int modules, int commands, int widgets,
                          String failure) {
         public boolean ok() { return failure == null; }
     }
@@ -69,6 +76,7 @@ public final class AddonLoader {
                         registrar.name, registrar.version, registrar.modules, registrar.commands);
             } catch (RuntimeException | LinkageError failure) {
                 loaded.add(registrar.result(failure.toString()));
+                registrar.shutDown();
                 AgalarHackClient.LOGGER.error("Addon {} failed to load; it has been skipped",
                         registrar.id, failure);
             }
@@ -76,13 +84,17 @@ public final class AddonLoader {
     }
 
     /** The published surface, one instance per addon so each is told only about itself. */
-    private static final class Registrar implements AddonContext {
+    private final class Registrar implements AddonContext, AddonEvents {
         private final String id;
         private final String name;
         private final String version;
         private final org.slf4j.Logger logger;
         private int modules;
         private int commands;
+        private final List<AddonWidget> widgets = new ArrayList<>();
+        private final List<EventBus.Subscription> subscriptions = new ArrayList<>();
+        /** Something of this addon's threw. It gets no more events and draws nothing until the next start. */
+        private boolean shut;
 
         private Registrar(String id, String name, String version) {
             this.id = id;
@@ -113,8 +125,79 @@ public final class AddonLoader {
             commands++;
         }
 
+        // ------------------------------------------------------------ since API 2
+
+        @Override
+        public void addWidget(AddonWidget widget) {
+            if (widget == null) throw new IllegalArgumentException("Addon " + id + " added a null widget");
+            if (widget.id() == null || !widget.id().matches("[a-z0-9_-]{1,32}")) throw new IllegalArgumentException("Addon " + id + " added a widget with the id " + widget.id());
+            if (widgets.stream().anyMatch(other -> other.id().equals(widget.id()))) throw new IllegalStateException("Addon " + id + " already has a widget " + widget.id());
+            String full = id + "." + widget.id();
+            var layout = AgalarHackClient.HUD_LAYOUT;
+            ClientServices.require(HudRegistry.class).register(new HudRegistry.Component(full, widget.title(), () -> shut ? 0 : widget.width(), () -> shut ? 0 : widget.height(), event -> {
+                if (shut) return;
+                var graphics = event.graphics();
+                graphics.pose().pushMatrix();
+                try {
+                    graphics.pose().translate(layout.resolveX(full, graphics.guiWidth(), widget.width()), layout.resolveY(full, graphics.guiHeight(), widget.height()));
+                    widget.render(graphics);
+                } finally { graphics.pose().popMatrix(); }
+            }), new HudLayoutManager.WidgetState(HudLayoutManager.Anchor.TOP_LEFT, 8, 60 + 40 * widgets.size(), true));
+            widgets.add(widget);
+        }
+
+        @Override public AddonEvents events() { return this; }
+
+        @Override
+        public void notify(Notice kind, String text) {
+            if (kind == null || text == null || text.isBlank()) throw new IllegalArgumentException("Addon " + id + " sent an empty notice");
+            ClientServices.require(NotificationService.class).publish(NotificationService.Type.valueOf(kind.name()), text);
+        }
+
+        @Override public Subscription onTick(Runnable listener) {
+            return listen(ClientEvents.ClientTick.class, event -> { if (event.client().player != null && event.client().level != null) listener.run(); }, listener);
+        }
+        @Override public Subscription onWorldJoined(Runnable listener) {
+            return listen(ClientEvents.WorldChanged.class, event -> { if (event.ready()) listener.run(); }, listener);
+        }
+        @Override public Subscription onWorldLeft(Runnable listener) {
+            return listen(ClientEvents.WorldChanged.class, event -> { if (!event.ready()) listener.run(); }, listener);
+        }
+        @Override public Subscription onChat(Consumer<Chat> listener) {
+            return listen(ClientEvents.ChatReceived.class, event -> listener.accept(new Chat() {
+                @Override public String text() { return event.message(); }
+                @Override public boolean fromGame() { return event.gameMessage(); }
+                @Override public void hide() { event.veto(); }
+            }), listener);
+        }
+
+        private <T> Subscription listen(Class<T> type, Consumer<T> callback, Object listener) {
+            if (listener == null) throw new IllegalArgumentException("Addon " + id + " added a null listener");
+            // Below everything the client does itself, so that an addon sees the outcome of it.
+            var subscription = ClientServices.require(EventBus.class).subscribe(type, "addon " + id, -100, event -> {
+                if (shut) return;
+                try { callback.accept(event); }
+                catch (RuntimeException | LinkageError failure) { fail(failure); }
+            });
+            subscriptions.add(subscription);
+            return () -> { if (subscriptions.remove(subscription)) subscription.close(); };
+        }
+
+        private void fail(Throwable failure) {
+            AgalarHackClient.LOGGER.error("Addon {} failed and has been switched off", id, failure);
+            shutDown();
+            loaded.replaceAll(record -> record.id().equals(id) && record.ok() ? result(failure.toString()) : record);
+            ClientServices.require(NotificationService.class).publish(NotificationService.Type.ERROR, name + " failed and has been switched off");
+        }
+
+        private void shutDown() {
+            shut = true;
+            subscriptions.forEach(EventBus.Subscription::close);
+            subscriptions.clear();
+        }
+
         private Loaded result(String failure) {
-            return new Loaded(id, name, version, modules, commands, failure);
+            return new Loaded(id, name, version, modules, commands, widgets.size(), failure);
         }
     }
 }

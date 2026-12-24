@@ -116,6 +116,16 @@ public class CommandManager {
         add(new Panic());
         add(new me.mrhakan.agalarhack.commands.impl.Look());
         add(new me.mrhakan.agalarhack.commands.impl.Goto());
+        add(new me.mrhakan.agalarhack.commands.impl.Fly());
+        add(new me.mrhakan.agalarhack.commands.impl.Search());
+        add(new me.mrhakan.agalarhack.commands.impl.Follow());
+        add(new me.mrhakan.agalarhack.commands.impl.Patrol());
+        add(new me.mrhakan.agalarhack.commands.impl.Clear());
+        add(new me.mrhakan.agalarhack.commands.impl.Tunnel());
+        add(new me.mrhakan.agalarhack.commands.impl.Build());
+        add(new me.mrhakan.agalarhack.commands.impl.Farm());
+        add(new me.mrhakan.agalarhack.commands.impl.Trade());
+        add(new me.mrhakan.agalarhack.commands.impl.Kit());
         add(new me.mrhakan.agalarhack.commands.impl.Mine());
         add(new me.mrhakan.agalarhack.commands.impl.Addons());
         add(new me.mrhakan.agalarhack.commands.impl.Grind());

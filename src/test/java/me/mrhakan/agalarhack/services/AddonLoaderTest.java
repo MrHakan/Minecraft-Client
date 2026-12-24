@@ -32,8 +32,8 @@ class AddonLoaderTest {
     }
 
     @Test void theRecordTellsAWorkingAddonFromABrokenOne() {
-        var fine = new AddonLoader.Loaded("a", "A", "1.0", 2, 1, null);
-        var broken = new AddonLoader.Loaded("b", "B", "1.0", 0, 0, "java.lang.IllegalStateException");
+        var fine = new AddonLoader.Loaded("a", "A", "1.0", 2, 1, 0, null);
+        var broken = new AddonLoader.Loaded("b", "B", "1.0", 0, 0, 0, "java.lang.IllegalStateException");
         assertTrue(fine.ok());
         assertFalse(broken.ok());
         assertEquals(2, fine.modules());

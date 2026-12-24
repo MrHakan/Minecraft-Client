@@ -46,8 +46,8 @@ public class ModuleManager {
         register(new CrystalAura()); register(new AnchorAura()); register(new BedAura()); register(new Surround()); register(new AutoTrap()); register(new HoleFiller()); register(new AutoGapple());
         register(new AutoClicker()); register(new BowRelease()); register(new Velocity());
         register(new AirJump()); register(new AntiVoid()); register(new AutoSneak()); register(new AutoSwim()); register(new BunnyHop()); register(new FastClimb()); register(new Glide()); register(new HighJump()); register(new InventoryMove()); register(new LongJump()); register(new NoJumpDelay()); register(new ReverseStep()); register(new Spider());
-        register(new AntiAfk()); register(new AutoLog()); register(new AutoMine()); register(new ChestStealer()); register(new FastBreak()); register(new FastPlace()); register(new MiddleClickFriend());
-        register(new Pathfinder()); register(new AutoFarm()); register(new AutoTorch()); register(new Nuker()); register(new Scaffold());
+        register(new AntiAfk()); register(new AutoLog()); register(new AutoMine()); register(new ChestStealer()); register(new AutoTrade()); register(new FastBreak()); register(new FastPlace()); register(new MiddleClickFriend());
+        register(new Pathfinder()); register(new AutoFarm()); register(new AutoTorch()); register(new Nuker()); register(new Scaffold()); register(new NewChunks()); register(new Schematic()); register(new Xray());
         register(new EffectTimers()); register(new ItemCounter()); register(new Keystrokes()); register(new LogoutSpots()); register(new NoWeather()); register(new Radar()); register(new TntTimer()); register(new Zoom());
         register(new NameProtect());
     }

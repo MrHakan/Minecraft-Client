@@ -101,9 +101,19 @@ Profiles store complete module state/settings/keybinds, Global Target Policy and
 | `.grind travel on` / `.grind travel off` | Lets AutoGrind walk, dig and gather by itself, or has it say where to go; survival campaigns switch it on |
 | `.grind pause` / `.grind resume` / `.grind stop` / `.grind status` | Waits, goes on, gives up, or says what it is doing |
 | `.goto <x> <z>` / `.goto <x> <y> <z>` / `.goto <waypoint>` / `.goto stop` | Walks you there: digging, bridging, climbing, swimming and opening doors on the way |
+| `.fly <x> <z>` | The same on an elytra, whatever the distance. `.goto` flies by itself when it is far |
 | `.mine <block> [count]` / `.mine stop` | Finds, digs and picks up blocks, e.g. `.mine diamond 8` or `.mine log 32` |
+| `.follow <player> [distance]` / `.follow stop` | Walks after somebody and stays close |
+| `.patrol <waypoint> <waypoint> ...` / `.patrol stop` | Walks from waypoint to waypoint, and round again |
+| `.clear <width> <height> <length>` or two corners / `.tunnel <length> [width] [height]` | Digs out a box ahead of you, or a tunnel |
+| `.search <radius> [spacing] [least]` / `.search stop` | Flies a pattern and saves places with many chests as waypoints |
+| `.build list` / `.build <file> [x y z] [90|180|270]` | Loads a schematic from the `schematics` folder |
+| `.build start` / `stop` / `status` / `materials` | Builds it, or says how far it is and what it takes |
+| `.farm [radius]` / `.farm stop` | Works the field around you and fills the chests beside it |
+| `.trade [radius]` / `.trade stop` | Calls on every villager around; AutoTrade does the trading |
+| `.kit save|get|swap|show|delete <name>` / `.kit list` | Remembers what you carry and stocks up to it again |
 | `.gui [window|panels|split]` | Opens the menu, or changes its layout |
-| `.panic` | Stops AutoGrind, `.goto` and `.mine` where you are, and disables every module |
+| `.panic` | Stops AutoGrind, building and all travelling where you are, and disables every module |
 
 See [AutoGrind](docs/AUTOGRIND.md) for setup, progression, inventory-pressure recovery and limits. It is made to be left alone: it travels, gathers, defends itself, heals, and comes back for its things after a death. The menu has a screen for it under **AutoGrind**. Start in the Overworld; the first Netherite Upgrade template requires player looting, and enchantments use vanilla level-30 offers.
 
@@ -122,8 +132,22 @@ plans anew when something has changed.
   you are still walking this one.
 - Switch the **Pathfinder** module on to see the way drawn. Its settings count either way.
 
-It cannot use boats, elytra, minecarts, trapdoors or pistons, and it does not fight; AutoGrind pauses
-when you are hurt.
+It cannot use boats, minecarts, trapdoors or pistons, and it does not fight.
+
+### Flying
+
+With an elytra and rockets in your pack, a journey of more than `flyFrom` blocks is flown. The flight is
+worked out beforehand with the game's own flying physics and again every tick on the way, so it turns
+before a mountain rather than at it. It needs open sky within a few steps to take off, carries on to a
+fresh elytra when the worn one is nearly done, and walks the last blocks. Without enough rockets or
+durability it says so and walks.
+
+### Building
+
+Put a file into the `schematics` folder beside `saves`, stand where its lowest corner is to be, and type
+`.build <name>`. Switch **Schematic** on to see it before you start. Its settings say whether to dig out what
+is in the way, look into chests, and dig for materials. It cannot craft: planks for stairs, or glass, have to
+be in your pack or in a chest nearby. Water, lava and blocks without an item are left out and named.
 
 ## Modules
 
@@ -155,12 +179,16 @@ with all of its settings, generated from the code.
 | Render | **Freecam** | Detached camera with acceleration, deceleration, smoothing and body marker |
 | World | **AutoTool** | Correct-tool selection with durability protection |
 | World | **Scaffold** | Builds a floor under you as you walk |
-| World | **AutoFarm** | Harvests ripe crops around you and plants them again |
+| World | **AutoFarm** | Harvests what is ripe around you and plants it again |
+| World | **Schematic** | Shows what is missing of a loaded build, and sets how it is built |
+| World | **NewChunks** | Tells ground nobody has been to from ground somebody has |
 | World | **Nuker** | Mines the blocks around you, nearest first, leaving storage alone |
 | Movement | **Pathfinder** | Draws the way `.goto`, `.mine` and AutoGrind take, and sets what they may do |
 | Player | **ChestStealer** | Takes everything out of the chest you open |
+| Player | **AutoTrade** | Sells and buys what is on your lists when a villager is open |
 | Player | **AutoGapple** | Golden apples when health runs low, from the hotbar or offhand |
 | Player | **AutoLog** | Leaves the server when you are about to die |
+| Render | **Xray** | Ores and what you choose, and nothing else |
 | Render | **Radar** | A small map of the players and mobs around you |
 | Render | **LogoutSpots** | Marks where players logged out near you |
 
@@ -185,15 +213,16 @@ Minecraft multiplayer does not always synchronize complete active-effect state f
 | `config/agalarhack-hud.json` | HUD layout |
 | `config/agalarhack-menu.json` | Menu layout and where its panels are |
 | `config/agalarhack-target-policy.json` | Shared target filter |
+| `config/agalarhack-kits.json` | Kits saved with `.kit` |
 | `config/agalarhack-profiles/*.json` | Named complete snapshots |
 | `config/agalarhack-server-profiles.json` | Server → profile bindings |
 
 ## Addons
 
-This client can be extended by other Fabric mods: declare an `agalarhack` entrypoint and you get a
-module and a command registered alongside the built-in ones. The published surface, the rules the
-loader enforces and a complete minimal example are in [Writing an addon](docs/ADDONS.md). The API is
-version 1 and still marked provisional.
+This client can be extended by other Fabric mods: declare an `agalarhack` entrypoint and you can add
+modules, commands and HUD widgets, listen to what happens in the game, and show notices. The published
+surface, the rules the loader enforces and a complete minimal example are in
+[Writing an addon](docs/ADDONS.md). The API is version 2.
 
 ## Inside
 

@@ -33,6 +33,7 @@ final class Hands {
     private boolean digging;
     /** True once something has asked for the view this tick. */
     private boolean looking;
+    private java.util.function.Consumer<BlockPos> placed = pos -> { };
 
     Hands(Minecraft mc, RotationService rotations, Toolbelt tools) {
         this.mc = mc;
@@ -40,6 +41,7 @@ final class Hands {
         this.tools = tools;
     }
 
+    void placed(java.util.function.Consumer<BlockPos> placed) { this.placed = placed; }
     void beginTick() { looking = false; }
     boolean looking() { return looking; }
 
@@ -170,6 +172,7 @@ final class Hands {
             if (!mc.player.isShiftKeyDown()) return Place.WORKING;
         }
         WorldActions.use(mc, hit);
+        placed.accept(cell);
         return Place.DONE;
     }
 

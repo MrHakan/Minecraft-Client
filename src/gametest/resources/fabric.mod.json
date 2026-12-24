@@ -14,6 +14,7 @@
       "me.mrhakan.agalarhack.services.TravelCampaignGameTest",
       "me.mrhakan.agalarhack.services.AutoGrindLifeGameTest",
       "me.mrhakan.agalarhack.services.WildCampaignGameTest",
+      "me.mrhakan.agalarhack.services.NetherCampaignGameTest",
       "me.mrhakan.agalarhack.gametest.RemainingSafetyGameTest",
       "me.mrhakan.agalarhack.gametest.InventoryRecoveryGameTest",
       "me.mrhakan.agalarhack.gametest.WorldTransitionGameTest",
@@ -25,6 +26,8 @@
       "me.mrhakan.agalarhack.gametest.NewModulesGameTest",
       "me.mrhakan.agalarhack.gametest.NavigatorGameTest",
       "me.mrhakan.agalarhack.gametest.JourneyGameTest",
+      "me.mrhakan.agalarhack.gametest.FlightGameTest",
+      "me.mrhakan.agalarhack.gametest.BuilderGameTest",
       "me.mrhakan.agalarhack.gametest.DedicatedServerGameTest",
       "me.mrhakan.agalarhack.gametest.SwallowedFailureGameTest"
     ],

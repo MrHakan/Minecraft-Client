@@ -105,8 +105,14 @@ public final class Navigator {
     public void listener(Listener listener) { this.listener = listener; }
     /** How many of an item are needed for something else, and not for bridges. */
     public void promised(java.util.function.ToIntFunction<net.minecraft.world.item.Item> promised) { tools.promised(promised); }
-    /** Blocks that must be left standing whatever they are made of. */
-    public void keep(Predicate<BlockPos> keep) { this.keep = keep; }
+    /** Blocks that must be left standing whatever they are made of. Added to those that are already. */
+    public void keep(Predicate<BlockPos> keep) { this.keep = this.keep.or(keep); }
+    /** Told about every block put down to walk or climb on. */
+    public void placed(java.util.function.Consumer<BlockPos> placed) { hands.placed(placed); }
+    /** The block to be used up first for bridges and the like, or null when none is to spare. */
+    public net.minecraft.world.item.Item spare() { return tools.spare(); }
+    /** A point on a block that can be seen from here and is in reach, or null. */
+    public Vec3 visible(BlockPos pos) { return hands.visible(pos); }
 
     Toolbelt tools() { return tools; }
     Hands hands() { return hands; }
@@ -317,10 +323,10 @@ public final class Navigator {
 
     private static Goal air(Terrain look) { return nearest((x, y, z) -> (look.at(x, y + 1, z) & Terrain.WATER) == 0); }
 
-    private interface Place { boolean suits(int x, int y, int z); }
+    interface Place { boolean suits(int x, int y, int z); }
 
     /** With no idea where to look, everything around is looked at in order of how long it takes to get there. */
-    private static Goal nearest(Place place) {
+    static Goal nearest(Place place) {
         return new Goal() {
             @Override public boolean reached(int x, int y, int z) { return place.suits(x, y, z); }
             @Override public double estimate(int x, int y, int z) { return 0; }
@@ -495,7 +501,8 @@ public final class Navigator {
         int cell = now.at(step.x(), step.y(), step.z());
         if ((cell & Terrain.WATER) != 0) return up > -0.4 && up < 1 && mc.player.isInWater();
         if ((cell & Terrain.CLIMB) != 0) return up > -0.1 && up < 0.9;
-        return mc.player.onGround() && Math.abs(up) < 0.15;
+        // Leaning over an edge to build puts the player's middle over the next cell while their feet are not in it yet.
+        return mc.player.onGround() && Math.abs(up) < 0.15 && RouteSearch.stand(now, step.x(), step.y(), step.z()) >= 0;
     }
 
     /** Knocked off, washed away, or fallen past where the route went. */

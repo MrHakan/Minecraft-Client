@@ -1,11 +1,13 @@
 package com.example.agalarhackfixture;
 
 import me.mrhakan.agalarhack.api.AddonContext;
+import me.mrhakan.agalarhack.api.AddonWidget;
 import me.mrhakan.agalarhack.api.AgalarHackAddon;
 import me.mrhakan.agalarhack.api.AgalarHackApi;
 import me.mrhakan.agalarhack.commands.Command;
 import me.mrhakan.agalarhack.module.Category;
 import me.mrhakan.agalarhack.module.Module;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 /**
  * A third-party addon, in its own package, compiled and packaged into its own jar.
@@ -24,13 +26,16 @@ public class FixtureAddon implements AgalarHackAddon {
     public static final String MODULE = "ExternalFixtureModule";
     public static final String COMMAND = "externalfixture";
 
+    private int ticks, closedTicks, joined, left, heard, drawn;
+    private boolean broken;
+
     @Override
     public void onAgalarHackReady(AddonContext context) {
         // The version check exactly as docs/ADDONS.md recommends it, through the method rather than
         // a constant. If this were a constant, javac would inline it and this check would compare
         // the literal against itself in a jar that was built once and then run against anything.
-        if (AgalarHackApi.version() != 1) {
-            context.logger().warn("built against API 1, found {}; not registering",
+        if (!AgalarHackApi.supports(2)) {
+            context.logger().warn("built against API 2, found {}; not registering",
                     AgalarHackApi.version());
             return;
         }
@@ -44,7 +49,23 @@ public class FixtureAddon implements AgalarHackAddon {
             }
         });
         context.addCommand(new Command(COMMAND, "Registered by an external addon jar", COMMAND) {
-            @Override public void onCommand(String[] args) { }
+            @Override public void onCommand(String[] args) {
+                // Said out loud so that a test in another jar can read it.
+                context.notify(AddonContext.Notice.SUCCESS, "fixture: " + ticks + " ticks, " + joined + " joined, " + left + " left, heard " + heard + ", drawn " + drawn + (closedTicks > 0 ? ", closed one still called" : ""));
+                if (args.length > 1 && args[1].equals("break")) broken = true;
+            }
         });
+        context.addWidget(new AddonWidget() {
+            @Override public String id() { return "box"; }
+            @Override public String title() { return "Fixture box"; }
+            @Override public int width() { return 24; }
+            @Override public int height() { return 12; }
+            @Override public void render(GuiGraphicsExtractor graphics) { drawn++; graphics.fill(0, 0, 24, 12, 0xFF00FF00); }
+        });
+        context.events().onTick(() -> { ticks++; if (broken) throw new IllegalStateException("the fixture was told to break"); });
+        context.events().onWorldJoined(() -> joined++);
+        context.events().onWorldLeft(() -> left++);
+        context.events().onChat(chat -> { if (chat.text().contains("fixture-hide")) { heard++; chat.hide(); } });
+        context.events().onTick(() -> closedTicks++).close();
     }
 }
