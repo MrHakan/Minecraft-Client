@@ -171,14 +171,21 @@ public final class AutoGrindLifeGameTest implements FabricClientGameTest {
                 for (int down = 1; down <= 3; down++) put(base.offset(x, -down, -2), Blocks.AIR);
             }
             Mob husk = EntityTypes.HUSK.spawn(player.level(), base.offset(0, -3, -2), EntitySpawnReason.COMMAND);
+            // One in twenty is a baby, and too small to be seen over the edge from where the work is.
+            husk.setBaby(false);
             husk.setPersistenceRequired();
             husk.setTarget(player);
         });
         context.waitTicks(5);
+        String there = context.computeOnClient(client -> {
+            for (Entity entity : client.level.entitiesForRendering()) if (entity instanceof Mob mob)
+                return String.format(java.util.Locale.ROOT, "%s %.1f away, %s sight", mob.isBaby() ? "a baby" : "a grown one", client.player.distanceTo(mob), client.player.hasLineOfSight(mob) ? "in" : "out of");
+            return "nothing there";
+        });
         run("cobblestone", 6);
         boolean[] seen = new boolean[1];
         String end = finish(1600, () -> { seen[0] |= String.valueOf(grind.currentTask()).startsWith("fighting"); return true; });
-        return end != null ? end : !seen[0] ? "never took notice of it, which proves nothing" : null;
+        return end != null ? end : !seen[0] ? "never took notice of it, which proves nothing: " + there : null;
     }
 
     /** A pocket of it let in over the player's feet while it works, as happens underground. */

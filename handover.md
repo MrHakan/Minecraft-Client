@@ -41,6 +41,7 @@ schematics, more pathfinder commands, AutoGrind past diamond, and Addon API 2.
   every setting it depends on; a count of ticks fails as soon as the machine is busy.
   So does what a scenario did to the ground around it: grass a bed had set on fire gave light for minutes and
   kept AutoTorch from placing anything. Put what was seen into the failure message before guessing.
+- `EntityTypes.X.spawn` rolls dice: one zombie or husk in twenty is a baby. Where size matters, `setBaby(false)`.
 - Farmland is 15/16 high. Whoever stands on it counts as one cell down, and what lies on its rim one cell up:
   go for things with `Goal.lying`. Water beside farmland is expensive for routes, because climbing out tramples it.
 
