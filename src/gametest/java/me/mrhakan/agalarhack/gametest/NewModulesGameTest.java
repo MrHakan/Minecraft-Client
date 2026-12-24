@@ -533,14 +533,25 @@ public final class NewModulesGameTest implements FabricClientGameTest {
             for (int tick = 0; tick < 300 && context.computeOnClient(client -> chunks.kind(cx, cz) == null); tick++) context.waitTick();
             var fresh = context.computeOnClient(client -> chunks.kind(cx, cz));
             if (fresh != me.mrhakan.agalarhack.module.world.NewChunks.Kind.NEW) return "called a chunk whose spring had just begun to run " + fresh;
-            // Away until it is forgotten, and back again.
+            // Until it has run out as far as it will, as it has where somebody was long ago. Then away until it is forgotten, and back.
+            context.waitTicks(60);
             onServer(player -> player.teleportTo(base.getX() + 900.5, base.getY(), base.getZ() + 0.5));
+            context.waitTicks(20);
             context.waitFor(client -> client.level.getChunkSource().getChunkNow(cx, cz) == null, 400);
             raise(0);
-            context.waitFor(client -> client.level.getChunkSource().getChunkNow(cx, cz) != null, 400);
-            context.waitTicks(5);
+            // The client may have kept the old one, and shows that until the server has sent it anew.
+            for (int tick = 0; tick < 400 && context.computeOnClient(client -> chunks.kind(cx, cz) != me.mrhakan.agalarhack.module.world.NewChunks.Kind.OLD); tick++) context.waitTick();
             var known = context.computeOnClient(client -> chunks.kind(cx, cz));
-            return known == me.mrhakan.agalarhack.module.world.NewChunks.Kind.OLD ? null : "called a chunk it came back to " + known;
+            if (known == me.mrhakan.agalarhack.module.world.NewChunks.Kind.OLD) return null;
+            int running = context.computeOnClient(client -> {
+                int count = 0;
+                for (BlockPos pos : BlockPos.betweenClosed(new BlockPos(cx << 4, base.getY() - 2, cz << 4), new BlockPos((cx << 4) + 15, base.getY() + 2, (cz << 4) + 15))) {
+                    var fluid = client.level.getFluidState(pos);
+                    if (!fluid.isEmpty() && !fluid.isSource()) count++;
+                }
+                return count;
+            });
+            return "called a chunk it came back to " + known + ", with " + running + " blocks of running water in it";
         });
         world.getConnection().waitForChunksRender();
 

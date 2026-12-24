@@ -7,6 +7,7 @@ import me.mrhakan.agalarhack.events.ClientEvents;
 import me.mrhakan.agalarhack.events.EventBus;
 import me.mrhakan.agalarhack.module.Category;
 import me.mrhakan.agalarhack.module.Module;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
@@ -28,6 +29,7 @@ public final class NewChunks extends Module {
         @Override protected boolean removeEldestEntry(Map.Entry<Long, Kind> eldest) { return size() > MOST; }
     };
     private EventBus.Subscription loaded, updated;
+    private ClientLevel of;
 
     public NewChunks() { super("NewChunks", Category.WORLD, "Marks chunks nobody has been to, and those somebody has, by whether water and lava had started to flow"); }
 
@@ -42,17 +44,25 @@ public final class NewChunks extends Module {
         close();
         EventBus events = service(EventBus.class);
         loaded = events.subscribe(ClientEvents.ChunkLoaded.class, "new-chunks", 0, event -> {
-            if (event.level() == mc.level && flowing(event.chunk())) chunks.put(event.chunk().getPos().pack(), Kind.OLD);
+            if (here(event.level()) && flowing(event.chunk())) chunks.put(event.chunk().getPos().pack(), Kind.OLD);
         });
         updated = events.subscribe(ClientEvents.BlockUpdated.class, "new-chunks", 0, event -> {
-            if (event.level() != mc.level || !flows(event.state())) return;
+            if (!flows(event.state()) || !here(event.level())) return;
             chunks.putIfAbsent(ChunkPos.pack(event.pos().getX() >> 4, event.pos().getZ() >> 4), Kind.NEW);
         });
     }
 
-    @Override public void onDisable() { close(); chunks.clear(); }
-    @Override public void onDisconnect() { chunks.clear(); }
-    @Override public void onWorldChanged(boolean ready) { chunks.clear(); super.onWorldChanged(ready); }
+    @Override public void onDisable() { close(); chunks.clear(); of = null; }
+    @Override public void onDisconnect() { chunks.clear(); of = null; }
+    /** The first chunks come before the world is called ready, and are worth no less for that. */
+    @Override public void onWorldChanged(boolean ready) { }
+
+    /** Whether this is the world one is in. What was known of another one is forgotten. */
+    private boolean here(ClientLevel level) {
+        if (level == null || level != mc.level) return false;
+        if (level != of) { chunks.clear(); of = level; }
+        return true;
+    }
 
     private void close() {
         if (loaded != null) loaded.close();
