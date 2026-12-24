@@ -12,9 +12,40 @@ Every module here is enabled, ticked and disabled inside a real world on every p
 request, so an UNTESTED one is known not to crash; what is missing is a check that it
 does the thing it exists to do. The badge is cleared in the commit that adds that check.
 
-93 modules across 6 categories; 0 marked UNTESTED.
+100 modules across 6 categories; 0 marked UNTESTED.
 
 ## Combat
+
+### AnchorAura
+
+Places, charges and blows up respawn anchors next to a target, outside the Nether
+
+| Setting | Default | Values | Description |
+| --- | --- | --- | --- |
+| `targetRange` | `7` | `1..16` | How near somebody has to be to count |
+| `players` | `true` | `true/false or on/off` | Go for players, after the global target policy |
+| `mobs` | `true` | `true/false or on/off` | Go for mobs, after the global target policy |
+| `ignoreFriends` | `true` | `true/false or on/off` | Never go for players in the local friend list |
+| `ignoreInvisible` | `false` | `true/false or on/off` | Skip invisible targets |
+| `hostile` | `true` | `true/false or on/off` | Allow hostile mobs |
+| `passive` | `true` | `true/false or on/off` | Allow non-hostile living mobs |
+| `animals` | `true` | `true/false or on/off` | Allow creature-category animals |
+| `ignoreTeams` | `true` | `true/false or on/off` | Protect scoreboard teammates |
+| `ignoreCreative` | `true` | `true/false or on/off` | Protect creative-mode players |
+| `ignoreSleeping` | `true` | `true/false or on/off` | Skip sleeping entities |
+| `ignoreArmorStands` | `true` | `true/false or on/off` | Skip armor stands |
+| `ignoreNamedMobs` | `false` | `true/false or on/off` | Skip custom-named non-player mobs |
+| `ignoreNpcLike` | `false` | `true/false or on/off` | Skip players absent from the player list (heuristic, may hide real players) |
+| `range` | `4.5` | `1..6` | How far to reach, in blocks |
+| `delay` | `2` | `0..20` | Ticks between two clicks |
+| `minDamage` | `6` | `0..36` | The least an explosion has to do to the target |
+| `maxSelfDamage` | `8` | `0..36` | The most an explosion may do to you |
+| `spareHealth` | `3` | `0..20` | Never go below this much health of your own |
+| `finishBelow` | `8` | `0..36` | Settle for any damage once the target has this much health left |
+| `friendDamage` | `4` | `0..36` | The most an explosion may do to a friend |
+| `predict` | `1` | `0..6` | Ticks to look ahead of a moving target |
+| `pauseOnUse` | `true` | `true/false or on/off` | Wait while eating or drinking |
+| `rotation` | `NONE` | `NONE\|CLIENT\|SMOOTH` | Turn to what is being clicked, for servers that check |
 
 ### Aura
 
@@ -61,6 +92,62 @@ Keeps attacking what the crosshair is on while you hold the attack button
 | `charge` | `0.95` | `0.1..1` | How recharged the attack must be, for charged timing |
 | `clicksPerSecond` | `8` | `1..20` | Clicks a second, for rate timing |
 
+### AutoTrap
+
+Boxes a target in with obsidian
+
+| Setting | Default | Values | Description |
+| --- | --- | --- | --- |
+| `targetRange` | `5` | `1..16` | How near somebody has to be to count |
+| `players` | `true` | `true/false or on/off` | Go for players, after the global target policy |
+| `mobs` | `true` | `true/false or on/off` | Go for mobs, after the global target policy |
+| `ignoreFriends` | `true` | `true/false or on/off` | Never go for players in the local friend list |
+| `ignoreInvisible` | `false` | `true/false or on/off` | Skip invisible targets |
+| `hostile` | `true` | `true/false or on/off` | Allow hostile mobs |
+| `passive` | `true` | `true/false or on/off` | Allow non-hostile living mobs |
+| `animals` | `true` | `true/false or on/off` | Allow creature-category animals |
+| `ignoreTeams` | `true` | `true/false or on/off` | Protect scoreboard teammates |
+| `ignoreCreative` | `true` | `true/false or on/off` | Protect creative-mode players |
+| `ignoreSleeping` | `true` | `true/false or on/off` | Skip sleeping entities |
+| `ignoreArmorStands` | `true` | `true/false or on/off` | Skip armor stands |
+| `ignoreNamedMobs` | `false` | `true/false or on/off` | Skip custom-named non-player mobs |
+| `ignoreNpcLike` | `false` | `true/false or on/off` | Skip players absent from the player list (heuristic, may hide real players) |
+| `blocksPerTick` | `2` | `1..4` | How many blocks to place in one tick |
+| `breakCrystals` | `true` | `true/false or on/off` | Hit a crystal that is in the way of a block |
+| `rotation` | `NONE` | `NONE\|CLIENT\|SMOOTH` | Turn to what is being clicked, for servers that check |
+| `shape` | `head` | `head\|full\|lid` | Around and above the head, the feet as well, or only a lid |
+| `offWhenDone` | `false` | `true/false or on/off` | Switch off once the target is boxed in |
+
+### BedAura
+
+Places beds next to a target and blows them up, in the Nether and the End
+
+| Setting | Default | Values | Description |
+| --- | --- | --- | --- |
+| `targetRange` | `7` | `1..16` | How near somebody has to be to count |
+| `players` | `true` | `true/false or on/off` | Go for players, after the global target policy |
+| `mobs` | `true` | `true/false or on/off` | Go for mobs, after the global target policy |
+| `ignoreFriends` | `true` | `true/false or on/off` | Never go for players in the local friend list |
+| `ignoreInvisible` | `false` | `true/false or on/off` | Skip invisible targets |
+| `hostile` | `true` | `true/false or on/off` | Allow hostile mobs |
+| `passive` | `true` | `true/false or on/off` | Allow non-hostile living mobs |
+| `animals` | `true` | `true/false or on/off` | Allow creature-category animals |
+| `ignoreTeams` | `true` | `true/false or on/off` | Protect scoreboard teammates |
+| `ignoreCreative` | `true` | `true/false or on/off` | Protect creative-mode players |
+| `ignoreSleeping` | `true` | `true/false or on/off` | Skip sleeping entities |
+| `ignoreArmorStands` | `true` | `true/false or on/off` | Skip armor stands |
+| `ignoreNamedMobs` | `false` | `true/false or on/off` | Skip custom-named non-player mobs |
+| `ignoreNpcLike` | `false` | `true/false or on/off` | Skip players absent from the player list (heuristic, may hide real players) |
+| `range` | `4.5` | `1..6` | How far to reach, in blocks |
+| `delay` | `4` | `0..20` | Ticks between two clicks |
+| `minDamage` | `6` | `0..36` | The least an explosion has to do to the target |
+| `maxSelfDamage` | `8` | `0..36` | The most an explosion may do to you |
+| `spareHealth` | `3` | `0..20` | Never go below this much health of your own |
+| `finishBelow` | `8` | `0..36` | Settle for any damage once the target has this much health left |
+| `friendDamage` | `4` | `0..36` | The most an explosion may do to a friend |
+| `predict` | `1` | `0..6` | Ticks to look ahead of a moving target |
+| `pauseOnUse` | `true` | `true/false or on/off` | Wait while eating or drinking |
+
 ### BowRelease
 
 Lets go of the bow as soon as it is drawn far enough, so holding the button keeps firing
@@ -88,6 +175,80 @@ Shows attack charge and whether the next hit would be a critical; informational 
 | --- | --- | --- | --- |
 | `showCharge` | `true` | `true/false or on/off` | Show the attack charge as a percentage |
 | `readyAt` | `100` | `50..100` | Charge percentage counted as ready |
+
+### CrystalAura
+
+Places and breaks end crystals near a target, by how much each would hurt
+
+| Setting | Default | Values | Description |
+| --- | --- | --- | --- |
+| `targetRange` | `8` | `1..16` | How near somebody has to be to count |
+| `players` | `true` | `true/false or on/off` | Go for players, after the global target policy |
+| `mobs` | `true` | `true/false or on/off` | Go for mobs, after the global target policy |
+| `ignoreFriends` | `true` | `true/false or on/off` | Never go for players in the local friend list |
+| `ignoreInvisible` | `false` | `true/false or on/off` | Skip invisible targets |
+| `hostile` | `true` | `true/false or on/off` | Allow hostile mobs |
+| `passive` | `true` | `true/false or on/off` | Allow non-hostile living mobs |
+| `animals` | `true` | `true/false or on/off` | Allow creature-category animals |
+| `ignoreTeams` | `true` | `true/false or on/off` | Protect scoreboard teammates |
+| `ignoreCreative` | `true` | `true/false or on/off` | Protect creative-mode players |
+| `ignoreSleeping` | `true` | `true/false or on/off` | Skip sleeping entities |
+| `ignoreArmorStands` | `true` | `true/false or on/off` | Skip armor stands |
+| `ignoreNamedMobs` | `false` | `true/false or on/off` | Skip custom-named non-player mobs |
+| `ignoreNpcLike` | `false` | `true/false or on/off` | Skip players absent from the player list (heuristic, may hide real players) |
+| `place` | `true` | `true/false or on/off` | Place crystals |
+| `break` | `true` | `true/false or on/off` | Break crystals, including those of others |
+| `placeRange` | `4.5` | `1..6` | How far to place, in blocks |
+| `breakRange` | `4.5` | `1..6` | How far to hit, in blocks |
+| `wallsRange` | `3` | `0..6` | How far to hit a crystal that cannot be seen |
+| `placeDelay` | `1` | `0..20` | Ticks between two crystals |
+| `breakDelay` | `1` | `0..20` | Ticks between two hits |
+| `minDamage` | `6` | `0..36` | The least an explosion has to do to the target |
+| `maxSelfDamage` | `8` | `0..36` | The most an explosion may do to you |
+| `spareHealth` | `3` | `0..20` | Never go below this much health of your own |
+| `finishBelow` | `8` | `0..36` | Settle for any damage once the target has this much health left |
+| `friendDamage` | `4` | `0..36` | The most an explosion may do to a friend |
+| `predict` | `1` | `0..6` | Ticks to look ahead of a moving target |
+| `pauseOnUse` | `true` | `true/false or on/off` | Wait while eating or drinking |
+| `rotation` | `NONE` | `NONE\|CLIENT\|SMOOTH` | Turn to what is being clicked, for servers that check |
+
+### HoleFiller
+
+Fills safe holes near a target before it gets into them
+
+| Setting | Default | Values | Description |
+| --- | --- | --- | --- |
+| `targetRange` | `8` | `1..16` | How near somebody has to be to count |
+| `players` | `true` | `true/false or on/off` | Go for players, after the global target policy |
+| `mobs` | `true` | `true/false or on/off` | Go for mobs, after the global target policy |
+| `ignoreFriends` | `true` | `true/false or on/off` | Never go for players in the local friend list |
+| `ignoreInvisible` | `false` | `true/false or on/off` | Skip invisible targets |
+| `hostile` | `true` | `true/false or on/off` | Allow hostile mobs |
+| `passive` | `true` | `true/false or on/off` | Allow non-hostile living mobs |
+| `animals` | `true` | `true/false or on/off` | Allow creature-category animals |
+| `ignoreTeams` | `true` | `true/false or on/off` | Protect scoreboard teammates |
+| `ignoreCreative` | `true` | `true/false or on/off` | Protect creative-mode players |
+| `ignoreSleeping` | `true` | `true/false or on/off` | Skip sleeping entities |
+| `ignoreArmorStands` | `true` | `true/false or on/off` | Skip armor stands |
+| `ignoreNamedMobs` | `false` | `true/false or on/off` | Skip custom-named non-player mobs |
+| `ignoreNpcLike` | `false` | `true/false or on/off` | Skip players absent from the player list (heuristic, may hide real players) |
+| `blocksPerTick` | `2` | `1..4` | How many blocks to place in one tick |
+| `breakCrystals` | `true` | `true/false or on/off` | Hit a crystal that is in the way of a block |
+| `rotation` | `NONE` | `NONE\|CLIENT\|SMOOTH` | Turn to what is being clicked, for servers that check |
+| `near` | `3` | `1..8` | How close to the target a hole has to be |
+| `unsafe` | `false` | `true/false or on/off` | Fill holes a crystal would open as well |
+
+### Surround
+
+Puts obsidian around your feet against crystals
+
+| Setting | Default | Values | Description |
+| --- | --- | --- | --- |
+| `blocksPerTick` | `2` | `1..4` | How many blocks to place in one tick |
+| `breakCrystals` | `true` | `true/false or on/off` | Hit a crystal that is in the way of a block |
+| `rotation` | `NONE` | `NONE\|CLIENT\|SMOOTH` | Turn to what is being clicked, for servers that check |
+| `floor` | `true` | `true/false or on/off` | Fill in what is missing below you as well |
+| `offWhenMoved` | `true` | `true/false or on/off` | Switch off once you jump, fall or are pushed up |
 
 ### TotemTracker
 
@@ -522,6 +683,16 @@ Automatically eats food from the hotbar when hunger is low
 | `nutritionTolerance` | `2` | `0..10` | Maximum nutrition points the selected food may trail the best food by |
 | `allowGoldenApples` | `false` | `true/false or on/off` | Allow automatic use of golden/enchanted golden apples |
 
+### AutoGapple
+
+Eats golden apples from the hotbar or offhand when health runs low
+
+| Setting | Default | Values | Description |
+| --- | --- | --- | --- |
+| `health` | `12` | `1..20` | Eat at or below this much health |
+| `absorption` | `false` | `true/false or on/off` | Also eat whenever no golden hearts are left |
+| `enchanted` | `true` | `true/false or on/off` | Enchanted golden apples too, and first |
+
 ### AutoLog
 
 Leaves the server when you are about to die
@@ -573,6 +744,9 @@ Keeps a totem of undying in the offhand and reports how many are left
 | `restoreMargin` | `6` | `0..20` | Extra health above the threshold before the offhand is handed back |
 | `restore` | `true` | `true/false or on/off` | Return the previous offhand item once health has recovered |
 | `delay` | `2` | `0..40` | Ticks to wait between offhand swaps |
+| `explosions` | `true` | `true/false or on/off` | Take a totem as soon as a crystal nearby could kill you, whatever health is left |
+| `falling` | `true` | `true/false or on/off` | Take a totem while falling far enough to die of it |
+| `otherwise` | `leave` | `leave\|golden_apple\|end_crystal\|shield` | What to hold in the offhand while no totem is needed |
 | `warnWhenEmpty` | `true` | `true/false or on/off` | Notify once when no totem is left in the inventory |
 
 ### AutoWeapon

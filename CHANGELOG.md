@@ -4,6 +4,21 @@ Releases are numbered **2.x.yy**: `x` is the major version and `yy` a two-digit 
 [Versioning](README.md#versioning)). Every version needs a section here before it can be merged; CI
 publishes the section as the GitHub release notes.
 
+## [2.2.00] - 2026-12-24
+
+### Crystal PvP
+- **CrystalAura** places and breaks end crystals where they hurt the target most and you least. What
+  each would do is worked out beforehand with the game's own sums, armour, enchantments, difficulty and
+  walls included; in a running game the prediction matches the health lost to a hundredth of a point.
+  You set the least it has to do, the most it may cost you, and how much health is never touched.
+- **AnchorAura** does the same with respawn anchors outside the Nether, and **BedAura** with beds in the
+  Nether and the End. None of the three hurts a friend more than you allow.
+- **Surround** walls your feet in with obsidian, also when you stand on the edge between two blocks.
+  **AutoTrap** boxes a target in, and **HoleFiller** closes the safe holes near it.
+- **AutoTotem** takes a totem as soon as a crystal nearby or a fall could kill you, whatever health is
+  left, and can hold a golden apple, crystals or a shield in the offhand the rest of the time.
+- **AutoGapple** eats golden apples when health runs low.
+
 ## [2.1.00] - 2026-12-24
 
 ### Minecraft 26.4.1

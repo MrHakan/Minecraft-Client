@@ -28,7 +28,7 @@ AI contributors: read [handover.md](handover.md) for current progress, architect
 
 1. Install Fabric Loader for Minecraft 26.4.1.
 2. Put Fabric API and `agalarhack-*.jar` in `.minecraft/mods/`.
-3. Launch the Fabric profile. No other mod is needed. The HUD should report **Agalar Hack 2.1.00**.
+3. Launch the Fabric profile. No other mod is needed. The HUD should report **Agalar Hack 2.2.00**.
 
 ## Versioning
 
@@ -134,6 +134,8 @@ with all of its settings, generated from the code.
 | --- | --- | --- |
 | Combat | **Aura** | Shared target policy, FOV/range/wall range, priority and vanilla/custom cooldown |
 | Combat | **TriggerBot** | Crosshair-only attacks with friend/entity filters |
+| Combat | **CrystalAura**, **AnchorAura**, **BedAura** | Explosions placed where they hurt the target most and you least |
+| Combat | **Surround**, **AutoTrap**, **HoleFiller** | Obsidian around you, around a target, and into the holes it could hide in |
 | Misc | **AutoEat** | Hunger-aware food choice with safe slot/use ownership |
 | Misc | **AutoReconnect** | Bounded reconnect attempts from the vanilla disconnect screen |
 | Movement | **Speed** | Ground speed multiplier with cap and movement conditions |
@@ -157,6 +159,7 @@ with all of its settings, generated from the code.
 | World | **Nuker** | Mines the blocks around you, nearest first, leaving storage alone |
 | Movement | **Pathfinder** | Draws the way `.goto`, `.mine` and AutoGrind take, and sets what they may do |
 | Player | **ChestStealer** | Takes everything out of the chest you open |
+| Player | **AutoGapple** | Golden apples when health runs low, from the hotbar or offhand |
 | Player | **AutoLog** | Leaves the server when you are about to die |
 | Render | **Radar** | A small map of the players and mobs around you |
 | Render | **LogoutSpots** | Marks where players logged out near you |

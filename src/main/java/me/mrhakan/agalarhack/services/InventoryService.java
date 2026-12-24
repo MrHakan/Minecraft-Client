@@ -293,6 +293,11 @@ public final class InventoryService {
         return 0;
     }
 
+    /** Enchantment points against explosions, as vanilla counts them. */
+    public static int blastProtection(ItemStack stack) {
+        return stack == null || stack.isEmpty() ? 0 : 2 * enchantment(stack, Enchantments.BLAST_PROTECTION) + enchantment(stack, Enchantments.PROTECTION);
+    }
+
     public static double durabilityFraction(ItemStack stack) {
         if (!stack.isDamageableItem()) return 1;
         int max = stack.getMaxDamage();

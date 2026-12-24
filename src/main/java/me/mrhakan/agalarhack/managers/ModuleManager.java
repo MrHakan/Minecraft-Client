@@ -43,6 +43,7 @@ public class ModuleManager {
         register(new CameraTweaks()); register(new SpawnESP()); register(new Tracers()); register(new ProjectileESP()); register(new ProjectileWarning());
         register(new AutoTotem()); register(new AutoArmor()); register(new AutoWeapon()); register(new AutoRefill()); register(new AutoRespawn()); register(new InventoryCleaner()); register(new ElytraInfo());
         register(new AutoTool()); register(new BaseFinder());
+        register(new CrystalAura()); register(new AnchorAura()); register(new BedAura()); register(new Surround()); register(new AutoTrap()); register(new HoleFiller()); register(new AutoGapple());
         register(new AutoClicker()); register(new BowRelease()); register(new Velocity());
         register(new AirJump()); register(new AntiVoid()); register(new AutoSneak()); register(new AutoSwim()); register(new BunnyHop()); register(new FastClimb()); register(new Glide()); register(new HighJump()); register(new InventoryMove()); register(new LongJump()); register(new NoJumpDelay()); register(new ReverseStep()); register(new Spider());
         register(new AntiAfk()); register(new AutoLog()); register(new AutoMine()); register(new ChestStealer()); register(new FastBreak()); register(new FastPlace()); register(new MiddleClickFriend());

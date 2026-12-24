@@ -1,14 +1,20 @@
 package me.mrhakan.agalarhack.module.player;
 
+import java.util.Set;
 import me.mrhakan.agalarhack.module.Category;
 import me.mrhakan.agalarhack.module.Module;
 import me.mrhakan.agalarhack.services.InventoryService;
 import me.mrhakan.agalarhack.services.InventoryTransfers;
 import me.mrhakan.agalarhack.services.NotificationService;
+import me.mrhakan.agalarhack.services.combat.BlastMath;
+import me.mrhakan.agalarhack.services.combat.Blasts;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.boss.enderdragon.EndCrystal;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.phys.Vec3;
 
 /** Keeps a totem of undying in the offhand and can hand the slot back when the danger passes. */
 public class AutoTotem extends Module {
@@ -32,6 +38,9 @@ public class AutoTotem extends Module {
         addNumberSetting("restoreMargin", 6, 0, 20, "Extra health above the threshold before the offhand is handed back");
         addBooleanSetting("restore", true, "Return the previous offhand item once health has recovered");
         addNumberSetting("delay", 2, 0, 40, "Ticks to wait between offhand swaps");
+        addBooleanSetting("explosions", true, "Take a totem as soon as a crystal nearby could kill you, whatever health is left");
+        addBooleanSetting("falling", true, "Take a totem while falling far enough to die of it");
+        addChoiceSetting("otherwise", "leave", "What to hold in the offhand while no totem is needed", "leave", "golden_apple", "end_crystal", "shield");
         addBooleanSetting("warnWhenEmpty", true, "Notify once when no totem is left in the inventory");
     }
 
@@ -71,6 +80,7 @@ public class AutoTotem extends Module {
         if (cooldown > 0) { cooldown--; return; }
 
         boolean wanted = wantsTotem();
+        if (!wanted && !transfers.owns(OWNER) && (!holding || recovered()) && holdOther(inventory)) return;
         if (holding) {
             if (!wanted && recovered()) tryRestore(inventory);
             return;
@@ -125,14 +135,43 @@ public class AutoTotem extends Module {
         restoreItem = null;
     }
 
+    /** Fills the offhand with what was asked for. True when it is there already or on its way. */
+    private boolean holdOther(InventoryService inventory) {
+        Item other = switch (getStringSetting("otherwise", "leave")) {
+            case "golden_apple" -> Items.GOLDEN_APPLE;
+            case "end_crystal" -> Items.END_CRYSTAL;
+            case "shield" -> Items.SHIELD;
+            default -> null;
+        };
+        if (other == null) return false;
+        if (mc.player.getItemBySlot(EquipmentSlot.OFFHAND).is(other)) return true;
+        int source = inventory.findItem(other, false);
+        if (source < 0) return false;
+        equip(inventory, source);
+        return true;
+    }
+
     private boolean wantsTotem() {
         if (!"health".equalsIgnoreCase(getStringSetting("mode", "health"))) return true;
-        return health() <= getNumberSetting("health", 12);
+        return health() <= getNumberSetting("health", 12) || inDanger(0);
+    }
+
+    /** Whether something under way could take everything that is left, give or take this much. */
+    private boolean inDanger(double margin) {
+        if (mc.player.getAbilities().invulnerable) return false;
+        double left = health() - margin;
+        if (getBooleanSetting("falling", true) && !mc.player.isFallFlying() && !mc.player.isInWater()
+                && mc.player.fallDistance - mc.player.getAttributeValue(Attributes.SAFE_FALL_DISTANCE) >= left) return true;
+        if (!getBooleanSetting("explosions", true)) return false;
+        for (EndCrystal crystal : mc.level.getEntitiesOfClass(EndCrystal.class, mc.player.getBoundingBox().inflate(12))) {
+            if (Blasts.damage(mc.player, Vec3.ZERO, crystal.position(), BlastMath.CRYSTAL, Set.of()) >= left) return true;
+        }
+        return false;
     }
 
     /** Hysteresis keeps the offhand from flickering while health hovers around the threshold. */
     private boolean recovered() {
-        return health() >= getNumberSetting("health", 12) + getNumberSetting("restoreMargin", 6);
+        return health() >= getNumberSetting("health", 12) + getNumberSetting("restoreMargin", 6) && !inDanger(2);
     }
 
     private double health() {

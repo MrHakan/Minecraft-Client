@@ -51,7 +51,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Every module added in 2.1, doing its job in a world.
+ * Every module added since 2.1, doing its job in a world.
  *
  * <p>Wherever the job is a difference - jumping higher, falling slower - the same thing is measured
  * with the module off first. A number on its own says little: a player who rose three blocks may have
@@ -80,11 +80,16 @@ public final class NewModulesGameTest implements FabricClientGameTest {
                 rules.set(GameRules.ADVANCE_TIME, false, player.level().getServer());
             });
             base = context.computeOnClient(client -> client.player.blockPosition()).offset(40, 0, 40);
-            movement();
-            combat();
-            player();
-            world();
-            render();
+            Map<String, Runnable> parts = new LinkedHashMap<>();
+            parts.put("movement", this::movement);
+            parts.put("combat", this::combat);
+            parts.put("explosions", this::explosions);
+            parts.put("player", this::player);
+            parts.put("world", this::world);
+            parts.put("render", this::render);
+            // For working on one of them: -Dagalarhack.modules=explosions. Without it, all of them.
+            String only = System.getProperty("agalarhack.modules", "");
+            parts.forEach((name, part) -> { if (only.isEmpty() || only.contains(name)) part.run(); });
         }
         LOGGER.info("New modules verified in a running game ({}): {}", passed.size(), String.join(", ", passed));
         if (!failures.isEmpty()) {
@@ -214,6 +219,192 @@ public final class NewModulesGameTest implements FabricClientGameTest {
             context.waitTicks(20);
             return Math.abs(value(client -> client.player.getX()) - start);
         }, (off, on) -> off > 2 && on < 0.2);
+    }
+
+    // ---------------------------------------------------------------- explosions
+
+    private void explosions() {
+        guarded("damage prediction", this::predictionMatchesVanilla);
+
+        compare("CrystalAura", () -> {
+            arena(true);
+            mob(5);
+            give(Items.END_CRYSTAL, 32);
+            set("CrystalAura", "maxSelfDamage", 12.0);
+        }, () -> fight(60), (off, on) -> off > 15 && on == 0);
+
+        check("CrystalAura", () -> {
+            // Without armour every crystal that would hurt the husk hurts the player far more.
+            arena(false);
+            mob(3);
+            give(Items.END_CRYSTAL, 32);
+            set("CrystalAura", "maxSelfDamage", 6.0);
+        }, () -> {
+            float lowest = 20;
+            for (int tick = 0; tick < 60; tick++) { context.waitTick(); lowest = Math.min(lowest, (float) value(client -> client.player.getHealth())); }
+            return lowest < 14 ? "took " + (20 - lowest) + " damage with 6 allowed" : null;
+        });
+
+        compare("AnchorAura", () -> {
+            arena(true);
+            mob(5);
+            give(Items.RESPAWN_ANCHOR, 8);
+            give(Items.GLOWSTONE, 16);
+            give(Items.IRON_SWORD, 1);
+            set("AnchorAura", "maxSelfDamage", 12.0);
+        }, () -> fight(100), (off, on) -> off > 15 && on == 0);
+
+        BlockPos home = base;
+        onServer(player -> {
+            ServerLevel end = player.level().getServer().getLevel(net.minecraft.world.level.Level.END);
+            for (BlockPos pos : BlockPos.betweenClosed(new BlockPos(390, 89, 390), new BlockPos(410, 89, 416))) end.setBlock(pos, Blocks.OBSIDIAN.defaultBlockState(), Block.UPDATE_CLIENTS);
+            player.teleportTo(end, 400.5, 90, 400.5, java.util.Set.of(), 0, 0, true);
+        });
+        base = new BlockPos(400, 90, 400);
+        context.waitFor(client -> client.level != null && client.level.dimension() == net.minecraft.world.level.Level.END && client.player != null && client.player.isAlive(), 600);
+        world.getConnection().waitForChunksRender();
+        compare("BedAura", () -> {
+            arena(true);
+            mob(5);
+            give(Items.BED.pick(net.minecraft.world.item.DyeColor.RED), 1);
+            give(Items.BED.pick(net.minecraft.world.item.DyeColor.WHITE), 1);
+            give(Items.BED.pick(net.minecraft.world.item.DyeColor.BLUE), 1);
+            give(Items.BED.pick(net.minecraft.world.item.DyeColor.LIME), 1);
+            set("BedAura", "maxSelfDamage", 12.0);
+        }, () -> fight(140), (off, on) -> off > 15 && on < 5);
+        onServer(player -> player.teleportTo(player.level().getServer().overworld(), home.getX() + 0.5, home.getY(), home.getZ() + 0.5, java.util.Set.of(), 0, 0, true));
+        base = home;
+        context.waitFor(client -> client.level != null && client.level.dimension() == net.minecraft.world.level.Level.OVERWORLD && client.player != null && client.player.isAlive(), 600);
+        world.getConnection().waitForChunksRender();
+
+        check("Surround", () -> {
+            // At the edge of a block, standing in two.
+            onServer(player -> player.teleportTo(base.getX() + 0.95, base.getY(), base.getZ() + 0.5));
+            give(Items.OBSIDIAN, 32);
+        }, () -> {
+            context.waitTicks(20);
+            int[][] around = { { -1, 0 }, { 2, 0 }, { 0, 1 }, { 0, -1 }, { 1, 1 }, { 1, -1 } };
+            int open = 0;
+            for (int[] side : around) if (!block(side[0], 0, side[1]).is(Blocks.OBSIDIAN)) open++;
+            return open > 0 ? open + " of the 6 sides still open" : !block(0, 0, 0).isAir() || !block(1, 0, 0).isAir() ? "walled in its own feet" : null;
+        });
+
+        check("AutoTrap", () -> {
+            mob(3);
+            give(Items.OBSIDIAN, 32);
+            set("AutoTrap", "shape", "full");
+        }, () -> {
+            context.waitTicks(60);
+            int open = 0;
+            for (int y = 0; y < 2; y++) for (Direction side : Direction.Plane.HORIZONTAL) if (block(side.getStepX(), y, 3 + side.getStepZ()).isAir()) open++;
+            if (block(0, 2, 3).isAir()) open++;
+            return open > 0 ? open + " of the 9 sides still open" : null;
+        });
+
+        check("HoleFiller", () -> {
+            box(-3, -1, -3, 3, -1, 7, Blocks.OBSIDIAN);
+            box(-3, 0, 2, 3, 0, 6, Blocks.OBSIDIAN);
+            box(1, 0, 3, 1, 0, 3, Blocks.AIR);
+            onServer(player -> {
+                Mob husk = EntityTypes.HUSK.spawn(player.level(), base.offset(0, 1, 4), EntitySpawnReason.COMMAND);
+                husk.setNoAi(true);
+                husk.setPersistenceRequired();
+            });
+            give(Items.OBSIDIAN, 8);
+        }, () -> {
+            context.waitTicks(30);
+            return block(1, 0, 3).is(Blocks.OBSIDIAN) ? null : "the hole beside the target is still open";
+        });
+
+        compare("AutoGapple", () -> {
+            give(Items.GOLDEN_APPLE, 3);
+            onServer(player -> { player.setHealth(8); player.getFoodData().setFoodLevel(10); });
+        }, () -> {
+            context.waitTicks(50);
+            return world.getServer().computeOnServer(server -> (double) serverPlayer().getAbsorptionAmount());
+        }, (off, on) -> off == 0 && on > 0);
+
+        check("AutoTotem", () -> {
+            set("AutoTotem", "health", 4.0);
+            set("AutoTotem", "otherwise", "golden_apple");
+            give(Items.TOTEM_OF_UNDYING, 1);
+            give(Items.GOLDEN_APPLE, 3);
+        }, () -> {
+            context.waitTicks(20);
+            if (!offhand().is(Items.GOLDEN_APPLE)) return "held " + offhand() + " while nothing was wrong";
+            onServer(player -> player.level().addFreshEntity(new net.minecraft.world.entity.boss.enderdragon.EndCrystal(player.level(), base.getX() + 0.5, base.getY(), base.getZ() + 3.5)));
+            context.waitTicks(12);
+            if (!offhand().is(Items.TOTEM_OF_UNDYING)) return "held " + offhand() + " next to a crystal that would have killed";
+            onServer(player -> player.level().getEntitiesOfClass(net.minecraft.world.entity.boss.enderdragon.EndCrystal.class, player.getBoundingBox().inflate(9)).forEach(Entity::discard));
+            context.waitTicks(20);
+            return offhand().is(Items.GOLDEN_APPLE) ? null : "still held " + offhand() + " after the crystal was gone";
+        });
+        set("AutoTotem", "otherwise", "leave");
+    }
+
+    private ItemStack offhand() { return world.getServer().computeOnServer(server -> serverPlayer().getOffhandItem().copy()); }
+
+    /** An obsidian floor, which is what crystals stand on and what explosions leave alone. */
+    private void arena(boolean armoured) {
+        box(-6, -1, -6, 6, -1, 14, Blocks.OBSIDIAN);
+        if (armoured) armour();
+    }
+
+    private void armour() {
+        onServer(player -> {
+            var blast = player.level().registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT)
+                    .getOrThrow(net.minecraft.world.item.enchantment.Enchantments.BLAST_PROTECTION);
+            var worn = java.util.Map.of(net.minecraft.world.entity.EquipmentSlot.HEAD, Items.NETHERITE_HELMET, net.minecraft.world.entity.EquipmentSlot.CHEST, Items.NETHERITE_CHESTPLATE,
+                    net.minecraft.world.entity.EquipmentSlot.LEGS, Items.NETHERITE_LEGGINGS, net.minecraft.world.entity.EquipmentSlot.FEET, Items.NETHERITE_BOOTS);
+            worn.forEach((slot, item) -> {
+                ItemStack stack = new ItemStack(item);
+                stack.enchant(blast, 4);
+                player.setItemSlot(slot, stack);
+            });
+        });
+        context.waitFor(client -> client.player.getArmorValue() == 20, 60);
+    }
+
+    /** What the target has left after so many ticks, or a hundred when the player did not live to see it. */
+    private double fight(int ticks) {
+        for (int tick = 0; tick < ticks; tick++) {
+            context.waitTick();
+            if (!context.computeOnClient(client -> client.player.isAlive())) return 100;
+        }
+        return world.getServer().computeOnServer(server -> level().getEntitiesOfClass(Mob.class, serverPlayer().getBoundingBox().inflate(12))
+                .stream().filter(LivingEntity::isAlive).mapToDouble(LivingEntity::getHealth).max().orElse(0));
+    }
+
+    private record Blast(String name, int distance, boolean armoured, boolean wall, net.minecraft.world.Difficulty difficulty) { }
+
+    /** Predicts a crystal, sets it off, and compares with the health that is actually gone. */
+    private String predictionMatchesVanilla() {
+        var normal = net.minecraft.world.Difficulty.NORMAL;
+        List<String> wrong = new ArrayList<>();
+        for (Blast blast : List.of(new Blast("in the open", 9, false, false, normal), new Blast("on hard", 10, false, false, net.minecraft.world.Difficulty.HARD),
+                new Blast("on easy", 7, false, false, net.minecraft.world.Difficulty.EASY), new Blast("in armour", 4, true, false, normal),
+                new Blast("behind a low wall", 8, false, true, normal), new Blast("in armour and close", 2, true, false, normal))) {
+            reset();
+            onServer(player -> player.level().getServer().setDifficulty(blast.difficulty(), true));
+            arena(blast.armoured());
+            if (blast.wall()) box(-1, 0, 2, 1, 0, 2, Blocks.OBSIDIAN);
+            // Hurt again within half a second, only the difference would count.
+            context.waitTicks(25);
+            net.minecraft.world.phys.Vec3 center = net.minecraft.world.phys.Vec3.atBottomCenterOf(base.offset(0, 0, blast.distance()));
+            float predicted = context.computeOnClient(client -> me.mrhakan.agalarhack.services.combat.Blasts.damage(client.player, net.minecraft.world.phys.Vec3.ZERO, center,
+                    me.mrhakan.agalarhack.services.combat.BlastMath.CRYSTAL, java.util.Set.of()));
+            float taken = world.getServer().computeOnServer(server -> {
+                var crystal = new net.minecraft.world.entity.boss.enderdragon.EndCrystal(level(), center.x, center.y, center.z);
+                level().addFreshEntity(crystal);
+                serverPlayer().setHealth(20);
+                crystal.hurtServer(level(), level().damageSources().generic(), 1);
+                return 20 - serverPlayer().getHealth();
+            });
+            LOGGER.info("    a crystal {}: {} predicted, {} taken", blast.name(), format(predicted), format(taken));
+            if (Math.abs(predicted - taken) > 0.05) wrong.add(blast.name() + " " + format(predicted) + " instead of " + format(taken));
+        }
+        onServer(player -> player.level().getServer().setDifficulty(normal, true));
+        return wrong.isEmpty() ? null : "predicted " + String.join(", ", wrong);
     }
 
     // ---------------------------------------------------------------- player
@@ -475,7 +666,7 @@ public final class NewModulesGameTest implements FabricClientGameTest {
         } catch (RuntimeException | AssertionError failure) {
             reason = failure.toString();
         }
-        toggle(name, false);
+        if (context.computeOnClient(client -> AgalarHackClient.moduleManager.getModule(name) != null)) toggle(name, false);
         for (int button : new int[] { InputConstants.MOUSE_BUTTON_LEFT, InputConstants.MOUSE_BUTTON_RIGHT }) context.getInput().releaseMouse(button);
         context.waitTicks(1);
         if (reason == null) passed.add(name);
