@@ -71,6 +71,7 @@ public final class BuilderGameTest implements FabricClientGameTest {
             if (only.isEmpty() || only.contains("house")) attempt("a furnished house, turned round, out of a chest", this::house);
             if (only.isEmpty() || only.contains("tower")) attempt("a tower nobody can reach the top of", this::tower);
             if (only.isEmpty() || only.contains("gather")) attempt("a floor of what has to be dug first", this::gather);
+            if (only.isEmpty() || only.contains("litter")) attempt("takes what lies about", this::litter);
             if (only.isEmpty() || only.contains("lack")) attempt("waits for what is missing and then goes on", this::lack);
         }
         if (!failures.isEmpty()) throw new AssertionError("Builds that did not work out:\n  " + String.join("\n  ", failures));
@@ -180,6 +181,20 @@ public final class BuilderGameTest implements FabricClientGameTest {
             player.getInventory().add(new ItemStack(Items.IRON_AXE));
         });
         return built("test-floor", plan, 3, new BlockPos(4, 0, 2), Rotation.NONE, 2500);
+    }
+
+    /** No chest and nothing carried, and what it takes is on the ground. As when a lantern has come off again. */
+    private String litter() {
+        Map<BlockPos, BlockState> plan = new LinkedHashMap<>();
+        for (int x = 0; x < 3; x++) put(plan, x, 0, 0, Blocks.OAK_PLANKS.defaultBlockState());
+        write("test-litter", 3, 1, 1, plan);
+        onServer(player -> {
+            var lies = new net.minecraft.world.entity.item.ItemEntity(player.level(), base.getX() + 8.5, base.getY() + 0.5, base.getZ() + 5.5, new ItemStack(Items.OAK_PLANKS, 3), 0, 0, 0);
+            lies.setDefaultPickUpDelay();
+            player.level().addFreshEntity(lies);
+        });
+        context.waitTicks(20);
+        return built("test-litter", plan, 1, new BlockPos(6, 0, 1), Rotation.NONE, 700);
     }
 
     private String lack() {

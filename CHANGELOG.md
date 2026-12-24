@@ -45,6 +45,8 @@ publishes the section as the GitHub release notes.
 - Something lying on the edge between higher and lower ground, such as grass beside farmland, is picked up.
   It used to walk off to the edge of the loaded world in search of a way to it.
 - It walks round the water in a field instead of through it, since climbing out of there tramples the farmland.
+- What failed once is not tried the same way again, whatever kind of move it was. It could share a hole with a
+  piglin for ever, trying to put a block where the piglin stood, with a step out right beside it.
 - A shut door is opened from behind as well. It used to stand in front of one for ever when the door
   lay along the far side of its block.
 
@@ -54,8 +56,8 @@ publishes the section as the GitHub release notes.
   game are brought up to date.
 - `.build start` builds it: digs out what is in the way, lays one layer after another with every stair,
   log, door and bed the right way round, climbs on scaffolding where it has to and takes that away again.
-  What runs out it fetches from chests near the site, or digs up when it can be dug up; for the rest it
-  tells you what it needs and goes on once you have it.
+  What runs out it picks up around the site, fetches from chests nearby, or digs up when it can be dug up;
+  for the rest it tells you what it needs and goes on once you have it.
 - `.build materials` lists what is still needed, and **Schematic** shows what is missing or wrong.
 
 ### Supplies
@@ -65,6 +67,8 @@ publishes the section as the GitHub release notes.
   AutoFarm now takes nether wart and sugar cane as well.
 - **AutoTrade** sells and buys what is on its lists as soon as a villager is open, enchanted books by
   enchantment included. `.trade` calls on every villager around.
+- **AutoFish** reels in once more when the bobber is still out a second after a bite. A click that came to
+  nothing used to cost the fish.
 
 ### AutoGrind after diamond
 - `.grind survival max` finds the netherite upgrade template by itself: it looks for a bastion, goes

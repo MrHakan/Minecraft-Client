@@ -222,6 +222,21 @@ class RouteSearchTest {
         }
     }
 
+    /** What failed once is held against every kind of move, or the next route is the same one again. */
+    @Test void doesNotLeapOrBuildWhereItFailedBefore() {
+        Sketch gap = Sketch.inTheAir().box(0, 10, 0, 3, 10, 1, '#').box(6, 10, 0, 9, 10, 1, '#');
+        Route before = route(gap, Goal.at(9, 11, 0), LEAP, 0, 11, 0);
+        assertTrue(before.steps().stream().anyMatch(step -> step.move() == Move.LEAP && step.z() == 0));
+        Route after = route(gap.blame(6, 11, 0, 60), Goal.at(9, 11, 0), LEAP, 0, 11, 0);
+        assertTrue(after.steps().stream().anyMatch(step -> step.move() == Move.LEAP && step.z() == 1));
+
+        // Down in a hole with a step on one side: up by the step, or on a block put underfoot. Whichever failed, the other.
+        Sketch hole = plain().box(-3, 1, -3, 9, 2, 3, 'B').box(0, 1, 0, 0, 2, 0, '.').set(0, 2, 1, '.');
+        assertEquals(0, count(route(hole, Goal.at(3, 3, 0), BUILD, 0, 1, 0), Move.PILLAR));
+        assertEquals(1, count(route(hole.blame(0, 2, 1, 60), Goal.at(3, 3, 0), BUILD, 0, 1, 0), Move.PILLAR));
+        assertEquals(0, count(route(hole.blame(0, 2, 0, 120), Goal.at(3, 3, 0), BUILD, 0, 1, 0), Move.PILLAR));
+    }
+
     @Test void leapsTheWidestOnlyWithRoomForARun() {
         for (int gap = 1; gap <= 3; gap++) {
             // Standing on one block with a wall in the back.

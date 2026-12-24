@@ -100,7 +100,7 @@ public final class AutoGrindLifeGameTest implements FabricClientGameTest {
         boolean[] fought = new boolean[1];
         String end = finish(1600, () -> { fought[0] |= String.valueOf(grind.currentTask()).startsWith("fighting"); return true; });
         if (end != null) return end;
-        int left = world.getServer().computeOnServer(server -> level().getEntitiesOfClass(Mob.class, serverPlayer().getBoundingBox().inflate(24)).size());
+        int left = alive(EntityTypes.HUSK);
         return !fought[0] ? "never noticed it was being attacked" : left > 0 ? "finished with the husk still alive" : null;
     }
 
@@ -120,7 +120,7 @@ public final class AutoGrindLifeGameTest implements FabricClientGameTest {
         boolean[] died = new boolean[1];
         String end = finish(2400, () -> { died[0] |= grind.revival.active(); return true; });
         if (end != null) return end;
-        int left = world.getServer().computeOnServer(server -> level().getEntitiesOfClass(Mob.class, serverPlayer().getBoundingBox().inflate(40)).size());
+        int left = alive(EntityTypes.SKELETON);
         return died[0] ? "was shot dead" : left > 0 ? "finished with the skeleton still alive" : null;
     }
 
@@ -155,7 +155,7 @@ public final class AutoGrindLifeGameTest implements FabricClientGameTest {
             if (player != null) least[0] = Math.min(least[0], player.getHealth());
             return true;
         });
-        int left = world.getServer().computeOnServer(server -> level().getEntitiesOfClass(Mob.class, serverPlayer().getBoundingBox().inflate(40)).size());
+        int left = alive(EntityTypes.PIGLIN_BRUTE);
         LOGGER.info("    two piglin brutes: {} left, never below {} health", left, least[0]);
         return died[0] ? "was killed" : end != null ? end : !above[0] ? "never tried to get out of reach" : left > 0 ? "finished with " + left + " of them still alive" : null;
     }
@@ -171,7 +171,10 @@ public final class AutoGrindLifeGameTest implements FabricClientGameTest {
             }
             Mob husk = EntityTypes.HUSK.spawn(player.level(), base.offset(0, -3, -2), EntitySpawnReason.COMMAND);
             husk.setPersistenceRequired();
-            husk.setTarget(player);
+            // Left to itself it walks about down there, and a small one does not look over the edge. Neither would ever be seen.
+            husk.setNoAi(true);
+            husk.setBaby(false);
+            husk.stopRiding();
         });
         context.waitTicks(5);
         run("cobblestone", 6);
@@ -476,6 +479,11 @@ public final class AutoGrindLifeGameTest implements FabricClientGameTest {
         }
         TaskRunner.State state = context.computeOnClient(client -> grind.state());
         return state == TaskRunner.State.DONE ? null : context.computeOnClient(client -> state + " doing " + grind.currentTask() + " / " + grind.blockedReason() + " / " + grind.failure());
+    }
+
+    /** How many of a kind are left. Animals come and go in a world, and are none of this test's business. */
+    private int alive(net.minecraft.world.entity.EntityType<?> kind) {
+        return world.getServer().computeOnServer(server -> level().getEntitiesOfClass(Mob.class, serverPlayer().getBoundingBox().inflate(40), mob -> mob.getType() == kind && mob.isAlive()).size());
     }
 
     private int count(net.minecraft.world.item.Item item) { return world.getServer().computeOnServer(server -> serverPlayer().getInventory().countItem(item)); }

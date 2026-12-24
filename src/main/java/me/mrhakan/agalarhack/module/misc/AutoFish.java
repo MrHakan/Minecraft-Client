@@ -30,6 +30,10 @@ public class AutoFish extends Module {
     private int waiting;
     private boolean pendingCast;
     private boolean pendingReel;
+    /** Ticks a reeled hook is given to be gone before it is reeled in once more. */
+    private static final int REEL_AGAIN = 20;
+    private int reeled;
+    private int reeledHook = -1;
 
     public AutoFish() {
         super("AutoFish", Category.MISC, "Reels in when the bobber is pulled under, then casts again");
@@ -76,6 +80,8 @@ public class AutoFish extends Module {
         waiting = 0;
         pendingCast = false;
         pendingReel = false;
+        reeled = 0;
+        reeledHook = -1;
     }
 
     /**
@@ -126,6 +132,7 @@ public class AutoFish extends Module {
             // again, so the fish was simply lost. Holding the flag retries on the next tick, and the
             // checks above still cancel it if the world stops agreeing.
             if (hold(inventory, rod, true)) {
+                if (pendingReel) { reeled = REEL_AGAIN; reeledHook = hook.getId(); }
                 pendingCast = false;
                 pendingReel = false;
             }
@@ -134,6 +141,7 @@ public class AutoFish extends Module {
 
         if (!cast) {
             detector.reset();
+            reeled = 0;
             if (getBooleanSetting("autoCast", true)) {
                 pendingCast = true;
                 waiting = (int) Math.round(getNumberSetting("castDelay", 12.0));
@@ -142,6 +150,11 @@ public class AutoFish extends Module {
             return;
         }
 
+        // A click can come to nothing, and nothing else would ever tell: the bite is over and the hook stays out.
+        if (reeled > 0 && hook.getId() == reeledHook && --reeled == 0) {
+            pendingReel = true;
+            waiting = 0;
+        }
         if (detector.update(tick, hook.isInWater(), hook.getDeltaMovement().y)) {
             pendingReel = true;
             waiting = (int) Math.round(getNumberSetting("reelDelay", 4.0));

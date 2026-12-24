@@ -56,7 +56,7 @@ public final class FlightGameTest implements FabricClientGameTest {
             String only = System.getProperty("agalarhack.flights", "");
             if (only.isEmpty() || only.contains("physics")) attempt("flies as the game does", () -> physics(start));
             if (only.isEmpty() || only.contains("far")) attempt("a far journey", () -> far(start));
-            if (only.isEmpty() || only.contains("roof")) attempt("out from under a roof, on an elytra that gives out", this::roof);
+            if (only.isEmpty() || only.contains("roof")) attempt("out from under a roof, on an elytra that gives out", () -> roof(start));
             if (only.isEmpty() || only.contains("nether")) attempt("through the Nether", this::nether);
         } finally {
             context.runOnClient(client -> client.options.renderDistance().set(before));
@@ -111,7 +111,9 @@ public final class FlightGameTest implements FabricClientGameTest {
         return context.computeOnClient(client -> client.player.getItemBySlot(EquipmentSlot.CHEST).is(Items.NETHERITE_CHESTPLATE)) ? null : "did not put the chestplate back on";
     }
 
-    private String roof() {
+    private String roof(BlockPos start) {
+        // Where the flight before this one came down is up to chance, and has been a sea under ice.
+        ground(start);
         BlockPos here = context.computeOnClient(client -> client.player.blockPosition());
         outfit(false, 17);
         onServer(player -> {
@@ -196,7 +198,8 @@ public final class FlightGameTest implements FabricClientGameTest {
 
     private void ground(BlockPos start) {
         onServer(player -> player.teleportTo(start.getX() + 0.5, start.getY(), start.getZ() + 0.5));
-        context.waitFor(client -> client.player.onGround(), 400);
+        // On the ground is also what one was before setting off.
+        context.waitFor(client -> client.player.blockPosition().closerThan(start, 8) && around(client, 3) && client.player.onGround(), 2000);
     }
 
     private static boolean around(net.minecraft.client.Minecraft client, int chunks) {
