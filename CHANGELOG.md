@@ -57,7 +57,7 @@ publishes the section as the GitHub release notes.
 - Wood is cut before going underground, a new crafting table is made rather than walking far back to
   the old one, and the stone a furnace or a house needs is not used up on bridges.
 - It hunts whichever animal is nearest, makes doors of whichever wood there is, and throws away what a
-  campaign has no use for when there is no chest yet.
+  campaign has no use for when there is no chest yet, outdated tools included.
 - A pause is tried again by itself, and only one that keeps coming back waits for you. New: `.grind pause`.
 - `.grind travel off` makes it stay where it is and ask you to move.
 
@@ -76,6 +76,8 @@ publishes the section as the GitHub release notes.
   off a tick after it began, so the server was told start, stop and then finished.
 - AutoEat and whatever else uses an item for you no longer opens the furnace, chest or door you happen
   to be looking at. It sneaks first.
+- What modules take out of a crafting table or a furnace goes on top of more of the same. Thirty-two
+  torches took eight slots.
 - A stack that a slow server leaves on the cursor goes back into the inventory. Until now it stopped
   every module that moves items until you opened the inventory yourself.
 

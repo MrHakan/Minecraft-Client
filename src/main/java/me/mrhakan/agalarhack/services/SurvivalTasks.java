@@ -145,16 +145,18 @@ final class SurvivalTasks {
     /** The slot holding what is easiest to do without, or -1 when all of it is wanted. */
     private int junk() {
         Map<String, Integer> reserves = pressureReserves();
+        java.util.Set<String> usable = grind.items.carried().keySet();
         int best = -1, least = Integer.MAX_VALUE;
         for (int slot = 0; slot < InventoryTransfers.INVENTORY_SIZE; slot++) {
             ItemStack stack = grind.inventory.stackAt(slot);
             if (stack.isEmpty() || stack.has(DataComponents.CUSTOM_NAME) || stack.isEnchanted()) continue;
             String item = GrindBook.generic(id(stack));
-            if (safeFood(id(stack)) || hunted(id(stack)) || GrindStoragePolicy.category(item) == 1) continue;
+            boolean useless = GrindStoragePolicy.worthless(item) || GrindStoragePolicy.outclassed(item, usable);
+            if (!useless && (safeFood(id(stack)) || hunted(id(stack)) || GrindStoragePolicy.category(item) == 1)) continue;
             int keep = Math.max(GrindStoragePolicy.reserve(item), reserves.getOrDefault(item, 0));
             // A stack of dirt is kept for the way: that is what gaps are bridged with.
             if (item.equals("dirt") && grind.items.count(item) - stack.getCount() < 16) continue;
-            int worth = GrindStoragePolicy.worthless(item) ? 0 : keep == Integer.MAX_VALUE || grind.items.count(item) - stack.getCount() < keep ? Integer.MAX_VALUE : 1;
+            int worth = useless ? 0 : keep == Integer.MAX_VALUE || grind.items.count(item) - stack.getCount() < keep ? Integer.MAX_VALUE : 1;
             if (worth < least) { least = worth; best = slot; }
         }
         return least == Integer.MAX_VALUE ? -1 : best;

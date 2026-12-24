@@ -82,11 +82,20 @@ public final class InventoryService {
                 return mc.player.containerMenu != null && mc.player.containerMenu.containerId == containerId
                         && mc.player.containerMenu.getCarried().isEmpty();
             }
+            /** On top of more of the same, or four torches at a time would fill the pack with stacks of four. */
+            private int withRoomFor(ItemStack carried) {
+                for (int slot = 0; slot < InventoryTransfers.INVENTORY_SIZE && !carried.isEmpty(); slot++) {
+                    ItemStack there = mc.player.getInventory().getItem(slot);
+                    if (there.getCount() < there.getMaxStackSize() && ItemStack.isSameItemSameComponents(there, carried)) return slot;
+                }
+                return -1;
+            }
             public int returnStorageMenuSlot(int containerId) {
                 if (mc.player == null || mc.player.containerMenu == null) return -1;
                 var menu = containerId < 0 ? mc.player.inventoryMenu : mc.player.containerMenu;
                 if (containerId >= 0 && menu.containerId != containerId) return -1;
-                int free = mc.player.getInventory().getFreeSlot();
+                int free = withRoomFor(menu.getCarried());
+                if (free < 0) free = mc.player.getInventory().getFreeSlot();
                 if (free < 0 || free >= InventoryTransfers.INVENTORY_SIZE) return -1;
                 InventoryTransfers.PlayerMenuLayout layout = menu instanceof net.minecraft.world.inventory.CraftingMenu
                         ? InventoryTransfers.PlayerMenuLayout.CRAFTING_TABLE

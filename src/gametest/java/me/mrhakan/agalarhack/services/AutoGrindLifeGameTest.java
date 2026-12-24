@@ -68,6 +68,7 @@ public final class AutoGrindLifeGameTest implements FabricClientGameTest {
             check("puts a table down without standing in its way", this::atTheEdge);
             check("puts back what was left on the cursor", this::strandedCursor);
             check("gets out of the water to heal", this::drowning);
+            check("puts what it makes on top of more of the same", this::stacks);
             check("clears the plot and nothing somebody built", this::clears);
             check("takes ore that is at hand", this::takesOre);
             check("goes on by itself when a screen closes", this::triesAgain);
@@ -145,6 +146,20 @@ public final class AutoGrindLifeGameTest implements FabricClientGameTest {
         if (end != null) return end;
         int diamonds = count(Items.DIAMOND), cobble = count(Items.COBBLESTONE);
         return diamonds == 3 && cobble >= 8 ? null : "came back with " + diamonds + " of 3 diamonds and " + cobble + " of 8 cobblestone";
+    }
+
+    /** Crafting gives torches four at a time. Thirty-two of them are one stack, not eight. */
+    private String stacks() {
+        give(new ItemStack(Items.COAL, 8), new ItemStack(Items.STICK, 8));
+        run("torch", 32);
+        String end = finish(1200, () -> true);
+        if (end != null) return end;
+        int slots = world.getServer().computeOnServer(server -> {
+            int count = 0;
+            for (int slot = 0; slot < 36; slot++) if (serverPlayer().getInventory().getItem(slot).is(Items.TORCH)) count++;
+            return count;
+        });
+        return slots == 1 && count(Items.TORCH) == 32 ? null : count(Items.TORCH) + " torches in " + slots + " slots";
     }
 
     private String throwsAway() {
