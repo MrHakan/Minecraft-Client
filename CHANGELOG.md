@@ -4,6 +4,14 @@ Releases are numbered **2.x.yy**: `x` is the major version and `yy` a two-digit 
 [Versioning](README.md#versioning)). Every version needs a section here before it can be merged; CI
 publishes the section as the GitHub release notes.
 
+## [2.5.01] - 2026-12-25
+
+### Fixes
+- In a small window, the number of modules that are on stood right against the longest category name in the menu, as in
+  "Movement1". There is a space between the two now, with every theme.
+- The hint "Search modules" was cut off in the smallest window with REDACTED and CYBERPUNK 2077. It is whole with every theme.
+- The game no longer logs four errors about the licences of the fonts whenever it starts. The licences still come with the client.
+
 ## [2.5.00] - 2026-12-25
 
 ### The FALLOUT theme

@@ -1,6 +1,17 @@
 # Agalar Hack — AI agent handover
 
-## CURRENT STATE — 2.5.00 (2026-12-25)
+## CURRENT STATE — 2.5.01 (2026-12-25)
+
+Two small repairs on top of 2.5.00, which the next section describes:
+
+- The game takes only `a-z0-9/._-` in the names of resources, for every file under `assets/`, also one it has no use for. The
+  licences of the fonts are `font/<style>-ofl.txt` for that reason. They have to stay in the jar. `SkinFilesTest` checks the names.
+- `ClickGuiScreen` below 440 GUI pixels is full to the last pixels: at 1280x960 and scale 4 the hint of the search has one to
+  spare with CYBERPUNK 2077 and two with REDACTED, and "Recent" fills its chip exactly. Whatever gets wider there has to take the room from
+  something else. A preview shows a style in the font that is on; only a saved theme brings its own, so look at
+  `skin-<theme>-clickgui-small` as well as `visual-clickgui-<theme>-x4`.
+
+## 2.5.00 (2026-12-25)
 
 Two more styles on top of 2.4.00, FALLOUT and CYBERPUNK 2077, built as the next section describes. What is new about them:
 
