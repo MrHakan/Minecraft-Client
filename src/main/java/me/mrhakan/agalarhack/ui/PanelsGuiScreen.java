@@ -254,7 +254,8 @@ public final class PanelsGuiScreen extends Screen implements ClientScreen {
     public void extractBackground(GuiGraphicsExtractor g) {
         if (minecraft.level == null) super.extractBackground(g);
         // Lighter than behind a window: with columns, most of the screen is still the game.
-        g.fill(0, 0, width, height, ClientUiTheme.withAlpha(ClientUiTheme.SIDEBAR, 0x68));
+        if (ClientUiTheme.isRedacted()) ClientUiTheme.dim(g, width, height);
+        else g.fill(0, 0, width, height, ClientUiTheme.withAlpha(ClientUiTheme.SIDEBAR, 0x68));
     }
 
     @Override
@@ -276,8 +277,8 @@ public final class PanelsGuiScreen extends Screen implements ClientScreen {
         int on = 0;
         for (Module module : AgalarHackClient.moduleManager.getModuleList()) if (module.getCategory() == panel.category && module.isToggled()) on++;
         String count = on == 0 ? "" : Integer.toString(on);
-        g.text(font, count, all.right() - 5 - font.width(count), all.y() + 4, ClientUiTheme.MUTED, false);
-        g.text(font, ClientUiTheme.truncate(font, panel.category.name, panelWidth - 32), all.x() + 19, all.y() + 4, ClientUiTheme.TEXT, false);
+        g.text(font, count, all.right() - 5 - font.width(count), all.y() + 4, ClientUiTheme.ASIDE, false);
+        g.text(font, ClientUiTheme.label(font, panel.category.name, panelWidth - 32), all.x() + 19, all.y() + 4, ClientUiTheme.HEADING, false);
 
         g.enableScissor(body.x(), body.y(), body.right(), body.bottom());
         for (AbstractWidget line : panel.lines) line.extractRenderState(g);

@@ -174,8 +174,8 @@ public final class GrindScreen extends WindowScreen {
         String text = paused ? String.valueOf(grind.blockedReason()) : grind.currentTask();
         String share = done + " of " + of;
         g.text(font, ClientUiTheme.truncate(font, text == null ? "" : text, banner.width() - font.width(share) - 8), banner.x(), banner.y() + 2,
-                paused ? ClientUiTheme.WARNING : ClientUiTheme.TEXT, false);
-        g.text(font, share, banner.right() - font.width(share), banner.y() + 2, ClientUiTheme.MUTED, false);
+                paused ? ClientUiTheme.onGround(ClientUiTheme.WARNING) : ClientUiTheme.HEADING, false);
+        g.text(font, share, banner.right() - font.width(share), banner.y() + 2, ClientUiTheme.ASIDE, false);
         int y = banner.y() + 16;
         g.fill(banner.x(), y, banner.right(), y + 5, ClientUiTheme.FIELD);
         g.fill(banner.x(), y, banner.x() + banner.width() * done / of, y + 5, paused ? ClientUiTheme.WARNING : ClientUiTheme.ACCENT);

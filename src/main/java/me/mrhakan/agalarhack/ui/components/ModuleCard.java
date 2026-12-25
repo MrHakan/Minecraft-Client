@@ -65,7 +65,7 @@ public final class ModuleCard extends AbstractButton {
         boolean on = module.isToggled(), hot = isHighlighted() || isFocused();
         int glaze = ClientUiTheme.category(module.getCategory().name);
         int fill = hot ? ClientUiTheme.PANEL_HOVER : ClientUiTheme.PANEL;
-        if (on && !ClientUiTheme.isHighContrast()) fill = ClientUiTheme.mix(fill, glaze, 0.15);
+        if (on && !ClientUiTheme.isHighContrast() && !(hot && ClientUiTheme.isRedacted())) fill = ClientUiTheme.mix(fill, glaze, 0.15);
         int border = hot ? ClientUiTheme.ACCENT : on ? ClientUiTheme.mix(ClientUiTheme.BORDER, glaze, 0.7) : ClientUiTheme.BORDER;
         ClientUiTheme.surface(g, getX(), getY(), getWidth(), getHeight(), fill, border);
 
@@ -77,24 +77,24 @@ public final class ModuleCard extends AbstractButton {
         String key = module.getChord().unbound() && !KeyCapture.isFor(module) ? "" : ClientUiTheme.truncate(font, KeyCapture.label(module), getWidth() / 2);
         if (!key.isEmpty()) {
             int keyWidth = font.width(key);
-            g.text(font, key, end - keyWidth, y, ClientUiTheme.ACCENT, false);
+            g.text(font, key, end - keyWidth, y, ClientUiTheme.accent(hot), false);
             end -= keyWidth + 5;
         }
         String name = ClientUiTheme.truncate(font, module.getName(), end - x);
-        g.text(font, name, x, y, ClientUiTheme.TEXT, false);
+        g.text(font, name, x, y, ClientUiTheme.text(hot), false);
         x += font.width(name) + 6;
         if (module.getBooleanSetting("favorite", false) && x + 6 < end) {
             ClientUiTheme.star(g, x + 2, y + 3, 2, ClientUiTheme.WARNING);
             x += 10;
         }
         // Worded as a fact about verification rather than a judgement of quality.
-        if (module.isExperimental() && x + font.width("untested") < end) g.text(font, "untested", x, y, ClientUiTheme.WARNING, false);
-        g.text(font, description, getX() + LAMP, getY() + 18, ClientUiTheme.MUTED, false);
+        if (module.isExperimental() && x + font.width("untested") < end) g.text(font, "untested", x, y, hot && ClientUiTheme.isRedacted() ? ClientUiTheme.HOT_ACCENT : ClientUiTheme.WARNING, false);
+        g.text(font, description, getX() + LAMP, getY() + 18, ClientUiTheme.muted(hot), false);
 
         boolean edge = hot && onEdge(g.mouseX());
         for (int dot = -1; dot <= 1; dot++) {
             int dotY = lampY - 1 + dot * 4;
-            g.fill(getRight() - 10, dotY, getRight() - 8, dotY + 2, edge ? ClientUiTheme.ACCENT : ClientUiTheme.MUTED);
+            g.fill(getRight() - 10, dotY, getRight() - 8, dotY + 2, edge ? ClientUiTheme.HOT_ACCENT : ClientUiTheme.muted(hot));
         }
     }
 

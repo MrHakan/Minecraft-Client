@@ -49,7 +49,7 @@ public final class GoalRow extends AbstractButton {
         Lamp lit = lamp.get();
         boolean hot = active && (isHighlighted() || isFocused()), chosen = lit == Lamp.CHOSEN || lit == Lamp.NOW;
         ClientUiTheme.surface(g, getX(), getY(), getWidth(), getHeight(),
-                chosen ? ClientUiTheme.mix(ClientUiTheme.PANEL, ClientUiTheme.ACCENT, 0.16) : hot ? ClientUiTheme.PANEL_HOVER : ClientUiTheme.PANEL,
+                hot && (!chosen || ClientUiTheme.isRedacted()) ? ClientUiTheme.PANEL_HOVER : chosen ? ClientUiTheme.mix(ClientUiTheme.PANEL, ClientUiTheme.ACCENT, 0.16) : ClientUiTheme.PANEL,
                 chosen || hot ? ClientUiTheme.ACCENT : ClientUiTheme.BORDER);
         ClientUiTheme.star(g, getX() + 11, getY() + getHeight() / 2, 5, switch (lit) {
             case OFF -> ClientUiTheme.OFF;
@@ -59,9 +59,9 @@ public final class GoalRow extends AbstractButton {
         var font = Minecraft.getInstance().font;
         int y = ClientUiTheme.textY(getY(), getHeight()), room = getWidth() - 30;
         String name = ClientUiTheme.truncate(font, title, Math.max(room / 2, room - 8 - font.width(note.get())));
-        g.text(font, name, getX() + 22, y, lit == Lamp.DONE ? ClientUiTheme.MUTED : ClientUiTheme.TEXT, false);
+        g.text(font, name, getX() + 22, y, lit == Lamp.DONE ? ClientUiTheme.muted(hot) : ClientUiTheme.text(hot), false);
         String about = ClientUiTheme.truncate(font, note.get(), room - 8 - font.width(name));
-        g.text(font, about, getRight() - 8 - font.width(about), y, ClientUiTheme.MUTED, false);
+        g.text(font, about, getRight() - 8 - font.width(about), y, ClientUiTheme.muted(hot), false);
     }
 
     @Override protected void updateWidgetNarration(NarrationElementOutput output) { defaultButtonNarrationText(output); }

@@ -5,6 +5,7 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.JsonParser;
 import java.nio.charset.StandardCharsets;
 import java.util.Set;
+import me.mrhakan.agalarhack.services.ThemeService.Style;
 import me.mrhakan.agalarhack.services.ThemeService.Theme;
 
 /** Validates external themes before Gson can coerce strings or truncate integer values. */
@@ -16,7 +17,7 @@ public final class ThemeCodec {
     private static final Set<String> NUMBERS = Set.of("panelOpacity", "animationSpeed", "hudScale");
 
     private static final Set<String> BOOLEANS = Set.of("shadows", "uiAnimations", "reducedMotion", "highContrast",
-            "enforceContrast");
+            "enforceContrast", "dressGame");
 
     private ThemeCodec() { }
 
@@ -38,6 +39,10 @@ public final class ThemeCodec {
                     throw new IllegalArgumentException("Expected finite number: " + key);
             } else if (BOOLEANS.contains(key)) {
                 if (!value.isBoolean()) throw new IllegalArgumentException("Expected boolean: " + key);
+            } else if (key.equals("style")) {
+                // Gson would read a style it does not know as none at all.
+                if (!value.isString() || java.util.Arrays.stream(Style.values()).noneMatch(style -> style.name().equals(value.getAsString())))
+                    throw new IllegalArgumentException("Unknown theme style");
             } else if (!key.equals("name") || !value.isString()) {
                 throw new IllegalArgumentException("Unsupported theme field: " + key);
             }

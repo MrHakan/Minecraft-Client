@@ -44,7 +44,7 @@ public final class ConfirmScreen extends WindowScreen {
     protected void drawBanner(GuiGraphicsExtractor g, Box banner) {
         for (int line = 0; line < detail.size(); line++) {
             g.text(font, ClientUiTheme.truncate(font, detail.get(line), banner.width()), banner.x(),
-                    banner.y() + 2 + line * 12, ClientUiTheme.MUTED, false);
+                    banner.y() + 2 + line * 12, ClientUiTheme.ASIDE, false);
         }
     }
 

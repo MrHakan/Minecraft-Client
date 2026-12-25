@@ -257,7 +257,7 @@ tasks.matching { it.name == 'runClientGameTest' }.configureEach {
 def gameTestGroups = [
         client : ['ClientScreensGameTest', 'ModuleLifecycleGameTest', 'RemainingSafetyGameTest', 'InventoryRecoveryGameTest',
                   'WorldTransitionGameTest', 'InventoryContentionGameTest', 'ProfileBindingGameTest', 'ExternalAddonGameTest',
-                  'VisualAcceptanceGameTest', 'ModuleBrowserGameTest', 'DedicatedServerGameTest'],
+                  'VisualAcceptanceGameTest', 'ModuleBrowserGameTest', 'SkinGameTest', 'DedicatedServerGameTest'],
         modules: ['ModuleBehaviourGameTest', 'NewModulesGameTest'],
         travel : ['NavigatorGameTest', 'JourneyGameTest', 'FlightGameTest', 'BuilderGameTest', 'TravelCampaignGameTest'],
         grind  : ['SurvivalTasksGameTest', 'AutoGrindLifeGameTest', 'WildCampaignGameTest', 'NetherCampaignGameTest'],

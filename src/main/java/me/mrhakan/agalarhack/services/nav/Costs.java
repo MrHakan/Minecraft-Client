@@ -19,6 +19,11 @@ final class Costs {
     static final double OVER_DEATH = 14;
     static final double NEAR_LAVA = 8;
     static final double UNDERWATER = 14;
+    /**
+     * How much of a swimmer's own push running water takes back: 0.014 blocks a tick of 0.0196. With the head
+     * out it is a quarter, because bobbing up and down on top of the water keeps the player out of most of it.
+     */
+    private static final double CURRENT = 0.014 / 0.0196, CURRENT_ON_TOP = 0.26;
 
     private static final double[] FALL = new double[81];
     static {
@@ -36,6 +41,17 @@ final class Costs {
     private Costs() { }
 
     static double fall(int blocks) { return FALL[Math.clamp(blocks, 0, FALL.length - 1)]; }
+
+    /**
+     * What running water adds to the ticks of a stretch swum in it.
+     *
+     * @param against how squarely it runs the other way, 0 to 1. Running along helps, but nothing is counted on it
+     */
+    static double upstream(double ticks, double against, boolean under) {
+        if (against <= 0) return 0;
+        double taken = (under ? CURRENT : CURRENT_ON_TOP) * Math.min(against, 1);
+        return ticks * taken / (1 - taken);
+    }
 
     /** The least it could take to cover an offset with nothing in the way. */
     static double between(int dx, int dy, int dz) {

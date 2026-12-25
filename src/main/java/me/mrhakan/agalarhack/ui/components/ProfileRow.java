@@ -38,13 +38,13 @@ public final class ProfileRow extends AbstractButton {
     protected void extractContents(GuiGraphicsExtractor g) {
         boolean chosen = selected.getAsBoolean(), hot = isHighlighted() || isFocused();
         ClientUiTheme.surface(g, getX(), getY(), getWidth(), getHeight(),
-                chosen ? ClientUiTheme.mix(ClientUiTheme.PANEL, ClientUiTheme.ACCENT, 0.16) : hot ? ClientUiTheme.PANEL_HOVER : ClientUiTheme.PANEL,
+                hot && (!chosen || ClientUiTheme.isRedacted()) ? ClientUiTheme.PANEL_HOVER : chosen ? ClientUiTheme.mix(ClientUiTheme.PANEL, ClientUiTheme.ACCENT, 0.16) : ClientUiTheme.PANEL,
                 chosen || hot ? ClientUiTheme.ACCENT : ClientUiTheme.BORDER);
         ClientUiTheme.star(g, getX() + 11, getY() + getHeight() / 2, 5, chosen ? ClientUiTheme.ACCENT : ClientUiTheme.OFF);
         var font = Minecraft.getInstance().font;
         int y = ClientUiTheme.textY(getY(), getHeight()), noteWidth = font.width(note);
-        g.text(font, ClientUiTheme.truncate(font, name, getWidth() - noteWidth - 40), getX() + 22, y, ClientUiTheme.TEXT, false);
-        g.text(font, note, getRight() - 8 - noteWidth, y, ClientUiTheme.MUTED, false);
+        g.text(font, ClientUiTheme.truncate(font, name, getWidth() - noteWidth - 40), getX() + 22, y, ClientUiTheme.text(hot), false);
+        g.text(font, note, getRight() - 8 - noteWidth, y, ClientUiTheme.muted(hot), false);
     }
 
     @Override protected void updateWidgetNarration(NarrationElementOutput output) { defaultButtonNarrationText(output); }

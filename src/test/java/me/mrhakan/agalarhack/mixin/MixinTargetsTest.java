@@ -55,6 +55,18 @@ class MixinTargetsTest {
             new Target("net.minecraft.client.renderer.block.BlockModelLighter$Cache", "getShadeBrightness", "net.minecraft.world.level.block.state.BlockState",
                     "net.minecraft.client.renderer.block.BlockAndTintGetter", "net.minecraft.core.BlockPos"),
             new Target("net.minecraft.client.Minecraft", "continueAttack", "boolean"),
+            // The REDACTED theme on Minecraft's own interface.
+            new Target("net.minecraft.server.packs.repository.BuiltInPackSource", "loadPacks", "java.util.function.Consumer"),
+            new Target("net.minecraft.client.gui.components.AbstractWidget", "extractRenderState", "net.minecraft.client.gui.GuiGraphicsExtractor"),
+            new Target("net.minecraft.client.gui.components.AbstractWidget", "extractScrollingStringOverContents",
+                    "net.minecraft.client.gui.ActiveTextCollector", "net.minecraft.network.chat.Component", "int"),
+            new Target("net.minecraft.client.gui.components.AbstractStringWidget", "extractWidgetRenderState", "net.minecraft.client.gui.GuiGraphicsExtractor"),
+            new Target("net.minecraft.client.gui.screens.Screen", "extractPanorama", "net.minecraft.client.gui.GuiGraphicsExtractor"),
+            new Target("net.minecraft.client.gui.screens.Screen", "extractBlurredBackground", "net.minecraft.client.gui.GuiGraphicsExtractor"),
+            new Target("net.minecraft.client.gui.screens.Screen", "extractMenuBackground", "net.minecraft.client.gui.GuiGraphicsExtractor",
+                    "int", "int", "int", "int"),
+            new Target("net.minecraft.client.gui.screens.Screen", "extractTransparentBackground", "net.minecraft.client.gui.GuiGraphicsExtractor"),
+            new Target("net.minecraft.client.gui.screens.Screen", "extractRenderStateWithTooltipAndSubtitles", "net.minecraft.client.gui.GuiGraphicsExtractor"),
             new Target("net.minecraft.world.entity.player.Player", "isStayingOnGroundSurface"),
             // Where the keyboard is turned into the movement record. Modules run a tick earlier, so
             // this is the only point at which a requested key survives to be read.
@@ -86,7 +98,9 @@ class MixinTargetsTest {
     private static final List<Field> FIELDS = List.of(
             new Field("net.minecraft.world.entity.LivingEntity", "noJumpDelay", int.class),
             new Field("net.minecraft.client.multiplayer.MultiPlayerGameMode", "destroyDelay", int.class),
-            new Field("net.minecraft.client.Minecraft", "rightClickDelay", int.class));
+            new Field("net.minecraft.client.Minecraft", "rightClickDelay", int.class),
+            new Field("net.minecraft.client.gui.Hud", "toolHighlightTimer", int.class),
+            new Field("net.minecraft.client.gui.Hud", "lastToolHighlight", net.minecraft.world.item.ItemStack.class));
 
     @Test void everyAccessedFieldExists() throws Exception {
         for (Field field : FIELDS) assertEquals(field.type(), load(field.owner()).getDeclaredField(field.name()).getType(), field.toString());

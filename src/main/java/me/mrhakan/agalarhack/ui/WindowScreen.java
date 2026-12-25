@@ -120,7 +120,7 @@ public abstract class WindowScreen extends Screen implements ClientScreen {
         fixedWidgets.clear();
         placeActions(lines);
         String back = parent == null ? Translations.string("gui.close", "Close") : Translations.string("gui.back", "Back");
-        UiButton leave = UiButton.quiet(back, this::onClose);
+        UiButton leave = UiButton.quiet(ClientUiTheme.isRedacted() ? Translations.capitals(back) : back, this::onClose);
         addRenderableWidget(leave.bounds(window.right() - PAD - leave.getWidth() + 4, window.y() + 5, leave.getWidth(), UiButton.HEIGHT));
         laidOut();
     }
@@ -167,10 +167,8 @@ public abstract class WindowScreen extends Screen implements ClientScreen {
     public void extractRenderState(GuiGraphicsExtractor g) {
         ClientUiTheme.window(g, window);
         int middle = window.y() + 14;
-        ClientUiTheme.star(g, window.x() + PAD + 6, middle, 6, emblem());
-        g.text(font, ClientUiTheme.truncate(font, getTitle().getString(), window.width() - 110), window.x() + PAD + 19,
-                middle - 4, ClientUiTheme.TEXT, false);
-        g.fill(window.x() + 1, window.y() + HEADER - 5, window.right() - 1, window.y() + HEADER - 4, ClientUiTheme.BORDER);
+        ClientUiTheme.title(g, font, getTitle().getString(), window.x() + PAD, middle, window.width() - 110, emblem());
+        if (!ClientUiTheme.isRedacted()) g.fill(window.x() + 1, window.y() + HEADER - 5, window.right() - 1, window.y() + HEADER - 4, ClientUiTheme.BORDER);
         if (banner > 0) drawBanner(g, new Box(window.x() + PAD, window.y() + HEADER, window.width() - PAD * 2, banner));
         super.extractRenderState(g);
         rows.draw(g);
@@ -179,7 +177,7 @@ public abstract class WindowScreen extends Screen implements ClientScreen {
             int room = messageBeside ? actions.stream().mapToInt(UiButton::getX).min().orElse(window.right()) - 8 - window.x() - PAD
                     : window.width() - PAD * 2;
             g.text(font, ClientUiTheme.truncate(font, feedback, room), window.x() + PAD,
-                    messageBeside ? ClientUiTheme.textY(top, UiButton.HEIGHT) : top - 12, feedbackColor, false);
+                    messageBeside ? ClientUiTheme.textY(top, UiButton.HEIGHT) : top - 12, ClientUiTheme.onGround(feedbackColor), false);
         }
     }
 

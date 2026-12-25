@@ -35,6 +35,17 @@ public final class Translations {
         return text(key, english).getString();
     }
 
+    /** A text of the game or of ours in capitals, by the rules of the language the game is in: a Turkish i keeps its dot. */
+    public static String capitals(String translated) {
+        String language = net.minecraft.client.Minecraft.getInstance().getLanguageManager().getSelected();
+        return capitals(translated, language);
+    }
+
+    static String capitals(String translated, String language) {
+        boolean dotted = language != null && (language.startsWith("tr_") || language.startsWith("az_"));
+        return translated.toUpperCase(dotted ? Locale.of("tr") : Locale.ROOT);
+    }
+
     private static String qualify(String key) {
         if (key == null || key.isBlank()) throw new IllegalArgumentException("Translation key must not be blank");
         String trimmed = key.trim().toLowerCase(Locale.ROOT);

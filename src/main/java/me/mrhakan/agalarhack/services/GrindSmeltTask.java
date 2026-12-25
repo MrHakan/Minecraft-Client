@@ -8,6 +8,7 @@ import net.minecraft.world.item.ItemStack;
 
 /** Smelts or cooks one item in an open furnace and collects the result. Moved out of {@link GrindExecutor} in 2.0.04; it reaches the executor's shared state through {@code g}. */
 final class GrindSmeltTask implements TaskRunner.Task {
+    private static final int COLD_TICKS = 20;
     private final GrindExecutor g;
 
     private final String output;
@@ -21,6 +22,7 @@ final class GrindSmeltTask implements TaskRunner.Task {
     private int initialCoalCount;
     private int outputCountBeforeClick;
     private int resultWaitTicks;
+    private int coldTicks;
     private GrindOpenStationTask reopen;
     private String movementReason;
     private String failureReason;
@@ -42,7 +44,8 @@ final class GrindSmeltTask implements TaskRunner.Task {
         if (failureReason != null) return false;
         if (satisfied()) return true;
         if (!(g.client.player.containerMenu instanceof FurnaceMenu menu)) {
-            if (g.stations.closeOwnedStationMenu()) return true;
+            // While another furnace is being got, whatever is open belongs to that, such as the table it is made at.
+            if (reopen == null && g.stations.closeOwnedStationMenu()) return true;
             // It closed with the work half done: a fight, or a knock away from it. Back to it, then.
             if (g.autoTravel) {
                 if (reopen == null) reopen = new GrindOpenStationTask(g, GrindExecutor.Station.FURNACE);
@@ -136,6 +139,10 @@ final class GrindSmeltTask implements TaskRunner.Task {
         int remainingRaw = Math.max(0, rawIron - produced - availableOutput - inputInFurnace);
         int fuelMoved = Math.max(0, initialCoalCount - g.items.count(GrindBook.COAL));
         int remainingFuel = Math.max(0, coal - fuelMoved);
+        // Coal that went into a furnace that is gone burns no more. What counts is whether this one is lit; how
+        // that stands arrives a little after the items do, so it has to stay cold for a while.
+        coldTicks = inputInFurnace > 0 && remainingFuel == 0 && fuel.isEmpty() && !menu.isLit() ? coldTicks + 1 : 0;
+        if (coldTicks > COLD_TICKS) remainingFuel = Math.ceilDiv(inputInFurnace, 8);
         int rawSlotRoom = Math.max(0, 64 - inputInFurnace);
         int loadRaw = Math.min(remainingRaw, rawSlotRoom);
         if (loadRaw > 0 || remainingFuel > 0) {
