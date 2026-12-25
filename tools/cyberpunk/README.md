@@ -18,4 +18,4 @@ Both draw the same thing every time. Everything is kept in full colour, and the 
 in place of steps.
 
 The font is Rajdhani SemiBold by the Indian Type Foundry, under the SIL Open Font License
-(`assets/agalarhack/font/cyberpunk-OFL.txt`): the Latin and Latin Extended parts put together into one file.
+(`assets/agalarhack/font/cyberpunk-ofl.txt`): the Latin and Latin Extended parts put together into one file.

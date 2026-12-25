@@ -94,7 +94,12 @@ public final class UiField extends EditBox {
         // empty box with a cursor in it says nothing about what it searches.
         if (hint != null && getValue().isEmpty() && isFocused()) {
             Font font = Minecraft.getInstance().font;
-            g.text(font, ClientUiTheme.truncate(font, hint, getWidth() + PAD_X - 10), getX() + 8, getY(), ClientUiTheme.MUTED, false);
+            g.text(font, ClientUiTheme.truncate(font, hint, hintRoom()), getX() + 8, getY(), ClientUiTheme.MUTED, false);
         }
     }
+
+    private int hintRoom() { return getWidth() + PAD_X - 10; }
+
+    /** Whether the hint is written out in full. Exposed for the game tests. */
+    public boolean hintFits() { return hint == null || Minecraft.getInstance().font.width(hint) <= hintRoom(); }
 }

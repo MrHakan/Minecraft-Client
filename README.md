@@ -72,7 +72,7 @@ Type `.build <file>`, look at the hologram, and let it work. It takes its own sc
 
 1. Install Fabric Loader for Minecraft 26.4.1.
 2. Put Fabric API and `agalarhack-*.jar` in `.minecraft/mods/`.
-3. Launch the Fabric profile. No other mod is needed. The HUD should report **Agalar Hack 2.5.00**.
+3. Launch the Fabric profile. No other mod is needed. The HUD should report **Agalar Hack 2.5.01**.
 
 ## Versioning
 

@@ -145,6 +145,7 @@ public class SkinGameTest implements FabricClientGameTest {
             context.runOnClient(client -> { client.gui.setScreen(null); AgalarHackClient.moduleManager.getModule("Fullbright").toggle(); });
             show("clickgui", client -> new ClickGuiScreen());
             hovered("clickgui-hovered");
+            smallMenu();
             show("layout", client -> new LayoutScreen(new ClickGuiScreen()));
             show("panels", client -> new PanelsGuiScreen());
             show("split", client -> new SplitGuiScreen());
@@ -153,6 +154,17 @@ public class SkinGameTest implements FabricClientGameTest {
             show("hud-editor", client -> new HudEditorScreen(null));
             context.runOnClient(client -> { client.gui.setScreen(null); AgalarHackClient.moduleManager.getModule("Fullbright").toggle(); });
         }
+    }
+
+    /** The menu where there is least room for it. Only a skin that is worn brings its own font, so a preview does not show this. */
+    private void smallMenu() {
+        context.runOnClient(client -> AgalarHackClient.moduleManager.getModule("Sprint").setToggled(true, false));
+        size(1280, 960, 4);
+        show("clickgui-small", client -> new ClickGuiScreen());
+        String cut = context.computeOnClient(VisualAcceptanceGameTest::textsCutOff);
+        check(cut.isEmpty(), theme + ": cut off in the small menu: " + cut);
+        context.runOnClient(client -> AgalarHackClient.moduleManager.getModule("Sprint").setToggled(false, false));
+        size(WIDTH, HEIGHT, 3);
     }
 
     /** The numbers that stand in for hearts and drumsticks, in each of the states that change how they look. */

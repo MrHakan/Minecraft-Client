@@ -18,4 +18,4 @@ python3 backdrops.py ../../src/main/resources
 Both draw the same thing every time.
 
 The font is Chakra Petch SemiBold by the Chakra Petch Project Authors, under the SIL Open Font License
-(`assets/agalarhack/font/redacted-OFL.txt`): the Latin and Latin Extended parts put together into one file.
+(`assets/agalarhack/font/redacted-ofl.txt`): the Latin and Latin Extended parts put together into one file.
