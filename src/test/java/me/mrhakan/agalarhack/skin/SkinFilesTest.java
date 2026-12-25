@@ -66,7 +66,17 @@ class SkinFilesTest {
         for (String name : folders()) {
             java.awt.Font font = java.awt.Font.createFont(java.awt.Font.TRUETYPE_FONT, OURS.resolve("font/" + name + ".ttf").toFile());
             assertEquals(-1, font.canDisplayUpTo("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789ğüşıöçĞÜŞİÖÇ.,:;!?()[]+-*/%"), name);
-            assertTrue(Files.readString(OURS.resolve("font/" + name + "-OFL.txt")).contains("SIL Open Font License"));
+            assertTrue(Files.readString(OURS.resolve("font/" + name + "-ofl.txt")).contains("SIL Open Font License"));
+        }
+    }
+
+    /** The game leaves a file with a capital letter in its name out, and logs an error about it at every start. */
+    @Test void everyFileHasANameTheGameAccepts() throws IOException {
+        Path resources = Path.of("src/main/resources");
+        try (Stream<Path> files = Files.walk(resources)) {
+            List<String> refused = files.filter(Files::isRegularFile).map(file -> resources.relativize(file).toString().replace('\\', '/'))
+                    .filter(name -> name.contains("assets/") && !name.matches("[a-z0-9/._-]+")).toList();
+            assertEquals(List.of(), refused);
         }
     }
 
