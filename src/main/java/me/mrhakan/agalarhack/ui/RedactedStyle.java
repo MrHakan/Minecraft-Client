@@ -23,13 +23,8 @@ public final class RedactedStyle {
     private static final int TALLEST_STRIP = 40;
     public static final int LABEL_HEIGHT = 24;
 
-    /** The pictures behind the menus of the game, each as wide as sixteen is to nine. */
-    public enum Backdrop {
-        TITLE("title"), WORLDS("worlds"), SETTINGS("settings"), PAUSED("paused");
-
-        private final Identifier texture;
-        Backdrop(String name) { texture = Identifier.fromNamespaceAndPath("agalarhack", "textures/redacted/" + name + ".png"); }
-    }
+    public static final Backdrop TITLE = Backdrop.of("redacted", "title"), WORLDS = Backdrop.of("redacted", "worlds"), SETTINGS = Backdrop.of("redacted", "settings"),
+            PAUSED = Backdrop.of("redacted", "paused");
 
     /** The signs of the HUD, white with a black edge, to be given a colour. */
     public enum Sign {
@@ -111,17 +106,6 @@ public final class RedactedStyle {
         g.text(font, words, box.x() + 6, box.y() + 4, INK, false);
         g.blitSprite(GuiPipeline.TEXTURED, BARCODE, box.x() + 6, box.y() + 14, 46, 6);
         g.pose().popMatrix();
-    }
-
-    /** Fills the screen with a picture and cuts off what is too much, a little of it following the mouse. */
-    public static void backdrop(GuiGraphicsExtractor g, Backdrop picture, int width, int height, boolean still) {
-        double wide = 16 / 9.0, shape = width / (double) Math.max(1, height);
-        // The middle of the picture that has the shape of the screen, a little closer than it would have to be.
-        double across = 0.97 * Math.min(1, shape / wide), down = 0.97 * Math.min(1, wide / shape);
-        double leanX = still ? 0 : Math.clamp(g.mouseX() / (double) Math.max(1, width) - 0.5, -0.5, 0.5) * 0.02;
-        double leanY = still ? 0 : Math.clamp(g.mouseY() / (double) Math.max(1, height) - 0.5, -0.5, 0.5) * 0.02;
-        double left = 0.5 - across / 2 + leanX, top = 0.5 - down / 2 + leanY;
-        g.blit(picture.texture, 0, 0, width, height, (float) left, (float) (left + across), (float) top, (float) (top + down));
     }
 
     // --------------------------------------------------------------------------------------- tilt

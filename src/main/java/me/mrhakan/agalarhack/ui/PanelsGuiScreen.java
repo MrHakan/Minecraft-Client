@@ -254,7 +254,7 @@ public final class PanelsGuiScreen extends Screen implements ClientScreen {
     public void extractBackground(GuiGraphicsExtractor g) {
         if (minecraft.level == null) super.extractBackground(g);
         // Lighter than behind a window: with columns, most of the screen is still the game.
-        if (ClientUiTheme.isRedacted()) ClientUiTheme.dim(g, width, height);
+        if (ClientUiTheme.look() != null) ClientUiTheme.dim(g, width, height);
         else g.fill(0, 0, width, height, ClientUiTheme.withAlpha(ClientUiTheme.SIDEBAR, 0x68));
     }
 

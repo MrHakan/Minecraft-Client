@@ -20,6 +20,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.DeathScreen;
 import net.minecraft.client.gui.screens.LoadingOverlay;
 import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.gui.screens.Screen;
@@ -60,10 +61,11 @@ import org.slf4j.LoggerFactory;
 public class SkinGameTest implements FabricClientGameTest {
     private static final Logger LOGGER = LoggerFactory.getLogger("agalarhack-gametest");
     private static final int WIDTH = 1280, HEIGHT = 720;
-    private static final int GREEN = 0x5CD63E, RED = 0xE0424A;
+    private static final int GREEN = 0x5CD63E, RED = 0xE0424A, BLOOD = 0xB4322C;
     private final List<String> failures = new ArrayList<>();
     private ClientGameTestContext context;
     private ThemeService themes;
+    private String theme = "none";
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -72,72 +74,82 @@ public class SkinGameTest implements FabricClientGameTest {
         ThemeService.Theme before = context.computeOnClient(client -> themes.copy());
         int[] window = context.computeOnClient(client -> new int[] { client.getWindow().getScreenWidth(), client.getWindow().getScreenHeight(), client.options.guiScale().get() });
         List<String> packs = context.computeOnClient(client -> List.copyOf(client.options.resourcePacks));
+        String only = System.getProperty("agalarhack.skins", "");
         try {
             size(WIDTH, HEIGHT, 3);
-            show("title-before", client -> new TitleScreen());
-            Path plain = context.takeScreenshot("skin-title-before");
-
-            context.runOnClient(client -> themes.preview(themes.preset(ThemeService.REDACTED)));
-            check(!context.computeOnClient(client -> GameSkin.worn()), "a theme that is only being looked at dressed the game");
-            check(context.computeOnClient(client -> themes.save()), "the theme could not be saved");
-            settle();
-            check(context.computeOnClient(client -> client.getResourcePackRepository().getSelectedIds().contains(GameSkin.ID)), "the skin is not among the packs in use");
-            check(context.computeOnClient(client -> client.getResourceManager().getResource(Identifier.withDefaultNamespace("textures/gui/container/inventory.png"))
-                    .map(found -> found.sourcePackId().equals(GameSkin.ID)).orElse(false)), "the inventory still has its old picture");
-
-            Path dressed = show("title", client -> new TitleScreen());
-            check(Frames.meanLuminance(plain) != Frames.meanLuminance(dressed), "the title screen looks as it did");
-            hovered("title-hovered");
-            show("options", client -> new OptionsScreen(client.gui.screen(), client.options));
-            show("video", client -> new VideoSettingsScreen(client.gui.screen(), client, client.options));
-            show("worlds", client -> new SelectWorldScreen(new TitleScreen()));
-            show("servers", client -> new JoinMultiplayerScreen(new TitleScreen()));
-            context.runOnClient(client -> client.gui.setScreen(new TitleScreen()));
-
-            try (TestSingleplayerContext world = context.worldBuilder().create()) {
-                world.getConnection().waitForChunksRender();
-                world.getServer().runOnServer(server -> {
-                    var player = server.getPlayerList().getPlayers().getFirst();
-                    player.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE));
-                    player.getInventory().add(new ItemStack(Items.BREAD, 12));
-                    player.getInventory().add(new ItemStack(Items.TORCH, 40));
-                    player.setHealth(13);
-                    player.getFoodData().setFoodLevel(15);
-                    player.giveExperiencePoints(47);
-                });
-                context.waitTicks(20);
-                hud(world);
-                show("pause", client -> new PauseScreen(true));
-                show("inventory", client -> new InventoryScreen(client.player));
-                opened("chest", player -> player.openMenu(new SimpleMenuProvider((id, inventory, who) -> ChestMenu.threeRows(id, inventory), Component.translatable("container.chest"))), world);
-                opened("furnace", player -> player.openMenu(new SimpleMenuProvider((id, inventory, who) -> new FurnaceMenu(id, inventory), Component.translatable("container.furnace"))), world);
-                show("advancements", client -> new AdvancementsScreen(client.player.connection.getAdvancements()));
-                show("statistics", client -> new StatsScreen(client.gui.screen(), client.player.getStats()));
-                context.runOnClient(client -> { client.gui.setScreen(null); AgalarHackClient.moduleManager.getModule("Fullbright").toggle(); });
-                show("clickgui", client -> new ClickGuiScreen());
-                hovered("clickgui-hovered");
-                show("layout", client -> new LayoutScreen(new ClickGuiScreen()));
-                show("panels", client -> new PanelsGuiScreen());
-                show("split", client -> new SplitGuiScreen());
-                show("settings", client -> new ModuleSettingsScreen(new ClickGuiScreen(), AgalarHackClient.moduleManager.getModule("Aura")));
-                show("theme", client -> new ThemeScreen(new ClickGuiScreen()));
-                show("hud-editor", client -> new HudEditorScreen(null));
-                context.runOnClient(client -> { client.gui.setScreen(null); AgalarHackClient.moduleManager.getModule("Fullbright").toggle(); });
-            }
+            Path plain = show("before", client -> new TitleScreen());
+            for (String name : List.of(ThemeService.REDACTED, ThemeService.ELDEN_RING)) if (only.isEmpty() || only.equals(name)) wear(name, plain);
         } finally {
+            String worn = context.computeOnClient(client -> GameSkin.pack());
             context.runOnClient(client -> { themes.preview(before); themes.save(); });
             settle();
-            check(!context.computeOnClient(client -> GameSkin.worn() || client.getResourcePackRepository().getAvailableIds().contains(GameSkin.ID)), "the skin stayed when the theme went");
+            check(!context.computeOnClient(client -> GameSkin.worn() || client.getResourcePackRepository().getAvailableIds().contains(worn)), "the skin stayed when the theme went");
             check(packs.equals(context.computeOnClient(client -> List.copyOf(client.options.resourcePacks))), "the player's own list of packs was changed");
             size(window[0], window[1], window[2]);
         }
         if (!failures.isEmpty()) throw new AssertionError("The skin: " + String.join("; ", failures));
     }
 
+    /** One theme, kept, and every kind of screen in it. */
+    private void wear(String name, Path plain) {
+        theme = name.toLowerCase(java.util.Locale.ROOT).replace(' ', '-');
+        String before = context.computeOnClient(client -> GameSkin.pack());
+        context.runOnClient(client -> themes.preview(themes.preset(name)));
+        check(context.computeOnClient(client -> GameSkin.pack()).equals(before), "a theme that is only being looked at dressed the game");
+        check(context.computeOnClient(client -> themes.save()), "the theme could not be saved");
+        settle();
+        check(context.computeOnClient(client -> client.getResourcePackRepository().getSelectedIds().contains(GameSkin.pack())), "the skin is not among the packs in use");
+        check(context.computeOnClient(client -> client.getResourceManager().getResource(Identifier.withDefaultNamespace("textures/gui/container/inventory.png"))
+                .map(found -> found.sourcePackId().equals(GameSkin.pack())).orElse(false)), "the inventory still has its old picture");
+
+        Path dressed = show("title", client -> new TitleScreen());
+        check(Frames.meanLuminance(plain) != Frames.meanLuminance(dressed), "the title screen looks as it did");
+        hovered("title-hovered");
+        show("options", client -> new OptionsScreen(client.gui.screen(), client.options));
+        show("video", client -> new VideoSettingsScreen(client.gui.screen(), client, client.options));
+        show("worlds", client -> new SelectWorldScreen(new TitleScreen()));
+        show("servers", client -> new JoinMultiplayerScreen(new TitleScreen()));
+        context.runOnClient(client -> client.gui.setScreen(new TitleScreen()));
+
+        try (TestSingleplayerContext world = context.worldBuilder().create()) {
+            world.getConnection().waitForChunksRender();
+            world.getServer().runOnServer(server -> {
+                var player = server.getPlayerList().getPlayers().getFirst();
+                player.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE));
+                player.getInventory().add(new ItemStack(Items.BREAD, 12));
+                player.getInventory().add(new ItemStack(Items.TORCH, 40));
+                player.setHealth(13);
+                player.getFoodData().setFoodLevel(15);
+                player.giveExperiencePoints(47);
+            });
+            context.waitTicks(20);
+            hud(world);
+            show("pause", client -> new PauseScreen(true));
+            show("inventory", client -> new InventoryScreen(client.player));
+            opened("chest", player -> player.openMenu(new SimpleMenuProvider((id, inventory, who) -> ChestMenu.threeRows(id, inventory), Component.translatable("container.chest"))), world);
+            opened("furnace", player -> player.openMenu(new SimpleMenuProvider((id, inventory, who) -> new FurnaceMenu(id, inventory), Component.translatable("container.furnace"))), world);
+            show("advancements", client -> new AdvancementsScreen(client.player.connection.getAdvancements()));
+            show("death", client -> new DeathScreen(Component.literal("Player0 fell from a high place"), false, client.player));
+            show("statistics", client -> new StatsScreen(client.gui.screen(), client.player.getStats()));
+            context.runOnClient(client -> { client.gui.setScreen(null); AgalarHackClient.moduleManager.getModule("Fullbright").toggle(); });
+            show("clickgui", client -> new ClickGuiScreen());
+            hovered("clickgui-hovered");
+            show("layout", client -> new LayoutScreen(new ClickGuiScreen()));
+            show("panels", client -> new PanelsGuiScreen());
+            show("split", client -> new SplitGuiScreen());
+            show("settings", client -> new ModuleSettingsScreen(new ClickGuiScreen(), AgalarHackClient.moduleManager.getModule("Aura")));
+            show("theme", client -> new ThemeScreen(new ClickGuiScreen()));
+            show("hud-editor", client -> new HudEditorScreen(null));
+            context.runOnClient(client -> { client.gui.setScreen(null); AgalarHackClient.moduleManager.getModule("Fullbright").toggle(); });
+        }
+    }
+
     /** The numbers that stand in for hearts and drumsticks, in each of the states that change how they look. */
     private void hud(TestSingleplayerContext world) {
         Path well = show("hud", client -> null);
-        check(Frames.pixelsNear(well, GREEN, 30) > 60, "no green number for thirteen hearts of twenty");
+        boolean numbers = theme.equals("redacted");
+        int much = Frames.pixelsNear(well, numbers ? GREEN : BLOOD, 30);
+        check(much > 60, "nothing shows thirteen of twenty health");
         player(world, player -> {
             player.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.DIAMOND_CHESTPLATE));
             player.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
@@ -149,7 +161,11 @@ public class SkinGameTest implements FabricClientGameTest {
         player(world, player -> { player.removeAllEffects(); player.setHealth(4); player.getFoodData().setFoodLevel(5); });
         quiet();
         Path low = show("hud-low", client -> null);
-        check(Frames.pixelsNear(low, GREEN, 30) < 20 && Frames.pixelsNear(low, RED, 30) > 60, "two hearts are shown as if nothing were the matter");
+        if (numbers) check(Frames.pixelsNear(low, GREEN, 30) < 20 && Frames.pixelsNear(low, RED, 30) > 60, "two hearts are shown as if nothing were the matter");
+        else {
+            int little = Frames.pixelsNear(low, BLOOD, 30);
+            check(little > 20 && little * 2 < much, "the bar is as long for four health as for thirteen: " + little + " and " + much);
+        }
         player(world, player -> {
             player.setHealth(20);
             player.getFoodData().setFoodLevel(20);
@@ -162,11 +178,11 @@ public class SkinGameTest implements FabricClientGameTest {
         player(world, player -> player.setAirSupply(120));
         context.runOnClient(client -> client.gui.setScreen(null));
         context.waitTicks(3);
-        context.takeScreenshot("skin-hud-riding");
+        context.takeScreenshot("skin-" + theme + "-hud-riding");
         player(world, player -> { var horse = player.getVehicle(); player.stopRiding(); if (horse != null) horse.discard(); player.setGameMode(GameType.CREATIVE); });
         quiet();
         Path creative = show("hud-creative", client -> null);
-        check(Frames.pixelsNear(creative, GREEN, 30) < 20, "health is shown in creative");
+        check(Frames.pixelsNear(creative, numbers ? GREEN : BLOOD, 30) < 20, "health is shown in creative");
         show("creative", client -> new CreativeModeInventoryScreen(client.player, client.level.enabledFeatures(), false));
         context.runOnClient(client -> client.player.closeContainer());
         player(world, player -> { player.setGameMode(GameType.SURVIVAL); player.setHealth(13); });
@@ -178,7 +194,7 @@ public class SkinGameTest implements FabricClientGameTest {
         player(world, open);
         context.waitTicks(20);
         check(context.computeOnClient(client -> client.gui.screen() instanceof AbstractContainerScreen<?>), name + " did not open");
-        context.takeScreenshot("skin-" + name);
+        context.takeScreenshot("skin-" + theme + "-" + name);
         context.runOnClient(client -> client.player.closeContainer());
         context.waitTicks(5);
     }
@@ -217,7 +233,7 @@ public class SkinGameTest implements FabricClientGameTest {
     private Path show(String name, Function<Minecraft, Screen> screen) {
         context.runOnClient(client -> client.gui.setScreen(screen.apply(client)));
         context.waitTicks(45);
-        return context.takeScreenshot("skin-" + name);
+        return context.takeScreenshot("skin-" + theme + "-" + name);
     }
 
     /** Puts the mouse on the middle of the first button and looks whether that is where the game thinks it is. */
@@ -231,7 +247,7 @@ public class SkinGameTest implements FabricClientGameTest {
         context.waitTicks(5);
         check(context.computeOnClient(client -> client.gui.screen().children().stream()
                 .anyMatch(child -> child instanceof net.minecraft.client.gui.components.AbstractWidget widget && widget.isHovered())), name + ": the corner of a button does not feel the mouse");
-        context.takeScreenshot("skin-" + name);
+        context.takeScreenshot("skin-" + theme + "-" + name);
         context.getInput().setCursorPos(2, 2);
     }
 }

@@ -49,7 +49,7 @@ public final class GoalRow extends AbstractButton {
         Lamp lit = lamp.get();
         boolean hot = active && (isHighlighted() || isFocused()), chosen = lit == Lamp.CHOSEN || lit == Lamp.NOW;
         ClientUiTheme.surface(g, getX(), getY(), getWidth(), getHeight(),
-                hot && (!chosen || ClientUiTheme.isRedacted()) ? ClientUiTheme.PANEL_HOVER : chosen ? ClientUiTheme.mix(ClientUiTheme.PANEL, ClientUiTheme.ACCENT, 0.16) : ClientUiTheme.PANEL,
+                hot && (!chosen || ClientUiTheme.hoverWins()) ? ClientUiTheme.PANEL_HOVER : chosen ? ClientUiTheme.mix(ClientUiTheme.PANEL, ClientUiTheme.ACCENT, 0.16) : ClientUiTheme.PANEL,
                 chosen || hot ? ClientUiTheme.ACCENT : ClientUiTheme.BORDER);
         ClientUiTheme.star(g, getX() + 11, getY() + getHeight() / 2, 5, switch (lit) {
             case OFF -> ClientUiTheme.OFF;

@@ -61,6 +61,7 @@ class MixinTargetsTest {
             new Target("net.minecraft.client.gui.components.AbstractWidget", "extractScrollingStringOverContents",
                     "net.minecraft.client.gui.ActiveTextCollector", "net.minecraft.network.chat.Component", "int"),
             new Target("net.minecraft.client.gui.components.AbstractStringWidget", "extractWidgetRenderState", "net.minecraft.client.gui.GuiGraphicsExtractor"),
+            new Target("net.minecraft.client.gui.GuiGraphicsExtractor", "text", "net.minecraft.client.gui.Font", "net.minecraft.util.FormattedCharSequence", "int", "int", "int", "boolean"),
             new Target("net.minecraft.client.gui.screens.Screen", "extractPanorama", "net.minecraft.client.gui.GuiGraphicsExtractor"),
             new Target("net.minecraft.client.gui.screens.Screen", "extractBlurredBackground", "net.minecraft.client.gui.GuiGraphicsExtractor"),
             new Target("net.minecraft.client.gui.screens.Screen", "extractMenuBackground", "net.minecraft.client.gui.GuiGraphicsExtractor",

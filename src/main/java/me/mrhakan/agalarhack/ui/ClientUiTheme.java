@@ -30,7 +30,8 @@ public final class ClientUiTheme {
     private static int radius;
     private static boolean shadows;
     private static boolean highContrast;
-    private static boolean redacted;
+    /** What draws the shapes, or null for tiles, which are drawn here. */
+    private static Look look;
     private static boolean enforced;
 
     private static final int INK = 0xFF0A0A0B;
@@ -47,16 +48,12 @@ public final class ClientUiTheme {
     }
 
     /** Works out every colour from the theme's seven, and nothing else. */
-    private static void resolve(ThemeService.Theme theme) {
+    static void resolve(ThemeService.Theme theme) {
         colours(theme);
         HOT_TEXT = readable(TEXT, PANEL_HOVER, ContrastRules.MINIMUM_RATIO);
         HOT_MUTED = readable(MUTED, PANEL_HOVER, ContrastRules.MINIMUM_RATIO);
         HOT_ACCENT = readable(ACCENT, PANEL_HOVER, ContrastRules.LARGE_TEXT_RATIO);
-        if (redacted) {
-            HOT_TEXT = FIELD;
-            HOT_MUTED = mix(FIELD, PANEL_HOVER, 0.28);
-            ON_ACCENT = ContrastRules.isReadable(TEXT, ACCENT, ContrastRules.LARGE_TEXT_RATIO) ? TEXT : INK;
-        }
+        if (look != null) look.colours();
         HEADING = onGround(TEXT);
         ASIDE = onGround(MUTED);
         MARKING = onGround(ACCENT);
@@ -77,9 +74,9 @@ public final class ClientUiTheme {
 
     private static void colours(ThemeService.Theme theme) {
         highContrast = theme.highContrast;
-        redacted = theme.style == ThemeService.Style.REDACTED && !highContrast;
-        // The style turns light and dark round on purpose, so what is written on it has to follow.
-        enforced = theme.enforceContrast || redacted;
+        look = highContrast ? null : Look.of(theme.style);
+        // A look may turn light and dark round on purpose, so what is written on it has to follow.
+        enforced = theme.enforceContrast || look != null;
         radius = theme.cornerRadius;
         shadows = theme.shadows && !highContrast;
 
@@ -110,12 +107,6 @@ public final class ClientUiTheme {
         int panelAlpha = (int) Math.round(theme.panelOpacity * 255);
         PANEL = withAlpha(panel, panelAlpha);
         PANEL_HOVER = withAlpha(mix(panel, TEXT, 0.08), panelAlpha);
-        if (redacted) {
-            // What is pointed at turns white, as the chosen line of a menu does in the game this is after.
-            PANEL_HOVER = TEXT;
-            FIELD = mix(panel, TEXT, 0.12);
-            SIDEBAR = mix(ground, 0xFF000000, 0.14);
-        }
         if (theme.enforceContrast) enforceContrast(panel);
         ON_ACCENT = ContrastRules.contrastRatio(0x000000, ACCENT) >= ContrastRules.contrastRatio(0xFFFFFF, ACCENT)
                 ? mix(ground, 0xFF000000, light ? 1 : 0.4) : 0xFFFFFFFF;
@@ -143,10 +134,14 @@ public final class ClientUiTheme {
     // ------------------------------------------------------------------------------------- colours
 
     public static boolean isHighContrast() { return highContrast; }
-    public static boolean isRedacted() { return redacted; }
+    /** What the theme is drawn with, or null for the usual tiles. */
+    public static Look look() { return look; }
 
     /** A fill while the mouse is on it, for lines that are mixed from more than the panel's colour. */
-    public static int hovered(int fill) { return redacted ? PANEL_HOVER : mix(fill, TEXT, 0.1); }
+    public static int hovered(int fill) { return look != null ? look.hovered(fill) : mix(fill, TEXT, 0.1); }
+
+    /** Whether something chosen looks pointed at rather than chosen while the mouse is on it. */
+    public static boolean hoverWins() { return look != null && look.hoverWins(); }
 
     public static int text(boolean hot) { return hot ? HOT_TEXT : TEXT; }
     public static int muted(boolean hot) { return hot ? HOT_MUTED : MUTED; }
@@ -194,9 +189,9 @@ public final class ClientUiTheme {
      */
     public static void surface(GuiGraphicsExtractor g, int x, int y, int width, int height, int fill, int border) {
         if (width <= 0 || height <= 0) return;
-        if (redacted && fill >>> 24 != 0) {
+        if (look != null && fill >>> 24 != 0) {
             // A border says that something is chosen, pointed at or on. An ordinary one says nothing.
-            RedactedStyle.strip(g, x, y, width, height, fill, border == BORDER || border == fill ? 0 : border);
+            look.surface(g, x, y, width, height, fill, border == BORDER || border == fill ? 0 : border);
             return;
         }
         int r = Math.min(radius, Math.min(width, height) / 2);
@@ -232,8 +227,8 @@ public final class ClientUiTheme {
 
     /** The floating window every screen of this client is drawn in. */
     public static void window(GuiGraphicsExtractor g, Box box) {
-        if (redacted) {
-            RedactedStyle.stack(g, box, BACKGROUND);
+        if (look != null) {
+            look.window(g, box);
             return;
         }
         if (shadows) {
@@ -253,8 +248,8 @@ public final class ClientUiTheme {
 
     /** Darkens the world behind a window without hiding it. */
     public static void dim(GuiGraphicsExtractor g, int width, int height) {
-        if (redacted) {
-            if (net.minecraft.client.Minecraft.getInstance().level != null) RedactedStyle.backdrop(g, RedactedStyle.Backdrop.PAUSED, width, height, true);
+        if (look != null) {
+            look.veil(g, width, height);
             return;
         }
         g.fillGradient(0, 0, width, height, withAlpha(SIDEBAR, 0x70), withAlpha(SIDEBAR, 0xB4));
@@ -262,8 +257,8 @@ public final class ClientUiTheme {
 
     /** The mark, {@code size * 2 + 1} pixels across, centred on the pixel at {@code cx, cy}. */
     public static void star(GuiGraphicsExtractor g, int cx, int cy, int size, int color) {
-        if (redacted) {
-            RedactedStyle.stroke(g, cx, cy, size, color);
+        if (look != null) {
+            look.sign(g, cx, cy, size, color);
             return;
         }
         int start = -size;
@@ -284,7 +279,7 @@ public final class ClientUiTheme {
     // ---------------------------------------------------------------------------------------- text
 
     /** A label as the style writes it. @param text English, or already in capitals */
-    public static String label(String text) { return redacted ? text.toUpperCase(Locale.ROOT) : text; }
+    public static String label(String text) { return look != null ? look.label(text) : text; }
 
     /** The same where there is only so much room: capitals are wide, and a whole word is worth more than a loud one. */
     public static String label(Font font, String text, int room) {
@@ -295,17 +290,19 @@ public final class ClientUiTheme {
     /** The title of a window, {@code x} being where its mark starts. */
     public static void title(GuiGraphicsExtractor g, Font font, String title, int x, int middle, int room, int emblem) {
         String words = label(font, title, room);
-        if (redacted) surface(g, x - 2, middle - 9, font.width(words) + 28, 18, PANEL | 0xFF000000, BORDER);
-        star(g, x + 6, middle, redacted ? 4 : 6, emblem);
-        g.text(font, words, x + 19, middle - 4, redacted ? TEXT : HEADING, false);
+        if (look != null) {
+            look.title(g, font, words, x, middle, emblem);
+            return;
+        }
+        star(g, x + 6, middle, 6, emblem);
+        g.text(font, words, x + 19, middle - 4, HEADING, false);
     }
 
     /** The heading of a section, over the line that sets it off. */
     public static void section(GuiGraphicsExtractor g, Font font, String title, int x, int y, int right) {
         String words = label(title);
-        if (redacted) {
-            surface(g, x - 1, y - 4, font.width(words) + 18, 15, ACCENT, BORDER);
-            g.text(font, words, x + 8, y, ON_ACCENT, false);
+        if (look != null) {
+            look.section(g, font, words, x, y, right);
             return;
         }
         g.text(font, words, x + 1, y, MARKING, false);
