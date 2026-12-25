@@ -1,6 +1,18 @@
 # Agalar Hack — AI agent handover
 
-## CURRENT STATE — 2.4.00 (2026-12-25)
+## CURRENT STATE — 2.5.00 (2026-12-25)
+
+Two more styles on top of 2.4.00, FALLOUT and CYBERPUNK 2077, built as the next section describes. What is new about them:
+
+- `Recolour.PHOSPHOR` and `Recolour.coloured` are two more ways to repaint containers: edges as lit lines, and a scale from
+  grey to any colour, for panels and slots of different hues.
+- `CyberpunkMap` looks at a few rows of the ground every twentieth of a second and uploads the picture when it has all of
+  them. It must stay a map of the surface: no players, no creatures, nothing under the ground.
+- `FalloutHud` puts the glass under all its readings in `armor`, because the game asks for that one first.
+- `SkinGameTest`, `VisualAcceptanceGameTest`, `LookTest` and `SkinFilesTest` go through `Style.values()`, so a new style is
+  tested without being named. Only the place and colour of its health bar have to be told, in `SkinGameTest.BARS`.
+
+## 2.4.00 (2026-12-25)
 
 One thing on top of 2.3.00, which the next section describes: a second style, ELDEN RING, and with it a place for more.
 

@@ -230,11 +230,11 @@ public final class ClickGuiScreen extends Screen implements ClientScreen {
     /** The modules currently listed, in order. */
     public List<Module> listed() { return cards.stream().map(ModuleCard::module).toList(); }
 
-    /** On a small screen the rail is as wide as its longest name and a number behind it, which depends on the font. */
+    /** On a small screen the rail is as wide as its longest name and a number of two digits behind it, which depends on the font. */
     private int narrowRail() {
         int widest = 0;
         for (Category category : Category.values()) widest = Math.max(widest, font.width(category.name));
-        return Math.clamp(widest + 38, 80, 100);
+        return Math.clamp(widest + 33 + font.width("88"), 80, 100);
     }
 
     private double progress() { return ScreenTransition.progress(UiMotion.now() - changedAt, UiMotion.duration()); }

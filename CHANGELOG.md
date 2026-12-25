@@ -4,6 +4,31 @@ Releases are numbered **2.x.yy**: `x` is the major version and `yy` a two-digit 
 [Versioning](README.md#versioning)). Every version needs a section here before it can be merged; CI
 publishes the section as the GitHub release notes.
 
+## [2.5.00] - 2026-12-25
+
+### The FALLOUT theme
+- **FALLOUT** is a new theme under **Theme**, in the mood of the game of that name: one green on the dark glass of a
+  terminal, buttons between square brackets, fine scan lines, and whatever you point at in inverse video. Once you save
+  it, Minecraft wears it as well, with a ruined town of blocks behind the menus.
+- Its HUD has health and food in cells in the lower corners, with armour and level under the food and a compass under
+  the health. A heartbeat runs beside the number and quickens as health goes down, and low readings turn amber.
+
+### The CYBERPUNK 2077 theme
+- **CYBERPUNK 2077** is the other new one, in the style of the game of that name: thin red lines on maroon and navy,
+  boxes with a cut corner, cyan for what is chosen, yellow for what matters, and a city at night in the rain behind the
+  first menu.
+- Its HUD has the health bar beside a badge with your level in the upper corner, hunger, armour and air under it, slots
+  with a strip that tells how rare a thing is, and what you hold counted like ammunition: arrows for a bow, what is left
+  of a tool, all you carry of everything else.
+- A small map in the upper right turns with you and shows the surface, the time and the biome. It shows no players and no
+  creatures, and makes room for effects, the module list and the scoreboard.
+
+### Themes
+- **Style** offers all five for any palette: **Tile**, **REDACTED**, **ELDEN RING**, **FALLOUT** and **CYBERPUNK 2077**.
+- With another palette on REDACTED, quiet text under the mouse could be too faint to read. Every style now sees to it
+  that it can be read with every palette.
+- In a small window, long category names in the menu were cut off as soon as a number stood behind them.
+
 ## [2.4.00] - 2026-12-25
 
 ### The ELDEN RING theme

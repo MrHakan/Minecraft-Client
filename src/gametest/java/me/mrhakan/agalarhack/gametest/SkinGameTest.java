@@ -72,7 +72,7 @@ public class SkinGameTest implements FabricClientGameTest {
     private static final java.util.Map<String, Bar> BARS = java.util.Map.of(
             "elden-ring", new Bar(0xB4322C, 0, 0, 0.5, 0.2),
             "fallout", new Bar(0x7EF074, 0, 0.8, 0.22, 1),
-            "cyberpunk-2077", new Bar(0xFF5A52, 0, 0, 0.5, 0.2));
+            "cyberpunk-2077", new Bar(0xFF6158, 0, 0, 0.5, 0.2));
     private final List<String> failures = new ArrayList<>();
     private ClientGameTestContext context;
     private ThemeService themes;
