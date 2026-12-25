@@ -30,6 +30,8 @@ publishes the section as the GitHub release notes.
 - When a creeper takes the furnace and the crafting table along in the middle of smelting, it makes new
   ones and goes on. It used to stand at the new crafting table for good, waiting for you to close a screen
   it had opened itself, and would then have left the new furnace without fuel.
+- It goes all the way to what a hunted animal leaves. When a drop lay at the far edge of the next block it stood
+  half a step too far away for two seconds, gave it up, and went looking for another animal.
 
 ## [2.2.00] - 2026-12-24
 

@@ -131,8 +131,9 @@ public final class TravelCampaignGameTest implements FabricClientGameTest {
                 if (!navigator.owns("goto") || !navigator.active()) throw new AssertionError("AutoGrind cancelled a journey that was not its own");
                 navigator.stop(); g.stop();
             });
+            pickUpOutOfReach(context, world, g, base);
             huntBeyondSight(context, world, g, upkeep, base);
-            org.slf4j.LoggerFactory.getLogger("agalarhack-gametest").info("AutoGrind travel: 384-block journey, remote mining, mid-goal tool rebuilding, unloaded-base return, door/chest access, leaving another journey alone and hunting lookouts passed");
+            org.slf4j.LoggerFactory.getLogger("agalarhack-gametest").info("AutoGrind travel: 384-block journey, remote mining, mid-goal tool rebuilding, unloaded-base return, door/chest access, leaving another journey alone, a drop just out of reach and hunting lookouts passed");
         }
     }
     /**
@@ -185,6 +186,39 @@ public final class TravelCampaignGameTest implements FabricClientGameTest {
                     + hunt.blockedReason() + " / " + hunt.failure() + " / " + player);
         }
         context.runOnClient(c -> g.stop());
+    }
+
+    /**
+     * What an animal leaves lies at the far edge of the next block: beside the player by any count of blocks,
+     * and half a block further away than the game picks things up from. It used to be given up after two seconds.
+     */
+    private static void pickUpOutOfReach(ClientGameTestContext context, TestSingleplayerContext world, GrindExecutor g, BlockPos base) {
+        BlockPos start = base.offset(120, 0, 0);
+        world.getServer().runOnServer(s -> {
+            var player = world.getConnection().getServerPlayer();
+            player.teleportTo(start.getX() + 0.02, start.getY(), start.getZ() + 0.5);
+            player.getInventory().clearContent();
+            player.containerMenu.broadcastChanges();
+        });
+        world.getConnection().waitForChunksRender();
+        context.waitTicks(20);
+        world.getServer().runOnServer(s -> {
+            var level = world.getConnection().getServerPlayer().level();
+            var beef = new net.minecraft.world.entity.item.ItemEntity(level, start.getX() + 1.93, start.getY(), start.getZ() + 0.5, new ItemStack(Items.BEEF), 0, 0, 0);
+            if (!level.addFreshEntity(beef)) throw new AssertionError("could not place the beef");
+        });
+        context.waitTicks(20);
+        if (context.computeOnClient(c -> g.items.count("beef")) != 0) throw new AssertionError("The beef was already within reach; the scenario proves nothing");
+        SurvivalTasks.HuntTask hunt = context.computeOnClient(c -> new SurvivalTasks.HuntTask(g, "beef", 1));
+        context.runOnClient(c -> hunt.drop = start.offset(1, 0, 0));
+        // Once it gives the drop up it goes looking for other animals, and may well walk over this one on the way.
+        for (int took = 0; took < 100 && context.computeOnClient(c -> hunt.drop != null && !hunt.satisfied()); took++) {
+            context.runOnClient(c -> hunt.tick());
+            context.waitTicks(1);
+        }
+        boolean got = context.computeOnClient(c -> hunt.satisfied());
+        context.runOnClient(c -> { hunt.cancel(); g.stop(); });
+        if (!got) throw new AssertionError("Left the beef lying just out of reach");
     }
 
     private static void travel(ClientGameTestContext context, GrindExecutor g, SurvivalTasks upkeep, BlockPos target, int budget) {

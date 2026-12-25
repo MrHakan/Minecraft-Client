@@ -603,11 +603,13 @@ final class SurvivalTasks {
             if (g.client.gui.screen() != null) { blocked = "Close the open screen before hunting."; return true; }
             if (target != null && !target.isAlive()) { drop = target.blockPosition(); target = null; wait = 0; }
             if (drop != null) {
-                // Walk to the drop itself while one is lying there; only the death spot once none is.
-                BlockPos loot = nearestLoot();
-                BlockPos goal = loot != null ? loot : drop;
-                if (g.client.player.position().distanceToSqr(Vec3.atCenterOf(goal)) > 2.5) {
-                    if (!g.travel.moveBeside(goal, 1)) blocked = g.travel.movementProblem("Walk over animal drops at " + GrindExecutor.coordinates(goal) + ", then .grind resume.");
+                // Walk to the drop itself while one is lying there; only near the death spot once none is. Near is
+                // not enough for the drop: in the next block it can still be too far away to be picked up.
+                ItemEntity loot = nearestLoot();
+                BlockPos goal = loot != null ? loot.blockPosition() : drop;
+                boolean there = loot != null ? inReach(loot) : g.client.player.position().distanceToSqr(Vec3.atCenterOf(goal)) <= 2.5;
+                if (!there) {
+                    if (!g.travel.moveBeside(goal, loot != null ? 0 : 1)) blocked = g.travel.movementProblem("Walk over animal drops at " + GrindExecutor.coordinates(goal) + ", then .grind resume.");
                     return true;
                 }
                 g.travel.cancelMovement();
@@ -635,15 +637,19 @@ final class SurvivalTasks {
             return true;
         }
         /** The nearest dropped stack of the hunted item within {@link #LOOT_RADIUS} of where the animal died. */
-        private BlockPos nearestLoot() {
+        private ItemEntity nearestLoot() {
             Vec3 death = Vec3.atCenterOf(drop);
-            BlockPos best = null; double nearest = LOOT_RADIUS * LOOT_RADIUS;
+            ItemEntity best = null; double nearest = LOOT_RADIUS * LOOT_RADIUS;
             for (var entity : g.client.level.entitiesForRendering()) {
                 if (!(entity instanceof ItemEntity stack) || !stack.isAlive() || !item.equals(id(stack.getItem()))) continue;
                 double d = stack.position().distanceToSqr(death);
-                if (d <= nearest) { nearest = d; best = stack.blockPosition(); }
+                if (d <= nearest) { nearest = d; best = stack; }
             }
             return best;
+        }
+        /** Whether the game would pick it up from here, by the same boxes the game goes by. */
+        private boolean inReach(ItemEntity loot) {
+            return g.client.player.getBoundingBox().inflate(1, 0.5, 1).intersects(loot.getBoundingBox());
         }
         /**
          * With automatic travel on, walk the lookouts until an animal comes into sight; without it, or once
