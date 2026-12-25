@@ -40,6 +40,13 @@ With an elytra and rockets in your pack, it flies what is too far to walk.
 
 ![Gliding above the clouds towards the evening sun](docs/showcase/flight.jpg)
 
+### AutoGrind plays the early game for you
+
+Type `.grind survival iron` and take your hands off the keyboard. It finds its own wood, food and ore, and makes
+everything from the first pickaxe to a full set of iron.
+
+![Wood, stone tools, food, coal, a furnace, and iron from head to foot](docs/showcase/autogrind.jpg)
+
 ### It builds from schematics
 
 Type `.build <file>`, look at the hologram, and let it work. It takes its own scaffolding down afterwards.
