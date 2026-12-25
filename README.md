@@ -8,12 +8,56 @@
 [![Build](https://img.shields.io/github/actions/workflow/status/MrHakan/Minecraft-Client/build.yml?style=for-the-badge&logo=gradle&label=build)](https://github.com/MrHakan/Minecraft-Client/actions/workflows/build.yml)
 [![Minecraft](https://img.shields.io/badge/Minecraft-26.4.1-62b132?style=for-the-badge&logo=minecraft&logoColor=white)](https://fabricmc.net/use/)
 
+<img src="docs/showcase/themes.jpg" alt="Minecraft's title screen, turning from left to right into REDACTED, ELDEN RING, FALLOUT and CYBERPUNK 2077">
+
+<sub>One title screen, four themes. Every picture on this page was taken in the game.</sub>
+
 </div>
 
 > [!NOTE]
 > The original 1.12.2 Forge client is retained on the [`og` branch](../../tree/og).
 
 AI contributors: read [handover.md](handover.md) for current progress, architecture, remaining work and validation requirements.
+
+## A look at it
+
+### Themes that dress the game as well
+
+Pick one under **Theme**, press **Save**, and Minecraft wears it too: menus, containers, tooltips, font, and a HUD of
+its own in place of hearts and hotbar. The same place at the same hour, four times:
+
+![The HUD in the four themes](docs/showcase/themes-hud.jpg)
+
+![The module menu in the four themes](docs/showcase/themes-menu.jpg)
+
+### `.goto` finds the way
+
+It climbs, swims, digs, bridges and opens doors. Switch **Pathfinder** on to see the way it takes.
+
+![A player follows a drawn line over the hills, up to the snow](docs/showcase/goto.webp)
+
+With an elytra and rockets in your pack, it flies what is too far to walk.
+
+![Gliding above the clouds towards the evening sun](docs/showcase/flight.jpg)
+
+### AutoGrind plays the early game for you
+
+Type `.grind survival iron` and take your hands off the keyboard. It finds its own wood, food and ore, and makes
+everything from the first pickaxe to a full set of iron.
+
+![Wood, stone tools, food, coal, a furnace, and iron from head to foot](docs/showcase/autogrind.jpg)
+
+### It builds from schematics
+
+Type `.build <file>`, look at the hologram, and let it work. It takes its own scaffolding down afterwards.
+
+![A cottage by a lake goes up from its hologram](docs/showcase/builder.webp)
+
+### Three menus to choose from
+
+| Window | Panels | Split |
+| --- | --- | --- |
+| ![Window](docs/showcase/layout-window.jpg) | ![Panels](docs/showcase/layout-panels.jpg) | ![Split](docs/showcase/layout-split.jpg) |
 
 ## Requirements
 
