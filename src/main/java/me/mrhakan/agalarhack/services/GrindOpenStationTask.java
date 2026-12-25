@@ -36,12 +36,11 @@ final class GrindOpenStationTask implements TaskRunner.Task {
         // Making the station first may need another one's screen, which is that task's to open and close.
         if (portableSupply != null && portablePlacement == null && !portableSupply.satisfied()) return supply();
         if (portablePlacement != null && !portablePlacement.satisfied()) return place();
-        if (g.client.gui.screen() != null) {
+        if (OpenScreens.packTaken(g.client)) {
             if (g.stations.closeOwnedStationMenu()) return true;
-            movementReason = "Close the open screen before AutoGrind can open " + station.item + ".";
+            movementReason = "Close the inventory or chest you have open before AutoGrind can open " + station.item + ".";
             return true;
         }
-        if (g.client.player.containerMenu != g.client.player.inventoryMenu) return true;
         if (interactionIssued) {
             if (++waitTicks > 40) {
                 failureReason = "vanilla did not open the " + station.item + " menu";
@@ -71,8 +70,8 @@ final class GrindOpenStationTask implements TaskRunner.Task {
                 failureReason = "no placed " + station.item + " was found in loaded chunks nearby"; return false;
             }
         }
-        if (!g.reach.withinReach(pos) || g.reach.hitTarget(pos) == null) {
-            if (g.travel.moveNear(pos)) return true;
+        if (!g.reach.withinReach(pos) || g.reach.hitTarget(pos) == null || g.guard.swims()) {
+            if (g.travel.moveToUse(pos)) return true;
             if (g.autoTravel && !g.navigator.active()) {
                 // No way to this one. Another, or a new one right here.
                 g.stations.outOfReach.add(pos.immutable());

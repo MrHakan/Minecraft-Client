@@ -53,6 +53,11 @@ final class GrindGuard {
     private BlockPos perch;
     private int climbs, climbing, onTheGround, upThere, calm;
     private int clock, standoff;
+    /** For how long it has been getting out of the water, 0 when it is not, how long it swam at an open furnace, and until when to put up with the water. */
+    private int ashore, afloat, noShore;
+    /** At the surface one bobs out of the water and back in. It is over only with something underfoot. */
+    private boolean swimming;
+    private static final int LONGEST_SWIM = 600, AFLOAT = 20, NO_SHORE = 1200;
     /** What sees one and cannot get here, by its id, and until when it is no concern. */
     private final java.util.Map<Integer, Integer> letBe = new java.util.HashMap<>();
 
@@ -64,7 +69,8 @@ final class GrindGuard {
     void reset() {
         if (fighting || resting) g.travel.cancelMovement();
         fighting = resting = false;
-        rested = climbs = onTheGround = standoff = 0;
+        rested = climbs = onTheGround = standoff = ashore = afloat = noShore = 0;
+        swimming = false;
         letBe.clear();
         perch = null;
         hurtAgo = sinceLava = 1000;
@@ -79,6 +85,7 @@ final class GrindGuard {
         lastHealth = health;
         if (onTheGround > 0) onTheGround--;
         clock++;
+        swimming = player.isInWater() && (!player.onGround() || player.isUnderWater()) || swimming && !player.onGround() && !player.onClimbable();
         letBe.values().removeIf(until -> until <= clock);
         // Before anything else. It leaves a few seconds, whatever one wears.
         // At its surface one bobs up out of it and down again. Out is on the ground.
@@ -89,7 +96,9 @@ final class GrindGuard {
             g.navigator.outOfLava();
             return true;
         }
-        if (g.client.gui.screen() != null && !g.stations.ownsMenu()) return false;
+        // A chest the player opened is theirs, and they are looking at it.
+        boolean container = OpenScreens.containerOpen(g.client);
+        if (container && !g.stations.ownsMenu()) return false;
 
         LivingEntity threat = threat();
         if (health <= HURT && !resting) { resting = true; rested = 0; }
@@ -103,13 +112,45 @@ final class GrindGuard {
         if (perch != null && ++calm < 80) { doing = "keeping watch from above"; if (health < HEALED) g.eat(20); return true; }
         if (fighting) { fighting = false; perch = null; climbs = standoff = 0; g.travel.cancelMovement(); g.rotations.release(GrindExecutor.OWNER); g.inventory.release(GrindExecutor.OWNER); }
         if (resting) return rest(health);
-        if (player.isUnderWater() && player.getAirSupply() < 120 && !g.navigator.active() && !g.harvester.active()) {
-            doing = "coming up for air";
-            g.navigator.ashore(GrindExecutor.OWNER);
-            return true;
-        }
+        // Nobody swims with a furnace open. One sinks, and stays down there until the last of it is smelted.
+        afloat = container && swimming ? afloat + 1 : 0;
+        if (afloat > 0 && player.isInWater()) PlayerInputOverrides.hold(PlayerInputOverrides.Key.JUMP);
+        if (afloat > AFLOAT) ashoreFirst();
+        if (player.isUnderWater() && player.getAirSupply() < 120 && !g.navigator.active() && !g.harvester.active()) ashoreFirst();
+        if (ashore > 0 && getsAshore()) return true;
         doing = null;
         return false;
+    }
+
+    /** Whether the player swims, rather than stands in water up to the knees, and there may be a shore to get to first. */
+    boolean swims() { return g.autoTravel && clock >= noShore && swimming; }
+
+    /** Has the player on dry ground before anything is done that takes standing still. True while they have yet to get there. */
+    boolean ashoreFirst() {
+        if (!swims()) return false;
+        if (ashore == 0) {
+            g.travel.cancelAutomation();
+            g.stations.closeOwnedStationMenu();
+            ashore = 1;
+        }
+        return true;
+    }
+
+    private boolean getsAshore() {
+        var player = g.client.player;
+        boolean there = !player.isInWater() && player.onGround();
+        boolean none = ashore > 1 && !g.navigator.active() && g.navigator.state() == me.mrhakan.agalarhack.services.nav.Navigator.State.FAILED || ++ashore > LONGEST_SWIM;
+        if (there || none) {
+            // Out at sea. Then it has to be done afloat, and is tried again after a while.
+            if (!there) noShore = clock + NO_SHORE;
+            ashore = 0;
+            g.navigator.cancel(GrindExecutor.OWNER);
+            return false;
+        }
+        doing = "getting out of the water";
+        if (player.isInWater()) PlayerInputOverrides.hold(PlayerInputOverrides.Key.JUMP);
+        if (!g.navigator.active()) g.navigator.ashore(GrindExecutor.OWNER);
+        return true;
     }
 
     private void begin(String what) {

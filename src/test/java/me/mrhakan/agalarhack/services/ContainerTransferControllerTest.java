@@ -13,7 +13,10 @@ class ContainerTransferControllerTest {
         boolean cursorEmpty = true;
         boolean externalReady = true;
         int freeSlot = 30;
+        /** The only one heard while a screen is open, or null when none is. */
+        String behindTheScreen;
         final List<String> clicks = new ArrayList<>();
+        public boolean lets(String owner) { return behindTheScreen == null || behindTheScreen.equals(owner); }
         public boolean ready() { return ready; }
         public boolean cursorEmpty() { return cursorEmpty; }
         public int emptyStorageMenuSlot() { return freeSlot; }
@@ -513,6 +516,33 @@ class ContainerTransferControllerTest {
         controls.cursorEmpty = false;
         assertFalse(controller.dropSlot("cleaner", 99, 14, true));
         assertEquals(List.of("pickup:10"), controls.clicks);
+    }
+
+    @Test void behindAScreenOnlyWhoWorksThereClicks() {
+        var controls = new FakeControls();
+        var controller = controller(controls);
+        controls.behindTheScreen = "autogrind";
+        assertFalse(controller.begin("autoarmor", 50, new int[] { 10, 6 }));
+        assertFalse(controller.dropSlot("cleaner", 50, 14, true));
+        assertFalse(controller.swapHotbar("autototem", 50, 14, 0));
+        assertTrue(controller.begin("autogrind", 45, new int[] { 10, 6 }));
+        controller.tick();
+        assertEquals(List.of("pickup:10"), controls.clicks);
+    }
+
+    @Test void whatAScreenInterruptsIsPutBackOnceItHasClosed() {
+        var controls = new FakeControls();
+        var controller = controller(controls);
+        assertTrue(controller.begin("autoarmor", 50, InventoryTransfers.equipPlan(10, 6)));
+        controller.tick();
+        controls.cursorEmpty = false;
+        controls.behindTheScreen = "autogrind";
+        for (int tick = 0; tick < 20; tick++) controller.tick();
+        assertEquals(List.of("pickup:10"), controls.clicks, "nothing is clicked behind the screen");
+        assertTrue(controller.recovering());
+        controls.behindTheScreen = null;
+        controller.tick();
+        assertEquals(List.of("pickup:10", "pickup:30"), controls.clicks);
     }
 
     @Test void dropValidatesTheSlotRange() {

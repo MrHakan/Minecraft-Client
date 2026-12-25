@@ -44,6 +44,13 @@ final class GrindTravel {
         });
     }
 
+    /** To where a table or a chest can be used from without swimming. False as well when there is no such place. */
+    boolean moveToUse(BlockPos station) {
+        if (!g.loaded(station)) return moveNear(station);
+        if (target != null && unseen) cancelMovement();
+        return travel(station, WANDER, () -> g.navigator.ashoreWithin(station, tries));
+    }
+
     /** Right up to something, for picking it up or hitting it: closer than a block needs to be to be touched. */
     boolean moveBeside(BlockPos to, int radius) {
         return travel(to, radius > 1 ? WANDER : 0, () ->
@@ -80,8 +87,14 @@ final class GrindTravel {
                 return false;
             }
         } else tries = 0;
+        Goal goal = where.get();
+        if (goal == null) {
+            cancelMovement();
+            problem = "There is nowhere dry to stand at " + GrindExecutor.coordinates(to) + "; make a place, then .grind resume.";
+            return false;
+        }
         target = to.immutable();
-        return g.navigator.go(GrindExecutor.OWNER, where.get());
+        return g.navigator.go(GrindExecutor.OWNER, goal);
     }
 
     String movementProblem(String fallback) { return problem == null ? fallback : problem; }

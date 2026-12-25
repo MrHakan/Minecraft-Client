@@ -48,7 +48,12 @@ A run is meant to be left alone. What used to stop it is now dealt with:
 - **In lava.** It drops everything and makes for the nearest dry spot. It never digs away what holds lava back,
   gravel with lava on top of it included, and looks again right before every dig.
 - **In the water.** It dives no further than one breath lasts, comes up when it runs short, leaves ore
-  at the bottom of deep water alone, and waits to heal on dry land.
+  at the bottom of deep water alone, and waits to heal on dry land. Tables, furnaces and chests are used from
+  dry ground; when it falls into the water at an open one, it closes that, gets ashore and goes on.
+- **Another window, another screen.** It goes on while the game is not the window in front, and behind the chat,
+  the client's menus and any other screen; what it opens meanwhile stays behind yours. With your inventory or a
+  chest open it goes on until it needs the pack, and waits for you there. A singleplayer world stands still behind
+  its pause menu, so there everything waits.
 - **Killed.** `GrindRevival` respawns, walks back, picks up what was dropped, and plans the rest again from
   what it then carries. After a death in the Nether it goes back through its own portal: what is dropped
   keeps while nobody is near. It leaves drops alone that are further than 900 blocks, and gives up after
@@ -57,7 +62,7 @@ A run is meant to be left alone. What used to stop it is now dealt with:
 - **Full.** With a chest at home it takes the surplus there. Before there is one it throws away what a
   campaign never needs, such as andesite, seeds and rotten flesh. Food, ore, tools, named and enchanted
   things are never thrown away.
-- **Stuck.** A pause is tried again after eight seconds, and right after a screen closes. Only one that
+- **Stuck.** A pause is tried again after eight seconds, and soon after your inventory closes. Only one that
   comes back five times over is left for you. `.grind pause` is yours and stays until you resume.
 
 Each stage of a campaign starts with one trip for everything raw it is going to need (`GrindSupplies`

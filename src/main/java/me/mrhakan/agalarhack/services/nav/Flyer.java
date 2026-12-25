@@ -2,6 +2,7 @@ package me.mrhakan.agalarhack.services.nav;
 
 import java.util.List;
 import java.util.function.Supplier;
+import me.mrhakan.agalarhack.services.OpenScreens;
 import me.mrhakan.agalarhack.services.InventoryService;
 import me.mrhakan.agalarhack.services.InventoryTransfers;
 import me.mrhakan.agalarhack.services.PlayerInputOverrides;
@@ -199,7 +200,7 @@ public final class Flyer {
 
     private void prepare() {
         var transfers = inventory.transfers();
-        if (mc.gui.screen() != null || transfers.busy()) { if (ticks > 200) walkOn(); return; }
+        if (OpenScreens.packTaken(mc) || transfers.busy()) { if (ticks > 200) walkOn(); return; }
         if (!wearing()) {
             int from = spareElytra();
             if (from < 0) { walkOn(); return; }
@@ -260,7 +261,7 @@ public final class Flyer {
 
     /** A jump, and then the jump key again in the air, which is what opens the wings. */
     private void takeOff() {
-        if (mc.gui.screen() != null) return;
+        if (OpenScreens.stops(mc)) return;
         if (mc.player.isFallFlying()) {
             pilot = new Pilot(look());
             change(State.FLYING);
@@ -368,7 +369,7 @@ public final class Flyer {
         InteractionHand hand = InteractionHand.OFF_HAND;
         if (!isRocket(rocket)) {
             int slot = inventory.findHotbar(Flyer::isRocket);
-            if (slot < 0) { if (mc.gui.screen() == null && !inventory.transfers().busy()) rocketsAtHand(); return rockets() > 0; }
+            if (slot < 0) { if (!OpenScreens.packTaken(mc) && !inventory.transfers().busy()) rocketsAtHand(); return rockets() > 0; }
             if (!inventory.select(OWNER, PRIORITY, slot, false, true)) return true;
             rocket = mc.player.getInventory().getItem(slot);
             hand = InteractionHand.MAIN_HAND;
@@ -381,7 +382,7 @@ public final class Flyer {
 
     /** Swaps an elytra that is about to give out for a fresh one, in one click so that the flight goes on. */
     private void keepElytra() {
-        if (usesLeft(mc.player.getItemBySlot(EquipmentSlot.CHEST)) > WORN || mc.gui.screen() != null || inventory.transfers().busy()) return;
+        if (usesLeft(mc.player.getItemBySlot(EquipmentSlot.CHEST)) > WORN || OpenScreens.packTaken(mc) || inventory.transfers().busy()) return;
         int fresh = spareElytra();
         if (fresh < 0) { if (state == State.FLYING) change(State.LANDING); return; }
         if (InventoryTransfers.isHotbarIndex(fresh)) inventory.transfers().swapHotbar(OWNER, PRIORITY, CHEST, fresh);
@@ -452,7 +453,7 @@ public final class Flyer {
     private void putArmourBack() {
         if (armour.isEmpty() || mc.player == null) return;
         if (!mc.player.isAlive()) { armour = ItemStack.EMPTY; return; }
-        if (!mc.player.onGround() || mc.gui.screen() != null || inventory.transfers().busy()) return;
+        if (!mc.player.onGround() || OpenScreens.packTaken(mc) || inventory.transfers().busy()) return;
         int from = -1;
         for (int slot = 0; slot < InventoryTransfers.INVENTORY_SIZE && from < 0; slot++) if (ItemStack.isSameItemSameComponents(mc.player.getInventory().getItem(slot), armour)) from = slot;
         if (from < 0 || inventory.transfers().begin(OWNER, PRIORITY, InventoryTransfers.equipPlan(from, CHEST), 1)) armour = ItemStack.EMPTY;

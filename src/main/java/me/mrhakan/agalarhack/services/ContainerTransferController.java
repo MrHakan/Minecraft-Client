@@ -15,8 +15,12 @@ import me.mrhakan.agalarhack.managers.UtilityActionManager;
 public final class ContainerTransferController {
     /** Minecraft-facing operations; every method is called on the client thread. */
     public interface Controls {
-        /** Play state is normal: world and living player, no screen open, own inventory menu present. */
+        /** Play state is normal: world and living player, own inventory menu present, and the player not in it. */
         boolean ready();
+        /** Whether this one may start clicking now. With a screen open that is only for whoever works on behind it. */
+        default boolean lets(String owner) { return true; }
+        /** Whether what this one started may be finished now. */
+        default boolean finishes(String owner) { return lets(owner); }
         /** Menu-bound validation; ordinary inventory clients retain the old 0..45 boundary. */
         default boolean validSlot(int containerId, int slot) { return slot >= 0 && slot <= InventoryTransfers.MENU_OFFHAND; }
         /** Whether the mouse cursor currently carries a stack. */
@@ -131,7 +135,7 @@ public final class ContainerTransferController {
         if (owner == null || owner.isBlank() || containerId < -1 || clicks == null
                 || clicks.length == 0 || clicks.length > MAX_CLICK_PLAN) return false;
         for (Click click : clicks) if (click == null || !controls.validSlot(containerId, click.menuSlot())) return false;
-        if (!controls.ready(containerId) || !controls.cursorEmpty(containerId)) return false;
+        if (!controls.lets(owner) || !controls.ready(containerId) || !controls.cursorEmpty(containerId)) return false;
         if (!canPreempt(owner, priority)) return false;
         this.owner = owner;
         this.priority = priority;
@@ -153,7 +157,7 @@ public final class ContainerTransferController {
         if (clickedThisTick || owner == null || owner.isBlank()
                 || hotbarIndex < 0 || hotbarIndex >= InventoryTransfers.HOTBAR_SIZE
                 || menuSlot < 0 || menuSlot > InventoryTransfers.MENU_OFFHAND) return false;
-        if (!controls.ready() || !controls.cursorEmpty() || !canPreempt(owner, priority)) return false;
+        if (!controls.lets(owner) || !controls.ready() || !controls.cursorEmpty() || !canPreempt(owner, priority)) return false;
         finish();
         clickedThisTick = true;
         controls.swap(menuSlot, hotbarIndex);
@@ -164,7 +168,7 @@ public final class ContainerTransferController {
     public boolean dropSlot(String owner, int priority, int menuSlot, boolean wholeStack) {
         if (clickedThisTick || owner == null || owner.isBlank()
                 || menuSlot < 0 || menuSlot > InventoryTransfers.MENU_OFFHAND) return false;
-        if (!controls.ready() || !controls.cursorEmpty() || !canPreempt(owner, priority)) return false;
+        if (!controls.lets(owner) || !controls.ready() || !controls.cursorEmpty() || !canPreempt(owner, priority)) return false;
         finish();
         clickedThisTick = true;
         controls.drop(menuSlot, wholeStack);
@@ -175,7 +179,7 @@ public final class ContainerTransferController {
     public void tick() {
         clickedThisTick = false;
         if (owner == null && !pickUpWhatIsStranded()) return;
-        if (!controls.ready(containerId)) {
+        if (!controls.finishes(owner) || !controls.ready(containerId)) {
             // Drop the untrusted remainder and recover only after the ordinary player menu returns.
             plan = new Click[0];
             step = 0;
@@ -223,7 +227,7 @@ public final class ContainerTransferController {
      * again. With no screen open the player cannot be holding it either: it goes back into the pack.
      */
     private boolean pickUpWhatIsStranded() {
-        if (!controls.ready(-1) || controls.cursorEmpty(-1)) { strandedTicks = 0; return false; }
+        if (!controls.finishes(STRANDED) || !controls.ready(-1) || controls.cursorEmpty(-1)) { strandedTicks = 0; return false; }
         if (++strandedTicks < STRANDED_TICKS) return false;
         strandedTicks = 0;
         owner = STRANDED;

@@ -82,7 +82,7 @@ final class GrindRevival {
                 if (++waited % (LIE_DOWN * 5) == LIE_DOWN) player.respawn();
                 return true;
             }
-            if (g.client.gui.screen() != null) return true;
+            if (OpenScreens.paused(g.client)) return true;
             stage = Stage.FETCHING;
             waited = empty = 0;
             boolean carried = !player.getInventory().isEmpty();

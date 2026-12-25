@@ -81,8 +81,8 @@ final class GrindPlaceStationTask implements TaskRunner.Task {
         }
         placementConfirmTicks = 0;
         if (g.stations.closeOwnedStationMenu()) return true;
-        if (g.client.gui.screen() != null || g.client.player.containerMenu != g.client.player.inventoryMenu) {
-            movementReason = "Close the open screen before AutoGrind can place " + station.item + ".";
+        if (OpenScreens.packTaken(g.client)) {
+            movementReason = "Close the inventory or chest you have open before AutoGrind can place " + station.item + ".";
             return true;
         }
         if (awaitingPlacement) {
@@ -109,6 +109,8 @@ final class GrindPlaceStationTask implements TaskRunner.Task {
             return true;
         }
         if (retryWait > 0) { retryWait--; return true; }
+        // It goes beside the player, who then stands there for as long as the work takes.
+        if (pendingPlace == null && g.guard.ashoreFirst()) return true;
         if (attempt >= 4) {
             BlockPos spot = spots.ground();
             if (spot != null) {

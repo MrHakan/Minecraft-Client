@@ -4,6 +4,20 @@ Releases are numbered **2.x.yy**: `x` is the major version and `yy` a two-digit 
 [Versioning](README.md#versioning)). Every version needs a section here before it can be merged; CI
 publishes the section as the GitHub release notes.
 
+## [2.5.02] - 2026-12-25
+
+### AutoGrind
+- It goes on while another window is in front. Minecraft opens its pause menu when the game loses the focus, which
+  stopped a singleplayer world and AutoGrind with it; that menu stays shut now for as long as something is at work.
+- It goes on behind the chat, the client's own menus and any other screen, and so do `.goto`, `.mine`, building and the
+  other journeys. Before, everything waited for the screen to close. A crafting table or furnace it opens in the
+  meantime stays behind what you are looking at.
+- Your inventory is still yours: while you have it or a chest open, nothing is moved about in it. The pause menu of a
+  singleplayer world still stops everything, because it stops the world.
+- It no longer uses a furnace while it swims. It took the nearest place the furnace could be reached from, which could be
+  in the water, sank with the furnace open and began to drown. It goes ashore first now, and when it falls into the water
+  at an open furnace it closes it, gets out and carries on.
+
 ## [2.5.01] - 2026-12-25
 
 ### AutoGrind

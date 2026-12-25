@@ -64,9 +64,9 @@ final class GrindCraftTask implements TaskRunner.Task {
             reopen.satisfied();
             reopen = null;
         }
-        if (!tableMenu && (g.client.gui.screen() != null || g.client.player.containerMenu != g.client.player.inventoryMenu)) {
+        if (!tableMenu && OpenScreens.packTaken(g.client)) {
             if (g.stations.closeOwnedStationMenu()) return true;
-            movementReason = "Close the open screen before AutoGrind can craft " + item + ".";
+            movementReason = "Close the inventory or chest you have open before AutoGrind can craft " + item + ".";
             return true;
         }
         if (g.inventory.transfers().busy()) {

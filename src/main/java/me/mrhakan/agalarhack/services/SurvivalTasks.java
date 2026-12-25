@@ -85,7 +85,7 @@ final class SurvivalTasks {
      */
     boolean maintain() {
         var food = grind.client.player.getFoodData();
-        if (grind.client.gui.screen() == null) {
+        if (!OpenScreens.stops(grind.client)) {
             // Nothing heals below eighteen, so with a wound it is worth eating sooner.
             if (food.getFoodLevel() <= (grind.client.player.getHealth() < 16 ? 17 : 14) || eating) {
                 if (grind.eat(20)) { eating = true; return true; }
@@ -120,7 +120,7 @@ final class SurvivalTasks {
     private boolean maintainInventory() {
         if (storageWork == null) {
             if (freeSlots() >= 2 || grind.inventory.transfers().busy()) return false;
-            if (grind.client.gui.screen() != null && !grind.stations.closeOwnedStationMenu()) return false;
+            if (OpenScreens.packTaken(grind.client) && !grind.stations.closeOwnedStationMenu()) return false;
             grind.travel.cancelAutomation();
             if (grind.storage.chests().isEmpty() || grind.client.level.dimension() != Level.OVERWORLD) {
                 // No chest to take things to. What the campaign has no use for goes over the shoulder.
@@ -600,7 +600,7 @@ final class SurvivalTasks {
         public boolean tick() {
             blocked = null;
             if (g.stations.closeOwnedStationMenu()) return true;
-            if (g.client.gui.screen() != null) { blocked = "Close the open screen before hunting."; return true; }
+            if (OpenScreens.stops(g.client)) { blocked = "Close the inventory or chest you have open before hunting."; return true; }
             if (target != null && !target.isAlive()) { drop = target.blockPosition(); target = null; wait = 0; }
             if (drop != null) {
                 // Walk to the drop itself while one is lying there; only near the death spot once none is. Near is
@@ -748,7 +748,7 @@ final class SurvivalTasks {
             confirm = 0;
             if (!g.loaded(pos)) { if (!g.travel.moveNear(pos)) blocked = g.travel.movementProblem("Load the build plot at " + GrindExecutor.coordinates(pos) + "."); return true; }
             if (g.stations.closeOwnedStationMenu() || g.inventory.transfers().busy()) return true;
-            if (g.client.gui.screen() != null) { blocked = "Close the open screen before building."; return true; }
+            if (OpenScreens.packTaken(g.client)) { blocked = "Close the inventory or chest you have open before building."; return true; }
             if (issued) {
                 if (++wait < 40) return true;
                 issued = false; attempts++; hotbarBefore = -1;
@@ -816,6 +816,7 @@ final class SurvivalTasks {
         void tick() {
             blocked = null;
             if (place == null) {
+                if (g.guard.ashoreFirst()) return;
                 BlockPos free = freeStationPosition(g);
                 if (free == null || spots.givenUp(free) || !spots.vacant(free)) {
                     if (spots.makesRoom()) return;
@@ -855,8 +856,9 @@ final class SurvivalTasks {
                 issued = false; blocked = "Station did not open; check access at " + GrindExecutor.coordinates(pos) + "."; return true;
             }
             if (g.stations.closeOwnedStationMenu()) return true;
-            if (g.client.gui.screen() != null) { blocked = "Close the open screen before station access."; return true; }
+            if (OpenScreens.packTaken(g.client)) { blocked = "Close the inventory or chest you have open before station access."; return true; }
             BlockHitResult hit = g.reach.hitTarget(pos);
+            if (g.guard.swims() && g.travel.moveToUse(pos)) return true;
             if (!g.reach.withinReach(pos) || hit == null) { if (!g.travel.moveNear(pos)) blocked = g.travel.movementProblem("Move within sight of station at " + GrindExecutor.coordinates(pos) + "."); return true; }
             g.travel.cancelMovement();
             int slot = -1;

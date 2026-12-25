@@ -14,6 +14,7 @@
     "ConnectionMixin",
     "GameRendererMixin",
     "GuiGraphicsMixin",
+    "GuiMixin",
     "HudAccessor",
     "KeyboardInputMixin",
     "LivingEntityAccessor",

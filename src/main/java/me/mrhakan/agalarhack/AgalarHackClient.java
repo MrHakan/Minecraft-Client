@@ -117,6 +117,7 @@ public class AgalarHackClient implements ClientModInitializer {
         services.register(ProfileManager.class, PROFILES);
         services.register(UtilityActionManager.class, UTILITY_ACTIONS);
         InventoryService inventory = services.register(InventoryService.class, new InventoryService(Minecraft.getInstance(), UTILITY_ACTIONS));
+        EVENTS.subscribe(ClientEvents.ClientTick.class, "open-screens", 95, event -> me.mrhakan.agalarhack.services.OpenScreens.tick(event.client()));
         EVENTS.subscribe(ClientEvents.ClientTick.class, "inventory", 90, event -> inventory.tick());
         EVENTS.subscribe(ClientEvents.Disconnected.class, "inventory", 100, event -> inventory.reset());
         var scanners = services.register(me.mrhakan.agalarhack.services.ScannerService.class,

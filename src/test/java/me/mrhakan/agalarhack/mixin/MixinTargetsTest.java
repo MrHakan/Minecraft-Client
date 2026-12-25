@@ -55,6 +55,9 @@ class MixinTargetsTest {
             new Target("net.minecraft.client.renderer.block.BlockModelLighter$Cache", "getShadeBrightness", "net.minecraft.world.level.block.state.BlockState",
                     "net.minecraft.client.renderer.block.BlockAndTintGetter", "net.minecraft.core.BlockPos"),
             new Target("net.minecraft.client.Minecraft", "continueAttack", "boolean"),
+            // AutoGrind goes on behind other screens and other windows.
+            new Target("net.minecraft.client.Minecraft", "pauseIfInactive"),
+            new Target("net.minecraft.client.gui.Gui", "setScreen", "net.minecraft.client.gui.screens.Screen"),
             // The REDACTED theme on Minecraft's own interface.
             new Target("net.minecraft.server.packs.repository.BuiltInPackSource", "loadPacks", "java.util.function.Consumer"),
             new Target("net.minecraft.client.gui.components.AbstractWidget", "extractRenderState", "net.minecraft.client.gui.GuiGraphicsExtractor"),
@@ -100,6 +103,7 @@ class MixinTargetsTest {
             new Field("net.minecraft.world.entity.LivingEntity", "noJumpDelay", int.class),
             new Field("net.minecraft.client.multiplayer.MultiPlayerGameMode", "destroyDelay", int.class),
             new Field("net.minecraft.client.Minecraft", "rightClickDelay", int.class),
+            new Field("net.minecraft.client.Minecraft", "lastActiveTime", long.class),
             new Field("net.minecraft.client.gui.Hud", "toolHighlightTimer", int.class),
             new Field("net.minecraft.client.gui.Hud", "lastToolHighlight", net.minecraft.world.item.ItemStack.class));
 

@@ -253,14 +253,15 @@ tasks.matching { it.name == 'runClientGameTest' }.configureEach {
 
 // The client game tests in groups that can run side by side, each in its own client: -PgameTests=travel.
 // Without it they all run, one after another. Every test has to be in exactly one group; the last one
-// reads the log the run wrote, so it ends every group.
+// reads the log the run wrote, so it ends every group. A group gets 45 minutes (tools/smoke-client.sh);
+// keep them all well below that.
 def gameTestGroups = [
-        client : ['ClientScreensGameTest', 'ModuleLifecycleGameTest', 'RemainingSafetyGameTest', 'InventoryRecoveryGameTest',
+        client : ['ClientScreensGameTest', 'ModuleLifecycleGameTest', 'AutoGrindLifeGameTest', 'RemainingSafetyGameTest', 'InventoryRecoveryGameTest',
                   'WorldTransitionGameTest', 'InventoryContentionGameTest', 'ProfileBindingGameTest', 'ExternalAddonGameTest',
                   'VisualAcceptanceGameTest', 'ModuleBrowserGameTest', 'SkinGameTest', 'DedicatedServerGameTest'],
         modules: ['ModuleBehaviourGameTest', 'NewModulesGameTest'],
         travel : ['NavigatorGameTest', 'JourneyGameTest', 'FlightGameTest', 'BuilderGameTest', 'TravelCampaignGameTest'],
-        grind  : ['SurvivalTasksGameTest', 'AutoGrindLifeGameTest', 'WildCampaignGameTest', 'NetherCampaignGameTest'],
+        grind  : ['SurvivalTasksGameTest', 'WildCampaignGameTest', 'NetherCampaignGameTest'],
 ]
 tasks.named('processGametestResources') {
     def group = project.findProperty('gameTests')
