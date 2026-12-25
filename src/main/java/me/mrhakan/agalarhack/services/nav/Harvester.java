@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.IntSupplier;
 import java.util.function.Predicate;
+import me.mrhakan.agalarhack.services.OpenScreens;
 import me.mrhakan.agalarhack.services.WorldActions;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -187,7 +188,7 @@ public final class Harvester {
     public void tick() {
         if (!active()) return;
         if (mc.player == null || mc.level != world || !mc.player.isAlive()) { end("the journey was cut short"); return; }
-        if (mc.gui.screen() != null) { navigator.hands().stopDigging(); return; }
+        if (OpenScreens.stops(mc)) { navigator.hands().stopDigging(); return; }
         // Somebody else took the wheel. This is theirs now.
         if (navigator.active() && !navigator.owns(owner)) { end("something else started travelling"); return; }
         clock++;

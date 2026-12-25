@@ -23,12 +23,14 @@ public final class RotationService {
     private float originalYaw, originalPitch, appliedYaw, appliedPitch;
     public RotationService(Minecraft mc) { this.mc = mc; }
     public void request(Request request) {
+        // Whoever has to wait for an open screen must not keep the one who does not from being heard.
+        if (!OpenScreens.lets(mc, request.owner())) return;
         if (request.mode() == Mode.NONE) { release(request.owner()); return; }
         if (pending == null || request.priority() > pending.priority() || pending.owner().equals(request.owner())) pending = request;
     }
     public void resolve() {
         Request next = pending; pending = null;
-        if (next == null || mc.player == null || mc.level == null || !mc.player.isAlive() || mc.gui.screen() != null) { reset(); return; }
+        if (next == null || mc.player == null || mc.level == null || !mc.player.isAlive() || !OpenScreens.lets(mc, next.owner())) { reset(); return; }
         if (captured != mc.player || active == null || !active.owner().equals(next.owner())) {
             reset(); captured = mc.player;
             originalYaw = captured.getYRot(); originalPitch = captured.getXRot();

@@ -20,6 +20,8 @@ public final class InventoryLeaseController<P> {
     public InventoryLeaseController(Controls<P> controls, UtilityActionManager actions) {
         this.controls = controls; this.actions = actions;
     }
+    /** Who holds it, or null. */
+    public String owner() { return owner; }
     public boolean owns(String owner) { return this.owner != null && this.owner.equals(owner); }
     public void tick(boolean ready) {
         if (manualBackoff > 0) manualBackoff--;

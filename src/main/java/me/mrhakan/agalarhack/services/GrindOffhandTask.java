@@ -28,8 +28,8 @@ final class GrindOffhandTask implements TaskRunner.Task {
         movementReason = null;
         if (satisfied()) return true;
         if (g.stations.closeOwnedStationMenu()) return true;
-        if (g.client.gui.screen() != null || g.client.player.containerMenu != g.client.player.inventoryMenu) {
-            movementReason = "Close the open screen before AutoGrind can move an offhand ingredient.";
+        if (OpenScreens.packTaken(g.client)) {
+            movementReason = "Close the inventory or chest you have open before AutoGrind can move an offhand ingredient.";
             return true;
         }
         if (g.inventory.transfers().busy()) return true;

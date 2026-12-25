@@ -69,6 +69,8 @@ public final class Errands {
         if (mc.player == null || mc.level == null || !mc.player.isAlive()) { stop(); return; }
         // Somebody asked for another journey in the meantime. That one is wanted now.
         if (navigator.active() && !navigator.owns(OWNER) || harvester.active() && !harvester.owns(OWNER)) { errand = null; what = null; chests.stop(); return; }
+        // Not in a paused game, nor while the player is in the pack.
+        if (OpenScreens.packTaken(mc) && !OpenScreens.containerOpen(mc)) return;
         if (!errand.tick()) stop();
     }
 

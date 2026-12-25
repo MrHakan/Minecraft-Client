@@ -53,8 +53,8 @@ final class GrindGatherTask implements TaskRunner.Task {
         if (failureReason != null) return false;
         if (satisfied()) return true;
         if (g.stations.closeOwnedStationMenu()) return true;
-        if (g.client.gui.screen() != null) {
-            movementReason = "Close the open screen before AutoGrind can gather " + resource + ".";
+        if (OpenScreens.stops(g.client)) {
+            movementReason = "Close the inventory or chest you have open before AutoGrind can gather " + resource + ".";
             return true;
         }
 

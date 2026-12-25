@@ -10,8 +10,6 @@ import java.util.Set;
 import me.mrhakan.agalarhack.services.nav.Harvester;
 import me.mrhakan.agalarhack.services.nav.Navigator;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
-import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
@@ -256,6 +254,9 @@ public final class GrindExecutor {
     /** Whether this pause will be tried again without the player doing anything. */
     public boolean retries() { return runner.state() == TaskRunner.State.NEEDS_MOVEMENT && !held && fruitless < MAX_FRUITLESS; }
 
+    /** Whether a run is under way, also while it waits a moment before it tries something again. */
+    boolean atWork() { return runner.running() || retries() || changingDimension || revival.active(); }
+
     private boolean goOn() {
         held = false;
         boolean resumed = runner.resume();
@@ -285,10 +286,8 @@ public final class GrindExecutor {
             tryAgain();
             return;
         }
-        // With a menu or the chat open the player has the keyboard. That is no reason to stop, only to wait.
-        // A station's own screen is part of the work.
-        var screen = client.gui.screen();
-        if (screen != null && !(screen instanceof AbstractContainerScreen<?> station && !(station instanceof InventoryScreen))) {
+        // Behind the chat or a menu the work goes on. In a paused game nothing does.
+        if (OpenScreens.paused(client)) {
             navigator.hold();
             return;
         }
@@ -330,7 +329,7 @@ public final class GrindExecutor {
      * tried again after a while, and only one that keeps coming back is left for the player.
      */
     private void tryAgain() {
-        if (!retries() || client.gui.screen() != null) { retryIn = RETRY_TICKS / 8; return; }
+        if (!retries() || OpenScreens.packTaken(client)) { retryIn = RETRY_TICKS / 8; return; }
         String reason = runner.blockedReason();
         if (!java.util.Objects.equals(reason, lastPause)) { lastPause = reason; fruitless = 0; retryIn = RETRY_TICKS; }
         if (--retryIn > 0) return;

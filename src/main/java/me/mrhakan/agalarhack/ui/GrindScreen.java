@@ -118,7 +118,7 @@ public final class GrindScreen extends WindowScreen {
     private void start() {
         GrindExecutor.StartResult result = chosen.tier() != null ? grind.startSurvival(chosen.tier()) : grind.start(chosen.id(), count);
         switch (result) {
-            case STARTED -> say("Close this and it sets off", true);
+            case STARTED -> say("It is on its way", true);
             case ALREADY_SATISFIED -> say("You have that already", true);
             case BUSY -> say("It is still busy with something else", false);
             case NO_WORLD -> say("Join a world first", false);

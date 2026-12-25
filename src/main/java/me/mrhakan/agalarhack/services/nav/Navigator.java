@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
+import me.mrhakan.agalarhack.services.OpenScreens;
 import me.mrhakan.agalarhack.services.InventoryService;
 import me.mrhakan.agalarhack.services.PlayerInputOverrides;
 import me.mrhakan.agalarhack.services.PlayerInputOverrides.Key;
@@ -160,6 +161,14 @@ public final class Navigator {
      * @param closer how many blocks nearer than arm's length to be, for when further off was not enough
      */
     public Goal within(BlockPos block, int closer) {
+        Goal places = within(block, closer, false);
+        return places != null ? places : Goal.touching(block.getX(), block.getY(), block.getZ());
+    }
+
+    /** The same, but nowhere one would have to swim, for standing there a while. Null when there is no such place. */
+    public Goal ashoreWithin(BlockPos block, int closer) { return within(block, closer, true); }
+
+    private Goal within(BlockPos block, int closer, boolean dry) {
         LiveTerrain look = look();
         List<Goal> places = new ArrayList<>();
         Vec3 middle = Vec3.atCenterOf(block);
@@ -168,6 +177,8 @@ public final class Navigator {
             if (places.size() == 64) break;
             int stand = RouteSearch.stand(look, feet.getX(), feet.getY(), feet.getZ());
             if (stand < 0 || !Terrain.open(look.at(feet.getX(), feet.getY() + 1, feet.getZ())) || stand > 3 && !Terrain.open(look.at(feet.getX(), feet.getY() + 2, feet.getZ()))) continue;
+            if (dry && ((look.at(feet.getX(), feet.getY() + 1, feet.getZ()) & Terrain.WATER) != 0
+                    || (look.at(feet.getX(), feet.getY(), feet.getZ()) & Terrain.WATER) != 0 && !Terrain.floor(look.at(feet.getX(), feet.getY() - 1, feet.getZ())))) continue;
             // Standing in it would be in the way of filling it.
             if (feet.getX() == block.getX() && feet.getZ() == block.getZ() && (feet.getY() == block.getY() || feet.getY() == block.getY() - 1)) continue;
             Vec3 eye = new Vec3(feet.getX() + 0.5, feet.getY() + stand / 16.0 + mc.player.getEyeHeight(Pose.STANDING), feet.getZ() + 0.5);
@@ -176,7 +187,7 @@ public final class Navigator {
             if (hit.getType() == HitResult.Type.BLOCK && !((BlockHitResult) hit).getBlockPos().equals(block)) continue;
             places.add(Goal.at(feet.getX(), feet.getY(), feet.getZ()));
         }
-        return places.isEmpty() ? Goal.touching(block.getX(), block.getY(), block.getZ()) : Goal.any(places);
+        return places.isEmpty() ? null : Goal.any(places);
     }
 
     /**
@@ -313,8 +324,8 @@ public final class Navigator {
     public void tick() {
         if (!active()) return;
         if (mc.player == null || mc.level != world || !mc.player.isAlive()) { end(State.FAILED, "the journey was cut short"); return; }
-        // An open screen has the keyboard. The route is still good when it closes.
-        if (mc.gui.screen() != null) { hands.stopDigging(); return; }
+        // At an open chest or in a paused game. The route is still good afterwards.
+        if (OpenScreens.stops(mc)) { hands.stopDigging(); return; }
         hands.beginTick();
         try {
             now = look();

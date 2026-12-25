@@ -9,6 +9,9 @@ import me.mrhakan.agalarhack.services.nav.Harvester;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.client.gui.screens.ChatScreen;
+import net.minecraft.client.gui.screens.PauseScreen;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -79,6 +82,14 @@ public final class AutoGrindLifeGameTest implements FabricClientGameTest {
             check("makes a new table and furnace when both go in the middle of smelting", this::stationsGone);
             check("goes on by itself when a screen closes", this::triesAgain);
             check("copies a template where there is no room for a table", this::noRoomForATable);
+            check("works on behind the chat", this::behindTheChat);
+            check("makes things behind the menu and leaves it open", this::behindTheMenu);
+            check("fights and eats behind the menu", this::dangerBehindTheMenu);
+            check("works on in a window nobody looks at", this::anotherWindow);
+            check("leaves the pack alone while the player is in it", this::besideTheInventory);
+            check("waits while the game itself is paused", this::pausedGame);
+            check("gets ashore before it opens a furnace", this::furnaceFromTheWater);
+            check("gets out of water it falls into at a furnace", this::fallsInAtTheFurnace);
         } finally {
             context.runOnClient(client -> { if (grind != null) grind.stop(); });
         }
@@ -503,6 +514,168 @@ public final class AutoGrindLifeGameTest implements FabricClientGameTest {
         context.waitTicks(30);
         context.runOnClient(client -> client.player.closeContainer());
         return finish(1500, () -> true);
+    }
+
+    private String behindTheChat() {
+        stone(6);
+        give(new ItemStack(Items.STONE_PICKAXE));
+        run("cobblestone", 6);
+        open(client -> new ChatScreen("", false));
+        String end = finish(1500, () -> true);
+        return end != null ? end : stillOpen(ChatScreen.class);
+    }
+
+    /** A stone pickaxe out of what is in the pack takes the pack's own grid, a table put down, and that table's screen. */
+    private String behindTheMenu() {
+        give(new ItemStack(Items.OAK_LOG, 4), new ItemStack(Items.COBBLESTONE, 3));
+        open(client -> me.mrhakan.agalarhack.ui.MenuTools.menu());
+        Class<?> menu = context.computeOnClient(client -> client.gui.screen().getClass());
+        run("stone_pickaxe", 1);
+        String[] other = new String[1];
+        String end = finish(2400, () -> {
+            var screen = net.minecraft.client.Minecraft.getInstance().gui.screen();
+            if (screen == null || screen.getClass() != menu) other[0] = String.valueOf(screen);
+            return true;
+        });
+        return end != null ? end : other[0] != null ? "had this in front of the player instead of the menu: " + other[0]
+                : count(Items.STONE_PICKAXE) < 1 ? "said it was done without a pickaxe" : stillOpen(menu);
+    }
+
+    private String dangerBehindTheMenu() {
+        stone(6);
+        give(new ItemStack(Items.STONE_PICKAXE), new ItemStack(Items.IRON_SWORD), new ItemStack(Items.COOKED_BEEF, 8));
+        onServer(player -> { player.getFoodData().setFoodLevel(10); player.getFoodData().setSaturation(0); });
+        // Food is a matter for a campaign, or for somebody who is hurt.
+        onServer(player -> player.setHealth(6));
+        context.waitFor(client -> client.player.getHealth() <= 6, 60);
+        open(client -> me.mrhakan.agalarhack.ui.MenuTools.menu());
+        Class<?> menu = context.computeOnClient(client -> client.gui.screen().getClass());
+        run("cobblestone", 6);
+        for (int tick = 0; tick < 600 && count(Items.COOKED_BEEF) == 8; tick++) context.waitTick();
+        if (count(Items.COOKED_BEEF) == 8) return "never ate, " + context.computeOnClient(client -> grind.currentTask());
+        onServer(player -> {
+            player.setHealth(20);
+            Mob husk = EntityTypes.HUSK.spawn(player.level(), base.offset(0, 0, -6), EntitySpawnReason.COMMAND);
+            husk.setPersistenceRequired();
+            husk.setTarget(player);
+        });
+        String end = finish(2000, () -> true);
+        int left = alive(EntityTypes.HUSK);
+        return end != null ? end : left > 0 ? "finished with the husk still alive" : stillOpen(menu);
+    }
+
+    /** Minecraft opens its pause menu half a second after another window has come to the front, and a world of one's own stands still then. */
+    private String anotherWindow() {
+        stone(6);
+        give(new ItemStack(Items.STONE_PICKAXE));
+        boolean before = context.computeOnClient(client -> client.options.pauseOnLostFocus);
+        try {
+            run("cobblestone", 6);
+            context.runOnClient(client -> { client.options.pauseOnLostFocus = true; look(client, false); });
+            String end = finish(1500, () -> true);
+            if (end != null) return end + ", behind " + context.computeOnClient(client -> String.valueOf(client.gui.screen()));
+            // And when there is nothing left to do, the game does what it always does.
+            for (int tick = 0; tick < 100 && context.computeOnClient(client -> client.gui.screen() == null); tick++) context.waitTick();
+            return context.computeOnClient(client -> client.gui.screen() instanceof PauseScreen) ? null : "the game never paused afterwards, which proves nothing";
+        } finally {
+            context.runOnClient(client -> { client.options.pauseOnLostFocus = before; look(client, true); client.gui.setScreen(null); });
+        }
+    }
+
+    private static void look(net.minecraft.client.Minecraft client, boolean at) {
+        try {
+            var focused = com.mojang.blaze3d.platform.Window.class.getDeclaredField("focused");
+            focused.setAccessible(true);
+            focused.setBoolean(client.getWindow(), at);
+        } catch (ReflectiveOperationException gone) { throw new AssertionError(gone); }
+    }
+
+    /** It goes on digging, but for as long as the player is in there nothing is moved about, and nothing takes its place. */
+    private String besideTheInventory() {
+        stone(6);
+        give(new ItemStack(Items.WOODEN_PICKAXE), new ItemStack(Items.OAK_LOG, 3));
+        run("stone_pickaxe", 1);
+        open(client -> new InventoryScreen(client.player));
+        boolean[] gone = new boolean[1];
+        for (int tick = 0; tick < 500; tick++) {
+            context.waitTick();
+            gone[0] |= context.computeOnClient(client -> !(client.gui.screen() instanceof InventoryScreen));
+        }
+        if (gone[0]) return "closed the player's inventory";
+        if (count(Items.OAK_LOG) < 3) return "crafted in the player's inventory while they were in it";
+        context.runOnClient(client -> client.player.closeContainer());
+        String end = finish(2400, () -> true);
+        return end != null ? end : count(Items.STONE_PICKAXE) == 1 ? null : "said it was done without a pickaxe";
+    }
+
+    private String pausedGame() {
+        stone(6);
+        give(new ItemStack(Items.STONE_PICKAXE));
+        run("cobblestone", 6);
+        context.waitTicks(20);
+        open(client -> new PauseScreen(true));
+        context.waitTicks(200);
+        String now = context.computeOnClient(client -> grind.state() + " behind " + client.gui.screen());
+        context.runOnClient(client -> client.gui.setScreen(null));
+        if (!now.startsWith("RUNNING behind") || now.endsWith("null")) return "was " + now;
+        return finish(1500, () -> true);
+    }
+
+    /** Three deep, down to the bedrock, with a stone rim and dry ground all around it. Whoever sinks in it is under water from head to foot. */
+    private void pond() {
+        onServer(player -> {
+            for (BlockPos pos : BlockPos.betweenClosed(base.offset(-3, -3, -3), base.offset(3, -1, 3))) {
+                boolean wall = Math.abs(pos.getX() - base.getX()) == 3 || Math.abs(pos.getZ() - base.getZ()) == 3;
+                player.level().setBlock(pos, (wall ? Blocks.STONE : Blocks.WATER).defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+            }
+        });
+    }
+
+    /** What the player reported: meat to cook, in the water, with the furnace at hand. Whoever looks into a furnace does not swim. */
+    private String furnaceFromTheWater() {
+        pond();
+        onServer(player -> { put(base.offset(3, 0, 0), Blocks.FURNACE); player.teleportTo(base.getX() + 1.5, base.getY() - 1, base.getZ() + 0.5); });
+        give(new ItemStack(Items.RAW_IRON, 8), new ItemStack(Items.COAL, 2));
+        context.waitFor(client -> client.player.isInWater(), 60);
+        run("iron_ingot", 8);
+        return dry(2400);
+    }
+
+    private String fallsInAtTheFurnace() {
+        pond();
+        onServer(player -> { put(base.offset(4, 0, 1), Blocks.FURNACE); player.teleportTo(base.getX() + 4.5, base.getY(), base.getZ() + 0.5); });
+        give(new ItemStack(Items.RAW_IRON, 8), new ItemStack(Items.COAL, 2));
+        run("iron_ingot", 8);
+        for (int tick = 0; tick < 900 && count(Items.IRON_INGOT) < 1; tick++) context.waitTick();
+        if (count(Items.IRON_INGOT) < 1) return "never got to smelting, which proves nothing";
+        onServer(player -> player.teleportTo(base.getX() + 2.5, base.getY() - 2, base.getZ() + 0.5));
+        return dry(3000);
+    }
+
+    /** Waits for the ingots, and minds the air there is to breathe. */
+    private String dry(int budget) {
+        int[] least = { 300 }, wet = new int[1];
+        String end = finish(budget, () -> {
+            var client = net.minecraft.client.Minecraft.getInstance();
+            if (client.player == null) return true;
+            least[0] = Math.min(least[0], client.player.getAirSupply());
+            if (client.player.isInWater() && client.player.containerMenu != client.player.inventoryMenu) wet[0]++;
+            return true;
+        });
+        LOGGER.info("    never less than {} of 300 air, {} ticks at the furnace in the water", least[0], wet[0]);
+        return end != null ? end + ", with " + least[0] + " air left at the least" : least[0] < 150 ? "nearly drowned, with " + least[0] + " air left"
+                : wet[0] > 40 ? "stood in the water at an open furnace for " + wet[0] + " ticks" : null;
+    }
+
+    private void open(java.util.function.Function<net.minecraft.client.Minecraft, Screen> screen) {
+        context.runOnClient(client -> client.gui.setScreen(screen.apply(client)));
+        context.waitTick();
+    }
+
+    private String stillOpen(Class<?> kind) {
+        String now = context.computeOnClient(client -> kind.isInstance(client.gui.screen()) ? null : "took the player's screen away and left " + client.gui.screen());
+        context.runOnClient(client -> client.gui.setScreen(null));
+        return now;
     }
 
     // ---------------------------------------------------------------- what a scenario is made of

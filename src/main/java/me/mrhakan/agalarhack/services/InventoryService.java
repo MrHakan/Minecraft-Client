@@ -41,9 +41,12 @@ public final class InventoryService {
     public InventoryService(Minecraft mc, UtilityActionManager actions) {
         this.mc = mc;
         transfers = new ContainerTransferController(new ContainerTransferController.Controls() {
+            public boolean lets(String owner) { return OpenScreens.lets(mc, owner) || OpenScreens.works(owner) && OpenScreens.containerOpen(mc); }
+            /** A module waits with this until the screen closes, unless that would leave somebody waiting who works on behind it. */
+            public boolean finishes(String owner) { return lets(owner) || OpenScreens.working(); }
             public boolean ready() {
                 return mc.player != null && mc.level != null && mc.player.isAlive()
-                        && mc.gui.screen() == null && mc.gameMode != null && mc.player.inventoryMenu != null
+                        && !OpenScreens.packTaken(mc) && mc.gameMode != null && mc.player.inventoryMenu != null
                         && mc.player.containerMenu == mc.player.inventoryMenu;
             }
             public boolean cursorEmpty() {
@@ -62,7 +65,7 @@ public final class InventoryService {
             }
             public boolean ready(int containerId) {
                 if (containerId < 0) return ready();
-                if (mc.player == null || mc.level == null || !mc.player.isAlive() || mc.gui.screen() == null
+                if (mc.player == null || mc.level == null || !mc.player.isAlive()
                         || mc.gameMode == null || mc.player.containerMenu == null
                         || mc.player.containerMenu.containerId != containerId) return false;
                 return mc.player.containerMenu instanceof net.minecraft.world.inventory.CraftingMenu
@@ -125,8 +128,12 @@ public final class InventoryService {
             public LocalPlayer currentPlayer() { return mc.player; }
             public int selected(LocalPlayer player) { return player.getInventory().getSelectedSlot(); }
             public void select(LocalPlayer player, int slot) { player.getInventory().setSelectedSlot(slot); }
-            public void use(boolean down) { mc.options.keyUse.setDown(down); }
-            public boolean physicalUseDown() { return InputStateService.physicallyDown(mc.options.keyUse); }
+            public void use(boolean down) {
+                mc.options.keyUse.setDown(down);
+                // With a screen open the game does not look at the key.
+                if (!down && mc.gui.screen() != null && mc.gameMode != null && mc.player != null && mc.player.isUsingItem()) mc.gameMode.releaseUsingItem(mc.player);
+            }
+            public boolean physicalUseDown() { return mc.gui.screen() == null && InputStateService.physicallyDown(mc.options.keyUse); }
         }, actions);
     }
     public int selectedSlot() { return mc.player == null ? -1 : mc.player.getInventory().getSelectedSlot(); }
@@ -214,7 +221,7 @@ public final class InventoryService {
     public ContainerTransferController transfers() { return transfers; }
     public void tick() {
         transfers.tick();
-        leases.tick(mc.player != null && mc.level != null && mc.player.isAlive() && mc.gui.screen() == null);
+        leases.tick(mc.player != null && mc.level != null && mc.player.isAlive() && OpenScreens.lets(mc, leases.owner()));
         if (observedPlayer != mc.player) {
             observedPlayer = mc.player; observed.clear(); equipment.clear(); observedSlot = -1;
         }
@@ -250,8 +257,12 @@ public final class InventoryService {
         }
     }
     public boolean select(String owner, int priority, int slot, boolean use, boolean restore) {
-        if (mc.player == null || mc.level == null || !mc.player.isAlive() || mc.gui.screen() != null) return false;
-        return leases.select(owner, priority, slot, use && !sneaksFirst(), restore);
+        if (mc.player == null || mc.level == null || !mc.player.isAlive() || !OpenScreens.lets(mc, owner)) return false;
+        boolean uses = use && !sneaksFirst();
+        if (!leases.select(owner, priority, slot, uses, restore)) return false;
+        // With a screen open the game does not look at the key that was just pressed.
+        if (uses && mc.gui.screen() != null && mc.gameMode != null && !mc.player.isUsingItem()) mc.gameMode.useItem(mc.player, net.minecraft.world.InteractionHand.MAIN_HAND);
+        return true;
     }
     /**
      * With a furnace or a door under the crosshair, using what is in the hand works the furnace or the

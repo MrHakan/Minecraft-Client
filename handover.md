@@ -1,6 +1,20 @@
 # Agalar Hack — AI agent handover
 
-## CURRENT STATE — 2.5.01 (2026-12-25)
+## CURRENT STATE — 2.5.02 (2026-12-25)
+
+AutoGrind goes on behind screens and in a window without the focus, on top of 2.5.01, which the next section describes:
+
+- `OpenScreens` says what an open screen means, and is the only place that does. Whatever works by itself (`WORKERS`, by the
+  owner name it asks with) must never look at `gui.screen()` itself: `paused` is for everything, `stops` for walking,
+  digging and using, `packTaken` for clicks in the pack. Modules still leave the game alone while any screen is open.
+- A station's screen that a worker opens is held back by `GuiMixin` while the player has another one in front: the menu is
+  there, its screen waits in `OpenScreens.behind`. So go by `player.containerMenu`, never by the screen, to see whether a
+  table is open.
+- With a screen open Minecraft does not look at the use key, so `InventoryService.select` starts eating itself then.
+- `GrindGuard.swims`, `ashoreFirst` and `GrindTravel.moveToUse` keep stations out of the water. `Navigator.within` counts a
+  cell full of water as a place to stand, which is right for a journey and wrong for standing at a furnace.
+
+## 2.5.01 (2026-12-25)
 
 Repairs on top of 2.5.00, which the next section describes:
 

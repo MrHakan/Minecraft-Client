@@ -371,9 +371,9 @@ public final class NavigatorGameTest implements FabricClientGameTest {
             if (tick == 25) box(16, 1, -WIDTH, 16, 3, WIDTH - 2, Blocks.BEDROCK);
         });
 
-        course("waits while a screen is open", 420, () -> { }, () -> to(30, 1, 0), tick -> {
-            if (tick == 30) context.runOnClient(client -> client.gui.setScreen(new InventoryScreen(client.player)));
-            if (tick == 60) context.runOnClient(client -> client.player.closeContainer());
+        course("goes on behind the chat and the inventory", 420, () -> { }, () -> to(30, 1, 0), tick -> {
+            if (tick == 15) context.runOnClient(client -> client.gui.setScreen(new net.minecraft.client.gui.screens.ChatScreen("", false)));
+            if (tick == 60) context.runOnClient(client -> client.gui.setScreen(new InventoryScreen(client.player)));
         });
     }
 
