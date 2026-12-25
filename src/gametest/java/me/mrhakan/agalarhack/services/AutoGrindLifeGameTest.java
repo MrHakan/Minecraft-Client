@@ -143,7 +143,9 @@ public final class AutoGrindLifeGameTest implements FabricClientGameTest {
                 brute.setImmuneToZombification(true);
                 brute.setPersistenceRequired();
                 brute.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, new ItemStack(Items.GOLDEN_AXE));
-                // Left to itself, one in ten or so wanders off without ever having seen anybody.
+                // They see 12 blocks far, give or take a tenth that the game rolls for each, and stand 11.4 away:
+                // now and then one of them would never see anybody and wander off.
+                brute.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.FOLLOW_RANGE).setBaseValue(32);
                 brute.getBrain().setMemoryWithExpiry(net.minecraft.world.entity.ai.memory.MemoryModuleType.ANGRY_AT, player.getUUID(), 3000);
             }
         });

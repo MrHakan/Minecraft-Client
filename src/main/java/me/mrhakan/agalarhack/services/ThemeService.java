@@ -16,13 +16,18 @@ public final class ThemeService {
     public static final String REDACTED = "REDACTED";
     /** After that game: dark glass and olive mist, thin lines of old gold, and letters with serifs. */
     public static final String ELDEN_RING = "ELDEN RING";
-    public static final List<String> PRESETS = List.of(DEFAULT, REDACTED, ELDEN_RING, "Default Dark", "AMOLED", "Light", "Ocean", "Crimson",
+    /** In the mood of that game: one colour of phosphor on the dark glass of a terminal, with everything drawn in lines. */
+    public static final String FALLOUT = "FALLOUT";
+    /** After that game: red lines on navy and maroon, cut corners, and cyan for whatever is chosen. */
+    public static final String CYBERPUNK = "CYBERPUNK 2077";
+    public static final List<String> PRESETS = List.of(DEFAULT, REDACTED, ELDEN_RING, FALLOUT, CYBERPUNK, "Default Dark", "AMOLED", "Light", "Ocean", "Crimson",
             "Purple", "Colorblind Warm", "Colorblind Cool");
 
     /** What the shapes are made of, whatever their colours. */
     public enum Style {
-        TILE("Tile"), REDACTED("REDACTED"), ELDEN_RING("ELDEN RING");
+        TILE("Tile"), REDACTED("REDACTED"), ELDEN_RING("ELDEN RING"), FALLOUT("FALLOUT"), CYBERPUNK("CYBERPUNK 2077");
 
+        /** What it is called in the menu, which is also the name of the preset it comes with. */
         public final String title;
         Style(String title) { this.title = title; }
     }
@@ -92,7 +97,10 @@ public final class ThemeService {
             return false;
         }
     }
-    public Theme preset(String name){
+    public Theme preset(String name) { return named(name); }
+
+    /** The theme of a name from {@link #PRESETS}. */
+    public static Theme named(String name){
         Theme theme=new Theme();theme.name=name;
         switch(name){
             case REDACTED -> {
@@ -104,6 +112,16 @@ public final class ThemeService {
                 palette(theme, 0xff14130f, 0xff211f18, 0xffc9a85c, 0xffe9e2cc, 0xffa59c84, 0xffd9b861, 0xff676150);
                 theme.style = Style.ELDEN_RING;
                 theme.panelOpacity = 0.86;
+            }
+            case FALLOUT -> {
+                palette(theme, 0xff07130a, 0xff0f2314, 0xff7ef074, 0xffd2fcc4, 0xff83c47c, 0xff7ef074, 0xff47744a);
+                theme.style = Style.FALLOUT;
+                theme.panelOpacity = 0.9;
+            }
+            case CYBERPUNK -> {
+                palette(theme, 0xff120c17, 0xff1b1019, 0xff5ef6ff, 0xff8ceff5, 0xfff26e66, 0xff5ef6ff, 0xff8a3438);
+                theme.style = Style.CYBERPUNK;
+                theme.panelOpacity = 0.9;
             }
             // What the client looked like before 2.1, for whoever wants it back.
             case "Default Dark"->palette(theme,0xff0b1017,0xff16202d,0xff58a6ff,0xfff0f5fa,0xff8fa3b8,0xff62d68b,0xff526379);

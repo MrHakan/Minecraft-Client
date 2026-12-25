@@ -93,7 +93,8 @@ public final class UiField extends EditBox {
         // Vanilla drops the hint once the box has focus. The search has it from the start, and an
         // empty box with a cursor in it says nothing about what it searches.
         if (hint != null && getValue().isEmpty() && isFocused()) {
-            g.text(Minecraft.getInstance().font, hint, getX() + 8, getY(), ClientUiTheme.MUTED, false);
+            Font font = Minecraft.getInstance().font;
+            g.text(font, ClientUiTheme.truncate(font, hint, getWidth() + PAD_X - 10), getX() + 8, getY(), ClientUiTheme.MUTED, false);
         }
     }
 }

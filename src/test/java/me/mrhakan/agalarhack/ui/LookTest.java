@@ -1,6 +1,8 @@
 package me.mrhakan.agalarhack.ui;
 
+import java.util.List;
 import me.mrhakan.agalarhack.services.ContrastRules;
+import me.mrhakan.agalarhack.services.ThemeService;
 import me.mrhakan.agalarhack.services.ThemeService.Style;
 import me.mrhakan.agalarhack.services.ThemeService.Theme;
 import org.junit.jupiter.api.AfterEach;
@@ -27,10 +29,9 @@ class LookTest {
         assertTrue(ContrastRules.isReadable(ink, surface, ratio), what + ": " + ContrastRules.contrastRatio(ink, surface));
     }
 
-    /** Dark, light, and the two palettes the styles come with. */
+    /** Every palette there is, on every style there is: anybody can put the one on the other. */
     @Test void everyTextCanBeReadWhereItStandsInEveryStyle() {
-        int[][] palettes = { { 0xff0e1433, 0xff182150, 0xff3fd0c0, 0xfff6f0e2, 0xffa3aed2 }, { 0xffece6d6, 0xfffbf8ef, 0xff0f7f78, 0xff18214f, 0xff535c85 },
-                { 0xffb8baab, 0xff0f0f10, 0xffe0424a, 0xfff4f3ec, 0xffaaaaa3 }, { 0xff14130f, 0xff211f18, 0xffc9a85c, 0xffe9e2cc, 0xffa59c84 } };
+        List<int[]> palettes = ThemeService.PRESETS.stream().map(ThemeService::named).map(theme -> new int[] { theme.background, theme.panel, theme.accent, theme.text, theme.muted }).toList();
         for (Style style : Style.values()) {
             for (int[] p : palettes) {
                 wear(style, p[0], p[1], p[2], p[3], p[4]);

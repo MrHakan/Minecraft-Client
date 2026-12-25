@@ -53,7 +53,12 @@ public final class ClientUiTheme {
         HOT_TEXT = readable(TEXT, PANEL_HOVER, ContrastRules.MINIMUM_RATIO);
         HOT_MUTED = readable(MUTED, PANEL_HOVER, ContrastRules.MINIMUM_RATIO);
         HOT_ACCENT = readable(ACCENT, PANEL_HOVER, ContrastRules.LARGE_TEXT_RATIO);
-        if (look != null) look.colours();
+        if (look != null) {
+            look.colours();
+            // With a palette it was not made for, a look may come to colours nobody can read.
+            HOT_TEXT = readable(HOT_TEXT, PANEL_HOVER, ContrastRules.MINIMUM_RATIO);
+            HOT_MUTED = readable(HOT_MUTED, PANEL_HOVER, ContrastRules.MINIMUM_RATIO);
+        }
         HEADING = onGround(TEXT);
         ASIDE = onGround(MUTED);
         MARKING = onGround(ACCENT);
