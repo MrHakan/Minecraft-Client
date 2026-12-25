@@ -240,8 +240,7 @@ def main(root, only=''):
         saved(town + lines[..., None] * red * 0.62, f'{out}/worlds.png')
         traces = circuit(np.random.default_rng(31), W, H) * (0.25 + 0.75 * np.clip(np.abs(u - 0.5) * 2.4 - 0.2, 0, 1)); saved(page + lines[..., None] * red * 0.62 + traces[..., None] * red * 0.16, f'{out}/settings.png')
         # over the world: the same ground, thinner in the middle, and nothing written so large that it would lie over a slot
-        w, h = W // 2, H // 2; yy, xx = np.mgrid[0:h, 0:w]; uu, vv = xx / w, yy / h; shade = ground(uu, vv); rim = np.clip(np.hypot((uu - 0.5) * 1.2, (vv - 0.5) * 1.1) - 0.20, 0, 1); fine = np.array(Image.fromarray((marks(np.random.default_rng(12), W, H) * 255).astype(np.uint8)).resize((w, h), Image.BOX)) / 255
-        veil = np.zeros((h, w, 4)); veil[..., :3] = shade * (1 - fine[..., None]) + fine[..., None] * (red * 0.8 + 0.0); veil[..., 3] = np.maximum(np.clip(0.82 + 0.26 * rim, 0, 0.96), fine); path = f'{out}/paused.png'; Image.fromarray((veil * 255).round().clip(0, 255).astype(np.uint8), 'RGBA').save(path, optimize=True); smooth(path); print(path, os.path.getsize(path) // 1024, 'KiB')
+        rim = np.clip(np.hypot((u - 0.5) * 1.2, (v - 0.5) * 1.1) - 0.20, 0, 1); fine = lines * 0.8; veil = np.zeros((H, W, 4)); veil[..., :3] = page * (1 - fine[..., None]) + fine[..., None] * red * 0.8; veil[..., 3] = np.maximum(np.clip(0.82 + 0.26 * rim, 0, 0.96), fine); path = f'{out}/paused.png'; Image.fromarray((veil * 255).round().clip(0, 255).astype(np.uint8), 'RGBA').save(path, optimize=True); smooth(path); print(path, os.path.getsize(path) // 1024, 'KiB')
 
 
 if __name__ == '__main__': main(*sys.argv[1:])

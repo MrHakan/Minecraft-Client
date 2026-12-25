@@ -80,7 +80,7 @@ def bars(w, h, rng, least=0.35, most=1.6):
 
 def own(folder):
     x, y = grid(40, 20); far = box(x, y, 0, 0, 40, 20, lr=5)
-    folder.put('plate', picture([(between((255, 255, 255), (214, 214, 222), soft(y, 0, 20)), fill(far))]), (40, 20, 7))
+    folder.put('plate', picture([(WHITE, fill(far))]), (40, 20, 7))
     corner = fill(np.minimum(np.minimum(40 - x, 20 - y), ((x - 40) + (y - 20) + 3.4) * np.sqrt(0.5)))
     folder.put('edge', picture([(WHITE, line(far) * fill(far)), (WHITE, corner * 0.9)]), (40, 20, 7))
     folder.put('ticks', picture([(WHITE, line(far) * fill(far) * np.where(np.minimum(x, 40 - x) + np.minimum(y, 20 - y) < 6.5, 1, 0.34))]), (40, 20, 7))
@@ -236,9 +236,8 @@ def name(words, w, h, tall, gap=1.55):
         rows = (row >= a) & (row < b); body[rows] = moved(body[rows], by)
     red, blue = moved(body, 0.75), moved(body, -0.75); shade = soft((ys / f - top) / tall, 0, 1)
     dark = np.array(Image.fromarray((np.clip(body + red + blue, 0, 1) * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(f * 0.9))) / 255
-    glow = np.array(Image.fromarray((body * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(f * 4))) / 255
     slash = np.exp(-(((ys / f - top) / unit - 5.0 - (xs - middle) / (w * f) * 1.3) / 0.075) ** 2) * soft(xs / f, 4, 60) * (1 - soft(xs / f, w - 60, w - 4))
-    return picture([((10, 6, 12), np.clip(dark * 1.7, 0, 0.92)), (YELLOW, glow * 0.16), ((255, 44, 62), red), ((40, 226, 246), blue), (between((255, 236, 66), (246, 204, 22), shade), body), ((255, 60, 70), slash)]).resize((w * UP, h * UP), Image.LANCZOS)
+    return picture([((10, 6, 12), np.clip(dark * 1.7, 0, 0.92)), ((255, 44, 62), red), ((40, 226, 246), blue), (between((255, 236, 66), (246, 204, 22), shade), body), ((255, 60, 70), slash)]).resize((w * UP, h * UP), Image.LANCZOS)
 
 
 def edition(words, font, w, h, size):

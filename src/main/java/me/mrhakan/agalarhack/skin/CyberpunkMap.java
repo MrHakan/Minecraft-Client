@@ -30,6 +30,7 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.material.MapColor;
+import net.minecraft.world.scores.DisplaySlot;
 
 /**
  * A square map in the upper corner that turns with the player: navy ground, teal water, and a thin line
@@ -52,7 +53,10 @@ final class CyberpunkMap {
     private boolean ready;
     private long lookedAt;
 
+    /** Where the table of scores begins, which has the older right to that side of the screen. */
+    private int scores = Integer.MAX_VALUE;
     private int minute = -1;
+    private String language = "";
     private String clock = "";
     private Holder<Biome> biome;
     private String place = "";
@@ -73,7 +77,7 @@ final class CyberpunkMap {
             if (listY + height + 6 <= g.guiHeight() / 4) y = Math.max(y, listY + height + 6);
             else if (listY < y + SIZE + 14) x = Math.min(x, AgalarHackClient.HUD_LAYOUT.resolveX("modules", g.guiWidth(), width) - SIZE - 12);
         }
-        draw(g, client.level, player, x, y);
+        if (y + SIZE + 22 < scores) draw(g, client.level, player, x, y);
     }
 
     private void draw(GuiGraphicsExtractor g, ClientLevel level, Player player, int x, int y) {
@@ -95,8 +99,10 @@ final class CyberpunkMap {
         if (now != minute) clock = (now / 60 < 10 ? "0" : "") + now / 60 + (now % 60 < 10 ? ":0" : ":") + now % 60;
         minute = now;
         Holder<Biome> here = level.getBiome(player.blockPosition());
-        if (here != biome) place = here.unwrapKey().map(key -> Translations.capitals(net.minecraft.network.chat.Component.translatable(key.identifier().toLanguageKey("biome")).getString())).orElse("");
+        String spoken = Minecraft.getInstance().getLanguageManager().getSelected();
+        if (here != biome || !spoken.equals(language)) place = here.unwrapKey().map(key -> Translations.capitals(net.minecraft.network.chat.Component.translatable(key.identifier().toLanguageKey("biome")).getString())).orElse("");
         biome = here;
+        language = spoken;
         label(g, x - 1, y + SIZE + 3, clock, CyberpunkStyle.CYAN, false);
         label(g, x + SIZE + 1, y + SIZE + 3, place, CyberpunkStyle.YELLOW, true);
     }
@@ -136,6 +142,9 @@ final class CyberpunkMap {
         // The first time all at once, so that nobody looks at a map that is only half there.
         if (ready && now - lookedAt < PERIOD) return;
         lookedAt = now;
+        var sidebar = level.getScoreboard().getDisplayObjective(DisplaySlot.SIDEBAR);
+        int lines = sidebar == null ? 0 : Math.min(15, level.getScoreboard().listPlayerScores(sidebar).size()), middle = Minecraft.getInstance().getWindow().getGuiScaledHeight() / 2;
+        scores = lines == 0 ? Integer.MAX_VALUE : middle - lines * 6 - 10;
         for (int end = ready ? Math.min(CELLS, row + ROWS) : CELLS; row < end; row++) {
             if (row == 0) {
                 fromX = player.getBlockX() - CELLS / 2;

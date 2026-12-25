@@ -90,7 +90,7 @@ final class CyberpunkHud extends HudDrawing {
 
     /** What a row lies on, dark enough for thin lines to be seen in front of a bright sky. */
     private static void ground(GuiGraphicsExtractor g, int y, int width, int height) {
-        CyberpunkStyle.draw(g, Piece.PLATE, START - 3, y, width, height, ClientUiTheme.withAlpha(CyberpunkStyle.NIGHT, 0xB4));
+        CyberpunkStyle.draw(g, Piece.GROOVE, START - 3, y, width, height, ClientUiTheme.withAlpha(CyberpunkStyle.NIGHT, 0xB4));
     }
 
     static int length(double most) { return (int) Math.clamp(58 + most * 2, 68, 150); }
