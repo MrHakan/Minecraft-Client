@@ -16,7 +16,7 @@ public final class ThemeService {
     public static final String REDACTED = "REDACTED";
     /** After that game: dark glass and olive mist, thin lines of old gold, and letters with serifs. */
     public static final String ELDEN_RING = "ELDEN RING";
-    /** After the wrist computer of that game: one colour of phosphor on dark glass, with everything drawn in lines. */
+    /** In the mood of that game: one colour of phosphor on the dark glass of a terminal, with everything drawn in lines. */
     public static final String FALLOUT = "FALLOUT";
     /** After that game: red lines on navy and maroon, cut corners, and cyan for whatever is chosen. */
     public static final String CYBERPUNK = "CYBERPUNK 2077";
