@@ -71,7 +71,7 @@ public class SkinGameTest implements FabricClientGameTest {
     /** For every style whose health is a bar. REDACTED writes a number instead, which turns from green to red. */
     private static final java.util.Map<String, Bar> BARS = java.util.Map.of(
             "elden-ring", new Bar(0xB4322C, 0, 0, 0.5, 0.2),
-            "fallout", new Bar(0x3BF08C, 0, 0.8, 0.4, 1),
+            "fallout", new Bar(0x7EF074, 0, 0.8, 0.22, 1),
             "cyberpunk-2077", new Bar(0xFF5A52, 0, 0, 0.5, 0.2));
     private final List<String> failures = new ArrayList<>();
     private ClientGameTestContext context;
