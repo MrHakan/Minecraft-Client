@@ -2,7 +2,14 @@
 
 ## CURRENT STATE — 2.5.01 (2026-12-25)
 
-Two small repairs on top of 2.5.00, which the next section describes:
+Repairs on top of 2.5.00, which the next section describes:
+
+- `SurvivalTasks.PlaceTask` put a block against something it could see, and grass in the cell itself stands before all of
+  that. It clicks the grass then, which the block replaces. `LevelTask` leaves grass where it is on purpose.
+- `StationSpots` knows where a table goes when there is no room beside the player. Everything that looks for one goes
+  through it: `GrindPlaceStationTask`, and `StandTask` for templates and smithing. Do not write another search for a free cell.
+- A pause of AutoGrind is tried again five times, 160 ticks apart (`GrindExecutor.retries()`), so whoever watches a campaign
+  has to wait for that to be over before calling it stuck. The same reason at the same place five times is a bug, not bad luck.
 
 - The game takes only `a-z0-9/._-` in the names of resources, for every file under `assets/`, also one it has no use for. The
   licences of the fonts are `font/<style>-ofl.txt` for that reason. They have to stay in the jar. `SkinFilesTest` checks the names.

@@ -793,15 +793,48 @@ final class SurvivalTasks {
                 var sight = g.client.level.clip(new net.minecraft.world.level.ClipContext(g.client.player.getEyePosition(),
                         face.add(Vec3.atCenterOf(support).subtract(face).scale(0.001)), net.minecraft.world.level.ClipContext.Block.OUTLINE,
                         net.minecraft.world.level.ClipContext.Fluid.NONE, g.client.player));
-                if (sight instanceof BlockHitResult blockHit && blockHit.getBlockPos().equals(support)
-                        && blockHit.getDirection() == direction.getOpposite())
+                if (sight.getBlockPos().equals(support) && sight.getDirection() == direction.getOpposite())
                     return new BlockHitResult(face, direction.getOpposite(), support, false);
+                // Grass in the cell hides what is behind it. A block put on the grass itself takes its place.
+                if (sight.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK && sight.getBlockPos().equals(pos) && g.client.level.getBlockState(pos).canBeReplaced()) return sight;
             }
             return null;
         }
         public String blockedReason() { return blocked; }
         public String failureReason() { return failure; }
         public void cancel() { g.travel.cancelMovement(); g.inventory.release(OWNER); g.rotations.release(OWNER); }
+    }
+
+    /**
+     * Puts a table down near the player: beside them, in a niche out of the wall, or on the nearest ground
+     * there is, going there for it. Whoever looks for the table finds it by itself once it stands.
+     */
+    static final class StandTask {
+        final GrindExecutor g; final String item; final StationSpots spots;
+        PlaceTask place; String blocked;
+        StandTask(GrindExecutor g, String item) { this.g = g; this.item = item; spots = new StationSpots(g); }
+        void tick() {
+            blocked = null;
+            if (place == null) {
+                BlockPos free = freeStationPosition(g);
+                if (free == null || spots.givenUp(free) || !spots.vacant(free)) {
+                    if (spots.makesRoom()) return;
+                    free = spots.ground();
+                }
+                if (free == null) {
+                    spots.forget();
+                    blocked = "Stand beside a clear solid surface for the " + item.replace('_', ' ') + ".";
+                    return;
+                }
+                place = new PlaceTask(g, free, item);
+            }
+            place.tick();
+            if (place.blockedReason() == null) return;
+            GrindExecutor.LOGGER.info("AutoGrind could not put its {} at {}: {}", item, GrindExecutor.coordinates(place.pos), place.blockedReason());
+            spots.giveUp(place.pos);
+            cancel();
+        }
+        void cancel() { if (place != null) place.cancel(); place = null; }
     }
 
     /** Binds only the specific opened block and records the menu before any transfer. */
@@ -906,7 +939,7 @@ final class SurvivalTasks {
 
     static final class SmithTask implements TaskRunner.Task {
         final GrindExecutor g; final String output; final int wanted; final String diamond;
-        PlaceTask place; OpenTask open; int wait; String blocked;
+        StandTask stand; OpenTask open; int wait; String blocked;
         SmithTask(GrindExecutor g, String output, int wanted) { this.g = g; this.output = output; this.wanted = wanted; this.diamond = output.replace("netherite_", "diamond_"); }
         public String name() { return "smith " + output; }
         public boolean satisfied() { return g.items.count(output) >= wanted && !g.inventory.transfers().owns(OWNER); }
@@ -925,14 +958,10 @@ final class SurvivalTasks {
                 }
                 BlockPos station = g.reach.findNearbyBlock(Blocks.SMITHING_TABLE);
                 if (station == null) {
-                    if (place == null) {
-                        BlockPos free = freeStationPosition(g);
-                        if (free == null) { blocked = "Stand beside a clear solid surface for the smithing table."; return true; }
-                        place = new PlaceTask(g, free, "smithing_table");
-                    }
-                    if (!place.satisfied()) { place.tick(); blocked = place.blockedReason(); return true; }
-                    station = place.pos;
+                    if (stand == null) stand = new StandTask(g, "smithing_table");
+                    stand.tick(); blocked = stand.blocked; return true;
                 }
+                if (stand != null) { stand.cancel(); stand = null; }
                 if (open == null || !open.pos.equals(station)) open = new OpenTask(g, station, SmithingMenu.class);
                 open.tick(); blocked = open.blockedReason(); return true;
             }
@@ -960,14 +989,14 @@ final class SurvivalTasks {
             return true;
         }
         public String blockedReason() { return blocked; }
-        public void cancel() { g.inventory.transfers().release(OWNER); g.stations.closeOwnedStationMenu(); g.travel.cancelMovement(); }
+        public void cancel() { if (stand != null) stand.cancel(); g.inventory.transfers().release(OWNER); g.stations.closeOwnedStationMenu(); g.travel.cancelMovement(); }
     }
 
     /** One looted template is retained and duplicated through the real vanilla 3x3 recipe. */
     static final class TemplateTask implements TaskRunner.Task {
         static final String TEMPLATE = "netherite_upgrade_smithing_template";
         final GrindExecutor g; final int wanted;
-        ItemGoalTask supplies; PlaceTask place; OpenTask open; String blocked; int wait;
+        ItemGoalTask supplies; StandTask stand; OpenTask open; String blocked; int wait;
         final GrindLootTask loot;
         TemplateTask(GrindExecutor g, int wanted) { this.g = g; this.wanted = wanted; loot = g.loot(TEMPLATE); }
         public String name() { return g.items.count(TEMPLATE) == 0 && g.autoTravel ? loot.name() : "duplicate upgrade templates " + g.items.count(TEMPLATE) + "/" + wanted; }
@@ -993,13 +1022,10 @@ final class SurvivalTasks {
                 BlockPos station = g.reach.findNearbyBlock(Blocks.CRAFTING_TABLE);
                 if (station == null) {
                     if (g.items.count("crafting_table") < 1) { supplies = new ItemGoalTask(g, "crafting_table", 1, false); return true; }
-                    if (place == null) {
-                        BlockPos free = freeStationPosition(g);
-                        if (free == null) { blocked = "Stand beside a clear solid surface for the crafting table."; return true; }
-                        place = new PlaceTask(g, free, "crafting_table");
-                    }
-                    if (!place.satisfied()) { place.tick(); blocked = place.blockedReason(); return true; } station = place.pos;
+                    if (stand == null) stand = new StandTask(g, "crafting_table");
+                    stand.tick(); blocked = stand.blocked; return true;
                 }
+                if (stand != null) { stand.cancel(); stand = null; }
                 if (open == null || !open.pos.equals(station)) open = new OpenTask(g, station, net.minecraft.world.inventory.CraftingMenu.class);
                 open.tick(); blocked = open.blockedReason(); return true;
             }
@@ -1031,7 +1057,7 @@ final class SurvivalTasks {
         }
         public String blockedReason() { return blocked; }
         public String failureReason() { return supplies == null ? null : supplies.failureReason(); }
-        public void cancel() { loot.cancel(); if (supplies != null) supplies.cancel(); g.inventory.transfers().release(OWNER); g.stations.closeOwnedStationMenu(); }
+        public void cancel() { loot.cancel(); if (stand != null) stand.cancel(); if (supplies != null) supplies.cancel(); g.inventory.transfers().release(OWNER); g.stations.closeOwnedStationMenu(); }
     }
 
     static final class PortalTask implements TaskRunner.Task {

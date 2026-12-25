@@ -6,6 +6,12 @@ publishes the section as the GitHub release notes.
 
 ## [2.5.01] - 2026-12-25
 
+### AutoGrind
+- Its house no longer stops halfway where grass grows. Grass on the plot hid whatever a block could be put against, and
+  AutoGrind stood before it, tried a few times and asked for help. A block takes the place of the grass now.
+- In a bastion it no longer asks for help when there is no room for the crafting table or the smithing table right beside
+  it. It takes a block out of the wall, or goes to the nearest ground there is, as it already did for its other tables.
+
 ### Fixes
 - In a small window, the number of modules that are on stood right against the longest category name in the menu, as in
   "Movement1". There is a space between the two now, with every theme.

@@ -74,9 +74,11 @@ public final class AutoGrindLifeGameTest implements FabricClientGameTest {
             check("gets out of the water to heal", this::drowning);
             check("puts what it makes on top of more of the same", this::stacks);
             check("clears the plot and nothing somebody built", this::clears);
+            check("builds where grass grows", this::buildsInGrass);
             check("takes ore that is at hand", this::takesOre);
             check("makes a new table and furnace when both go in the middle of smelting", this::stationsGone);
             check("goes on by itself when a screen closes", this::triesAgain);
+            check("copies a template where there is no room for a table", this::noRoomForATable);
         } finally {
             context.runOnClient(client -> { if (grind != null) grind.stop(); });
         }
@@ -421,6 +423,20 @@ public final class AutoGrindLifeGameTest implements FabricClientGameTest {
         });
     }
 
+    /** Grass can be built over, so nobody clears it away, but it stands between the eye and whatever a block could be put against. */
+    private String buildsInGrass() {
+        BlockPos plot = base.offset(3, 0, 3);
+        give(new ItemStack(Items.COBBLESTONE, 32));
+        onServer(player -> { for (int x = -4; x <= 8; x++) for (int z = -4; z <= 8; z++) put(plot.offset(x, 0, z), (x + z & 1) == 0 ? Blocks.SHORT_GRASS : Blocks.FERN); });
+        context.waitTicks(5);
+        var floor = SurvivalBlueprint.house(false).stream().filter(block -> block.y() == 0).toList();
+        TaskRunner runner = new TaskRunner();
+        context.runOnClient(client -> { grind.autoTravel(true); runner.start(List.of(new SurvivalTasks.BuildTask(grind, plot, floor, "floor"))); });
+        for (int tick = 0; tick < 2400 && runner.running(); tick++) { context.runOnClient(client -> runner.tick()); context.waitTick(); }
+        long laid = world.getServer().computeOnServer(server -> floor.stream().filter(block -> level().getBlockState(plot.offset(block.x(), block.y(), block.z())).is(Blocks.COBBLESTONE)).count());
+        return laid == floor.size() ? null : laid + " of " + floor.size() + " blocks, " + runner.state() + " " + runner.blockedReason();
+    }
+
     private String takesOre() {
         stone(8);
         onServer(player -> { for (int x = 1; x <= 6; x += 2) put(base.offset(x, 1, 3), Blocks.COAL_ORE); });
@@ -441,6 +457,21 @@ public final class AutoGrindLifeGameTest implements FabricClientGameTest {
         context.runOnClient(client -> harvester.stop());
         int coal = count(Items.COAL), stone = count(Items.COBBLESTONE);
         return coal > 0 && stone >= 9 ? null : coal + " coal and " + stone + " cobblestone" + trail;
+    }
+
+    /** On a pillar somebody built, as in a bastion: nothing beside one's feet to put a table on, and nothing to dig a niche into. */
+    private String noRoomForATable() {
+        String template = "netherite_upgrade_smithing_template";
+        onServer(player -> {
+            for (int y = 0; y < 3; y++) put(base.offset(4, y, 4), Blocks.POLISHED_BLACKSTONE_BRICKS);
+            player.teleportTo(base.getX() + 4.5, base.getY() + 3, base.getZ() + 4.5);
+        });
+        give(new ItemStack(Items.IRON_PICKAXE), new ItemStack(Items.NETHERITE_UPGRADE_SMITHING_TEMPLATE), new ItemStack(Items.DIAMOND, 7), new ItemStack(Items.NETHERRACK), new ItemStack(Items.CRAFTING_TABLE));
+        TaskRunner runner = new TaskRunner();
+        context.runOnClient(client -> { grind.autoTravel(true); runner.start(List.of(new SurvivalTasks.TemplateTask(grind, 2))); });
+        for (int tick = 0; tick < 1200 && runner.running(); tick++) { context.runOnClient(client -> runner.tick()); context.waitTick(); }
+        int copies = context.computeOnClient(client -> grind.items.count(template));
+        return copies == 2 ? null : copies + " templates, " + runner.state() + " " + runner.blockedReason() + " / " + runner.failure();
     }
 
     /** As when a creeper takes both along. The new furnace needs a new table first, and that one's screen closed again. */
