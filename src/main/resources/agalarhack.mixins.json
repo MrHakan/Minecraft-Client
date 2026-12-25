@@ -13,6 +13,7 @@
     "ClientPacketListenerMixin",
     "ConnectionMixin",
     "GameRendererMixin",
+    "GuiGraphicsMixin",
     "HudAccessor",
     "KeyboardInputMixin",
     "LivingEntityAccessor",

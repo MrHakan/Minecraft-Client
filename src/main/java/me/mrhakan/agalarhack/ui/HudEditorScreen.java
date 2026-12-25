@@ -169,7 +169,7 @@ public class HudEditorScreen extends Screen implements me.mrhakan.agalarhack.ui.
     public void extractBackground(GuiGraphicsExtractor graphics) {
         // Most of the world stays visible: where a widget should go depends on what is behind it.
         if (minecraft.level == null) super.extractBackground(graphics);
-        graphics.fill(0, 0, width, height, ClientUiTheme.withAlpha(ClientUiTheme.isRedacted() ? RedactedStyle.INK : ClientUiTheme.SIDEBAR, 0x90));
+        graphics.fill(0, 0, width, height, ClientUiTheme.withAlpha(ClientUiTheme.look() != null ? 0xFF0A0A0B : ClientUiTheme.SIDEBAR, 0x90));
         if (!AgalarHackClient.HUD_LAYOUT.editorOptions().gridVisible) {
             return;
         }

@@ -60,12 +60,13 @@ class Sheet:
 
 
 class Folder:
-    def __init__(self, root): self.root, self.count, self.bytes = root, 0, 0
+    """Where pictures go. @param soft keeps every shade, for pictures that are made of nothing else."""
+    def __init__(self, root, soft=False): self.root, self.soft, self.count, self.bytes = root, soft, 0, 0
 
     def put(self, path, sheet, scaling=None, colours=None):
         image = sheet.done() if isinstance(sheet, Sheet) else sheet
         file = os.path.join(self.root, path + '.png'); os.makedirs(os.path.dirname(file), exist_ok=True)
-        colours = colours or (64 if image.width * image.height > 4096 else None)
+        colours = None if self.soft else colours or (64 if image.width * image.height > 4096 else None)
         if colours: image = image.quantize(colours, method=Image.Quantize.FASTOCTREE)
         image.save(file, optimize=True); self.count += 1; self.bytes += os.path.getsize(file)
         if scaling:

@@ -1,6 +1,17 @@
 # Agalar Hack — AI agent handover
 
-## CURRENT STATE — 2.3.00 (2026-12-25)
+## CURRENT STATE — 2.4.00 (2026-12-25)
+
+One thing on top of 2.3.00, which the next section describes: a second style, ELDEN RING, and with it a place for more.
+
+- A **style** is a constant of `ThemeService.Style`, a `Look` for the client (`ui/`), and a `Skin` for the game (`skin/`): its folder of
+  pictures under `skins/`, a `Recolour` for containers, and its own `HudParts`. The rest of the code asks `ClientUiTheme.look()` and
+  `GameSkin` and does not know which one it is. Three switches name the styles, and the compiler complains about a missing one.
+- `GuiGraphicsMixin` turns the grey that containers write their titles in into a colour that can be read on dark panels. Every text
+  of the interface goes through it, so `Skin.ink` has to stay as cheap as it is.
+- `tools/elden` draws gradients, so its pictures are kept in full colour; cut down to a palette they show rings.
+
+## 2.3.00 (2026-12-25)
 
 On top of 2.2.00, which has a section of its own below: the REDACTED theme for the client and for Minecraft
 itself, the pathfinder in running water, and AutoGrind getting over a lost furnace.

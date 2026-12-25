@@ -4,6 +4,18 @@ Releases are numbered **2.x.yy**: `x` is the major version and `yy` a two-digit 
 [Versioning](README.md#versioning)). Every version needs a section here before it can be merged; CI
 publishes the section as the GitHub release notes.
 
+## [2.4.00] - 2026-12-25
+
+### The ELDEN RING theme
+- **ELDEN RING** is a new theme under **Theme**, in the style of the game of that name: dark glass and olive mist,
+  thin lines of old gold that fade out to both sides, letters with serifs, and a soft light on whatever you point at.
+  Like REDACTED it covers the client and, once you save it, Minecraft: menus, containers, tooltips, toasts, boss bars and the font.
+  A land of blocks under a tree of light lies behind the menus.
+- The HUD is that game's as well. Health, hunger and armour are bars beside an emblem in the upper corner, and what you
+  have just lost stays to be seen for a moment before it drains away. The slots are dark squares in thin frames with a
+  glow on the chosen one, the level stands where runes are counted, and a compass runs along the top.
+- **Style** offers all three, for any palette: **Tile**, **REDACTED** and **ELDEN RING**.
+
 ## [2.3.00] - 2026-12-25
 
 ### The REDACTED theme
