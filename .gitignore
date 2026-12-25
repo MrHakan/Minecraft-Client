@@ -25,3 +25,6 @@ bin/
 
 # vscode
 .vscode/
+
+# Python
+__pycache__/
