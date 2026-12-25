@@ -24,9 +24,8 @@ final class GrindPlaceStationTask implements TaskRunner.Task {
     private boolean placementConfirmed;
     private int primedHotbar = -1;
     private boolean aimPrimed;
-    private int roomMade;
     private SurvivalTasks.PlaceTask elsewhere;
-    private final java.util.Set<BlockPos> tried = new java.util.HashSet<>();
+    private final StationSpots spots;
     private String placementDiagnostic = "no interaction issued";
     private String movementReason;
     private String failureReason;
@@ -34,35 +33,10 @@ final class GrindPlaceStationTask implements TaskRunner.Task {
     GrindPlaceStationTask(GrindExecutor g, GrindExecutor.Station station) {
         this.g = g;
         this.station = station;
+        this.spots = new StationSpots(g);
     }
     @Override public String name() { return elsewhere != null ? elsewhere.name() : "place " + station.item; }
 
-    /** The nearest open cell on solid ground that has not been tried, or null. */
-    private BlockPos nearbyGround() {
-        if (!g.autoTravel || tried.size() >= 4) return null;
-        BlockPos feet = g.client.player.blockPosition(), best = null;
-        for (BlockPos pos : BlockPos.betweenClosed(feet.offset(-7, -9, -7), feet.offset(7, 3, 7))) {
-            if (best != null && pos.distSqr(feet) >= best.distSqr(feet) || tried.contains(pos) || !g.loaded(pos)) continue;
-            var ground = g.client.level.getBlockState(pos.below());
-            if (!g.client.level.getBlockState(pos).isAir() || !g.client.level.getBlockState(pos.above()).isAir() || !vacant(pos)
-                    || !ground.isCollisionShapeFullBlock(g.client.level, pos.below()) || ground.is(net.minecraft.tags.BlockTags.LEAVES)) continue;
-            best = pos.immutable();
-        }
-        return best;
-    }
-
-    /** A natural block beside the player with something to stand on under it, or null. */
-    private BlockPos roomInTheWall() {
-        if (!g.autoTravel) return null;
-        BlockPos feet = g.client.player.blockPosition();
-        for (net.minecraft.core.Direction side : net.minecraft.core.Direction.Plane.HORIZONTAL) {
-            BlockPos pos = feet.relative(side);
-            var state = g.client.level.getBlockState(pos);
-            if (!state.canBeReplaced() && !g.protectedBlock(pos) && me.mrhakan.agalarhack.services.nav.Navigator.isNatural(state)
-                    && !g.client.level.getBlockState(pos.below()).getCollisionShape(g.client.level, pos.below()).isEmpty()) return pos;
-        }
-        return null;
-    }
     @Override public boolean satisfied() {
         return placementConfirmed;
     }
@@ -86,7 +60,7 @@ final class GrindPlaceStationTask implements TaskRunner.Task {
             failureReason = elsewhere.failureReason();
             if (elsewhere.blockedReason() != null) {
                 GrindExecutor.LOGGER.info("AutoGrind could not put its {} at {}: {}", station.item, GrindExecutor.coordinates(elsewhere.pos), elsewhere.blockedReason());
-                tried.add(elsewhere.pos);
+                spots.giveUp(elsewhere.pos);
                 elsewhere.cancel();
                 elsewhere = null;
             }
@@ -136,7 +110,7 @@ final class GrindPlaceStationTask implements TaskRunner.Task {
         }
         if (retryWait > 0) { retryWait--; return true; }
         if (attempt >= 4) {
-            BlockPos spot = nearbyGround();
+            BlockPos spot = spots.ground();
             if (spot != null) {
                 elsewhere = new SurvivalTasks.PlaceTask(g, spot, station.item);
                 return true;
@@ -157,13 +131,9 @@ final class GrindPlaceStationTask implements TaskRunner.Task {
         if (pendingPlace == null) pendingPlace = placementCandidate(attempt);
         if (pendingPlace == null) {
             // Nowhere to put it, as in a tunnel. A block out of the wall makes room.
-            BlockPos wall = roomInTheWall();
-            if (wall != null && roomMade < 3) {
-                if (g.travel.clear(java.util.List.of(wall))) roomMade++;
-                return true;
-            }
+            if (spots.makesRoom()) return true;
             // Or up a tree. Then it goes on the nearest ground there is, and the player with it.
-            BlockPos spot = nearbyGround();
+            BlockPos spot = spots.ground();
             if (spot != null) {
                 elsewhere = new SurvivalTasks.PlaceTask(g, spot, station.item);
                 return true;
@@ -226,11 +196,6 @@ final class GrindPlaceStationTask implements TaskRunner.Task {
         return true;
     }
 
-    /** Nothing alive is in the cell, not even the elbow of a player standing at the edge of the next one. */
-    private boolean vacant(BlockPos pos) {
-        return g.client.level.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class, new net.minecraft.world.phys.AABB(pos)).isEmpty();
-    }
-
     private BlockPos placementCandidate(int index) {
         Direction[] sides = {Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST};
         BlockPos feet = g.client.player.blockPosition();
@@ -239,7 +204,7 @@ final class GrindPlaceStationTask implements TaskRunner.Task {
             BlockPos support = pos.below();
             LevelChunk chunk = g.scanner.loadedChunk(pos.getX() >> 4, pos.getZ() >> 4);
             if (chunk == null || !chunk.getBlockState(pos).isAir()) continue;
-            if (g.client.level.getBlockState(support).getCollisionShape(g.client.level, support).isEmpty() || !vacant(pos)) continue;
+            if (g.client.level.getBlockState(support).getCollisionShape(g.client.level, support).isEmpty() || !spots.vacant(pos)) continue;
             if (g.reach.withinReach(support)) return pos.immutable();
         }
         return null;

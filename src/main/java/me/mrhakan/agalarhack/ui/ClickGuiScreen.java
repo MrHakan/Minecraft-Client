@@ -68,11 +68,14 @@ public final class ClickGuiScreen extends Screen implements ClientScreen {
         int visible = Math.max(1, (most.height() - HEADER - PAD + GAP) / PITCH);
         int fitted = Math.min(most.height(), HEADER + visible * PITCH - GAP + PAD);
         window = new Box(most.x(), most.y() + (most.height() - fitted) / 2, most.width(), fitted);
-        rail = new Box(window.x(), window.y(), window.width() >= 440 ? 106 : narrowRail(), window.height());
-        int left = rail.right() + PAD, right = window.right() - PAD;
+        boolean narrow = window.width() < 440;
+        rail = new Box(window.x(), window.y(), narrow ? narrowRail() : 106, window.height());
+        // On a small screen the margins give way first. "Recent" fills its chip and the hint of the search its field.
+        int side = narrow ? 6 : PAD, gap = narrow ? 3 : 4;
+        int left = rail.right() + side, right = window.right() - side;
 
         int chip = right - left >= 340 ? 88 : 54;
-        int fieldWidth = right - left - (chip + 4) * 2;
+        int fieldWidth = right - left - (chip + gap) * 2;
         search = new UiField(font, left, window.y() + PAD, fieldWidth, 18, Translations.string("gui.search", "Search modules"));
         search.hint(Translations.string("gui.search", "Search modules"));
         search.setMaxLength(64);
@@ -85,9 +88,9 @@ public final class ClickGuiScreen extends Screen implements ClientScreen {
         });
         addRenderableWidget(search);
         // The stored choice is also what the switches below compare against, so it is not translated.
-        addRenderableWidget(new UiChoice(left + fieldWidth + 4, window.y() + PAD, chip, 18, Translations.string("gui.filter", "Show"),
+        addRenderableWidget(new UiChoice(left + fieldWidth + gap, window.y() + PAD, chip, 18, Translations.string("gui.filter", "Show"),
                 FILTERS, () -> filter, choice -> { filter = choice; rearranged(); }).labelled());
-        addRenderableWidget(new UiChoice(left + fieldWidth + chip + 8, window.y() + PAD, chip, 18, Translations.string("gui.sort", "Sort"),
+        addRenderableWidget(new UiChoice(right - chip, window.y() + PAD, chip, 18, Translations.string("gui.sort", "Sort"),
                 SORTS, () -> sort, choice -> { sort = choice; rearranged(); }).labelled());
 
         layoutRail();
@@ -230,11 +233,11 @@ public final class ClickGuiScreen extends Screen implements ClientScreen {
     /** The modules currently listed, in order. */
     public List<Module> listed() { return cards.stream().map(ModuleCard::module).toList(); }
 
-    /** On a small screen the rail is as wide as its longest name and a digit behind it, which depends on the font. */
+    /** On a small screen the rail is as wide as its longest name with a digit clear of it, which depends on the font. */
     private int narrowRail() {
         int widest = 0;
         for (Category category : Category.values()) widest = Math.max(widest, font.width(category.name));
-        return Math.clamp(widest + 33 + font.width("8"), 80, 100);
+        return Math.clamp(widest + 32 + RailItem.SPACE + font.width("8"), 80, 100);
     }
 
     private double progress() { return ScreenTransition.progress(UiMotion.now() - changedAt, UiMotion.duration()); }
