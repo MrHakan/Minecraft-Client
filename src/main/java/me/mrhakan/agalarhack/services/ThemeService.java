@@ -119,7 +119,7 @@ public final class ThemeService {
                 theme.panelOpacity = 0.9;
             }
             case CYBERPUNK -> {
-                palette(theme, 0xff120c17, 0xff1b1019, 0xff5ef6ff, 0xff8ceff5, 0xffe8625c, 0xff5ef6ff, 0xff8a3438);
+                palette(theme, 0xff120c17, 0xff1b1019, 0xff5ef6ff, 0xff8ceff5, 0xfff26e66, 0xff5ef6ff, 0xff8a3438);
                 theme.style = Style.CYBERPUNK;
                 theme.panelOpacity = 0.9;
             }

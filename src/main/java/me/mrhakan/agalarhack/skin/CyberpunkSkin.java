@@ -30,7 +30,7 @@ final class CyberpunkSkin implements Skin {
     private static final Recolour PAINT = Recolour.coloured(new int[][] { { 0, 0x05050B }, { 45, 0x120A14 }, { 55, 0x4C1D25 }, { 62, 0x191420 }, { 78, 0x191420 }, { 85, 0x64262C }, { 92, 0x1B1822 },
             { 139, 0x13212E }, { 172, 0x1C1420 }, { 198, 0x21101A }, { 226, 0x4A1D26 }, { 255, 0x983A3B } }, 242, 0x4A3A4A);
     /** How the labels of buttons are written: as they are, pointed at, and where nothing happens. */
-    private static final int LABEL = 0xFF6158, LIT = 0x8CF8FF, DEAD = 0xB4666A, SAID = 0x5EF6FF;
+    static final int LABEL = 0xFF6158, LIT = 0x8CF8FF, DEAD = 0xB4666A, SAID = 0x5EF6FF;
     /** Half as wide as the strip that the buttons of the first screen stand on. */
     private static final int STRIP = 124;
     private static final Identifier NAME = Identifier.withDefaultNamespace("textures/gui/title/minecraft.png");
