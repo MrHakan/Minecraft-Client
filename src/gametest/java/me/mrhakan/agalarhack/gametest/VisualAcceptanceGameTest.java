@@ -16,6 +16,8 @@ import me.mrhakan.agalarhack.services.ThemeService;
 import me.mrhakan.agalarhack.ui.ClickGuiScreen;
 import me.mrhakan.agalarhack.ui.ClientUiTheme;
 import me.mrhakan.agalarhack.ui.Hud;
+import me.mrhakan.agalarhack.ui.components.RailItem;
+import me.mrhakan.agalarhack.ui.components.UiField;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -45,7 +47,8 @@ import org.slf4j.LoggerFactory;
  * <ul>
  *   <li>The ClickGUI under four themes at GUI scales 1 to 4, in a window enlarged to 1280x960 for
  *       the purpose: every widget inside the window, the
- *       theme's accent actually on screen, and the light theme brighter than the dark ones.</li>
+ *       theme's accent actually on screen, no category name or search hint cut off, and the light
+ *       theme brighter than the dark ones.</li>
  *   <li>ESP box geometry: the box drawn where the target's bounding box projects, from the camera's
  *       own position and field of view; ESP labels and Nametags above it and centred on it.</li>
  *   <li>The TargetHUD face: the patch where the card says it drew a face holds a skin.</li>
@@ -96,7 +99,11 @@ public class VisualAcceptanceGameTest implements FabricClientGameTest {
         try {
             // The harness opens 854x480, which allows GUI scale 2 at most. 1280x960 allows all four
             // (vanilla needs 320x240 of scaled space per step); the window is put back afterwards.
-            context.runOnClient(client -> client.getWindow().setWindowed(SCALED_WIDTH, SCALED_HEIGHT));
+            context.runOnClient(client -> {
+                client.getWindow().setWindowed(SCALED_WIDTH, SCALED_HEIGHT);
+                // Movement is the longest name in the rail, so it is the one that needs a number behind it.
+                toggle("Sprint", true);
+            });
             context.waitTicks(10);
             for (String name : THEMES) {
                 for (int scale : SCALES) {
@@ -114,6 +121,8 @@ public class VisualAcceptanceGameTest implements FabricClientGameTest {
                     if (!outside.isEmpty()) failures.add("ClickGUI, " + label + ": widgets outside the window: " + outside);
                     String overlapping = context.computeOnClient(client -> widgetsOverlapping(client));
                     if (!overlapping.isEmpty()) failures.add("ClickGUI, " + label + ": widgets overlap: " + overlapping);
+                    String cut = context.computeOnClient(client -> textsCutOff(client));
+                    if (!cut.isEmpty()) failures.add("ClickGUI, " + label + ": cut off: " + cut);
                     if (applied != scale && brightness.containsKey(applied)) continue;
                     Path shot = context.takeScreenshot("visual-clickgui-" + slug(name) + "-x" + applied);
                     int accentPixels = Frames.pixelsNear(shot, accent, 24);
@@ -126,6 +135,7 @@ public class VisualAcceptanceGameTest implements FabricClientGameTest {
             }
         } finally {
             context.runOnClient(client -> {
+                toggle("Sprint", false);
                 themes.preview(original);
                 client.options.guiScale().set(originalScale);
                 client.getWindow().setWindowed(window[0], window[1]);
@@ -240,6 +250,16 @@ public class VisualAcceptanceGameTest implements FabricClientGameTest {
             }
         }
         return String.join("; ", outside);
+    }
+
+    /** What the rail and the search of the menu have no room to write out in full. */
+    static String textsCutOff(Minecraft client) {
+        List<String> cut = new ArrayList<>();
+        for (var child : client.gui.screen().children()) {
+            if (child instanceof RailItem item && !item.nameFits()) cut.add(item.getMessage().getString());
+            if (child instanceof UiField field && !field.hintFits()) cut.add("the hint of " + field.getMessage().getString());
+        }
+        return String.join("; ", cut);
     }
 
     private static String slug(String name) {
