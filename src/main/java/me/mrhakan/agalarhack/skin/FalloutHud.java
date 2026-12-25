@@ -92,7 +92,7 @@ final class FalloutHud extends HudDrawing {
         boolean low = HudFigures.low(left, most);
         int x = left(g), y = top(g), ink = low ? FalloutStyle.AMBER : FalloutStyle.PALE;
         Font font = font();
-        if (low) FalloutStyle.draw(g, Piece.HALO, x - 4, y + 7, WIDE + 7, HIGH + 6, FalloutStyle.thin(FalloutStyle.AMBER, 0.25 + 0.75 * beacon()));
+        if (low) FalloutStyle.draw(g, Piece.HALO, x - 3, y + 8, WIDE + 5, HIGH + 4, FalloutStyle.thin(FalloutStyle.AMBER, 0.25 + 0.75 * beacon()));
         String text = health.of(left, most, extra);
         int label = font.width(HP), number = x + WIDE - 1 - font.width(text);
         g.text(font, HP, x, y, ink, true);
@@ -134,7 +134,7 @@ final class FalloutHud extends HudDrawing {
         if (player == null) return;
         int now = player.getFoodData().getFoodLevel();
         boolean low = now <= 6;
-        if (low) FalloutStyle.draw(g, Piece.HALO, right(g) - WIDE - 4, top(g) + 7, WIDE + 7, HIGH + 6, FalloutStyle.thin(FalloutStyle.AMBER, 0.25 + 0.75 * beacon()));
+        if (low) FalloutStyle.draw(g, Piece.HALO, right(g) - WIDE - 3, top(g) + 8, WIDE + 5, HIGH + 4, FalloutStyle.thin(FalloutStyle.AMBER, 0.25 + 0.75 * beacon()));
         reading(g, FOOD, food.of(now, 20, 0), cells(now, 20), player.hasEffect(MobEffects.HUNGER) ? SICK : FalloutStyle.PHOSPHOR, low ? FalloutStyle.AMBER : FalloutStyle.PALE);
     }
 

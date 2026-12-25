@@ -16,9 +16,9 @@ LIT, PALE, DIM, GLASS, INK, AMBER = (126, 240, 116), (214, 255, 200), (66, 134, 
 
 class Shelf(Folder):
     """A folder whose pictures may also repeat, whole or between their borders, so that a scale keeps its measure."""
-    def tiled(self, path, image, w, h, border=None):
+    def tiled(self, path, image, w, h, border=(0, 0, 0, 0)):
         self.put(path, image)
-        about = {'type': 'tile', 'width': w, 'height': h} if border is None else {'type': 'nine_slice', 'width': w, 'height': h, 'border': dict(zip(('left', 'top', 'right', 'bottom'), border))}
+        about = {'type': 'nine_slice', 'width': w, 'height': h, 'border': dict(zip(('left', 'top', 'right', 'bottom'), border))}
         json.dump({'gui': {'scaling': about}}, open(os.path.join(self.root, path + '.png.mcmeta'), 'w'))
 
 
