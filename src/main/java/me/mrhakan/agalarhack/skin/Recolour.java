@@ -17,6 +17,9 @@ public final class Recolour {
     /** Dark glass that lets a little of the world through, darker slots, and edges with a shine of gold. */
     public static final Recolour GLASS = new Recolour(new int[][] { { 0, 6 }, { 55, 9 }, { 85, 12 }, { 139, 17 }, { 172, 28 }, { 198, 33 }, { 226, 58 }, { 255, 104 } },
             0.95, 0.74, 238, 0x4E4837, false);
+    /** One colour of phosphor: the edges of panels and slots turn into lit lines, light and shadow alike, and what is between them into dark glass, the brown fields of some containers too. */
+    public static final Recolour PHOSPHOR = new Recolour(new int[][] { { 0, 4 }, { 30, 8 }, { 55, 54 }, { 62, 13 }, { 78, 13 }, { 85, 50 }, { 92, 16 }, { 139, 20 }, { 172, 9 }, { 198, 8 }, { 226, 34 }, { 255, 56 } },
+            1.9, 0.92, 240, 0x3A6E38, false);
 
     /** Pixels between the points the wobble of a line is worked out at. */
     private static final int WAVE = 9;
