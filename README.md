@@ -30,6 +30,16 @@ its own in place of hearts and hotbar. The same place at the same hour, four tim
 
 ![The module menu in the four themes](docs/showcase/themes-menu.jpg)
 
+### `.goto` finds the way
+
+It climbs, swims, digs, bridges and opens doors. Switch **Pathfinder** on to see the way it takes.
+
+![A player follows a drawn line over the hills, up to the snow](docs/showcase/goto.webp)
+
+With an elytra and rockets in your pack, it flies what is too far to walk.
+
+![Gliding above the clouds towards the evening sun](docs/showcase/flight.jpg)
+
 ### It builds from schematics
 
 Type `.build <file>`, look at the hologram, and let it work. It takes its own scaffolding down afterwards.
