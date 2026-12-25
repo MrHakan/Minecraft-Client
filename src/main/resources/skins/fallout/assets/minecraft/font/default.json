@@ -1,0 +1,12 @@
+{
+  "providers": [
+    {
+      "type": "ttf",
+      "file": "agalarhack:fallout.ttf",
+      "size": 10.5,
+      "oversample": 4.0,
+      "shift": [0.0, 0.0],
+      "filter": {"uniform": false}
+    }
+  ]
+}

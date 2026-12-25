@@ -114,7 +114,7 @@ public final class ThemeService {
                 theme.panelOpacity = 0.86;
             }
             case FALLOUT -> {
-                palette(theme, 0xff07140c, 0xff0d2115, 0xff3bf08c, 0xffb6ffd2, 0xff63bd88, 0xff3bf08c, 0xff2f6b48);
+                palette(theme, 0xff07130a, 0xff0f2314, 0xff7ef074, 0xffd2fcc4, 0xff83c47c, 0xff7ef074, 0xff47744a);
                 theme.style = Style.FALLOUT;
                 theme.panelOpacity = 0.9;
             }
