@@ -16,6 +16,8 @@ public interface Look {
             case TILE -> null;
             case REDACTED -> RedactedLook.INSTANCE;
             case ELDEN_RING -> EldenLook.INSTANCE;
+            case FALLOUT -> FalloutLook.INSTANCE;
+            case CYBERPUNK -> CyberpunkLook.INSTANCE;
         };
     }
 

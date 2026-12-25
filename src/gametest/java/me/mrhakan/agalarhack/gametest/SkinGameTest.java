@@ -61,7 +61,18 @@ import org.slf4j.LoggerFactory;
 public class SkinGameTest implements FabricClientGameTest {
     private static final Logger LOGGER = LoggerFactory.getLogger("agalarhack-gametest");
     private static final int WIDTH = 1280, HEIGHT = 720;
-    private static final int GREEN = 0x5CD63E, RED = 0xE0424A, BLOOD = 0xB4322C;
+    private static final int GREEN = 0x5CD63E, RED = 0xE0424A;
+
+    /** The bar that shows health: its colour, and the part of the screen it is in, as shares of width and height. */
+    private record Bar(int colour, double left, double top, double right, double bottom) {
+        int in(Path frame) { return Frames.pixelsNear(frame, colour, 30, left, top, right, bottom); }
+    }
+
+    /** For every style whose health is a bar. REDACTED writes a number instead, which turns from green to red. */
+    private static final java.util.Map<String, Bar> BARS = java.util.Map.of(
+            "elden-ring", new Bar(0xB4322C, 0, 0, 0.5, 0.2),
+            "fallout", new Bar(0x3BF08C, 0, 0.8, 0.4, 1),
+            "cyberpunk-2077", new Bar(0xFF5A52, 0, 0, 0.5, 0.2));
     private final List<String> failures = new ArrayList<>();
     private ClientGameTestContext context;
     private ThemeService themes;
@@ -78,7 +89,7 @@ public class SkinGameTest implements FabricClientGameTest {
         try {
             size(WIDTH, HEIGHT, 3);
             Path plain = show("before", client -> new TitleScreen());
-            for (String name : List.of(ThemeService.REDACTED, ThemeService.ELDEN_RING)) if (only.isEmpty() || only.equals(name)) wear(name, plain);
+            for (ThemeService.Style style : ThemeService.Style.values()) if (style != ThemeService.Style.TILE && (only.isEmpty() || only.equals(style.title))) wear(style.title, plain);
         } finally {
             String worn = context.computeOnClient(client -> GameSkin.pack());
             context.runOnClient(client -> { themes.preview(before); themes.save(); });
@@ -147,8 +158,9 @@ public class SkinGameTest implements FabricClientGameTest {
     /** The numbers that stand in for hearts and drumsticks, in each of the states that change how they look. */
     private void hud(TestSingleplayerContext world) {
         Path well = show("hud", client -> null);
-        boolean numbers = theme.equals("redacted");
-        int much = Frames.pixelsNear(well, numbers ? GREEN : BLOOD, 30);
+        Bar bar = BARS.get(theme);
+        boolean numbers = bar == null;
+        int much = numbers ? Frames.pixelsNear(well, GREEN, 30) : bar.in(well);
         check(much > 60, "nothing shows thirteen of twenty health");
         player(world, player -> {
             player.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.DIAMOND_CHESTPLATE));
@@ -163,7 +175,7 @@ public class SkinGameTest implements FabricClientGameTest {
         Path low = show("hud-low", client -> null);
         if (numbers) check(Frames.pixelsNear(low, GREEN, 30) < 20 && Frames.pixelsNear(low, RED, 30) > 60, "two hearts are shown as if nothing were the matter");
         else {
-            int little = Frames.pixelsNear(low, BLOOD, 30);
+            int little = bar.in(low);
             check(little > 20 && little * 2 < much, "the bar is as long for four health as for thirteen: " + little + " and " + much);
         }
         player(world, player -> {
@@ -182,7 +194,7 @@ public class SkinGameTest implements FabricClientGameTest {
         player(world, player -> { var horse = player.getVehicle(); player.stopRiding(); if (horse != null) horse.discard(); player.setGameMode(GameType.CREATIVE); });
         quiet();
         Path creative = show("hud-creative", client -> null);
-        check(Frames.pixelsNear(creative, numbers ? GREEN : BLOOD, 30) < 20, "health is shown in creative");
+        check((numbers ? Frames.pixelsNear(creative, GREEN, 30) : bar.in(creative)) < 20, "health is shown in creative");
         show("creative", client -> new CreativeModeInventoryScreen(client.player, client.level.enabledFeatures(), false));
         context.runOnClient(client -> client.player.closeContainer());
         player(world, player -> { player.setGameMode(GameType.SURVIVAL); player.setHealth(13); });

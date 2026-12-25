@@ -20,6 +20,8 @@ interface Skin {
             case TILE -> null;
             case REDACTED -> RedactedSkin.INSTANCE;
             case ELDEN_RING -> EldenSkin.INSTANCE;
+            case FALLOUT -> FalloutSkin.INSTANCE;
+            case CYBERPUNK -> CyberpunkSkin.INSTANCE;
         };
     }
 

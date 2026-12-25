@@ -157,17 +157,17 @@ final class Frames {
     }
 
     /** How many pixels are within {@code tolerance} per channel of {@code rgb}. */
-    static int pixelsNear(Path frame, int rgb, int tolerance) {
+    static int pixelsNear(Path frame, int rgb, int tolerance) { return pixelsNear(frame, rgb, tolerance, 0, 0, 1, 1); }
+
+    /** The same in a part of the frame, given as shares of its width and height. */
+    static int pixelsNear(Path frame, int rgb, int tolerance, double left, double top, double right, double bottom) {
         BufferedImage image = read(frame);
         int count = 0;
-        for (int y = 0; y < image.getHeight(); y++) {
-            for (int x = 0; x < image.getWidth(); x++) {
+        for (int y = (int) (top * image.getHeight()); y < (int) (bottom * image.getHeight()); y++) {
+            for (int x = (int) (left * image.getWidth()); x < (int) (right * image.getWidth()); x++) {
                 int p = image.getRGB(x, y);
-                if (Math.abs(((p >> 16) & 0xFF) - ((rgb >> 16) & 0xFF)) <= tolerance
-                        && Math.abs(((p >> 8) & 0xFF) - ((rgb >> 8) & 0xFF)) <= tolerance
-                        && Math.abs((p & 0xFF) - (rgb & 0xFF)) <= tolerance) {
-                    count++;
-                }
+                if (Math.abs((p >> 16 & 0xFF) - (rgb >> 16 & 0xFF)) <= tolerance && Math.abs((p >> 8 & 0xFF) - (rgb >> 8 & 0xFF)) <= tolerance
+                        && Math.abs((p & 0xFF) - (rgb & 0xFF)) <= tolerance) count++;
             }
         }
         return count;

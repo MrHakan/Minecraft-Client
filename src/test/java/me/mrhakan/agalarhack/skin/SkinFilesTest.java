@@ -9,6 +9,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.stream.Stream;
 import javax.imageio.ImageIO;
+import me.mrhakan.agalarhack.services.ThemeService;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -20,7 +21,7 @@ import static org.junit.jupiter.api.Assertions.*;
  * another shape than the game's is stretched. Both happen when Minecraft is updated.
  */
 class SkinFilesTest {
-    private static final List<Path> DRAWN = java.util.stream.Stream.of("redacted", "elden").map(skin -> Path.of("src/main/resources/skins", skin, "assets/minecraft")).toList();
+    private static final List<Path> DRAWN = folders().stream().map(skin -> Path.of("src/main/resources/skins", skin, "assets/minecraft")).toList();
     private static final Path OURS = Path.of("src/main/resources/assets/agalarhack");
 
     @Test void everyPictureReplacesOneOfTheGameAndHasItsShape() throws IOException {
@@ -44,7 +45,7 @@ class SkinFilesTest {
     /** A border as wide as the picture leaves nothing between the two, and the game refuses it. */
     @Test void whatStretchesHasSomethingToStretch() throws IOException {
         int found = 0;
-        for (Path root : List.of(DRAWN.get(0), DRAWN.get(1), OURS)) {
+        for (Path root : Stream.concat(DRAWN.stream(), Stream.of(OURS)).toList()) {
             for (Path picture : pictures(root)) {
                 Path about = picture.resolveSibling(picture.getFileName() + ".mcmeta");
                 if (!Files.exists(about)) continue;
@@ -62,11 +63,16 @@ class SkinFilesTest {
     }
 
     @Test void theFontHasTheLettersOfBothLanguages() throws Exception {
-        for (String name : List.of("redacted", "elden")) {
+        for (String name : folders()) {
             java.awt.Font font = java.awt.Font.createFont(java.awt.Font.TRUETYPE_FONT, OURS.resolve("font/" + name + ".ttf").toFile());
             assertEquals(-1, font.canDisplayUpTo("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789ğüşıöçĞÜŞİÖÇ.,:;!?()[]+-*/%"), name);
             assertTrue(Files.readString(OURS.resolve("font/" + name + "-OFL.txt")).contains("SIL Open Font License"));
         }
+    }
+
+    /** The folder of every style there is, so that a new one is checked without being named here. */
+    private static List<String> folders() {
+        return Stream.of(ThemeService.Style.values()).map(Skin::of).filter(java.util.Objects::nonNull).map(Skin::folder).toList();
     }
 
     private static List<Path> pictures(Path root) throws IOException {
