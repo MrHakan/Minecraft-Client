@@ -115,11 +115,9 @@ public final class ModuleListHud {
             String text = HudText.fitWithEllipsis(row.text(), Math.max(0, width - padding * 2), value -> mc.font.width(value),
                     (value, availableWidth) -> mc.font.plainSubstrByWidth(value, availableWidth));
             int visualHeight = rowHeight - rowGap;
-            if (ClientUiTheme.isRedacted()) {
-                // Every row is a strip of its own and as long as its name.
-                int strip = mc.font.width(text) + 10;
-                ClientUiTheme.surface(g, right ? rowX + width - padding - strip + 5 : rowX + padding - 5, rowY - (background ? 0 : 1), strip, visualHeight + (background ? 0 : 1),
-                        fade(ClientUiTheme.PANEL, alpha), fade(ClientUiTheme.PANEL, alpha));
+            if (ClientUiTheme.look() != null) {
+                int line = mc.font.width(text) + 10;
+                ClientUiTheme.look().line(g, right ? rowX + width - padding - line + 5 : rowX + padding - 5, rowY - (background ? 0 : 1), line, visualHeight + (background ? 0 : 1), alpha);
             } else if (background) g.fill(rowX, rowY, rowX + width, rowY + visualHeight, fade(ClientUiTheme.PANEL, alpha));
             if (sideBar) {
                 int edge = right ? rowX + width - 2 : rowX;

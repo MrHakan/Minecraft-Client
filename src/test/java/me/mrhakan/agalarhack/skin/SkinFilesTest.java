@@ -20,14 +20,18 @@ import static org.junit.jupiter.api.Assertions.*;
  * another shape than the game's is stretched. Both happen when Minecraft is updated.
  */
 class SkinFilesTest {
-    private static final Path DRAWN = Path.of("src/main/resources/skins/redacted/assets/minecraft");
+    private static final List<Path> DRAWN = java.util.stream.Stream.of("redacted", "elden").map(skin -> Path.of("src/main/resources/skins", skin, "assets/minecraft")).toList();
     private static final Path OURS = Path.of("src/main/resources/assets/agalarhack");
 
     @Test void everyPictureReplacesOneOfTheGameAndHasItsShape() throws IOException {
-        List<Path> pictures = pictures(DRAWN);
-        assertTrue(pictures.size() > 100, "only " + pictures.size() + " pictures");
+        for (Path skin : DRAWN) everyPictureOf(skin);
+    }
+
+    private static void everyPictureOf(Path skin) throws IOException {
+        List<Path> pictures = pictures(skin);
+        assertTrue(pictures.size() > 100, "only " + pictures.size() + " pictures in " + skin);
         for (Path picture : pictures) {
-            String name = DRAWN.relativize(picture).toString().replace('\\', '/');
+            String name = skin.relativize(picture).toString().replace('\\', '/');
             BufferedImage ours = ImageIO.read(picture.toFile());
             try (var stream = SkinFilesTest.class.getResourceAsStream("/assets/minecraft/" + name)) {
                 assertNotNull(stream, name + " is no picture of the game");
@@ -40,7 +44,7 @@ class SkinFilesTest {
     /** A border as wide as the picture leaves nothing between the two, and the game refuses it. */
     @Test void whatStretchesHasSomethingToStretch() throws IOException {
         int found = 0;
-        for (Path root : List.of(DRAWN, OURS)) {
+        for (Path root : List.of(DRAWN.get(0), DRAWN.get(1), OURS)) {
             for (Path picture : pictures(root)) {
                 Path about = picture.resolveSibling(picture.getFileName() + ".mcmeta");
                 if (!Files.exists(about)) continue;
@@ -54,13 +58,15 @@ class SkinFilesTest {
                 found++;
             }
         }
-        assertTrue(found > 20, "only " + found);
+        assertTrue(found > 40, "only " + found);
     }
 
     @Test void theFontHasTheLettersOfBothLanguages() throws Exception {
-        java.awt.Font font = java.awt.Font.createFont(java.awt.Font.TRUETYPE_FONT, OURS.resolve("font/redacted.ttf").toFile());
-        assertEquals(-1, font.canDisplayUpTo("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789ğüşıöçĞÜŞİÖÇ.,:;!?()[]+-*/%"));
-        assertTrue(Files.readString(OURS.resolve("font/redacted-OFL.txt")).contains("SIL Open Font License"));
+        for (String name : List.of("redacted", "elden")) {
+            java.awt.Font font = java.awt.Font.createFont(java.awt.Font.TRUETYPE_FONT, OURS.resolve("font/" + name + ".ttf").toFile());
+            assertEquals(-1, font.canDisplayUpTo("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789ğüşıöçĞÜŞİÖÇ.,:;!?()[]+-*/%"), name);
+            assertTrue(Files.readString(OURS.resolve("font/" + name + "-OFL.txt")).contains("SIL Open Font License"));
+        }
     }
 
     private static List<Path> pictures(Path root) throws IOException {

@@ -28,7 +28,7 @@ AI contributors: read [handover.md](handover.md) for current progress, architect
 
 1. Install Fabric Loader for Minecraft 26.4.1.
 2. Put Fabric API and `agalarhack-*.jar` in `.minecraft/mods/`.
-3. Launch the Fabric profile. No other mod is needed. The HUD should report **Agalar Hack 2.3.00**.
+3. Launch the Fabric profile. No other mod is needed. The HUD should report **Agalar Hack 2.4.00**.
 
 ## Versioning
 
@@ -63,7 +63,9 @@ menu too; a theme is seven colours, and everything on screen is derived from the
 
 **REDACTED** is more than colours: torn tape, paper and ink in the style of the game of that name, for the
 client and, once the theme is saved, for Minecraft itself. Its menus, containers and font change, and hearts
-and hotbar make way for numbers on strips of tape. **Minecraft too** under **Theme** leaves the game as it is.
+and hotbar make way for numbers on strips of tape. **ELDEN RING** does the same in dark glass and old gold: bars
+beside an emblem in the corner, a compass along the top, and a land under a tree of light behind the menus.
+**Minecraft too** under **Theme** leaves the game as it is.
 
 ## HUD editor
 

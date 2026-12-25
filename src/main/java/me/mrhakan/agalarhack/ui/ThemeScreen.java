@@ -55,13 +55,14 @@ public final class ThemeScreen extends WindowScreen {
         color("Off", "Disabled modules", () -> editing.off, value -> editing.off = value);
 
         rows.heading("Shape");
-        rows.row("Style", "Tiles, or tape and torn paper", box -> List.of(new UiChoice(box.x(), RowPane.CONTROL_Y, box.width(), RowPane.CONTROL, "Style",
-                List.of("Tile", "REDACTED"), () -> editing.style == ThemeService.Style.REDACTED ? "REDACTED" : "Tile", chosen -> {
-                    editing.style = chosen.equals("REDACTED") ? ThemeService.Style.REDACTED : ThemeService.Style.TILE;
+        List<ThemeService.Style> styles = List.of(ThemeService.Style.values());
+        rows.row("Style", "What the shapes are made of", box -> List.of(new UiChoice(box.x(), RowPane.CONTROL_Y, box.width(), RowPane.CONTROL, "Style",
+                styles.stream().map(style -> style.title).toList(), () -> editing.style.title, chosen -> {
+                    for (ThemeService.Style style : styles) if (style.title.equals(chosen)) editing.style = style;
                     applied();
                     refresh();
                 })));
-        if (editing.style == ThemeService.Style.REDACTED) {
+        if (editing.style != ThemeService.Style.TILE) {
             switchRow("Minecraft too", "Its menus, HUD and font, once this is saved", editing.dressGame, value -> editing.dressGame = value);
         }
         slider("Panel opacity", "How much of the world shows through", 0.2, 1, editing.panelOpacity, value -> editing.panelOpacity = value);

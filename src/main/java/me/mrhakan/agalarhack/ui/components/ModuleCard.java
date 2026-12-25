@@ -65,7 +65,7 @@ public final class ModuleCard extends AbstractButton {
         boolean on = module.isToggled(), hot = isHighlighted() || isFocused();
         int glaze = ClientUiTheme.category(module.getCategory().name);
         int fill = hot ? ClientUiTheme.PANEL_HOVER : ClientUiTheme.PANEL;
-        if (on && !ClientUiTheme.isHighContrast() && !(hot && ClientUiTheme.isRedacted())) fill = ClientUiTheme.mix(fill, glaze, 0.15);
+        if (on && !ClientUiTheme.isHighContrast() && !(hot && ClientUiTheme.hoverWins())) fill = ClientUiTheme.mix(fill, glaze, 0.15);
         int border = hot ? ClientUiTheme.ACCENT : on ? ClientUiTheme.mix(ClientUiTheme.BORDER, glaze, 0.7) : ClientUiTheme.BORDER;
         ClientUiTheme.surface(g, getX(), getY(), getWidth(), getHeight(), fill, border);
 
@@ -88,7 +88,7 @@ public final class ModuleCard extends AbstractButton {
             x += 10;
         }
         // Worded as a fact about verification rather than a judgement of quality.
-        if (module.isExperimental() && x + font.width("untested") < end) g.text(font, "untested", x, y, hot && ClientUiTheme.isRedacted() ? ClientUiTheme.HOT_ACCENT : ClientUiTheme.WARNING, false);
+        if (module.isExperimental() && x + font.width("untested") < end) g.text(font, "untested", x, y, hot && ClientUiTheme.hoverWins() ? ClientUiTheme.HOT_ACCENT : ClientUiTheme.WARNING, false);
         g.text(font, description, getX() + LAMP, getY() + 18, ClientUiTheme.muted(hot), false);
 
         boolean edge = hot && onEdge(g.mouseX());

@@ -14,11 +14,18 @@ public final class ThemeService {
     public static final String DEFAULT = "Iznik";
     /** After the game of that name: black tape and torn paper on grey, and as much ink on it as it takes. */
     public static final String REDACTED = "REDACTED";
-    public static final List<String> PRESETS = List.of(DEFAULT, REDACTED, "Default Dark", "AMOLED", "Light", "Ocean", "Crimson",
+    /** After that game: dark glass and olive mist, thin lines of old gold, and letters with serifs. */
+    public static final String ELDEN_RING = "ELDEN RING";
+    public static final List<String> PRESETS = List.of(DEFAULT, REDACTED, ELDEN_RING, "Default Dark", "AMOLED", "Light", "Ocean", "Crimson",
             "Purple", "Colorblind Warm", "Colorblind Cool");
 
     /** What the shapes are made of, whatever their colours. */
-    public enum Style { TILE, REDACTED }
+    public enum Style {
+        TILE("Tile"), REDACTED("REDACTED"), ELDEN_RING("ELDEN RING");
+
+        public final String title;
+        Style(String title) { this.title = title; }
+    }
 
     public static final class Theme {
         public int schemaVersion=1;
@@ -92,6 +99,11 @@ public final class ThemeService {
                 palette(theme, 0xffb8baab, 0xff0f0f10, 0xffe0424a, 0xfff4f3ec, 0xffaaaaa3, 0xff5cd63e, 0xff5e5e60);
                 theme.style = Style.REDACTED;
                 theme.panelOpacity = 1;
+            }
+            case ELDEN_RING -> {
+                palette(theme, 0xff14130f, 0xff211f18, 0xffc9a85c, 0xffe9e2cc, 0xffa59c84, 0xffd9b861, 0xff676150);
+                theme.style = Style.ELDEN_RING;
+                theme.panelOpacity = 0.86;
             }
             // What the client looked like before 2.1, for whoever wants it back.
             case "Default Dark"->palette(theme,0xff0b1017,0xff16202d,0xff58a6ff,0xfff0f5fa,0xff8fa3b8,0xff62d68b,0xff526379);

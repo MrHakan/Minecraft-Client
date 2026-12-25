@@ -1,58 +1,74 @@
 package me.mrhakan.agalarhack.skin;
 
 /**
- * Turns Minecraft's grey container pictures into paper and ink.
+ * Turns Minecraft's grey container pictures into what a skin is made of.
  *
  * <p>The pictures are the player's own, out of the game that is running; this mod ships none of them.
  * What is known about them is that a panel is pale grey, a slot darker, and the lines darker still, so
- * greys go through one curve that makes those paper, ink wells and ink. Anything with a colour of its
- * own, a flame or an arrow of experience, keeps it.
+ * greys go through one curve that makes those paper and ink, or glass and gold. Anything with a colour
+ * of its own, a flame or an arrow of experience, keeps it.
  *
  * <p>Plain numbers in and out, so it can be tested without a game.
  */
 public final class Recolour {
-    /** From a grey to its brightness in the new picture: ink, ink, a slot, ..., paper, its lit edge. */
-    private static final int[][] CURVE = { { 0, 10 }, { 85, 16 }, { 139, 40 }, { 172, 112 }, { 198, 184 }, { 255, 224 } };
+    /** Paper a little green, ink wells for slots, and lines that were drawn by hand. */
+    public static final Recolour PAPER = new Recolour(new int[][] { { 0, 10 }, { 85, 16 }, { 139, 40 }, { 172, 112 }, { 198, 184 }, { 255, 224 } },
+            1.011, 0.93, 255, 0x64645F, true);
+    /** Dark glass that lets a little of the world through, darker slots, and edges with a shine of gold. */
+    public static final Recolour GLASS = new Recolour(new int[][] { { 0, 6 }, { 55, 9 }, { 85, 12 }, { 139, 17 }, { 172, 28 }, { 198, 33 }, { 226, 58 }, { 255, 104 } },
+            0.95, 0.74, 238, 0x4E4837, false);
+
     /** Pixels between the points the wobble of a line is worked out at. */
     private static final int WAVE = 9;
 
-    private Recolour() { }
+    /** From a grey to its brightness in the new picture. */
+    private final int[][] curve;
+    /** How much of the red there is in the green and in the blue. */
+    private final double green, blue;
+    private final int solid, faint;
+    private final boolean byHand;
 
-    public static int tone(int argb) {
-        int red = argb >> 16 & 255, green = argb >> 8 & 255, blue = argb & 255;
-        int most = Math.max(red, Math.max(green, blue)), least = Math.min(red, Math.min(green, blue));
-        if (most - least > 28) return argb;
-        int grey = curve((red + green + blue) / 3);
-        // Paper is a little green, and less so the closer it gets to ink.
-        int warm = grey * 13 / 184;
-        return argb & 0xFF000000 | grey << 16 | Math.min(255, grey + 2 * grey / 184) << 8 | Math.max(0, grey - warm);
+    private Recolour(int[][] curve, double green, double blue, int solid, int faint, boolean byHand) {
+        this.curve = curve; this.green = green; this.blue = blue; this.solid = solid; this.faint = faint; this.byHand = byHand;
     }
 
-    /** What stands in an empty slot, which is ink now, so it has to be paler than that. */
-    public static int faint(int argb) { return argb >>> 24 == 0 ? argb : argb & 0xFF000000 | 0x64645F; }
+    public int tone(int argb) {
+        int red = argb >> 16 & 255, second = argb >> 8 & 255, third = argb & 255;
+        int most = Math.max(red, Math.max(second, third)), least = Math.min(red, Math.min(second, third));
+        if (most - least > 28) return argb;
+        int grey = curve((red + second + third) / 3);
+        int alpha = (argb >>> 24) * solid / 255;
+        return alpha << 24 | grey << 16 | Math.min(255, (int) Math.round(grey * green)) << 8 | (int) Math.round(grey * blue);
+    }
 
-    private static int curve(int grey) {
-        for (int i = 1; i < CURVE.length; i++) {
-            int[] low = CURVE[i - 1], high = CURVE[i];
+    /** What stands in an empty slot, which is about as dark as it used to be itself. */
+    public int faint(int argb) { return argb >>> 24 == 0 ? argb : argb & 0xFF000000 | faint; }
+
+    private int curve(int grey) {
+        for (int i = 1; i < curve.length; i++) {
+            int[] low = curve[i - 1], high = curve[i];
             if (grey <= high[0]) return low[1] + (high[1] - low[1]) * (grey - low[0]) / (high[0] - low[0]);
         }
         return 255;
     }
 
     /**
-     * Redraws a picture {@code scale} times as large with lines that were drawn by hand: where a pixel
-     * looks for its colour wanders a little, and what turns out as paper gets a grain.
+     * Redraws a picture {@code scale} times as large. By hand, that is with lines that wander a little,
+     * because where a pixel looks for its colour does, and with a grain in what turns out as paper.
      */
-    public static int[] drawn(int[] pixels, int width, int height, int scale) {
+    public int[] drawn(int[] pixels, int width, int height, int scale) {
         int wide = width * scale, tall = height * scale;
         int[] out = new int[wide * tall];
-        float reach = scale * 0.3f;
+        float reach = byHand ? scale * 0.3f : 0;
         for (int y = 0; y < tall; y++) {
             for (int x = 0; x < wide; x++) {
-                int fromX = Math.clamp((int) Math.floor((x + 0.5f + reach * wave(x, y, 1)) / scale), 0, width - 1);
-                int fromY = Math.clamp((int) Math.floor((y + 0.5f + reach * wave(x, y, 2)) / scale), 0, height - 1);
+                int fromX = x / scale, fromY = y / scale;
+                if (byHand) {
+                    fromX = Math.clamp((int) Math.floor((x + 0.5f + reach * wave(x, y, 1)) / scale), 0, width - 1);
+                    fromY = Math.clamp((int) Math.floor((y + 0.5f + reach * wave(x, y, 2)) / scale), 0, height - 1);
+                }
                 int colour = tone(pixels[fromY * width + fromX]);
-                if (colour >>> 24 != 0 && (colour >> 16 & 255) > 150 && (colour >> 16 & 255) - (colour & 255) < 40) colour = grained(colour, x, y);
+                if (byHand && colour >>> 24 != 0 && (colour >> 16 & 255) > 150 && (colour >> 16 & 255) - (colour & 255) < 40) colour = grained(colour, x, y);
                 out[y * wide + x] = colour;
             }
         }

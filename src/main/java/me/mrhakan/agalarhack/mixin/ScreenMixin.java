@@ -37,6 +37,10 @@ public abstract class ScreenMixin {
     }
 
     @Inject(method = "extractRenderStateWithTooltipAndSubtitles", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/gui/screens/Screen;extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V"))
+    private void agalarhack$under(GuiGraphicsExtractor graphics, CallbackInfo info) { GameDress.under(graphics, (Screen) (Object) this); }
+
+    @Inject(method = "extractRenderStateWithTooltipAndSubtitles", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;extractDeferredElements()V"))
     private void agalarhack$label(GuiGraphicsExtractor graphics, CallbackInfo info) { GameDress.stamp(graphics, (Screen) (Object) this); }
 }

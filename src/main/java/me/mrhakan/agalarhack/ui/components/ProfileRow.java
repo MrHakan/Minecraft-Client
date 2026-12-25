@@ -38,7 +38,7 @@ public final class ProfileRow extends AbstractButton {
     protected void extractContents(GuiGraphicsExtractor g) {
         boolean chosen = selected.getAsBoolean(), hot = isHighlighted() || isFocused();
         ClientUiTheme.surface(g, getX(), getY(), getWidth(), getHeight(),
-                hot && (!chosen || ClientUiTheme.isRedacted()) ? ClientUiTheme.PANEL_HOVER : chosen ? ClientUiTheme.mix(ClientUiTheme.PANEL, ClientUiTheme.ACCENT, 0.16) : ClientUiTheme.PANEL,
+                hot && (!chosen || ClientUiTheme.hoverWins()) ? ClientUiTheme.PANEL_HOVER : chosen ? ClientUiTheme.mix(ClientUiTheme.PANEL, ClientUiTheme.ACCENT, 0.16) : ClientUiTheme.PANEL,
                 chosen || hot ? ClientUiTheme.ACCENT : ClientUiTheme.BORDER);
         ClientUiTheme.star(g, getX() + 11, getY() + getHeight() / 2, 5, chosen ? ClientUiTheme.ACCENT : ClientUiTheme.OFF);
         var font = Minecraft.getInstance().font;

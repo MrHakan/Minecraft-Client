@@ -120,7 +120,7 @@ public abstract class WindowScreen extends Screen implements ClientScreen {
         fixedWidgets.clear();
         placeActions(lines);
         String back = parent == null ? Translations.string("gui.close", "Close") : Translations.string("gui.back", "Back");
-        UiButton leave = UiButton.quiet(ClientUiTheme.isRedacted() ? Translations.capitals(back) : back, this::onClose);
+        UiButton leave = UiButton.quiet(ClientUiTheme.look() != null ? ClientUiTheme.look().translated(back) : back, this::onClose);
         addRenderableWidget(leave.bounds(window.right() - PAD - leave.getWidth() + 4, window.y() + 5, leave.getWidth(), UiButton.HEIGHT));
         laidOut();
     }
@@ -168,7 +168,7 @@ public abstract class WindowScreen extends Screen implements ClientScreen {
         ClientUiTheme.window(g, window);
         int middle = window.y() + 14;
         ClientUiTheme.title(g, font, getTitle().getString(), window.x() + PAD, middle, window.width() - 110, emblem());
-        if (!ClientUiTheme.isRedacted()) g.fill(window.x() + 1, window.y() + HEADER - 5, window.right() - 1, window.y() + HEADER - 4, ClientUiTheme.BORDER);
+        if (ClientUiTheme.look() == null) g.fill(window.x() + 1, window.y() + HEADER - 5, window.right() - 1, window.y() + HEADER - 4, ClientUiTheme.BORDER);
         if (banner > 0) drawBanner(g, new Box(window.x() + PAD, window.y() + HEADER, window.width() - PAD * 2, banner));
         super.extractRenderState(g);
         rows.draw(g);
