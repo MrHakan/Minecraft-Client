@@ -42,8 +42,8 @@ With an elytra and rockets in your pack, it flies what is too far to walk.
 
 ### AutoGrind plays the early game for you
 
-Type `.grind survival iron` and take your hands off the keyboard. It finds its own wood, food and ore, and makes
-everything from the first pickaxe to a full set of iron.
+Type `.grind survival iron` and take your hands off the keyboard. It finds its own wood, food and ore, makes
+everything from the first pickaxe to a full set of iron, and builds a house to come back to.
 
 ![Wood, stone tools, food, coal, a furnace, and iron from head to foot](docs/showcase/autogrind.jpg)
 
