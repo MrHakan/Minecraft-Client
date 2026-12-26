@@ -11,6 +11,8 @@ final class Costs {
     static final double JUMP = 2.5;
     /** Turning to look back, waiting for the block, and creeping over the edge. */
     static final double BRIDGE = SNEAK + 8;
+    /** Creeping over the edge, looking down the wall and putting a block there. The drop onto it comes on top. */
+    static final double LEDGE = SNEAK + 12;
     /** A jump, a block placed at the top of it, and landing. */
     static final double PILLAR = 14;
     static final double DOOR = 5;

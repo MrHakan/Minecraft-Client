@@ -37,6 +37,8 @@ person do it like that.
 
 ### New
 - It leaps up a block across a gap of two, and down two blocks across any it can leap.
+- It gets down from where it is too high to jump: it leans over the edge, puts a block against the wall two further down, drops onto
+  that, and so on to the ground. Before, it stood on top of a wall or a roof of its own making and said there was no way.
 - **Pathfinder** has three new settings: `natural`, `hop` and `crouch`. With `natural` off it turns and digs as fast as before.
 - AutoGrind goes after an archer that shoots at it, also when the arrows miss.
 

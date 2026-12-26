@@ -175,6 +175,13 @@ public final class ForesightGameTest implements FabricClientGameTest {
                 box(10, high, -WIDTH, 20, high, WIDTH, Blocks.BEDROCK);
             }, () -> to(15, 1 + high, 0), 0);
         }
+        for (int up : new int[] { 5, 8 }) {
+            int high = up;
+            course("gets down from " + high + " up on ledges of its own", 60 + 25 * high, () -> {
+                box(-2, 1, -2, 2, high, 2, Blocks.STONE_BRICKS);
+                onServer(player -> { player.addItem(new ItemStack(Items.DIRT, 8)); player.teleportTo(base.getX() + 0.5, base.getY() + high + 1, base.getZ() + 0.5); });
+            }, () -> to(10, 1, 0), 0);
+        }
         course("crosses magma crouching", 420, () -> { box(5, 0, -WIDTH - 1, 9, 0, WIDTH + 1, Blocks.MAGMA_BLOCK); walls(); }, () -> to(14, 1, 0), 0);
         course("jumps down onto hay", 260, () -> {
             box(6, -DEPTH, -WIDTH, LENGTH, 0, WIDTH, Blocks.AIR);

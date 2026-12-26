@@ -52,6 +52,8 @@ against worlds drawn as text.
   standing still, 3 ms while walking. A search that meets the edge of the loaded world ends there.
 - `Harm` is what a fall, lava, fire and hot ground do to this player with what they wear and drank. The search
   prices a move in it (`Harm.price`), and nothing is chosen that leaves less than `Harm.RESERVE`.
+- Where it is too deep to drop, `Move.LEDGE` puts a block against the wall two further down and drops onto that. It takes a spare block, and is
+  only offered where there is no other way over that edge.
 - `Body` is the player's body moved a tick at a time by the game's own rules. `Body.Space` is what it moves in:
   drawn in a test, or `LiveTerrain.space` with every collision shape as it is. `Navigator.foresee` runs the keys
   just chosen through it before they are used and exchanges the ones that end in more harm than planned.

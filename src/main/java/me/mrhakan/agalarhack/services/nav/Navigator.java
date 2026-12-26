@@ -810,6 +810,7 @@ public final class Navigator {
             case SWIM -> swim(from, to);
             case CLIMB -> climb(to);
             case BRIDGE -> bridge(from, to);
+            case LEDGE -> ledge(from, to);
             case PILLAR -> pillar(from, to);
             case DIG_DOWN -> digDown(from, to);
             case LEAP -> leap(from, to);
@@ -937,7 +938,7 @@ public final class Navigator {
         return at.distanceToSqr(middle(one)) <= at.distanceToSqr(middle(other));
     }
 
-    private static boolean precise(Move move) { return move == Move.BRIDGE || move == Move.PILLAR || move == Move.DIG_DOWN || move == Move.LEAP; }
+    private static boolean precise(Move move) { return move == Move.BRIDGE || move == Move.LEDGE || move == Move.PILLAR || move == Move.DIG_DOWN || move == Move.LEAP; }
 
     /** Whether the player's whole width can walk a straight line to a cell with ground under it all the way. */
     private boolean sweep(Vec3 at, Step to, double risk) {
@@ -1150,6 +1151,18 @@ public final class Navigator {
             double lean = 0.76;
             creep(from.x() + 0.5 + (to.x() - from.x()) * lean, from.z() + 0.5 + (to.z() - from.z()) * lean);
         }
+    }
+
+    /** Leans over the edge as for a bridge, only that the block goes against the wall further down. */
+    private void ledge(Step from, Step to) {
+        if (!mc.player.onGround()) { glide(to.x() + 0.5, to.z() + 0.5, to.floorY()); return; }
+        // The ledge before this one may be in the way of the head.
+        for (int y = from.y() + 1; y >= to.y(); y--) if (!clear(to.x(), y, to.z())) return;
+        BlockPos floor = new BlockPos(to.x(), to.y() - 1, to.z());
+        if (Terrain.floor(now.at(floor.getX(), floor.getY(), floor.getZ()))) { steer(to.x() + 0.5, to.z() + 0.5, false); return; }
+        PlayerInputOverrides.hold(Key.SNEAK);
+        if (tools.spareBlocks() == 0) { retry(null); return; }
+        if (hands.place(floor) == Hands.Place.CANNOT_SEE) creep(from.x() + 0.5 + (to.x() - from.x()) * 0.76, from.z() + 0.5 + (to.z() - from.z()) * 0.76);
     }
 
     private void pillar(Step from, Step to) {

@@ -231,6 +231,16 @@ class RouteSearchTest {
         assertEquals(Status.UNREACHABLE, search(world, Goal.at(12, 11, 0), new Rules(false, 5, 3, false), 0, 11, 0).status());
     }
 
+    @Test void buildsItsWayDownWhereItIsTooDeepToDrop() {
+        for (int high = 3; high <= 9; high++) {
+            // On top of a block of rock, with nothing but the way it is going to make for itself.
+            Sketch world = plain().box(-2, 1, -2, 2, high, 2, 'B');
+            assertEquals(high <= 3 ? Status.FOUND : Status.UNREACHABLE, search(world, Goal.at(12, 1, 0), WALK, 0, high + 1, 0).status(), high + " high without a block");
+            Route route = route(world, Goal.at(12, 1, 0), BUILD, 0, high + 1, 0);
+            assertEquals(Math.max(0, (high - 2) / 2), count(route, Move.LEDGE), high + " high: " + moves(route));
+        }
+    }
+
     @Test void buildsUpToALedge() {
         Sketch world = plain().box(3, 1, -20, 60, 4, 20, '#');
         Route route = route(world, Goal.at(6, 5, 0), BUILD, 0, 1, 0);
@@ -278,6 +288,17 @@ class RouteSearchTest {
         assertEquals(Status.UNREACHABLE, search(wide, Goal.at(8, 12, 0), LEAP, 0, 11, 0).status());
         Sketch low = Sketch.inTheAir().box(-4, 10, 0, 3, 10, 0, '#').box(6, 11, 0, 9, 11, 0, '#').box(3, 14, 0, 6, 14, 0, '#');
         assertEquals(Status.UNREACHABLE, search(low, Goal.at(8, 12, 0), LEAP, 0, 11, 0).status());
+    }
+
+    /** Five deep would not kill anybody. It is still no place to jump about over when there is a way round. */
+    @Test void leapsOverWhatIsHarmlessAndGoesRoundWhatIsNot() {
+        for (int deep : new int[] { 2, 5 }) {
+            // A trench two wide with ground on both sides, and a way round the end of it four blocks off.
+            // Two deep it is worth a leap, and one across it: down there would be no way out again.
+            Sketch world = Sketch.inTheAir().box(-4, 10, 0, 4, 10, 4, '#').box(7, 10, 0, 15, 10, 4, '#').box(5, 10, 4, 6, 10, 4, '#').box(5, 10 - deep, 0, 6, 10 - deep, 3, '#');
+            long leaps = count(route(world, Goal.at(9, 11, 0), LEAP, 2, 11, 0), Move.LEAP);
+            assertEquals(deep == 2 ? 1 : 0, leaps, "over a trench " + deep + " deep");
+        }
     }
 
     @Test void fallsAsFarAsItCanAffordAndNoFurther() {

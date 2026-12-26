@@ -182,7 +182,7 @@ plans anew when something has changed.
   anything that looks built alone unless **Pathfinder → breakBuildings** is on.
 - It thinks every step through before it makes it, with the game's own rules of movement, and does not make one
   that ends in damage. It knows what a fall will cost, keeps away from everything that burns, pricks or
-  explodes, gets out of the way of arrows and creepers, and looks for water when it is on fire. What it cannot
+  explodes, builds itself ledges down a wall that is too high to jump from, gets out of the way of arrows and creepers, and looks for water when it is on fire. What it cannot
   see coming, such as another player or a server that moves you, can still hurt.
 - It moves the way people do, as measured in [recordings of people playing](docs/HUMAN_PLAY.md): the view turns in
   smooth strokes and rests in between, stairs are walked up, and a tree is felled from the bottom, crouching

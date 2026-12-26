@@ -226,10 +226,26 @@ public final class RouteSearch {
         if (!hot && (open(under) || (under & (KEEP | UNSAFE)) == 0)) drop(x, y, z, h, tx, tz, side, through + doors);
         if (loose || h != 0 || top(under) != 0 || (under & REPLACEABLE) == 0) return;
         if (placed[from] < rules.blocks()) {
-            double risk = (under & LAVA) != 0 || !survivable(tx, y - 1, tz) ? Costs.OVER_DEATH / 2 : 0;
+            double risk = (under & LAVA) != 0 || !harmless(tx, y - 1, tz) ? Costs.OVER_DEATH / 2 : 0;
             offer(Move.BRIDGE, tx, y, tz, 0, Costs.BRIDGE + risk + through, 1);
+            ledge(y, tx, tz, through);
         }
         if (rules.leap() && !hot && headroom == 0 && through == 0 && doors == 0 && (under & WATER) == 0) leap(x, y, z, side);
+    }
+
+    /** How far down a ledge goes. One more, and the arm does not get there from over the edge. */
+    private static final int LEDGE = 2;
+
+    /** Down a wall that is too high to drop from, onto a block put against it on the way. */
+    private void ledge(int y, int tx, int tz, double through) {
+        if (rules.maxDrop() < LEDGE || harmless(tx, y - 1, tz)) return;
+        for (int down = 1; down <= LEDGE + 1; down++) if (!clean(terrain.at(tx, y - down, tz))) return;
+        int at = y - LEDGE - 1;
+        if ((terrain.at(tx, at, tz) & REPLACEABLE) == 0) return;
+        for (int[] side : SIDES) if ((terrain.at(tx + side[0], at, tz + side[1]) & (TOP | OBSTACLE | UNSAFE)) == FULL) {
+            offer(Move.LEDGE, tx, at + 1, tz, 0, Costs.LEDGE + Costs.fall(LEDGE) + through, 1);
+            return;
+        }
     }
 
     private void up(int tx, int ty, int tz, int h, double headroom) {
@@ -280,11 +296,15 @@ public final class RouteSearch {
         }
     }
 
-    private boolean survivable(int x, int y, int z) {
+    /**
+     * Whether to miss one's footing here would be no more than a nuisance. Not whether one would live: a way along the top
+     * of a wall is a bad one long before it is a deadly one, and leads to places there is no way down from.
+     */
+    private boolean harmless(int x, int y, int z) {
         for (int fallen = 1; fallen < 64; fallen++, y--) {
             int cell = terrain.at(x, y, z);
             if ((cell & WATER) != 0) return true;
-            if (stand(x, y, z) != NONE) return fallen <= rules.maxDrop() || rules.harm().affords(rules.harm().fall(fallen + Harm.HOP, terrain.at(x, y - 1, z)));
+            if (stand(x, y, z) != NONE) return fallen <= rules.maxDrop() || cushion(terrain.at(x, y - 1, z)) != 0 && rules.harm().fall(fallen + Harm.HOP, terrain.at(x, y - 1, z)) == 0;
             if (!open(cell)) return false;
         }
         return false;
@@ -301,7 +321,7 @@ public final class RouteSearch {
             for (int up = 0; up <= 2; up++) if (!clean(terrain.at(ox, y + up, oz))) return;
             if (!clean(terrain.at(tx, y + 1, tz)) || !clean(terrain.at(tx, y + 2, tz))) return;
             boolean deadly = false;
-            for (int gap = 1; gap < far && !deadly; gap++) deadly = !survivable(x + side[0] * gap, y - 1, z + side[1] * gap);
+            for (int gap = 1; gap < far && !deadly; gap++) deadly = !harmless(x + side[0] * gap, y - 1, z + side[1] * gap);
             double risk = deadly ? Costs.OVER_DEATH : 0;
             if (stand(tx, y + 1, tz) == 0 && (terrain.at(tx, y + 1, tz) & (WATER | CLIMB)) == 0) {
                 // Up as well, which takes the speed of a run, and room for the head at the top of it.
@@ -317,7 +337,9 @@ public final class RouteSearch {
                 double hurt = rules.harm().price(rules.harm().fall(down + Harm.HOP, landing));
                 if (down > rules.maxDrop()) break;
                 offer(Move.LEAP, tx, y - down, tz, 0, Costs.SPRINT * far + Costs.LEAP + (down > 1 ? Costs.LEAP_DOWN : 0) + risk + hurt, 0);
-                return;
+                // One down is as good as across. Two down may be the bottom of what is to be got across, with no way out again.
+                if (down <= 1) return;
+                break;
             }
         }
     }

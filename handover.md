@@ -24,6 +24,12 @@ The pathfinder sees harm coming and moves like a person, on top of 2.5.02, which
 - When a run stands still, attach to the client: an agent of forty lines that prints the fields of `GrindExecutor.runner` and
   `RotationService` found that in a minute (`VirtualMachine.loadAgent`), and no log would have.
 - The navigator presses keys for the way the player will face when they are used (`RotationService.facing`), not for now.
+- `Move.LEDGE` is the way down a wall. It came out of `BuilderGameTest`: the builder can close the roof of its house over the only way down, and
+  stood on it for good. The code before 2.6.00 could as well, but walked the same way to the block every time and never got there. Whatever
+  passes only because every run is the same is not proven; repeat a build a few times before believing it.
+- A leap or a bridge over a drop that hurts costs extra (`RouteSearch.harmless`), also when one would live. Without that the player strolls along
+  the tops of walls.
+- A leap two down may end at the bottom of what was to be got across, so the search has to look on past it.
 - A dodge has to be carried through (`dodge`). As soon as an arrow is going to miss, it is no danger any more, and without that the
   navigator stepped back into its way.
 - `Harvester.dig` leaves the choice to `fell` while there is a `tree`. A state in which `fell` neither names a log nor leaves the tree
