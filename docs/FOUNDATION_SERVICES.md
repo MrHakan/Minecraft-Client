@@ -50,11 +50,25 @@ against worlds drawn as text.
   estimate 1.4 to 1, which measured at most 3% longer than the best route over 256 blocks of hills
   while looking at an eighth to a twentieth of the cells. It is advanced in slices: 12 ms a tick
   standing still, 3 ms while walking. A search that meets the edge of the loaded world ends there.
+- `Harm` is what a fall, lava, fire and hot ground do to this player with what they wear and drank. The search
+  prices a move in it (`Harm.price`), and nothing is chosen that leaves less than `Harm.RESERVE`.
+- `Body` is the player's body moved a tick at a time by the game's own rules. `Body.Space` is what it moves in:
+  drawn in a test, or `LiveTerrain.space` with every collision shape as it is. `Navigator.foresee` runs the keys
+  just chosen through it before they are used and exchanges the ones that end in more harm than planned.
+- `Threats` is what moves about: how far to keep from each kind of monster and from where it is going, what
+  is about to blow up, and whether a projectile is going to hit. `Navigator.reacts` answers that, for the
+  harvester as well.
+- `HarmAuditTest` reads the game's classes for every block that hurts, holds on to somebody or changes a fall, and
+  fails when there is one that `BlockTraits` has not been taught.
 - `Navigator` walks a route. Every move is checked against the world as it is now, what is in the way is
   dug, and what no longer works leads to a new plan with the place that failed held against it. It has
   one owner at a time; `go`, `cancel(owner)` and `owns(owner)` keep callers out of each other's way.
 - `Hands` looks, digs, places and opens only what can be seen from the eyes, once the view has turned.
   It goes through `RotationService`, `InventoryService` and `PlayerInputOverrides` like any module.
+- `Gaze` turns a view the way a hand does; `RotationService.turnTo` is how everything that works by itself asks
+  for it. It takes several ticks, so whoever clicks has to look first whether the view has arrived, by
+  `RotationMath.apart` and not by comparing yaws. [HUMAN_PLAY.md](HUMAN_PLAY.md) has the measurements.
+- `Felling` says what comes next with a tree. The harvester asks it for every trunk of three logs or more.
 - `Harvester` finds blocks (`BlockFinder` skips every chunk section whose palette has none), travels to
   them, digs them and collects the drops. It never decides that there is enough; its caller does.
 

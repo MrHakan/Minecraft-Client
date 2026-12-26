@@ -631,8 +631,8 @@ final class SurvivalTasks {
             g.travel.cancelMovement();
             int weapon = g.inventory.findBestWeapon(ItemScoring.TargetFamily.GENERIC, 0.5, 1);
             if (weapon >= 0 && !g.inventory.select(OWNER, PRIORITY, weapon, false, true)) return true;
-            g.reach.aimAt(target.getBoundingBox().getCenter());
-            if (!g.reach.aimedAt(target.getBoundingBox().getCenter()) || g.client.player.getAttackStrengthScale(0.5f) < 1) return true;
+            g.reach.aimAt(target.getBoundingBox().getCenter(), Gaze.Pace.BRISK);
+            if (!g.reach.aimedAt(target) || g.client.player.getAttackStrengthScale(0.5f) < 1) return true;
             MeleeSwing.attack(g.client, target);
             return true;
         }

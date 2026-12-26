@@ -143,6 +143,7 @@ public class AgalarHackClient implements ClientModInitializer {
         EVENTS.subscribe(ClientEvents.ClientTick.class, "flyer", 42, event -> flyer.tick());
         navigator.preferences(() -> moduleManager.getModule("Pathfinder") instanceof me.mrhakan.agalarhack.module.movement.Pathfinder pathfinder
                 ? pathfinder.preferences() : me.mrhakan.agalarhack.services.nav.Navigator.Preferences.DEFAULT);
+        rotations.natural(() -> !(moduleManager.getModule("Pathfinder") instanceof me.mrhakan.agalarhack.module.movement.Pathfinder pathfinder) || pathfinder.preferences().natural());
         navigator.listener(me.mrhakan.agalarhack.commands.impl.Goto::ended);
         var builder = services.register(me.mrhakan.agalarhack.services.builder.Builder.class,
                 new me.mrhakan.agalarhack.services.builder.Builder(navigator, harvester, inventory, rotations, UTILITY_ACTIONS));

@@ -26,6 +26,7 @@
       "me.mrhakan.agalarhack.gametest.SkinGameTest",
       "me.mrhakan.agalarhack.gametest.NewModulesGameTest",
       "me.mrhakan.agalarhack.gametest.NavigatorGameTest",
+      "me.mrhakan.agalarhack.services.nav.ForesightGameTest",
       "me.mrhakan.agalarhack.gametest.JourneyGameTest",
       "me.mrhakan.agalarhack.gametest.FlightGameTest",
       "me.mrhakan.agalarhack.gametest.BuilderGameTest",

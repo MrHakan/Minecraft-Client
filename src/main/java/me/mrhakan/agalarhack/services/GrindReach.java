@@ -2,7 +2,6 @@ package me.mrhakan.agalarhack.services;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.util.Mth;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.chunk.LevelChunk;
@@ -70,13 +69,21 @@ final class GrindReach {
         aimAt(Vec3.atCenterOf(pos));
     }
 
-    void aimAt(Vec3 target) {
+    void aimAt(Vec3 target) { aimAt(target, Gaze.Pace.CALM); }
+
+    /** The same in a hurry, for what is not going to stand and wait. */
+    void aimAt(Vec3 target, Gaze.Pace pace) {
         Vec3 delta = target.subtract(g.client.player.getEyePosition());
         double horizontal = Math.sqrt(delta.x * delta.x + delta.z * delta.z);
         float yaw = (float) Math.toDegrees(Math.atan2(-delta.x, delta.z));
         float pitch = (float) -Math.toDegrees(Math.atan2(delta.y, horizontal));
-        g.rotations.request(new RotationService.Request(GrindExecutor.OWNER, GrindExecutor.PRIORITY, RotationService.Mode.CLIENT,
-                yaw, pitch, 360f, 180f, 180f, true));
+        g.rotations.turnTo(GrindExecutor.OWNER, GrindExecutor.PRIORITY, yaw, pitch, 1, pace, true);
+    }
+
+    /** Whether the crosshair is on something, wherever on it. */
+    boolean aimedAt(net.minecraft.world.entity.Entity target) {
+        Vec3 eye = g.client.player.getEyePosition();
+        return target.getBoundingBox().contains(eye) || target.getBoundingBox().clip(eye, eye.add(g.client.player.getViewVector(1).scale(GrindExecutor.MAX_REACH + 2))).isPresent();
     }
 
     boolean aimedAt(BlockPos pos) {
@@ -88,7 +95,6 @@ final class GrindReach {
         double horizontal = Math.sqrt(delta.x * delta.x + delta.z * delta.z);
         float yaw = (float) Math.toDegrees(Math.atan2(-delta.x, delta.z));
         float pitch = (float) -Math.toDegrees(Math.atan2(delta.y, horizontal));
-        return Math.abs(Mth.wrapDegrees(yaw - g.client.player.getYRot())) <= 2.0f
-                && Math.abs(pitch - g.client.player.getXRot()) <= 2.0f;
+        return RotationMath.apart(yaw, pitch, g.client.player.getYRot(), g.client.player.getXRot()) <= 2;
     }
 }

@@ -26,12 +26,14 @@ public final class RouteSearch {
      * @param blocks  how many blocks may be placed; 0 for none
      * @param maxDrop furthest fall onto solid ground, in blocks
      * @param breath  how long the head may be under water at a stretch, in ticks
+     * @param harm    what falls and hot floors do to whoever is going, and how much of that there is to spare
      */
-    public record Rules(boolean dig, int blocks, int maxDrop, boolean leap, int breath) {
+    public record Rules(boolean dig, int blocks, int maxDrop, boolean leap, int breath, Harm harm) {
         /** A third of what there is: as much again to come back the same way, and the rest for whatever holds one up. */
         static final int BREATH = 110;
-        public Rules(boolean dig, int blocks, int maxDrop, boolean leap) { this(dig, blocks, maxDrop, leap, BREATH); }
-        Rules holding(int breath) { return new Rules(dig, blocks, maxDrop, leap, breath); }
+        public Rules(boolean dig, int blocks, int maxDrop, boolean leap) { this(dig, blocks, maxDrop, leap, BREATH, Harm.BARE); }
+        Rules holding(int breath) { return new Rules(dig, blocks, maxDrop, leap, breath, harm); }
+        Rules with(Harm harm) { return new Rules(dig, blocks, maxDrop, leap, breath, harm); }
         public static final Rules WALK_ONLY = new Rules(false, 0, 3, false);
     }
 
@@ -86,9 +88,9 @@ public final class RouteSearch {
     private final int[] best = new int[PATIENCE.length];
     private final double[] bestScore = new double[PATIENCE.length];
 
-    // The node being expanded.
+    // The node being expanded, and whether its floor burns whoever does not tread carefully.
     private int from;
-    private boolean edge;
+    private boolean edge, hot;
 
     /** @param startRise how far above the bottom of its cell the player stands, in sixteenths */
     public RouteSearch(Terrain terrain, Goal goal, Rules rules, int x, int y, int z, int startRise) {
@@ -164,6 +166,7 @@ public final class RouteSearch {
         // At the surface of water the feet float about half a block up, which is what a bank is climbed from.
         if (water) h = (above & WATER) != 0 ? 0 : HALF;
         boolean loose = water || climb;
+        hot = !loose && h == 0 && searing(terrain.at(x, y - 1, z)) && !rules.harm().fireproof();
         double headroom = clear(x, y + 2, z);
         boolean unloaded = false;
         for (int[] side : SIDES) {
@@ -204,6 +207,9 @@ public final class RouteSearch {
                 int up = stand - h;
                 if (loose || up <= STEP) offer(water || (feet & WATER) != 0 ? Move.SWIM : Move.WALK, tx, y, tz, stand, pace(tx, y, tz, feet) + upstream(x, y, z, tx, tz) + open + doors, 0);
                 else if (up <= JUMP) offer(Move.JUMP, tx, y, tz, stand, pace(tx, y, tz, feet) + Costs.JUMP + open + headroom + doors, 0);
+            } else if (h == 0 && !loose && open(feet) && searing(terrain.at(tx, y - 1, tz))) {
+                // Crouching, magma does nothing. It takes four times as long, so there has to be a reason to.
+                offer(Move.WALK, tx, y, tz, 0, pace(tx, y, tz, feet) + (rules.harm().fireproof() ? 0 : Costs.SNEAK + Costs.ON_COALS) + clear(tx, y + 1, tz) + doors, 0);
             } else if (!open(feet) && floor(terrain.at(tx, y - 1, tz))) {
                 offer(Move.WALK, tx, y, tz, 0, pace(tx, y, tz, 0) + clear(tx, y, tz) + clear(tx, y + 1, tz) + doors, 0);
             }
@@ -216,13 +222,14 @@ public final class RouteSearch {
         double through = clear(tx, y, tz) + clear(tx, y + 1, tz);
         if (through == Costs.INFINITE) return;
         int under = terrain.at(tx, y - 1, tz);
-        if (open(under) || (under & (KEEP | UNSAFE)) == 0) drop(x, y, z, h, tx, tz, side, through + doors);
+        // Whoever crouches does not get over an edge.
+        if (!hot && (open(under) || (under & (KEEP | UNSAFE)) == 0)) drop(x, y, z, h, tx, tz, side, through + doors);
         if (loose || h != 0 || top(under) != 0 || (under & REPLACEABLE) == 0) return;
         if (placed[from] < rules.blocks()) {
             double risk = (under & LAVA) != 0 || !survivable(tx, y - 1, tz) ? Costs.OVER_DEATH / 2 : 0;
             offer(Move.BRIDGE, tx, y, tz, 0, Costs.BRIDGE + risk + through, 1);
         }
-        if (rules.leap() && headroom == 0 && through == 0 && doors == 0 && (under & WATER) == 0) leap(x, y, z, side);
+        if (rules.leap() && !hot && headroom == 0 && through == 0 && doors == 0 && (under & WATER) == 0) leap(x, y, z, side);
     }
 
     private void up(int tx, int ty, int tz, int h, double headroom) {
@@ -259,8 +266,14 @@ public final class RouteSearch {
             int cell = terrain.at(tx, ty, tz);
             int stand = stand(tx, ty, tz);
             if (stand != NONE) {
-                if ((cell & WATER) == 0 && fallen * FULL + h - stand > rules.maxDrop() * FULL) return;
-                offer(how, tx, ty, tz, stand, cost + Costs.fall(fallen) + 2, 0);
+                double far = fallen + (h - stand) / (double) FULL, hurt = 0;
+                if ((cell & WATER) == 0) {
+                    int landing = stand > 0 || (cell & CLIMB) != 0 ? cell : terrain.at(tx, ty - 1, tz);
+                    // How far is up to the player as long as it is onto something hard. Hay is there to be jumped on.
+                    if (cushion(landing) == 0 && (int) (far + 1e-6) > rules.maxDrop()) return;
+                    hurt = rules.harm().price(rules.harm().fall(far, landing)) + (cushion(landing) == BOUNCY ? Costs.BOUNCE : 0);
+                }
+                offer(how, tx, ty, tz, stand, cost + Costs.fall(fallen) + 2 + hurt, 0);
                 return;
             }
             if (!open(cell)) return;
@@ -271,13 +284,13 @@ public final class RouteSearch {
         for (int fallen = 1; fallen < 64; fallen++, y--) {
             int cell = terrain.at(x, y, z);
             if ((cell & WATER) != 0) return true;
-            if (stand(x, y, z) != NONE) return fallen <= rules.maxDrop();
+            if (stand(x, y, z) != NONE) return fallen <= rules.maxDrop() || rules.harm().affords(rules.harm().fall(fallen + Harm.HOP, terrain.at(x, y - 1, z)));
             if (!open(cell)) return false;
         }
         return false;
     }
 
-    /** Across a gap of one to three blocks, onto ground level with this or one lower. */
+    /** Across a gap of one to three blocks: onto ground level with this, one higher where the gap is short, or up to two lower. */
     private void leap(int x, int y, int z, int[] side) {
         // The longest ones need a run, and there is none with a wall in the back.
         int longest = open(terrain.at(x - side[0], y, z - side[1])) && open(terrain.at(x - side[0], y + 1, z - side[1])) ? 4 : 3;
@@ -287,13 +300,23 @@ public final class RouteSearch {
             // The whole arc has to be open, a block higher than walking would need.
             for (int up = 0; up <= 2; up++) if (!clean(terrain.at(ox, y + up, oz))) return;
             if (!clean(terrain.at(tx, y + 1, tz)) || !clean(terrain.at(tx, y + 2, tz))) return;
-            for (int down = 0; down <= 1; down++) {
+            boolean deadly = false;
+            for (int gap = 1; gap < far && !deadly; gap++) deadly = !survivable(x + side[0] * gap, y - 1, z + side[1] * gap);
+            double risk = deadly ? Costs.OVER_DEATH : 0;
+            if (stand(tx, y + 1, tz) == 0 && (terrain.at(tx, y + 1, tz) & (WATER | CLIMB)) == 0) {
+                // Up as well, which takes the speed of a run, and room for the head at the top of it.
+                if (far <= 3 && longest == 4 && clean(terrain.at(x, y + 3, z)) && clean(terrain.at(ox, y + 3, oz)) && clean(terrain.at(tx, y + 3, tz)))
+                    offer(Move.LEAP, tx, y + 1, tz, 0, Costs.SPRINT * far + Costs.LEAP + Costs.LEAP_UP + risk, 0);
+                return;
+            }
+            for (int down = 0; down <= 2; down++) {
                 int cell = terrain.at(tx, y - down, tz);
-                if (!open(cell) || (cell & (WATER | SHUT_X | SHUT_Z)) != 0) break;
-                if (stand(tx, y - down, tz) != 0) continue;
-                boolean deadly = false;
-                for (int gap = 1; gap < far && !deadly; gap++) deadly = !survivable(x + side[0] * gap, y - 1, z + side[1] * gap);
-                offer(Move.LEAP, tx, y - down, tz, 0, Costs.SPRINT * far + Costs.LEAP + (deadly ? Costs.OVER_DEATH : 0), 0);
+                if (!clean(cell)) break;
+                if (stand(tx, y - down, tz) != 0 || (cell & CLIMB) != 0) continue;
+                int landing = terrain.at(tx, y - down - 1, tz);
+                double hurt = rules.harm().price(rules.harm().fall(down + Harm.HOP, landing));
+                if (down > rules.maxDrop()) break;
+                offer(Move.LEAP, tx, y - down, tz, 0, Costs.SPRINT * far + Costs.LEAP + (down > 1 ? Costs.LEAP_DOWN : 0) + risk + hurt, 0);
                 return;
             }
         }
@@ -306,6 +329,8 @@ public final class RouteSearch {
         // Both corners passed on the way have to leave room for the shoulders.
         if (!clean2(tx, y + 1, z) || !clean2(x, y + 1, tz)) return;
         boolean low = clean2(tx, y, z) && clean2(x, y, tz);
+        // Going across the corner, a foot comes down in both of them.
+        double corners = low ? terrain.caution(tx, y, z) + terrain.caution(x, y, tz) : 0;
         int head = terrain.at(tx, y + 1, tz);
         if (!open(head) || (head & (SHUT_X | SHUT_Z)) != 0) return;
         int feet = terrain.at(tx, y, tz);
@@ -314,12 +339,12 @@ public final class RouteSearch {
             int stand = stand(tx, y, tz);
             if (stand != NONE) {
                 if (stand > 3 && !open(terrain.at(tx, y + 2, tz))) return;
-                if (stand - h <= STEP) offer((feet & WATER) != 0 ? Move.SWIM : Move.WALK, tx, y, tz, stand, pace(tx, y, tz, feet) * Costs.DIAGONAL + upstream(x, y, z, tx, tz), 0);
+                if (stand - h <= STEP) offer((feet & WATER) != 0 ? Move.SWIM : Move.WALK, tx, y, tz, stand, pace(tx, y, tz, feet) * Costs.DIAGONAL + upstream(x, y, z, tx, tz) + corners, 0);
                 return;
             }
             if (open(feet)) {
-                int lower = stand(tx, y - 1, tz);
-                if (lower != NONE) offer(Move.DROP, tx, y - 1, tz, lower, pace(tx, y - 1, tz, terrain.at(tx, y - 1, tz) & WATER) * Costs.DIAGONAL + Costs.fall(1), 0);
+                int lower = hot ? NONE : stand(tx, y - 1, tz);
+                if (lower != NONE) offer(Move.DROP, tx, y - 1, tz, lower, pace(tx, y - 1, tz, terrain.at(tx, y - 1, tz) & WATER) * Costs.DIAGONAL + Costs.fall(1) + corners, 0);
                 return;
             }
         }
@@ -371,6 +396,8 @@ public final class RouteSearch {
         if (holdsBack(terrain, x, y, z, LAVA | WATER)) return Costs.INFINITE;
         int above = terrain.at(x, y + 1, z);
         double cost = terrain.digTicks(x, y, z);
+        // What hangs there comes down point first.
+        if ((above & FALLS) != 0 && (above & HOT) != 0) return Costs.INFINITE;
         // Gravel and sand come down into the hole, one after another.
         for (int up = 1; up <= 12 && (above & FALLS) != 0; above = terrain.at(x, y + ++up, z)) cost += terrain.digTicks(x, y + up, z) + 4;
         return cost;
@@ -401,7 +428,7 @@ public final class RouteSearch {
         int around = terrain.at(x + 1, y, z) | terrain.at(x - 1, y, z) | terrain.at(x, y, z + 1) | terrain.at(x, y, z - 1)
                 | terrain.at(x + 1, y - 1, z) | terrain.at(x - 1, y - 1, z) | terrain.at(x, y - 1, z + 1) | terrain.at(x, y - 1, z - 1);
         if ((around & LAVA) != 0) ticks += Costs.NEAR_LAVA;
-        return ticks + terrain.danger(x, y, z);
+        return ticks;
     }
 
     /** Ticks lost to water running the other way, half of them in the cell left and half in the one swum to. */
@@ -424,7 +451,7 @@ public final class RouteSearch {
 
     private void offer(Move how, int x, int y, int z, int height, double cost, int blocks) {
         if (cost == Costs.INFINITE || Double.isNaN(cost)) return;
-        double total = from == NONE ? cost : spent[from] + cost + terrain.blame(x, y, z), breath = 0;
+        double total = from == NONE ? cost : spent[from] + cost + terrain.blame(x, y, z) + terrain.danger(x, y, z), breath = 0;
         if (from != NONE && (terrain.at(x, y + 1, z) & WATER) != 0) {
             // The time it takes, without what was put on top to make a dive unattractive.
             breath = held[from] + (cost > Costs.UNDERWATER ? Math.max(Costs.SWIM_DEEP, cost - Costs.UNDERWATER) : cost);

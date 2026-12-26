@@ -121,7 +121,9 @@ Gathering a resource hands over to `Harvester`: it looks through the loaded chun
 blocks of the kind, walks and digs to whichever is cheapest to reach, digs what it can touch from
 there, and walks over the drops. When there are none left it heads for the direction with the most
 country it has not looked at. What is carried decides when there is enough, so gravel is dug until
-flint has actually dropped. It leaves blocks next to lava where they are.
+flint has actually dropped. It leaves blocks next to lava where they are. A tree is felled from the
+bottom, crouching for the lowest log and then from where the trunk was, looking up; the view turns like
+a person's throughout, and [HUMAN_PLAY.md](HUMAN_PLAY.md) says what that is taken from.
 
 To use a station, a chest or a building cell, it goes to a place from which that block can be seen and
 touched, worked out from the blocks around it. Chunks far away are not loaded yet; it heads for the

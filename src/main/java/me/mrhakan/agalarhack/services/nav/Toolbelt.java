@@ -77,16 +77,16 @@ final class Toolbelt {
     private static double speed(ItemStack stack, BlockState state) {
         double speed = stack.getDestroySpeed(state);
         if (speed > 1) {
-            int efficiency = level(stack);
+            int efficiency = level(stack, Enchantments.EFFICIENCY);
             if (efficiency > 0) speed += efficiency * efficiency + 1;
         }
         return speed;
     }
 
-    private static int level(ItemStack stack) {
+    static int level(ItemStack stack, net.minecraft.resources.ResourceKey<Enchantment> which) {
         var enchantments = stack.get(DataComponents.ENCHANTMENTS);
         if (enchantments == null) return 0;
-        for (Holder<Enchantment> holder : enchantments.keySet()) if (holder.is(Enchantments.EFFICIENCY)) return enchantments.getLevel(holder);
+        for (Holder<Enchantment> holder : enchantments.keySet()) if (holder.is(which)) return enchantments.getLevel(holder);
         return 0;
     }
 

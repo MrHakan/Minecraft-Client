@@ -44,6 +44,15 @@ public interface Terrain {
     int FLOWS = 1 << 23;
     int COURSE = 24;
 
+    /** Of what is {@link #HOT}, that which only burns whoever stands on it upright: magma. */
+    int SEARS = 1 << 27;
+    /**
+     * What it is like to land on, in the two bits from here on. Stone is neither. A fall onto a bed counts as half as
+     * far, one onto hay or honey does a fifth of the damage, and slime takes all of it.
+     */
+    int CUSHION = 28;
+    int HALVES_FALLS = 1 << CUSHION, SOFT = 2 << CUSHION, BOUNCY = 3 << CUSHION;
+
     /** Set on everything a body cannot simply be inside of. */
     int UNSAFE = LAVA | HURTS | UNKNOWN;
 
@@ -55,6 +64,9 @@ public interface Terrain {
     /** Extra cost of standing in a cell, for keeping away from things that move. */
     default double danger(int x, int y, int z) { return 0; }
 
+    /** Extra cost of so much as a corner of the foot in a cell: a pressure plate, a tripwire. Part of {@link #danger} as well. */
+    default double caution(int x, int y, int z) { return 0; }
+
     /** Extra cost of getting into a cell by whatever move, because that has failed on this journey before. */
     default double blame(int x, int y, int z) { return 0; }
 
@@ -65,6 +77,12 @@ public interface Terrain {
 
     /** A full, safe floor for the cell above. */
     static boolean floor(int cell) { return (cell & TOP) == FULL && (cell & (OBSTACLE | UNSAFE | HOT)) == 0; }
+
+    /** Which of {@link #HALVES_FALLS}, {@link #SOFT} and {@link #BOUNCY} a block is, or 0. */
+    static int cushion(int cell) { return cell & BOUNCY; }
+
+    /** A full floor that burns the feet, unless they tread carefully. */
+    static boolean searing(int cell) { return (cell & TOP) == FULL && (cell & SEARS) != 0 && (cell & (OBSTACLE | UNSAFE)) == 0; }
 
     /** The flags for water running this way. None when it hardly runs at all, or straight down. */
     static int flowing(double x, double z) {

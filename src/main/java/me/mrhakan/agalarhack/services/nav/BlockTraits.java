@@ -11,12 +11,27 @@ import net.minecraft.tags.FluidTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.block.BaseFireBlock;
+import net.minecraft.world.level.block.BasePressurePlateBlock;
+import net.minecraft.world.level.block.BigDripleafBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.BrittleIceBlock;
+import net.minecraft.world.level.block.CactusBlock;
 import net.minecraft.world.level.block.CampfireBlock;
 import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.Fallable;
 import net.minecraft.world.level.block.FenceGateBlock;
+import net.minecraft.world.level.block.HayBlock;
+import net.minecraft.world.level.block.HoneyBlock;
+import net.minecraft.world.level.block.LavaCauldronBlock;
+import net.minecraft.world.level.block.MagmaBlock;
+import net.minecraft.world.level.block.PotentSulfurBlock;
+import net.minecraft.world.level.block.SculkSensorBlock;
+import net.minecraft.world.level.block.SculkShriekerBlock;
+import net.minecraft.world.level.block.SlimeBlock;
+import net.minecraft.world.level.block.SpeleothemBlock;
+import net.minecraft.world.level.block.TripWireBlock;
+import net.minecraft.world.level.block.TurtleEggBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 
@@ -58,7 +73,31 @@ final class BlockTraits {
     }
 
     /** Tags arrive from the server, so what was worked out under one server's is not kept for the next. */
-    static void forget() { known = new int[0]; }
+    static void forget() { known = new int[0]; caution = new byte[0]; }
+
+    private static byte[] caution = new byte[0];
+
+    /**
+     * How many ticks of detour it is worth not to tread on something, or 0. None of it hurts by itself: it gives way,
+     * sets off whatever somebody has wired to it, wakes the warden, or breaks what is not one's own.
+     */
+    static int caution(BlockState state) {
+        int id = Block.getId(state);
+        if (id >= caution.length) {
+            int from = caution.length;
+            caution = Arrays.copyOf(caution, Math.max(id + 1, Block.BLOCK_STATE_REGISTRY.size()));
+            Arrays.fill(caution, from, caution.length, (byte) -1);
+        }
+        if (caution[id] < 0) caution[id] = (byte) worry(state.getBlock());
+        return caution[id];
+    }
+
+    private static int worry(Block block) {
+        if (block instanceof SculkShriekerBlock) return 100;
+        if (block instanceof TripWireBlock || block instanceof BasePressurePlateBlock || block instanceof SculkSensorBlock) return 30;
+        if (block instanceof BrittleIceBlock || block instanceof BigDripleafBlock || block instanceof TurtleEggBlock) return 25;
+        return 0;
+    }
 
     private static int read(BlockState state) {
         Block block = state.getBlock();
@@ -72,8 +111,14 @@ final class BlockTraits {
         if (block instanceof BaseFireBlock || state.is(Blocks.SWEET_BERRY_BUSH) || state.is(Blocks.WITHER_ROSE) || state.is(Blocks.COBWEB)
                 || state.is(Blocks.POWDER_SNOW) || state.is(Blocks.BUBBLE_COLUMN) || state.is(Blocks.END_PORTAL) || state.is(Blocks.END_GATEWAY)) traits |= HURTS;
         if (state.is(Blocks.NETHER_PORTAL)) traits |= PORTAL | KEEP;
-        if (state.is(Blocks.MAGMA_BLOCK) || state.is(Blocks.CACTUS) || state.is(Blocks.POINTED_DRIPSTONE) || block instanceof CampfireBlock) traits |= HOT;
-        if (state.is(Blocks.SOUL_SAND) || state.is(Blocks.HONEY_BLOCK)) traits |= SLOW;
+        // HarmAuditTest asks the game which blocks hurt, and does not let one be missing here.
+        if (block instanceof MagmaBlock) traits |= HOT | SEARS;
+        if (block instanceof CactusBlock || block instanceof SpeleothemBlock || block instanceof LavaCauldronBlock || block instanceof PotentSulfurBlock
+                || block instanceof CampfireBlock && state.getValue(CampfireBlock.LIT)) traits |= HOT;
+        if (block.getSpeedFactor() < 1) traits |= SLOW;
+        if (block instanceof SlimeBlock) traits |= BOUNCY;
+        else if (block instanceof HayBlock || block instanceof HoneyBlock) traits |= SOFT;
+        else if (block.getFallDistanceReduction() >= 0.5F) traits |= HALVES_FALLS;
 
         if (block instanceof DoorBlock door) {
             // The leaf lies across the way it faces while shut, and across the other way once open.
