@@ -30,6 +30,19 @@ public final class GrindExecutionPlan {
     }
 
     /**
+     * How much of a material what is still to be crafted takes, tools and stations on the way included. The recipe of the
+     * thing itself says nothing about those: there is no cobblestone in an iron pickaxe, and eleven pieces to be found for it.
+     */
+    static int needs(String material, List<Step> plan) {
+        int needed = 0;
+        for (Step step : plan) {
+            var recipe = step.action() == Action.CRAFT ? GrindBook.recipes().get(step.item()) : null;
+            if (recipe != null) needed += recipe.ingredients().getOrDefault(material, 0) * ((step.count() + recipe.yield() - 1) / recipe.yield());
+        }
+        return needed;
+    }
+
+    /**
      * All the wood there is to cut, before anything else. Nothing is needed to cut it with, and the trees
      * are up here: a plan that finds out it is a stick short at the bottom of a mine climbs out for it.
      */
