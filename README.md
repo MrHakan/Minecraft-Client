@@ -180,6 +180,13 @@ plans anew when something has changed.
   in chat, so your coordinates stay with you.
 - It never digs next to lava or water that would come in, never breaks chests and the like, and leaves
   anything that looks built alone unless **Pathfinder → breakBuildings** is on.
+- It thinks every step through before it makes it, with the game's own rules of movement, and does not make one
+  that ends in damage. It knows what a fall will cost, keeps away from everything that burns, pricks or
+  explodes, gets out of the way of arrows and creepers, and looks for water when it is on fire. What it cannot
+  see coming, such as another player or a server that moves you, can still hurt.
+- It moves the way people do, as measured in [recordings of people playing](docs/HUMAN_PLAY.md): the view turns in
+  smooth strokes and rests in between, stairs are walked up, and a tree is felled from the bottom, crouching
+  for the lowest log and then looking up from where the trunk was. **Pathfinder → natural** turns that off.
 - It sees only what your client has loaded. A long journey is planned in stretches, the next one while
   you are still walking this one.
 - Switch the **Pathfinder** module on to see the way drawn. Its settings count either way.

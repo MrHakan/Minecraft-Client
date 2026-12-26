@@ -1,6 +1,37 @@
 # Agalar Hack — AI agent handover
 
-## CURRENT STATE — 2.5.02 (2026-12-25)
+## CURRENT STATE — 2.6.00 (2026-12-26)
+
+The pathfinder sees harm coming and moves like a person, on top of 2.5.02, which the next section describes:
+
+- **Physics**: `Body` is exact (0.0000 blocks off over every course of `ForesightGameTest`), so ask it instead of guessing.
+  `walksUp`, `landsWell`, the leaps in `BodyTest` and `foresee` all do. The game counts every block a step brushes, along one axis
+  and then the other, so `touch` looks at all there is in between and not only at where the step ends. A body that starts out standing has a speed of -0.0784 downwards;
+  with 0 it takes off for a tick. What holds one up is remembered from before the step (`foothold`), as the game does.
+- **Beds** halve the distance of a fall in 26.4 and not its damage, and damage is rounded down. `Harm.fall` has the formulas.
+- `HarmAuditTest` fails after an update that brings a block which hurts. Teach `BlockTraits` or `LiveTerrain.danger` about it, give
+  it a course, and only then name it in the test.
+- All 32 bits of a `Terrain` cell are taken. The next trait has to go into `LiveTerrain.danger` or a second array.
+- **The view takes time now.** Whatever clicks after `RotationService.turnTo` has to wait until `RotationMath.apart` is small. Raw
+  yaws are wrong for it: looking down at one's feet they are far apart when the views are not, and AutoGrind stood there
+  for ever over the floor of its house. Never click on a fixed tick after asking either.
+- `Gaze` measures by two things on purpose: whether it has arrived by the true angle, as the callers do, and how long it takes by the way of
+  the hand, which is raw yaw. Its misses are part of the stroke, so a rule that lengthens a stroke must go by where it lands. Going by the
+  mark, a view once stood eleven degrees beside a furnace for 3000 ticks. `alwaysArrivesHoweverOftenItWasInterrupted` is for that.
+- When a run stands still, attach to the client: an agent of forty lines that prints the fields of `GrindExecutor.runner` and
+  `RotationService` found that in a minute (`VirtualMachine.loadAgent`), and no log would have.
+- The navigator presses keys for the way the player will face when they are used (`RotationService.facing`), not for now.
+- A dodge has to be carried through (`dodge`). As soon as an arrow is going to miss, it is no danger any more, and without that the
+  navigator stepped back into its way.
+- `Harvester.dig` leaves the choice to `fell` while there is a `tree`. A state in which `fell` neither names a log nor leaves the tree
+  stands still for ever.
+- The measurements are in docs/HUMAN_PLAY.md, and `tools/human-play/measure.py` makes them again. The owner asked for crouching at trees;
+  the recordings do not bear it out, and the page says so.
+- The schematic builder still turns at once, because there speed is the point.
+- In a game test, a player who died stays on the death screen and every later course "passes" without anybody moving. `ForesightGameTest.reset`
+  respawns, and its dangers are first tried on somebody who stands still.
+
+## 2.5.02 (2026-12-25)
 
 AutoGrind goes on behind screens and in a window without the focus, on top of 2.5.01, which the next section describes:
 
