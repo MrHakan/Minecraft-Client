@@ -267,14 +267,15 @@ final class GrindGuard {
         // It may just stand about somewhere, or see no way over here. The work does not wait for that.
         if (++upThere > 160) { perch = null; onTheGround = 600; return; }
         if (player.getHealth() < 12 && player.getFoodData().needsFood() && g.eat(20)) return;
-        var box = threat.getBoundingBox();
+        // The nearest of it, and a little further in: right at its edge, next to it would be as good.
+        var box = threat.getBoundingBox().deflate(threat.getBbWidth() / 4, 0.1, threat.getBbWidth() / 4);
         Vec3 eye = player.getEyePosition(), nearest = new Vec3(Math.clamp(eye.x, box.minX, box.maxX), Math.clamp(eye.y, box.minY, box.maxY) - 0.1, Math.clamp(eye.z, box.minZ, box.maxZ));
         g.reach.aimAt(nearest, Gaze.Pace.URGENT);
         if (!player.isWithinEntityInteractionRange(threat, 0)) return;
         int weapon = g.inventory.findBestWeapon(InventoryService.familyOf(threat), 0.5, 1);
         if (weapon >= 0 && !g.inventory.select(GrindExecutor.OWNER, GrindExecutor.PRIORITY, weapon, false, true)) return;
         upThere = standoff = 0;
-        if (g.reach.aimedAt(threat) && player.getAttackStrengthScale(0.5f) >= 0.95f) MeleeSwing.attack(g.client, threat);
+        if ((g.reach.aimedAt(threat) || g.reach.aimedAt(nearest)) && player.getAttackStrengthScale(0.5f) >= 0.95f) MeleeSwing.attack(g.client, threat);
     }
 
     /** Whatever is close and means harm, is stronger and on its way, or shoots from further off and has just done so. */
