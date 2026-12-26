@@ -23,12 +23,16 @@ public final class Pathfinder extends Module {
         addBooleanSetting("avoidMobs", true, "Keep away from monsters");
         addBooleanSetting("fly", true, "Fly far journeys on elytra when you carry one and rockets");
         addNumberSetting("flyFrom", 250, 50, 2000, "How far a journey has to be to fly it, in blocks");
-        addNumberSetting("maxDrop", 3, 1, 20, "Furthest fall onto solid ground, in blocks; more than 3 hurts");
+        addNumberSetting("maxDrop", 3, 1, 20, "Furthest fall onto solid ground, in blocks; more than 3 hurts, but it never risks its life");
+        addBooleanSetting("natural", true, "Turn the view and work the way a person does. Off is quicker and looks like a machine");
+        addBooleanSetting("hop", true, "Jump along while running straight on. Faster, and makes hungry sooner");
+        addBooleanSetting("crouch", true, "Crouch for the bottom of a tree, then stand up and work upwards");
     }
 
     public Navigator.Preferences preferences() {
         return new Navigator.Preferences(getBooleanSetting("dig", true), getBooleanSetting("breakBuildings", false), getBooleanSetting("build", true),
-                getBooleanSetting("leap", true), getBooleanSetting("sprint", true), getBooleanSetting("avoidMobs", true), (int) getNumberSetting("maxDrop", 3));
+                getBooleanSetting("leap", true), getBooleanSetting("sprint", true), getBooleanSetting("avoidMobs", true), (int) getNumberSetting("maxDrop", 3),
+                getBooleanSetting("natural", true), getBooleanSetting("hop", true), getBooleanSetting("crouch", true));
     }
 
     public List<Route.Step> route() { return service(Navigator.class).remaining(); }

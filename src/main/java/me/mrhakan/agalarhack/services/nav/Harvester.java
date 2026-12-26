@@ -8,7 +8,9 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.IntSupplier;
 import java.util.function.Predicate;
+import me.mrhakan.agalarhack.services.Gaze;
 import me.mrhakan.agalarhack.services.OpenScreens;
+import me.mrhakan.agalarhack.services.PlayerInputOverrides;
 import me.mrhakan.agalarhack.services.WorldActions;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -76,6 +78,11 @@ public final class Harvester {
     private final Map<Long, Integer> dugAt = new HashMap<>();
     /** How often that has happened lately, and the ticks to wait before the next dig because of it. */
     private int clock, refused, breather;
+    /** The tree being felled, for how long it has not got on, and the ones that have to be dug like anything else. */
+    private Felling.Trunk tree;
+    private int stuck;
+    private BlockPos preferred;
+    private final Set<Long> ordinary = new HashSet<>();
     /** How many more items are wanted, so that digging stops once enough is lying about. */
     private IntSupplier needed = () -> Integer.MAX_VALUE;
     private Listener listener = (owner, dug, problem) -> { };
@@ -116,6 +123,8 @@ public final class Harvester {
         known = new ArrayList<>();
         centre = null;
         givenUp.clear();
+        ordinary.clear();
+        leaveTree(false);
         surfacing = false;
         dugAt.clear();
         refused = breather = 0;
@@ -170,6 +179,7 @@ public final class Harvester {
         wanted = null;
         finder = null;
         target = null;
+        leaveTree(false);
         loot = null;
         leg = null;
         settle = 0;
@@ -192,6 +202,9 @@ public final class Harvester {
         // Somebody else took the wheel. This is theirs now.
         if (navigator.active() && !navigator.owns(owner)) { end("something else started travelling"); return; }
         clock++;
+        navigator.hands().natural(navigator.wishes().natural());
+        // On the way somewhere the navigator sees to it itself.
+        if (!navigator.active() && navigator.reacts()) { navigator.hands().stopDigging(); return; }
         if (surfacing) {
             if (navigator.active()) return;
             surfacing = false;
@@ -200,6 +213,7 @@ public final class Harvester {
         try {
             search();
             if (target == null && enoughLying() && collect()) return;
+            if (fell()) return;
             if (dig() || collect()) return;
             if (limit > 0 && dug >= limit) end(null);
             else travel();
@@ -252,6 +266,95 @@ public final class Harvester {
 
     private boolean still(BlockPos pos) { return wanted.test(mc.level.getBlockState(pos)); }
 
+    // ---------------------------------------------------------------- felling
+
+    /**
+     * Goes about a tree the way a person does, see {@link Felling}. True while that means walking; which log is next
+     * is in {@link #preferred} otherwise, and the digging goes on as with any other block.
+     */
+    private boolean fell() {
+        preferred = null;
+        if (given || !navigator.hands().natural() || known.isEmpty() && tree == null) return false;
+        if (tree != null && target != null) {
+            // The lowest one is at the feet. Down to it, and up again for the next.
+            if (navigator.wishes().crouch() && tree.base().equals(log(target))) PlayerInputOverrides.hold(PlayerInputOverrides.Key.SNEAK);
+            return false;
+        }
+        if (target != null || !steady()) return false;
+        // Enough, even halfway up.
+        if (limit > 0 && dug >= limit) { leaveTree(false); return false; }
+        if (tree == null && !choose()) return false;
+
+        Vec3 at = mc.player.position();
+        Felling.Trunk trunk = tree;
+        BlockPos base = new BlockPos(trunk.base().x(), trunk.base().y(), trunk.base().z());
+        double away = Math.hypot(at.x - base.getX() - 0.5, at.z - base.getZ() - 0.5);
+        int next = 0;
+        while (next < trunk.tall() && !still(base.above(next))) next++;
+        Hands hands = navigator.hands();
+        Felling.Part part = Felling.next(trunk, up -> still(base.above(up)), away, hands.reach());
+        if (part == Felling.Part.GO_UP_TO && away < 2.2 && !navigator.active() && hands.visible(base.above(next)) != null) part = Felling.Part.LOW;
+        switch (part) {
+            case GO_UP_TO -> {
+                if (navigator.active() && navigator.owns(owner)) return true;
+                Goal goal = ++stuck > 2 ? null : navigator.beside(base);
+                if (goal == null || !navigator.go(owner, goal)) { leaveTree(true); return false; }
+                leg = null;
+                return true;
+            }
+            case STEP_IN -> {
+                LiveTerrain look = navigator.look();
+                boolean room = RouteSearch.stand(look, base.getX(), base.getY(), base.getZ()) >= 0 && Terrain.open(look.at(base.getX(), base.getY() + 1, base.getZ()));
+                if (!room || Math.abs(at.y - base.getY()) > 0.6 || ++stuck > 60) { leaveTree(true); return false; }
+                navigator.cancel(owner);
+                hands.beginTick();
+                // Up already on the way in, where the next one hangs, and without turning round for it.
+                hands.look(mc.player.getYRot(), -72, 8, Gaze.Pace.CALM);
+                navigator.stepTo(base);
+                return true;
+            }
+            case LOW, UP -> {
+                preferred = base.above(next);
+                if (hands.inReach(preferred) && hands.visible(preferred) != null && takeable(preferred)) { stuck = 0; return false; }
+                if (++stuck > 10) { leaveTree(true); return false; }
+                preferred = null;
+                return false;
+            }
+            default -> { leaveTree(true); return false; }
+        }
+    }
+
+    private static Felling.Log log(BlockPos pos) { return new Felling.Log(pos.getX(), pos.getY(), pos.getZ()); }
+
+    /** Picks the tree to go for, if there is a proper one that can be walked up to. */
+    private boolean choose() {
+        if (navigator.active() && navigator.owns(owner) && leg == null) return false;
+        List<Felling.Log> logs = new ArrayList<>();
+        for (BlockPos pos : known) if (mc.level.getBlockState(pos).is(net.minecraft.tags.BlockTags.LOGS)) logs.add(log(pos));
+        if (logs.size() < Felling.TRUNK) return false;
+        Vec3 at = mc.player.position();
+        int tried = 0;
+        for (Felling.Trunk trunk : Felling.trunks(logs, at.x, at.y, at.z)) {
+            BlockPos base = new BlockPos(trunk.base().x(), trunk.base().y(), trunk.base().z());
+            if (ordinary.contains(base.asLong())) continue;
+            if (++tried > 4) break;
+            // A log on its side under it, or a floor it grows out of, and it is no tree to walk up to.
+            if (navigator.beside(base) == null) { ordinary.add(base.asLong()); continue; }
+            tree = trunk;
+            stuck = 0;
+            return true;
+        }
+        return false;
+    }
+
+    /** @param forGood whether what is left of it is dug like any other block */
+    private void leaveTree(boolean forGood) {
+        if (forGood && tree != null) ordinary.add(new BlockPos(tree.base().x(), tree.base().y(), tree.base().z()).asLong());
+        tree = null;
+        preferred = null;
+        stuck = 0;
+    }
+
     // ---------------------------------------------------------------- digging
 
     /** Digs whatever can be reached from here. False when there is nothing. */
@@ -268,6 +371,8 @@ public final class Harvester {
             dug++;
             breather = Math.min(40, refused * 6);
         }
+        // What comes next with a tree is for fell() to say, and it has not been asked since the last log went.
+        if (target == null && tree != null && preferred == null) return true;
         if (target == null) {
             if (limit > 0 && dug >= limit || !steady()) return false;
             if (breather > 0) { breather--; return true; }
@@ -278,7 +383,7 @@ public final class Harvester {
                 glance = target == null ? 10 : 0;
             }
             BlockPos dangerous = null;
-            for (BlockPos pos : target == null ? known : List.<BlockPos>of()) {
+            for (BlockPos pos : target != null ? List.<BlockPos>of() : preferred != null ? List.of(preferred) : handiest(hands)) {
                 if (!hands.inReach(pos) || hands.visible(pos) == null) continue;
                 // It ran in after this was found.
                 if (holdsLava(pos)) { dangerous = pos; continue; }
@@ -310,6 +415,19 @@ public final class Harvester {
             target = null;
         }
         return true;
+    }
+
+    /** The blocks within reach, the ones first that take the least turning and stretching to get at. */
+    private List<BlockPos> handiest(Hands hands) {
+        Vec3 eye = mc.player.getEyePosition(), view = mc.player.getViewVector(1);
+        List<BlockPos> near = new ArrayList<>();
+        for (BlockPos pos : known) if (hands.inReach(pos)) near.add(pos);
+        near.sort(java.util.Comparator.comparingDouble(pos -> {
+            Vec3 way = Vec3.atCenterOf(pos).subtract(eye);
+            double far = way.length();
+            return Math.toDegrees(Math.acos(Math.clamp(way.dot(view) / Math.max(far, 1e-6), -1, 1))) / 30 + far * 0.5;
+        }));
+        return near;
     }
 
     /**

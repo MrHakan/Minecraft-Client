@@ -375,9 +375,18 @@ public final class GrindExecutor {
         if (--promiseAge <= 0) {
             promiseAge = 200;
             promisedStone = survival && survivalTasks != null ? survivalTasks.stoneNeeded()
-                    : runTarget == null ? 0 : GrindStoragePolicy.reservesFor(runTarget, runWanted).getOrDefault(GrindBook.COBBLESTONE, 0);
+                    : runTarget == null ? 0 : stoneForRun();
         }
         return promisedStone;
+    }
+
+    /** What is left of the plan says it. Left out, the last piece for a pickaxe went into climbing out of the hole it came from, time and again. */
+    private int stoneForRun() {
+        try {
+            return GrindExecutionPlan.needs(GrindBook.COBBLESTONE, GrindExecutionPlan.plan(runTarget, runWanted, items.planningInventory(runTarget), stations.craftingTablePos != null, stations.furnacePos != null));
+        } catch (RuntimeException unplannable) {
+            return GrindStoragePolicy.reservesFor(runTarget, runWanted).getOrDefault(GrindBook.COBBLESTONE, 0);
+        }
     }
     private int promiseAge, promisedStone;
 

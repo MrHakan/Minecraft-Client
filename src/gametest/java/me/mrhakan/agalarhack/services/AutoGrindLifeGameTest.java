@@ -270,7 +270,10 @@ public final class AutoGrindLifeGameTest implements FabricClientGameTest {
         stone(10);
         give(new ItemStack(Items.STONE_PICKAXE), new ItemStack(Items.DIAMOND, 3));
         run("cobblestone", 8);
-        for (int tick = 0; tick < 600 && count(Items.COBBLESTONE) < 2; tick++) context.waitTick();
+        // By what has been dug and not by what is carried: it may pick up all eight in one go, and be done with them.
+        // Asked only once it is at work, because until then the harvester still has the count of the time before.
+        for (int tick = 0; tick < 600 && !context.computeOnClient(client -> grind.harvester.owns(GrindExecutor.OWNER) && grind.harvester.dug() >= 3); tick++) context.waitTick();
+        if (!context.computeOnClient(client -> grind.running())) return "was done before it could die, which proves nothing";
         onServer(player -> player.kill(player.level()));
         context.waitFor(client -> !client.player.isAlive() || grind.revival.active(), 60);
         String end = finish(3000, () -> true);
@@ -738,6 +741,11 @@ public final class AutoGrindLifeGameTest implements FabricClientGameTest {
     }
 
     private void reset() {
+        // Whoever is left dead by one scenario fails every one after it, and none of them says why.
+        if (context.computeOnClient(client -> client.player.isDeadOrDying())) {
+            context.runOnClient(client -> client.player.respawn());
+            context.waitFor(client -> client.player != null && !client.player.isDeadOrDying(), 200);
+        }
         context.runOnClient(client -> { grind.stop(); client.gui.setScreen(null); });
         onServer(player -> {
             ServerLevel level = player.level();

@@ -8,12 +8,12 @@ import java.util.function.Predicate;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
-import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.monster.Creeper;
-import net.minecraft.world.entity.monster.Enemy;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.PotentSulfurBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
+import net.minecraft.world.phys.shapes.CollisionContext;
 
 /**
  * The loaded world as a {@link Terrain}. Reads each cell once and keeps it, so one of these is good
@@ -23,10 +23,8 @@ import net.minecraft.world.level.chunk.LevelChunkSection;
  */
 final class LiveTerrain implements Terrain {
     private static final int READ = 1 << 31;
-    private static final int MAX_MOBS = 32;
-    private static final double MOB_RANGE = 40;
-
-    private record Threat(double x, double y, double z, double keepAway) { }
+    /** How far up from its vent a geyser throws whoever is over it. */
+    private static final int GEYSER = 14;
 
     private final ClientLevel level;
     private final Toolbelt tools;
@@ -36,16 +34,19 @@ final class LiveTerrain implements Terrain {
     private final Map<Long, int[]> sections = new HashMap<>();
     private final Map<Long, LevelChunk> chunks = new HashMap<>();
     private final Map<Long, Double> blamed;
-    private final List<Threat> threats = new ArrayList<>();
+    private final List<Threats.Threat> threats;
+    private final List<BlockPos> geysers = new ArrayList<>();
     private long lastKey = Long.MIN_VALUE;
     private int[] last;
 
     /**
      * @param keep       blocks that must stay whatever they are made of
      * @param breakBuilt whether blocks that somebody placed may be broken
+     * @param plans      whether a way is going to be planned over it, for which it matters what moves about there
+     * @param avoidMobs  whether monsters are among what matters
      * @param blamed     cells that did not work out before, and how much to hold it against them
      */
-    LiveTerrain(Minecraft mc, Toolbelt tools, Predicate<BlockPos> keep, boolean breakBuilt, boolean avoidMobs, Map<Long, Double> blamed) {
+    LiveTerrain(Minecraft mc, Toolbelt tools, Predicate<BlockPos> keep, boolean breakBuilt, boolean plans, boolean avoidMobs, Map<Long, Double> blamed) {
         this.level = mc.level;
         this.tools = tools;
         this.keep = keep;
@@ -53,12 +54,7 @@ final class LiveTerrain implements Terrain {
         this.blamed = blamed;
         bottom = level.getMinY();
         top = level.getMaxY();
-        if (!avoidMobs) return;
-        for (var entity : level.entitiesForRendering()) {
-            if (threats.size() == MAX_MOBS) break;
-            if (entity instanceof Enemy && entity instanceof LivingEntity mob && mob.isAlive() && mob.distanceToSqr(mc.player) < MOB_RANGE * MOB_RANGE)
-                threats.add(new Threat(mob.getX(), mob.getY(), mob.getZ(), mob instanceof Creeper ? 7 : 4));
-        }
+        threats = plans ? Threats.around(mc, avoidMobs) : List.of();
     }
 
     @Override public int at(int x, int y, int z) {
@@ -82,7 +78,7 @@ final class LiveTerrain implements Terrain {
     private boolean framesPortal(int x, int y, int z) {
         for (net.minecraft.core.Direction side : net.minecraft.core.Direction.values()) {
             BlockState beside = state(x + side.getStepX(), y + side.getStepY(), z + side.getStepZ());
-            if (beside != null && beside.is(net.minecraft.world.level.block.Blocks.NETHER_PORTAL)) return true;
+            if (beside != null && beside.is(Blocks.NETHER_PORTAL)) return true;
         }
         return false;
     }
@@ -90,7 +86,7 @@ final class LiveTerrain implements Terrain {
     private boolean besideField(int x, int y, int z) {
         for (net.minecraft.core.Direction side : net.minecraft.core.Direction.Plane.HORIZONTAL) {
             BlockState beside = state(x + side.getStepX(), y, z + side.getStepZ());
-            if (beside != null && beside.is(net.minecraft.world.level.block.Blocks.FARMLAND)) return true;
+            if (beside != null && beside.is(Blocks.FARMLAND)) return true;
         }
         return false;
     }
@@ -102,7 +98,7 @@ final class LiveTerrain implements Terrain {
         if (state == null) return UNKNOWN | KEEP;
         int traits = BlockTraits.of(state);
         if ((traits & BlockTraits.BUILT) != 0 && !breakBuilt) traits |= KEEP;
-        if (state.is(net.minecraft.world.level.block.Blocks.OBSIDIAN) && framesPortal(x, y, z)) traits |= KEEP;
+        if (state.is(Blocks.OBSIDIAN) && framesPortal(x, y, z)) traits |= KEEP;
         if ((traits & WATER) != 0) {
             if (besideField(x, y, z)) traits |= BlockTraits.WATERS_FIELD;
             BlockPos pos = new BlockPos(x, y, z);
@@ -120,6 +116,7 @@ final class LiveTerrain implements Terrain {
             chunk = level.getChunkSource().getChunkNow(x >> 4, z >> 4);
             if (chunk == null) return null;
             chunks.put(key, chunk);
+            chunk.getBlockEntities().forEach((pos, entity) -> { if (entity instanceof PotentSulfurBlockEntity) geysers.add(pos.immutable()); });
         }
         LevelChunkSection section = chunk.getSection(chunk.getSectionIndex(y));
         return section.getBlockState(x & 15, y & 15, z & 15);
@@ -130,7 +127,37 @@ final class LiveTerrain implements Terrain {
         return state == null ? Costs.INFINITE : tools.ticks(state);
     }
 
+    /** The same world for a {@link Body} to move in, with every shape as it is. */
+    Body.Space space(net.minecraft.world.entity.Entity whose) {
+        CollisionContext context = CollisionContext.of(whose);
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        return new Body.Space() {
+            @Override public int at(int x, int y, int z) { return LiveTerrain.this.at(x, y, z); }
+            @Override public void solids(int x, int y, int z, List<Body.Box> into) {
+                if (y < bottom || y > top) return;
+                BlockState state = state(x, y, z);
+                // Whatever is there has not been sent yet. The game holds everybody still at its edge, and so does this.
+                if (state == null) { into.add(new Body.Box(x, y, z, x + 1, y + 1, z + 1)); return; }
+                if (state.isAir()) return;
+                state.getCollisionShape(level, pos.set(x, y, z), context).forAllBoxes((ax, ay, az, bx, by, bz) -> into.add(new Body.Box(x + ax, y + ay, z + az, x + bx, y + by, z + bz)));
+            }
+            private net.minecraft.world.level.block.Block block(int x, int y, int z) {
+                BlockState state = y < bottom || y > top ? null : state(x, y, z);
+                return (state == null ? Blocks.AIR.defaultBlockState() : state).getBlock();
+            }
+            @Override public double slip(int x, int y, int z) { return block(x, y, z).getFriction(); }
+            @Override public double drag(int x, int y, int z) { return block(x, y, z).getSpeedFactor(); }
+            @Override public double spring(int x, int y, int z) { return block(x, y, z).getJumpFactor(); }
+        };
+    }
+
     @Override public double blame(int x, int y, int z) { return blamed.isEmpty() ? 0 : blamed.getOrDefault(BlockPos.asLong(x, y, z), 0.0); }
+
+    /** What gives way, sets something off or wakes somebody, at the feet or under them. */
+    @Override public double caution(int x, int y, int z) {
+        BlockState feet = y < bottom || y > top ? null : state(x, y, z), floor = y - 1 < bottom || y - 1 > top ? null : state(x, y - 1, z);
+        return (feet == null ? 0 : BlockTraits.caution(feet)) + (floor == null ? 0 : BlockTraits.caution(floor));
+    }
 
     @Override public double danger(int x, int y, int z) {
         double cost = 0;
@@ -139,11 +166,9 @@ final class LiveTerrain implements Terrain {
         if ((cell & BlockTraits.PORTAL) != 0) cost += 400;
         // Climbing out of there ends in a hop, and a hop tramples the farmland it ends on. Round it, then.
         if ((cell & BlockTraits.WATERS_FIELD) != 0) cost += 60;
-        for (Threat threat : threats) {
-            double dx = x + 0.5 - threat.x, dy = y - threat.y, dz = z + 0.5 - threat.z;
-            double far = Math.sqrt(dx * dx + dy * dy + dz * dz);
-            if (far < threat.keepAway) cost += 6 * (threat.keepAway - far);
-        }
+        cost += caution(x, y, z);
+        for (BlockPos vent : geysers) if (vent.getX() == x && vent.getZ() == z && y > vent.getY() && y <= vent.getY() + GEYSER) cost += 400;
+        for (Threats.Threat threat : threats) cost += threat.cost(x + 0.5, y, z + 0.5);
         return cost;
     }
 }

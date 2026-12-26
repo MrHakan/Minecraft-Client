@@ -18,6 +18,8 @@ public record Route(List<Step> steps, boolean complete, double cost) {
         CLIMB,
         /** Place a block ahead and walk onto it. */
         BRIDGE,
+        /** Place a block against the wall further down, and drop onto that: down where it is too deep to drop. */
+        LEDGE,
         /** Jump and place a block underneath. */
         PILLAR,
         /** Dig the block underfoot and drop. */

@@ -179,7 +179,7 @@ final class GrindGuard {
             else if (!near) { g.travel.moveNear(threat.blockPosition()); return; }
         } else g.travel.cancelMovement();
         if (!near) {
-            g.reach.aimAt(threat.getBoundingBox().getCenter());
+            g.reach.aimAt(threat.getBoundingBox().getCenter(), Gaze.Pace.URGENT);
             // Down a pit, over a gap or behind bars it does not come, and both would stand there for ever.
             if (++standoff > (stronger(threat) ? STANDOFF_STRONGER : STANDOFF)) { letBe.put(threat.getId(), clock + LET_BE); standoff = 0; }
             return;
@@ -188,8 +188,8 @@ final class GrindGuard {
         int weapon = g.inventory.findBestWeapon(InventoryService.familyOf(threat), 0.5, 1);
         if (weapon >= 0 && !g.inventory.select(GrindExecutor.OWNER, GrindExecutor.PRIORITY, weapon, false, true)) return;
         Vec3 middle = threat.getBoundingBox().getCenter();
-        g.reach.aimAt(middle);
-        if (g.reach.aimedAt(middle) && player.getAttackStrengthScale(0.5f) >= 0.95f) MeleeSwing.attack(g.client, threat);
+        g.reach.aimAt(middle, Gaze.Pace.URGENT);
+        if (g.reach.aimedAt(threat) && player.getAttackStrengthScale(0.5f) >= 0.95f) MeleeSwing.attack(g.client, threat);
     }
 
     /** What wins against somebody standing on the same floor, good armour or not. None of them can reach up. */
@@ -267,17 +267,18 @@ final class GrindGuard {
         // It may just stand about somewhere, or see no way over here. The work does not wait for that.
         if (++upThere > 160) { perch = null; onTheGround = 600; return; }
         if (player.getHealth() < 12 && player.getFoodData().needsFood() && g.eat(20)) return;
-        var box = threat.getBoundingBox();
+        // The nearest of it, and a little further in: right at its edge, next to it would be as good.
+        var box = threat.getBoundingBox().deflate(threat.getBbWidth() / 4, 0.1, threat.getBbWidth() / 4);
         Vec3 eye = player.getEyePosition(), nearest = new Vec3(Math.clamp(eye.x, box.minX, box.maxX), Math.clamp(eye.y, box.minY, box.maxY) - 0.1, Math.clamp(eye.z, box.minZ, box.maxZ));
-        g.reach.aimAt(nearest);
+        g.reach.aimAt(nearest, Gaze.Pace.URGENT);
         if (!player.isWithinEntityInteractionRange(threat, 0)) return;
         int weapon = g.inventory.findBestWeapon(InventoryService.familyOf(threat), 0.5, 1);
         if (weapon >= 0 && !g.inventory.select(GrindExecutor.OWNER, GrindExecutor.PRIORITY, weapon, false, true)) return;
         upThere = standoff = 0;
-        if (g.reach.aimedAt(nearest) && player.getAttackStrengthScale(0.5f) >= 0.95f) MeleeSwing.attack(g.client, threat);
+        if ((g.reach.aimedAt(threat) || g.reach.aimedAt(nearest)) && player.getAttackStrengthScale(0.5f) >= 0.95f) MeleeSwing.attack(g.client, threat);
     }
 
-    /** Whatever is close and means harm, is stronger and on its way, or shoots from further off and has just hit. */
+    /** Whatever is close and means harm, is stronger and on its way, or shoots from further off and has just done so. */
     private LivingEntity threat() {
         var player = g.client.player;
         return StreamSupport.stream(g.client.level.entitiesForRendering().spliterator(), false)
@@ -291,7 +292,7 @@ final class GrindGuard {
                     double far = player.distanceTo(mob);
                     // Right below one's own feet it is out of sight, and no less there for that.
                     if (perch != null && far < 6 && mob instanceof Mob one && (one.isAggressive() || stronger(mob))) return true;
-                    return (far <= CLOSE || onTheGround == 0 && stronger(mob) && far <= (mob instanceof Mob one && one.isAggressive() ? SEEN : 7) && Math.abs(mob.getY() - player.getY()) < 7 || shoots(mob) && far <= ARCHER && hurtAgo < 100) && player.hasLineOfSight(mob);
+                    return (far <= CLOSE || onTheGround == 0 && stronger(mob) && far <= (mob instanceof Mob one && one.isAggressive() ? SEEN : 7) && Math.abs(mob.getY() - player.getY()) < 7 || shoots(mob) && far <= ARCHER && (hurtAgo < 100 || g.navigator.underFire())) && player.hasLineOfSight(mob);
                 })
                 .min(Comparator.comparingDouble(player::distanceToSqr)).orElse(null);
     }

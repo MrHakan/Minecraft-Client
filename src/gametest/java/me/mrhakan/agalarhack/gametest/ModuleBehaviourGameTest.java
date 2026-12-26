@@ -2876,18 +2876,38 @@ public class ModuleBehaviourGameTest implements FabricClientGameTest {
             throw new AssertionError("AutoGrind changed both blocks and received both drops but did not "
                     + "complete its task: " + state);
         }
-        float finalYaw = context.computeOnClient(client -> client.player.getYRot());
-        float finalPitch = context.computeOnClient(client -> client.player.getXRot());
-        if (Math.abs(net.minecraft.util.Mth.wrapDegrees(finalYaw - originalYaw)) > 0.01f
-                || Math.abs(finalPitch - originalPitch) > 0.01f) {
-            throw new AssertionError("AutoGrind did not release its temporary aim rotation: original="
-                    + originalYaw + "/" + originalPitch + " final=" + finalYaw + "/" + finalPitch);
+        // Working naturally it leaves the view where the last block was, as a person does, and lets go of it.
+        // So the player turns it now, and nobody may turn it back.
+        context.runOnClient(client -> { client.player.setYRot(originalYaw); client.player.setXRot(originalPitch); });
+        context.waitTicks(10);
+        requireView(context, originalYaw, originalPitch, "AutoGrind did not let go of the view");
+        // Turning at once it gives the view back as well, as it always has.
+        var rotations = me.mrhakan.agalarhack.services.ClientServices.require(me.mrhakan.agalarhack.services.RotationService.class);
+        var pathfinder = me.mrhakan.agalarhack.AgalarHackClient.moduleManager.getModule("Pathfinder");
+        context.runOnClient(client -> pathfinder.settings.setSetting("natural", false));
+        try {
+            for (int tick = 0; tick < 4; tick++) {
+                context.runOnClient(client -> rotations.turnTo("test", 50, originalYaw + 80, 10, 1, me.mrhakan.agalarhack.services.Gaze.Pace.CALM, true));
+                context.waitTick();
+            }
+            if (context.computeOnClient(client -> Math.abs(net.minecraft.util.Mth.wrapDegrees(client.player.getYRot() - originalYaw))) < 60) throw new AssertionError("the view never turned, so giving it back proves nothing");
+            context.runOnClient(client -> rotations.release("test"));
+            context.waitTicks(2);
+            requireView(context, originalYaw, originalPitch, "the view was not given back");
+        } finally {
+            context.runOnClient(client -> pathfinder.settings.setSetting("natural", true));
         }
         LOGGER.info("  AutoGrind broke nearby logs, confirmed drops, and resumed from inventory");
         grindReportsMovementForDistantLogs(context, singleplayer);
     }
 
     /** A visible target outside vanilla reach pauses honestly, then resumes after manual movement. */
+    private static void requireView(ClientGameTestContext context, float yaw, float pitch, String otherwise) {
+        float nowYaw = context.computeOnClient(client -> client.player.getYRot()), nowPitch = context.computeOnClient(client -> client.player.getXRot());
+        if (Math.abs(net.minecraft.util.Mth.wrapDegrees(nowYaw - yaw)) > 0.01f || Math.abs(nowPitch - pitch) > 0.01f)
+            throw new AssertionError(otherwise + ": expected=" + yaw + "/" + pitch + " final=" + nowYaw + "/" + nowPitch);
+    }
+
     private void grindReportsMovementForDistantLogs(ClientGameTestContext context,
             TestSingleplayerContext singleplayer) {
         BlockPos base = sceneBase.offset(0, 0, 540);

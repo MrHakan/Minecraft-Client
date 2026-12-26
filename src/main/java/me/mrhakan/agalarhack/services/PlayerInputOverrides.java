@@ -66,6 +66,18 @@ public final class PlayerInputOverrides {
         return held;
     }
 
+    /** What has been asked for so far this tick, for whoever wants to think about where that leads. */
+    public static java.util.Set<Key> asked() { return pending.isEmpty() ? java.util.Set.of() : java.util.Set.copyOf(pending); }
+
+    /**
+     * Asks for exactly these keys instead of what was asked for so far. For the one who asked, on second thoughts:
+     * it takes back requests, and still never a key the player is holding.
+     */
+    public static void insteadHold(java.util.Collection<Key> keys) {
+        pending.clear();
+        pending.addAll(keys);
+    }
+
     /** A world change or disconnect must not leave a request from the old one waiting. */
     public static void clear() {
         pending.clear();

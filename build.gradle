@@ -260,7 +260,7 @@ def gameTestGroups = [
                   'WorldTransitionGameTest', 'InventoryContentionGameTest', 'ProfileBindingGameTest', 'ExternalAddonGameTest',
                   'VisualAcceptanceGameTest', 'ModuleBrowserGameTest', 'SkinGameTest', 'DedicatedServerGameTest'],
         modules: ['ModuleBehaviourGameTest', 'NewModulesGameTest'],
-        travel : ['NavigatorGameTest', 'JourneyGameTest', 'FlightGameTest', 'BuilderGameTest', 'TravelCampaignGameTest'],
+        travel : ['NavigatorGameTest', 'ForesightGameTest', 'JourneyGameTest', 'FlightGameTest', 'BuilderGameTest', 'TravelCampaignGameTest'],
         grind  : ['SurvivalTasksGameTest', 'WildCampaignGameTest', 'NetherCampaignGameTest'],
 ]
 tasks.named('processGametestResources') {

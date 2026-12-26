@@ -16,6 +16,14 @@ class GrindExecutionPlanTest {
         return -1;
     }
 
+    /** An iron pickaxe has no stone in it, and takes a stone pickaxe and a furnace to get to. */
+    @Test void knowsTheStoneThatToolsAndStationsTake() {
+        assertEquals(11, GrindExecutionPlan.needs(GrindBook.COBBLESTONE, GrindExecutionPlan.plan(GrindBook.IRON_PICKAXE, 1, Map.of(), false, false)));
+        assertEquals(8, GrindExecutionPlan.needs(GrindBook.COBBLESTONE, GrindExecutionPlan.plan(GrindBook.IRON_PICKAXE, 1, Map.of(GrindBook.STONE_PICKAXE, 1), true, false)));
+        assertEquals(0, GrindExecutionPlan.needs(GrindBook.COBBLESTONE, GrindExecutionPlan.plan(GrindBook.IRON_PICKAXE, 1, Map.of(GrindBook.STONE_PICKAXE, 1), true, true)));
+        assertEquals(3, GrindExecutionPlan.needs(GrindBook.COBBLESTONE, GrindExecutionPlan.plan(GrindBook.STONE_PICKAXE, 1, Map.of(GrindBook.COBBLESTONE, 3), true, true)), "carried already, and still spoken for");
+    }
+
     @Test void woodenPickaxePlanBuildsAndPlacesItsTableBeforeTheThreeByThreeRecipe() {
         List<GrindExecutionPlan.Step> steps = GrindExecutionPlan.plan(
                 GrindBook.WOODEN_PICKAXE, 1, Map.of(), false, false);

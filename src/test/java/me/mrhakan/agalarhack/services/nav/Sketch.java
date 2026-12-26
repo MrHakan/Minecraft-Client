@@ -13,6 +13,8 @@ import java.util.Map;
  * D  shut door across the x axis      I  the same in iron
  * v  sand           *  fire           ?  not loaded
  * B  bedrock        >  water running east, and < west
+ * t  a stalactite
+ * m  magma          c  cactus          h  hay            j  slime          b  bed
  * </pre>
  */
 final class Sketch implements Terrain {
@@ -67,6 +69,12 @@ final class Sketch implements Terrain {
             case 'v' -> FULL | FALLS;
             case '*' -> HURTS | REPLACEABLE;
             case '?' -> UNKNOWN;
+            case 'm' -> FULL | HOT | SEARS;
+            case 'c' -> 15 | HOT;
+            case 't' -> FULL | OBSTACLE | HOT | FALLS;
+            case 'h' -> FULL | SOFT;
+            case 'j' -> FULL | BOUNCY;
+            case 'b' -> 9 | HALVES_FALLS | KEEP;
             default -> throw new IllegalArgumentException("nothing is drawn as " + block(x, y, z));
         };
     }

@@ -589,7 +589,10 @@ Draws the way .goto, .mine and AutoGrind are taking, and sets what they may do o
 | `avoidMobs` | `true` | `true/false or on/off` | Keep away from monsters |
 | `fly` | `true` | `true/false or on/off` | Fly far journeys on elytra when you carry one and rockets |
 | `flyFrom` | `250` | `50..2000` | How far a journey has to be to fly it, in blocks |
-| `maxDrop` | `3` | `1..20` | Furthest fall onto solid ground, in blocks; more than 3 hurts |
+| `maxDrop` | `3` | `1..20` | Furthest fall onto solid ground, in blocks; more than 3 hurts, but it never risks its life |
+| `natural` | `true` | `true/false or on/off` | Turn the view and work the way a person does. Off is quicker and looks like a machine |
+| `hop` | `true` | `true/false or on/off` | Jump along while running straight on. Faster, and makes hungry sooner |
+| `crouch` | `true` | `true/false or on/off` | Crouch for the bottom of a tree, then stand up and work upwards |
 
 ### ReverseStep
 

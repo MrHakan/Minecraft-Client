@@ -45,6 +45,8 @@ public final class ChestRun {
     private BlockPos chest;
     private boolean open;
     private int waited, looks, before;
+    /** Ticks to wait for the chest to open before clicking on it once more. */
+    private int clicked;
 
     public ChestRun(Navigator navigator, RotationService rotations, UtilityActionManager actions, String owner, int priority) {
         this.navigator = navigator; this.rotations = rotations; this.actions = actions; this.owner = owner; this.priority = priority;
@@ -104,7 +106,7 @@ public final class ChestRun {
         if (chest == null) {
             if (lacking().isEmpty() && !stowing() || left.isEmpty()) { rotations.release(owner); return false; }
             chest = left.poll();
-            waited = looks = 0;
+            waited = looks = clicked = 0;
         }
         open();
         return true;
@@ -122,10 +124,11 @@ public final class ChestRun {
         }
         Vec3 way = point.subtract(eye);
         float yaw = (float) Math.toDegrees(Math.atan2(-way.x, way.z)), pitch = (float) -Math.toDegrees(Math.atan2(way.y, Math.hypot(way.x, way.z)));
-        rotations.request(new RotationService.Request(owner, priority, RotationService.Mode.CLIENT, yaw, pitch, 540, 180, 90, false));
+        rotations.turnTo(owner, priority, yaw, pitch, 1, Gaze.Pace.CALM);
         // Shut by a cat or a block on top of it, perhaps. There are others.
         if (++waited > 60) { giveUp(); return; }
-        if (waited % 20 != 5 || mc.player.isShiftKeyDown() || Math.abs(TargetSelection.wrapDegrees(yaw - mc.player.getYRot())) > 2) return;
+        if (clicked > 0 && --clicked > 0 || waited < 5 || mc.player.isShiftKeyDown() || RotationMath.apart(yaw, pitch, mc.player.getYRot(), mc.player.getXRot()) > 2) return;
+        clicked = 20;
         WorldActions.use(mc, new BlockHitResult(point, WorldActions.faceTowards(chest, eye), chest, false));
     }
 

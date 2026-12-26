@@ -231,6 +231,16 @@ class RouteSearchTest {
         assertEquals(Status.UNREACHABLE, search(world, Goal.at(12, 11, 0), new Rules(false, 5, 3, false), 0, 11, 0).status());
     }
 
+    @Test void buildsItsWayDownWhereItIsTooDeepToDrop() {
+        for (int high = 3; high <= 9; high++) {
+            // On top of a block of rock, with nothing but the way it is going to make for itself.
+            Sketch world = plain().box(-2, 1, -2, 2, high, 2, 'B');
+            assertEquals(high <= 3 ? Status.FOUND : Status.UNREACHABLE, search(world, Goal.at(12, 1, 0), WALK, 0, high + 1, 0).status(), high + " high without a block");
+            Route route = route(world, Goal.at(12, 1, 0), BUILD, 0, high + 1, 0);
+            assertEquals(Math.max(0, (high - 2) / 2), count(route, Move.LEDGE), high + " high: " + moves(route));
+        }
+    }
+
     @Test void buildsUpToALedge() {
         Sketch world = plain().box(3, 1, -20, 60, 4, 20, '#');
         Route route = route(world, Goal.at(6, 5, 0), BUILD, 0, 1, 0);
@@ -268,6 +278,74 @@ class RouteSearchTest {
         assertEquals(0, count(route(hole.blame(0, 2, 0, 120), Goal.at(3, 3, 0), BUILD, 0, 1, 0), Move.PILLAR));
     }
 
+    @Test void leapsUpOneAndDownTwo() {
+        for (int up = -3; up <= 2; up++) {
+            Sketch world = Sketch.inTheAir().box(-4, 10, 0, 3, 10, 0, '#').box(6, 10 + up, 0, 9, 10 + up, 0, '#');
+            assertEquals(up >= -2 && up <= 1 ? Status.FOUND : Status.UNREACHABLE, search(world, Goal.at(8, 11 + up, 0), LEAP, 0, 11, 0).status(), up + " up");
+        }
+        // Three wide and up as well is more than a run is good for, and so is any of it under a low ceiling.
+        Sketch wide = Sketch.inTheAir().box(-4, 10, 0, 3, 10, 0, '#').box(7, 11, 0, 9, 11, 0, '#');
+        assertEquals(Status.UNREACHABLE, search(wide, Goal.at(8, 12, 0), LEAP, 0, 11, 0).status());
+        Sketch low = Sketch.inTheAir().box(-4, 10, 0, 3, 10, 0, '#').box(6, 11, 0, 9, 11, 0, '#').box(3, 14, 0, 6, 14, 0, '#');
+        assertEquals(Status.UNREACHABLE, search(low, Goal.at(8, 12, 0), LEAP, 0, 11, 0).status());
+    }
+
+    /** Five deep would not kill anybody. It is still no place to jump about over when there is a way round. */
+    @Test void leapsOverWhatIsHarmlessAndGoesRoundWhatIsNot() {
+        for (int deep : new int[] { 2, 5 }) {
+            // A trench two wide with ground on both sides, and a way round the end of it four blocks off.
+            // Two deep it is worth a leap, and one across it: down there would be no way out again.
+            Sketch world = Sketch.inTheAir().box(-4, 10, 0, 4, 10, 4, '#').box(7, 10, 0, 15, 10, 4, '#').box(5, 10, 4, 6, 10, 4, '#').box(5, 10 - deep, 0, 6, 10 - deep, 3, '#');
+            long leaps = count(route(world, Goal.at(9, 11, 0), LEAP, 2, 11, 0), Move.LEAP);
+            assertEquals(deep == 2 ? 1 : 0, leaps, "over a trench " + deep + " deep");
+        }
+    }
+
+    @Test void fallsAsFarAsItCanAffordAndNoFurther() {
+        for (int depth = 3; depth <= 20; depth++) {
+            Sketch world = Sketch.inTheAir().box(0, 30, 0, 3, 30, 0, '#').box(4, 30 - depth, 0, 8, 30 - depth, 0, '#');
+            RouteSearch search = search(world, Goal.at(6, 31 - depth, 0), new Rules(false, 0, 20, false), 0, 31, 0);
+            // Twelve points can be spared out of twenty, and the first three blocks are free.
+            assertEquals(depth <= 15 ? Status.FOUND : Status.UNREACHABLE, search.status(), "a drop of " + depth);
+            if (depth <= 15) assertTrue(search.route().cost() >= (depth - 3) * Harm.PRICE, "a drop of " + depth + " for " + search.route().cost());
+            RouteSearch weak = search(world, Goal.at(6, 31 - depth, 0), new Rules(false, 0, 20, false).with(new Harm(9, 3, 1, 0, false, false)), 0, 31, 0);
+            assertEquals(depth <= 4 ? Status.FOUND : Status.UNREACHABLE, weak.status(), "a drop of " + depth + " with little left");
+        }
+    }
+
+    @Test void takesTheStairsRatherThanTheDamage() {
+        // Eight down, and a way round by steps that takes some thirty blocks more.
+        Sketch world = Sketch.inTheAir().box(0, 20, 0, 3, 20, 12, '#').box(4, 12, 0, 12, 12, 0, '#');
+        for (int i = 0; i <= 8; i++) world.box(4 + i, 20 - i, 12, 4 + i, 20 - i, 12, '#');
+        world.box(12, 12, 0, 12, 12, 12, '#');
+        Route route = route(world, Goal.at(6, 13, 0), new Rules(false, 0, 20, false), 0, 21, 0);
+        assertTrue(route.steps().stream().anyMatch(step -> step.z() == 12), "jumped down eight blocks to save a walk");
+    }
+
+    @Test void jumpsDownOntoWhatIsSoft() {
+        for (char landing : new char[] { '#', 'h', 'j', 'b' }) {
+            Sketch world = Sketch.inTheAir().box(0, 20, 0, 3, 20, 0, '#').box(4, 13, 0, 4, 13, 0, landing).box(5, 13, 0, 8, 13, 0, '#');
+            RouteSearch search = search(world, Goal.at(7, 14, 0), WALK, 0, 21, 0);
+            assertEquals(landing == '#' ? Status.UNREACHABLE : Status.FOUND, search.status(), "seven down onto " + landing);
+        }
+    }
+
+    @Test void crossesMagmaOnlyWhenThereIsNoWayRound() {
+        Sketch round = plain().box(5, 0, -4, 7, 0, 4, 'm');
+        assertTrue(route(round, Goal.at(12, 1, 0), WALK, 0, 1, 0).steps().stream().noneMatch(step -> step.x() >= 5 && step.x() <= 7 && Math.abs(step.z()) <= 4), "walked over the magma");
+        Sketch only = room().box(5, 0, -5, 7, 0, 5, 'm');
+        Route route = route(only, Goal.at(12, 1, 0), WALK, 0, 1, 0);
+        assertTrue(route.cost() > 3 * Costs.SNEAK, "crouching takes its time: " + route.cost());
+        assertTrue(route.steps().stream().filter(step -> step.x() >= 5 && step.x() <= 7).allMatch(step -> step.move() == Move.WALK));
+        assertEquals(12 * Costs.SPRINT, route(only, Goal.at(12, 1, 0), WALK.with(new Harm(20, 3, 1, 0, true, false)), 0, 1, 0).cost(), 1e-6, "somebody fireproof just walks");
+    }
+
+    @Test void leavesWhatAStalactiteHangsFrom() {
+        // One way on, through a block with a spike hanging over it.
+        Sketch world = room().box(5, 1, -5, 5, 3, 5, 'B').box(5, 1, 0, 5, 2, 0, '#').set(5, 3, 0, 't');
+        assertEquals(Status.UNREACHABLE, search(world, Goal.at(9, 1, 0), DIG, 0, 1, 0).status());
+    }
+
     @Test void leapsTheWidestOnlyWithRoomForARun() {
         for (int gap = 1; gap <= 3; gap++) {
             // Standing on one block with a wall in the back.
@@ -281,6 +359,20 @@ class RouteSearchTest {
         Route route = route(world, Goal.at(20, 1, 1), WALK, 0, 1, 1);
         assertTrue(route.steps().stream().filter(step -> step.x() > 4 && step.x() < 16).noneMatch(step -> step.z() == 1),
                 "walked the edge of the lava");
+    }
+
+    @Test void doesNotPutAFootOnATrapAtACornerEither() {
+        Sketch ground = plain();
+        Terrain wired = new Terrain() {
+            @Override public int at(int x, int y, int z) { return ground.at(x, y, z); }
+            @Override public double digTicks(int x, int y, int z) { return 30; }
+            // A line of them with one gap.
+            @Override public double caution(int x, int y, int z) { return x == 5 && y == 1 && z != 3 ? 30 : 0; }
+            @Override public double danger(int x, int y, int z) { return caution(x, y, z); }
+        };
+        List<Route.Step> steps = route(wired, Goal.at(10, 1, 0), WALK, 0, 1, 0).steps();
+        for (int i = 1; i < steps.size(); i++) for (int x : new int[] { steps.get(i - 1).x(), steps.get(i).x() }) for (int z : new int[] { steps.get(i - 1).z(), steps.get(i).z() })
+            assertFalse(x == 5 && z != 3, "a foot on a plate between " + steps.get(i - 1) + " and " + steps.get(i));
     }
 
     @Test void staysOutOfFire() {

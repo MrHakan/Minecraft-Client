@@ -360,7 +360,7 @@ public final class Errands {
         begin("calling on the villagers", new Errand() {
             private final java.util.Set<Integer> seen = new java.util.HashSet<>();
             private AbstractVillager next;
-            private int tries, waited, called;
+            private int tries, waited, called, asked;
             @Override public boolean tick() {
                 if (mc.player.containerMenu instanceof net.minecraft.world.inventory.MerchantMenu) {
                     if (next != null) { called++; next = null; }
@@ -369,7 +369,7 @@ public final class Errands {
                 }
                 if (next == null) {
                     next = nearest();
-                    tries = waited = 0;
+                    tries = waited = asked = 0;
                     if (next == null) { say(ChatFormatting.GREEN, "Called on " + called + " villagers."); return false; }
                     seen.add(next.getId());
                 }
@@ -384,10 +384,11 @@ public final class Errands {
                 navigator.cancel(OWNER);
                 Vec3 way = next.getEyePosition().subtract(mc.player.getEyePosition());
                 float yaw = (float) Math.toDegrees(Math.atan2(-way.x, way.z)), pitch = (float) -Math.toDegrees(Math.atan2(way.y, Math.hypot(way.x, way.z)));
-                rotations.request(new RotationService.Request(OWNER, PRIORITY, RotationService.Mode.CLIENT, yaw, pitch, 540, 180, 90, false));
+                rotations.turnTo(OWNER, PRIORITY, yaw, pitch, 4, Gaze.Pace.CALM);
                 // Asleep, a child, or out of work: such a one does not open.
-                if (++waited > 40) { next = null; return true; }
-                if (waited % 15 == 4) {
+                if (++waited > 50) { next = null; return true; }
+                if (waited >= 4 && waited >= asked && RotationMath.apart(yaw, pitch, mc.player.getYRot(), mc.player.getXRot()) < 8) {
+                    asked = waited + 15;
                     var hit = new net.minecraft.world.phys.EntityHitResult(next, next.getEyePosition());
                     if (mc.gameMode.interact(mc.player, next, hit, net.minecraft.world.InteractionHand.MAIN_HAND).consumesAction()) MeleeSwing.swing(mc);
                 }

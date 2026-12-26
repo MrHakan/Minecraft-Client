@@ -4,6 +4,49 @@ Releases are numbered **2.x.yy**: `x` is the major version and `yy` a two-digit 
 [Versioning](README.md#versioning)). Every version needs a section here before it can be merged; CI
 publishes the section as the GitHub release notes.
 
+## [2.6.00] - 2026-12-26
+
+The pathfinder behind `.goto`, `.mine` and AutoGrind, rebuilt around two questions: is this going to hurt, and would a
+person do it like that.
+
+### It sees harm coming
+- Before it uses a set of keys, it thinks them through to where they lead, with the game's own rules of movement. Keys that
+  end in a fall, in lava, in fire, on a cactus or on hot ground are exchanged for ones that do not: slower, crouching, not
+  at all, or back. In the tests its idea of where the player will be is never a ten-thousandth of a block off.
+- It knows what a fall costs before it jumps: how far, onto what, in which boots, with which potions. Falls of up to three
+  blocks and nine tenths are free, and it uses that. Hay, honey, slime and beds are there to be jumped on. With `maxDrop`
+  raised, a fall is weighed against the way round, and it never spends so much that less than four hearts are left.
+- Every block of the game that hurts is known to it, the ones new in 26.4 included: icicles, sulfur spikes, geysers, and ice
+  that breaks under whoever stands on it. A test reads them out of the game itself, so a new one cannot be missed.
+- It crosses magma crouching when there is no way round, and never digs away what a stalactite hangs from.
+- Monsters are kept away from by what they can do and where they are going, not only by where they are, and it plans anew when
+  one comes closer. The less health there is, the wider the berth.
+- It runs from a creeper about to blow up and from lit TNT, steps aside for arrows and fireballs, and gets out of lava, while
+  digging as well as on the way. On a journey it also puts itself out when there is water near.
+- It goes round pressure plates, tripwires, sculk shriekers and turtle eggs.
+
+### It moves like a person
+- What is natural was measured, in eight hours of recordings of people playing: see [docs/HUMAN_PLAY.md](docs/HUMAN_PLAY.md).
+- The view turns in smooth strokes that take as long as a hand takes for them, and rests in between. It no longer snaps to
+  a block in one tick. AutoGrind looks at its tables, chests, animals and building blocks the same way.
+- **Trees come down from the bottom.** It walks up to the trunk, crouches for the lowest log, takes the one above, steps into
+  the gap, looks up and works its way to the top. What falls lands on it.
+- It hops along while running straight on over open ground, which is also faster, and walks up stairs instead of jumping.
+- Of the blocks within reach it takes the one next to where it is looking, rather than any.
+- It turns round before it sets off, and looks at the ground some way ahead.
+
+### New
+- It leaps up a block across a gap of two, and down two blocks across any it can leap.
+- It gets down from where it is too high to jump: it leans over the edge, puts a block against the wall two further down, drops onto
+  that, and so on to the ground. Before, it stood on top of a wall or a roof of its own making and said there was no way.
+- **Pathfinder** has three new settings: `natural`, `hop` and `crouch`. With `natural` off it turns and digs as fast as before.
+- AutoGrind goes after an archer that shoots at it, also when the arrows miss.
+
+### Fixes
+- AutoGrind no longer builds the stone for its next tool or furnace into the column it climbs out of a hole on. It only kept
+  what was in the recipe of the thing you asked for, dug the same stone again, and could give up over it.
+- After breaking or placing something, AutoGrind no longer jerks the view back to where it was before. It leaves it there and lets go.
+
 ## [2.5.02] - 2026-12-25
 
 ### AutoGrind

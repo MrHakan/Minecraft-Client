@@ -11,12 +11,20 @@ final class Costs {
     static final double JUMP = 2.5;
     /** Turning to look back, waiting for the block, and creeping over the edge. */
     static final double BRIDGE = SNEAK + 8;
+    /** Creeping over the edge, looking down the wall and putting a block there. The drop onto it comes on top. */
+    static final double LEDGE = SNEAK + 12;
     /** A jump, a block placed at the top of it, and landing. */
     static final double PILLAR = 14;
     static final double DOOR = 5;
     /** Lined up and run up to; dear enough that walking round a small hole wins. */
     static final double LEAP = 8;
+    /** The same with a step up at the end, which has to be hit well, and with a longer way down. */
+    static final double LEAP_UP = 5, LEAP_DOWN = 3;
     static final double OVER_DEATH = 14;
+    /** On magma: one mistake and it burns. */
+    static final double ON_COALS = 6;
+    /** Slime throws one back up, and not always to where one wanted to go. */
+    static final double BOUNCE = 40;
     static final double NEAR_LAVA = 8;
     static final double UNDERWATER = 14;
     /**
