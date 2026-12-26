@@ -16,9 +16,11 @@ import java.util.SplittableRandom;
 public final class Gaze {
     /** How much of a hurry the hand is in, as a share of the time it would usually take. */
     public enum Pace {
-        CALM(1), BRISK(0.75), URGENT(0.5);
+        CALM(1, 50), BRISK(0.75, 50), URGENT(0.5, 70);
         final double share;
-        Pace(double share) { this.share = share; }
+        /** The furthest the hand gets in a tick, in degrees. */
+        final double most;
+        Pace(double share, double most) { this.share = share; this.most = most; }
     }
 
     /**
@@ -39,6 +41,8 @@ public final class Gaze {
     private static final double SHORTEST = -1.2, DOUBLING = 1.67;
     /** How far beside the mark a stroke lands, as a share of its length, and at the most in degrees. */
     private static final double MISS = 0.035, FURTHEST_MISS = 2.5;
+    /** How much faster the middle of a smooth stroke is than all of it on average. */
+    private static final double PEAK = 1.875;
 
     private final SplittableRandom chance;
     /** Speed and its change, in degrees a tick, for yaw and pitch. */
@@ -93,7 +97,9 @@ public final class Gaze {
             if (ahead > left * 2 + 2) left = (int) Math.round(ahead);
         }
 
-        double nextYaw, nextPitch;
+        double nextYaw, nextPitch, way = Math.hypot(toYaw + missYaw, toPitch + missPitch);
+        // The end of a stroke is no time to do all of another one in, when the mark has jumped somewhere else meanwhile.
+        if (left <= 1 && way > want.pace().most / PEAK) left = (int) Math.ceil(way * PEAK / want.pace().most);
         if (left <= 1) {
             nextYaw = toYaw + missYaw;
             nextPitch = toPitch + missPitch;
@@ -104,6 +110,15 @@ public final class Gaze {
             nextYaw = sideways[0]; yawSpeed = sideways[1]; yawPush = sideways[2];
             nextPitch = upright[0]; pitchSpeed = upright[1]; pitchPush = upright[2];
             left--;
+            double turned = Math.hypot(nextYaw, nextPitch);
+            if (turned > want.pace().most) {
+                // As fast as it goes, and for as long as it takes.
+                double less = want.pace().most / turned;
+                nextYaw *= less; nextPitch *= less;
+                yawSpeed = nextYaw; pitchSpeed = nextPitch;
+                yawPush = pitchPush = 0;
+                left = Math.max(left, (int) Math.ceil((way - want.pace().most) * PEAK / want.pace().most));
+            }
         }
         lastYaw = yaw + (float) nextYaw;
         lastPitch = Math.clamp(pitch + (float) nextPitch, -90, 90);
@@ -113,7 +128,7 @@ public final class Gaze {
     private void begin(double hand, Want want) {
         // The middle half of the people measured took between four fifths and one and a third of the usual time.
         double mood = chance == null ? 1 : Math.exp(gauss() * 0.2);
-        left = Math.max(2, (int) Math.round(ticks(hand) * want.pace().share * Math.clamp(mood, 0.7, 1.5)));
+        left = Math.max((int) Math.ceil(hand * PEAK / want.pace().most), Math.max(2, (int) Math.round(ticks(hand) * want.pace().share * Math.clamp(mood, 0.7, 1.5))));
         double miss = Math.min(hand * MISS, FURTHEST_MISS);
         // Not so far that a small correction needs correcting.
         boolean aims = chance != null && hand > Math.max(4, want.slack() * 4);

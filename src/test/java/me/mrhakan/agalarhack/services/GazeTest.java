@@ -77,6 +77,29 @@ class GazeTest {
         }
     }
 
+    /**
+     * However the mark jumps about, and in the middle of whatever stroke: of all the ticks in which people moved their view, one in
+     * four hundred was faster than this, and one in three thousand faster than what is left for an emergency.
+     */
+    @Test void isNeverFasterThanAHand() {
+        var chance = new java.util.SplittableRandom(5);
+        for (int seed = 0; seed < 4000; seed++) {
+            Gaze gaze = new Gaze(seed);
+            View view = new View(chance.nextInt(-900, 900), chance.nextInt(-90, 91));
+            Want want = null;
+            for (int tick = 0, change = 0; tick < 80; tick++) {
+                if (change-- <= 0) {
+                    want = new Want(chance.nextInt(-180, 180), chance.nextInt(-90, 91), chance.nextInt(0, 5), Pace.values()[chance.nextInt(3)]);
+                    change = chance.nextInt(1, 14);
+                }
+                View next = gaze.step(view.yaw(), view.pitch(), want);
+                double turned = Math.hypot(next.yaw() - view.yaw(), next.pitch() - view.pitch());
+                assertTrue(turned <= (want.pace() == Pace.URGENT ? 70.01 : 50.01), "seed " + seed + " turned " + turned + " in a tick, " + want.pace());
+                view = next;
+            }
+        }
+    }
+
     @Test void leavesSmallErrorsAlone() {
         Gaze gaze = new Gaze(1);
         assertEquals(new View(10, 5), gaze.step(10, 5, new Want(13, 6, 6, Pace.CALM)));

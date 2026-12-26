@@ -28,7 +28,7 @@ person do it like that.
 ### It moves like a person
 - What is natural was measured, in eight hours of recordings of people playing: see [docs/HUMAN_PLAY.md](docs/HUMAN_PLAY.md).
 - The view turns in smooth strokes that take as long as a hand takes for them, and rests in between. It no longer snaps to
-  a block in one tick. AutoGrind looks at its tables, chests, animals and building blocks the same way.
+  a block in one tick, and never turns faster than people do: 50 degrees a tick at the most, 70 when running from harm. AutoGrind looks at its tables, chests, animals and building blocks the same way.
 - **Trees come down from the bottom.** It walks up to the trunk, crouches for the lowest log, takes the one above, steps into
   the gap, looks up and works its way to the top. What falls lands on it.
 - It hops along while running straight on over open ground, which is also faster, and walks up stairs instead of jumping.
