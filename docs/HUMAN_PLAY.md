@@ -37,6 +37,10 @@ python3 tools/human-play/measure.py report vpt
 - In between, the view rests: 46% of the ticks while walking, 71% while digging. It is put right in separate
   strokes, not all the time.
 
+In a single tick the view hardly ever moves far. Of the 207,767 ticks in which it moved at all, with no menu open, half moved it by less
+than 3.0 degrees, 90% by less than 12.5 and 99% by less than 34.1. 0.24% went beyond 50 degrees and 0.03% beyond 70. So 50 degrees is the
+most `Gaze` turns in a tick, and 70 in an emergency.
+
 `Gaze` is this and nothing else. The navigator, the harvester, AutoGrind and the errands ask for it through
 `RotationService.turnTo`. When something is about to blow up or shoot, a turn takes half the time; people can do that too.
 What `Gaze` adds from elsewhere is that a long stroke lands a little beside its mark and a short one corrects it.

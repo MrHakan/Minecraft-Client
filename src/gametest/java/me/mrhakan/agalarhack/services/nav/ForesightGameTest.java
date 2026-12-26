@@ -398,7 +398,7 @@ public final class ForesightGameTest implements FabricClientGameTest {
             LOGGER.info("    fells a tree of {}: order {}, first from {} away, crouched {}, underneath {}, {} degrees a tick at the most, {} logs in {} ticks", tall, order, String.format(Locale.ROOT, "%.1f", near), crouched, underneath, Math.round(fastest), carried, tick);
             if (carried < tall) return "has " + carried + " of " + tall + " logs after " + tick + " ticks, order " + order + ", " + context.<String, RuntimeException>computeOnClient(client -> harvester().describe());
             for (int i = 0; i < order.size(); i++) if (order.get(i) != i + 1) return "took them in the order " + order;
-            return !crouched ? "did not crouch for the lowest" : near > 2.4 ? "began from " + near + " blocks away" : !underneath ? "never stood where the trunk was and looked up" : fastest > 60 ? "turned " + fastest + " degrees in a tick" : null;
+            return !crouched ? "did not crouch for the lowest" : near > 2.4 ? "began from " + near + " blocks away" : !underneath ? "never stood where the trunk was and looked up" : fastest > 50.5 ? "turned " + fastest + " degrees in a tick" : null;
         });
     }
 

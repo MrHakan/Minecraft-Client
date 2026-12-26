@@ -18,6 +18,9 @@ The pathfinder sees harm coming and moves like a person, on top of 2.5.02, which
 - `Gaze` measures by two things on purpose: whether it has arrived by the true angle, as the callers do, and how long it takes by the way of
   the hand, which is raw yaw. Its misses are part of the stroke, so a rule that lengthens a stroke must go by where it lands. Going by the
   mark, a view once stood eleven degrees beside a furnace for 3000 ticks. `alwaysArrivesHoweverOftenItWasInterrupted` is for that.
+- `Gaze` has a top speed for every pace (`Pace.most`). A stroke is planned for the mark it set out for; when the mark jumped away in the last
+  tick of it, all of the new way used to be done in that one tick: up to 238 degrees in a simulation. It showed in CI as one tree in many turning 67 degrees at
+  once. `isNeverFasterThanAHand` has the mark jump about at random for that.
 - **Never wait for more than was asked for.** The view rests as soon as it is within its slack. If the click waits for something stricter, such
   as the crosshair on a sliver or on the edge of a body, both wait for ever, and only now and then: a block left standing and a fight of 3000
   ticks came of it. Ask for less slack than the wait allows, or accept what was asked for.
