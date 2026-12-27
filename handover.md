@@ -6,6 +6,10 @@ All of `docs/PATHFINDING_PLAN.md`, on top of 2.7.00, which the next section desc
 
 - **`Stride`** runs over whatever is not level. It lets `Body` run on along the route for 26 ticks, jumping in different ticks and aiming at different distances, thinks in jumps from landing to landing, and
   returns the best run tick by tick; `Navigator.strides` follows it, thinks again at every landing and whenever the player is not where the plan has them. It is pure: try a change in `StrideTest`, which takes half a second, and only then in `PaceGameTest`.
+- **A run is only taken if it also ends well with the view late, early or ten degrees to one side** (`Stride.forgives`). A margin at the landing did not help, trying it out did. And `Navigator.foresee` knows the run: braking in the air for fear of
+  an edge the run was going to clear is what made it miss that edge.
+- **`Company`**: which module waits for what is a table there with the reason beside it. Before adding one, run `CompanyGameTest` with `-Dagalarhack.company=Name` and see whether it gets in the way at all; most do not. Jesus is up to 0.28 below the
+  surface and out of the water half of the time, so `isInWater()` says nothing with it on; ask `Navigator.afloat()`.
 - It only gets steps that need nothing done to them (`Navigator.bare`). Everything else, and whatever it finds no run for, is made one step at a time as before. Both have to go on working.
 - **A run has to get somewhere.** Against a wall every run is as good as the next, and once the player ran at one for ever: runs that get less done than `SLOWEST` are none, and after `LONGEST_STEP` ticks on one step the old way takes over.
 - What holds a body up near an edge is not the block under its middle (`Body.footX`). Going by the middle, no way down any stairs was found.

@@ -58,6 +58,10 @@ class MixinTargetsTest {
             // AutoGrind goes on behind other screens and other windows.
             new Target("net.minecraft.client.Minecraft", "pauseIfInactive"),
             new Target("net.minecraft.client.gui.Gui", "setScreen", "net.minecraft.client.gui.screens.Screen"),
+            // Freecam has the camera while somebody walks the body.
+            new Target("net.minecraft.client.Minecraft", "pick", "float"),
+            new Target("net.minecraft.client.player.LocalPlayer", "isControlledCamera"),
+            new Target("net.minecraft.client.MouseHandler", "turnPlayer", "double"),
             // The REDACTED theme on Minecraft's own interface.
             new Target("net.minecraft.server.packs.repository.BuiltInPackSource", "loadPacks", "java.util.function.Consumer"),
             new Target("net.minecraft.client.gui.components.AbstractWidget", "extractRenderState", "net.minecraft.client.gui.GuiGraphicsExtractor"),

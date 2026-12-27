@@ -66,7 +66,9 @@ against worlds drawn as text.
   drawn in a test, or `LiveTerrain.space` with every collision shape as it is. `Navigator.foresee` runs the keys
   just chosen through it before they are used and exchanges the ones that end in more harm than planned.
 - `Stride` runs over steps up and down without stopping for each: it lets a `Body` run on along the route in thought, jumping in different ticks, and
-  takes the run that gets furthest and ends well. Where there is none the navigator goes step by step.
+  takes the run that gets furthest and ends well, also when the view comes round sooner, later or to one side (`Stride.forgives`). Where there is none the navigator goes step by step.
+- `Company` gets the other modules along with whoever walks the player. A module stands back (`Module.standBack`): it stays toggled, its effect is undone, and it is not ticked until the work is done.
+  Anything that asks whether a module does its thing just now has to ask `acts()`, not `isToggled()`. What a module lets the player do goes into the plan: `Rules.afloat` for Jesus, `Rules.step` for Step.
 - `MoveTimes` holds what every kind of move takes against what it was priced at.
 - `Threats` is what moves about: how far to keep from each kind of monster and from where it is going, what
   is about to blow up, and whether a projectile is going to hit. `Navigator.reacts` answers that, for the

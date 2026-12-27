@@ -7,6 +7,7 @@ import me.mrhakan.agalarhack.AgalarHackClient;
 import me.mrhakan.agalarhack.module.Module;
 import me.mrhakan.agalarhack.module.render.Freecam;
 import me.mrhakan.agalarhack.services.ClientServices;
+import me.mrhakan.agalarhack.services.GrindExecutor;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -66,6 +67,7 @@ public final class CompanyGameTest implements FabricClientGameTest {
             withJesus();
             withStep();
             withFreecam();
+            atWork();
         }
     }
 
@@ -93,6 +95,35 @@ public final class CompanyGameTest implements FabricClientGameTest {
         Walk watched = walk("steps", List.of("Freecam"));
         say("Freecam", "steps", watched);
         if (!watched.good()) throw new AssertionError("Did not walk while the camera was away: " + watched);
+    }
+
+    /** AutoGrind digs for six cobblestone. What digs, places and throws away for itself waits for it as well, and goes on afterwards. */
+    private void atWork() {
+        List<String> names = new ArrayList<>(CROWD);
+        names.addAll(List.of("Nuker", "AutoMine", "Surround", "ChestStealer", "InventoryCleaner"));
+        BlockPos from = lane("work");
+        world.getServer().runOnServer(server -> {
+            build(server.overworld(), from, "work");
+            var player = world.getConnection().getServerPlayer();
+            player.getInventory().clearContent();
+            player.getInventory().setItem(0, new ItemStack(Items.STONE_PICKAXE));
+            player.setHealth(20);
+            player.teleportTo(from.getX() + 5.5, from.getY(), from.getZ() + 0.5);
+        });
+        context.waitTicks(15);
+        GrindExecutor grind = ClientServices.require(GrindExecutor.class);
+        List<Module> modules = context.computeOnClient(client -> names.stream().map(CompanyGameTest::module).toList());
+        // Started first, or Nuker is done with the wall before anybody waits for anything.
+        context.runOnClient(client -> { grind.autoTravel(true); grind.start("cobblestone", 6); for (Module module : modules) module.setToggled(true, false); });
+        context.waitTicks(5);
+        List<String> busy = context.computeOnClient(client -> modules.stream().filter(module -> !module.waits()).map(Module::getName).toList());
+        int ticks = 0;
+        while (ticks < MOST && context.computeOnClient(client -> grind.running())) { context.waitTick(); ticks++; }
+        String state = context.computeOnClient(client -> grind.state() + " " + grind.currentTask());
+        int got = world.getServer().computeOnServer(server -> world.getConnection().getServerPlayer().getInventory().countItem(Items.COBBLESTONE));
+        context.runOnClient(client -> { grind.stop(); for (Module module : modules) module.setToggled(false, false); });
+        LOGGER.info("COMPANY a crowd | AutoGrind {} after {} ticks with {} cobblestone", state, ticks, got);
+        if (!busy.isEmpty() || got < 6) throw new AssertionError("Did not wait for AutoGrind: " + busy + "; it ended " + state + " with " + got + " cobblestone");
     }
 
     private static Module module(String name) { return AgalarHackClient.moduleManager.getModule(name); }
