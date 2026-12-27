@@ -129,11 +129,7 @@ public final class GrindExecutor {
                 runner.start(List.of());
                 return StartResult.ALREADY_SATISFIED;
             }
-            BlockPos[] nearby = stations.findNearbyStations();
-            stations.craftingTablePos = nearby[0];
-            stations.furnacePos = nearby[1];
-            List<GrindExecutionPlan.Step> execution = GrindExecutionPlan.plan(target, wanted, have,
-                    stations.craftingTablePos != null, stations.furnacePos != null);
+            List<GrindExecutionPlan.Step> execution = GrindExecutionPlan.plan(target, wanted, have, stations.near(Station.TABLE), stations.near(Station.FURNACE));
             List<TaskRunner.Task> tasks = createTasks(execution, have);
             ownerPlayer = client.player;
             ownerLevel = client.level;

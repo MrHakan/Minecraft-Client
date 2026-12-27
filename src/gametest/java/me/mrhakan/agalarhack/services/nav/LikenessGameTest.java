@@ -60,6 +60,7 @@ public final class LikenessGameTest implements FabricClientGameTest {
             });
             context.waitTicks(20);
             BlockPos start = inland();
+            if (System.getProperty("agalarhack.likeness", "").equals("twice")) { oneWay(start); return; }
             List<List<Walk.Tick>> rounds = new ArrayList<>(List.of(round(start, LEG, LEG), round(start, LEG, LEG)));
             // The first two are the same way. After that somewhere else each time, until there is as much walking as the limits are for.
             for (int more = 0; more < ROUNDS - 2 && walked(rounds) < Crowd.TICKS; more++) rounds.add(round(start, more < 2 ? -LEG : LEG, more == 0 || more == 3 ? LEG : -LEG));
@@ -67,6 +68,19 @@ public final class LikenessGameTest implements FabricClientGameTest {
         } finally {
             context.runOnClient(client -> client.options.renderDistance().set(before));
         }
+    }
+
+    /** With {@code -Dagalarhack.likeness=twice}: the same round four times, each against each other, and nothing asserted. */
+    private void oneWay(BlockPos start) {
+        List<List<Walk.Tick>> rounds = new ArrayList<>();
+        for (int i = 0; i < 4; i++) rounds.add(round(start, LEG, LEG));
+        List<Double> all = new ArrayList<>();
+        for (int i = 0; i < rounds.size(); i++) for (int j = i + 1; j < rounds.size(); j++) all.addAll(Twice.gaps(rounds.get(i), rounds.get(j)));
+        double[] apart = all.stream().mapToDouble(Double::doubleValue).sorted().toArray();
+        LOGGER.info("TWICE {} legs in common of about {}, {} blocks apart in the middle, {} to {} for half of them; {} ticks a round", apart.length, 6 * 3 * LEG / 12,
+                String.format(Locale.ROOT, "%.2f", apart[apart.length / 2]), String.format(Locale.ROOT, "%.2f", apart[apart.length / 4]), String.format(Locale.ROOT, "%.2f", apart[apart.length * 3 / 4]),
+                rounds.stream().mapToInt(List::size).sum() / rounds.size());
+        for (Crowd.Score score : Crowd.recorded().compare(Habit.of(rounds.stream().flatMap(round -> Walk.stretches(round).stream()).toList()))) LOGGER.info("  {}", score);
     }
 
     private static int walked(List<List<Walk.Tick>> rounds) { return rounds.stream().flatMap(round -> Walk.stretches(round).stream()).mapToInt(List::size).sum(); }

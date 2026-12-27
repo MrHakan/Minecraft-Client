@@ -137,4 +137,20 @@ class GrindExecutionPlanTest {
             assertTrue(GrindExecutionPlan.plan(target, 1, Map.of(target, 1), true, true).isEmpty(), target);
         }
     }
+
+    /** A table some way back: with wood to spare a new one is made, and it is put down. Without, one goes back for the old one. */
+    @Test void goesBackToATableOnlyWhenAnotherWouldHaveToBeGatheredFor() {
+        var rich = GrindExecutionPlan.plan(GrindBook.STONE_PICKAXE, 1, Map.of(GrindBook.LOG, 4, GrindBook.COBBLESTONE, 8), GrindExecutionPlan.Near.BACK, GrindExecutionPlan.Near.NONE);
+        assertTrue(rich.stream().anyMatch(step -> step.action() == GrindExecutionPlan.Action.PLACE_TABLE), rich.toString());
+        assertTrue(rich.stream().noneMatch(step -> step.action() == GrindExecutionPlan.Action.GATHER), rich.toString());
+        var poor = GrindExecutionPlan.plan(GrindBook.STONE_PICKAXE, 1, Map.of(GrindBook.LOG, 1, GrindBook.COBBLESTONE, 8), GrindExecutionPlan.Near.BACK, GrindExecutionPlan.Near.NONE);
+        assertTrue(poor.stream().noneMatch(step -> step.action() == GrindExecutionPlan.Action.PLACE_TABLE || step.action() == GrindExecutionPlan.Action.GATHER), poor.toString());
+        var here = GrindExecutionPlan.plan(GrindBook.STONE_PICKAXE, 1, Map.of(GrindBook.LOG, 4, GrindBook.COBBLESTONE, 8), GrindExecutionPlan.Near.HERE, GrindExecutionPlan.Near.NONE);
+        assertTrue(here.stream().noneMatch(step -> step.action() == GrindExecutionPlan.Action.PLACE_TABLE), here.toString());
+        // The same goes for a furnace, which takes eight cobblestone.
+        var stone = Map.of(GrindBook.RAW_IRON, 8, GrindBook.COAL, 1, GrindBook.COBBLESTONE, 8, GrindBook.WOODEN_PICKAXE, 1);
+        assertTrue(GrindExecutionPlan.plan(GrindBook.IRON_INGOT, 1, stone, GrindExecutionPlan.Near.HERE, GrindExecutionPlan.Near.BACK).stream().anyMatch(step -> step.action() == GrindExecutionPlan.Action.PLACE_FURNACE));
+        var none = Map.of(GrindBook.RAW_IRON, 8, GrindBook.COAL, 1, GrindBook.WOODEN_PICKAXE, 1);
+        assertTrue(GrindExecutionPlan.plan(GrindBook.IRON_INGOT, 1, none, GrindExecutionPlan.Near.HERE, GrindExecutionPlan.Near.BACK).stream().noneMatch(step -> step.action() == GrindExecutionPlan.Action.PLACE_FURNACE));
+    }
 }

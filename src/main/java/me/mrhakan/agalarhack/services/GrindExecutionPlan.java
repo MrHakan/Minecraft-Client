@@ -29,6 +29,19 @@ public final class GrindExecutionPlan {
         return woodFirst(builder.steps);
     }
 
+    /** Whether there is a station to work at. One that is some way back is gone back to when another would have to be gathered for, and is left where it is when there is enough in the pack for another. */
+    public enum Near { HERE, BACK, NONE }
+
+    public static List<Step> plan(String target, int wanted, Map<String, Integer> have, Near table, Near furnace) {
+        boolean smelts = furnace == Near.HERE || furnace == Near.BACK && goesBack(plan(target, wanted, have, table != Near.NONE, true), plan(target, wanted, have, table != Near.NONE, false));
+        boolean crafts = table == Near.HERE || table == Near.BACK && goesBack(plan(target, wanted, have, true, smelts), plan(target, wanted, have, false, smelts));
+        return plan(target, wanted, have, crafts, smelts);
+    }
+
+    private static boolean goesBack(List<Step> with, List<Step> without) { return gathered(with) < gathered(without); }
+
+    private static int gathered(List<Step> plan) { return plan.stream().filter(step -> step.action() == Action.GATHER).mapToInt(Step::count).sum(); }
+
     /**
      * How much of a material what is still to be crafted takes, tools and stations on the way included. The recipe of the
      * thing itself says nothing about those: there is no cobblestone in an iron pickaxe, and eleven pieces to be found for it.

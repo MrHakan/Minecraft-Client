@@ -71,6 +71,8 @@ public final class AutoGrindLifeGameTest implements FabricClientGameTest {
             check("throws away what a campaign has no use for", this::throwsAway);
             check("makes what it needs with a full pack", this::fullPack);
             check("makes a new table rather than walking far back to one", this::farTable);
+            check("puts down the new table it made and does not walk back to the old one", this::secondTable);
+            check("goes back to a table close by rather than making another", this::tableCloseBy);
             check("eats in front of a furnace without opening it", this::eatsAtTheFurnace);
             check("puts a table down without standing in its way", this::atTheEdge);
             check("puts back what was left on the cursor", this::strandedCursor);
@@ -397,6 +399,50 @@ public final class AutoGrindLifeGameTest implements FabricClientGameTest {
     }
 
     /** Every hotbar slot taken and one slot free: what is made has to be fetched out of the pack to be used. */
+    /** A table was put down for the pickaxe, and the stone was found eighteen blocks on. With wood in the pack nobody goes back for the table, least of all with a new one in hand. */
+    private String secondTable() { return nextGoal(18, 4, 1); }
+
+    /** Five blocks away, or without the wood for another, the old one will do. */
+    private String tableCloseBy() {
+        String near = nextGoal(5, 4, 0);
+        reset();
+        String poor = nextGoal(18, 1, 0);
+        return near != null ? "five blocks away: " + near : poor != null ? "without wood: " + poor : null;
+    }
+
+    /** The second goal of a campaign, with the table of the first so many blocks away. It should end with so many new ones put down, and never with one made and carried about. */
+    private String nextGoal(int away, int logs, int made) {
+        BlockPos old = base.offset(-away, 0, 0);
+        onServer(player -> {
+            player.level().setBlockAndUpdate(old, Blocks.CRAFTING_TABLE.defaultBlockState());
+            player.addItem(new ItemStack(Items.OAK_LOG, logs));
+            player.addItem(new ItemStack(Items.COBBLESTONE, 8));
+        });
+        context.waitFor(client -> client.level.getBlockState(old).is(Blocks.CRAFTING_TABLE), 60);
+        TaskRunner runner = new TaskRunner();
+        context.runOnClient(client -> {
+            grind.autoTravel(true);
+            grind.stations.stationPosition(GrindExecutor.Station.TABLE, old);
+            runner.start(List.of(new SurvivalTasks.ItemGoalTask(grind, "stone_pickaxe", 1, false)));
+        });
+        double furthest = 0;
+        for (int tick = 0; tick < 1200 && runner.running(); tick++) {
+            context.runOnClient(client -> runner.tick());
+            context.waitTick();
+            furthest = Math.max(furthest, context.computeOnClient(client -> Math.sqrt(client.player.distanceToSqr(net.minecraft.world.phys.Vec3.atBottomCenterOf(base)))));
+        }
+        int carried = count(Items.CRAFTING_TABLE), picks = count(Items.STONE_PICKAXE);
+        int put = world.getServer().computeOnServer(server -> {
+            int tables = 0;
+            for (BlockPos pos : BlockPos.betweenClosed(base.offset(-24, -2, -8), base.offset(8, 3, 8))) if (!pos.equals(old) && level().getBlockState(pos).is(Blocks.CRAFTING_TABLE)) tables++;
+            return tables;
+        });
+        String happened = put + " new tables put down, " + carried + " carried about, " + Math.round(furthest) + " blocks walked, " + picks + " pickaxes, " + runner.state() + " " + runner.blockedReason() + " / " + runner.failure();
+        LOGGER.info("    the old table {} away with {} logs: {}", away, logs, happened);
+        onServer(player -> { for (BlockPos pos : BlockPos.betweenClosed(base.offset(-24, -2, -8), base.offset(8, 3, 8))) if (level().getBlockState(pos).is(Blocks.CRAFTING_TABLE)) level().setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState()); });
+        return picks == 1 && put == made && carried == 0 && (made == 0 || furthest < 8) ? null : happened;
+    }
+
     private String fullPack() {
         onServer(player -> {
             var inventory = player.getInventory();

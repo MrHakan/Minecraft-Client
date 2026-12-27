@@ -266,7 +266,7 @@ final class SurvivalTasks {
                 }
                 work = new TaskRunner();
                 work.start(g.createTasks(GrindExecutionPlan.plan(item, wanted, have,
-                        g.reach.findNearbyBlock(Blocks.CRAFTING_TABLE) != null, g.reach.findNearbyBlock(Blocks.FURNACE) != null), have));
+                        g.stations.near(GrindExecutor.Station.TABLE), g.stations.near(GrindExecutor.Station.FURNACE)), have));
             }
             if (work.state() == TaskRunner.State.NEEDS_MOVEMENT) work.resume();
             work.tick();
