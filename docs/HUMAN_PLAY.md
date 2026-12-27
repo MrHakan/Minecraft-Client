@@ -116,11 +116,15 @@ recordings, for a unit test and for a client game test.
 
 - **Its strokes are too even.** `Gaze` gives every stroke the shape that the median of many has. Single ones of people are uneven, and fastest anywhere from a quarter to three quarters of the way; laid over each other that evens out.
   The hand alone is like that as well, whatever the size of the turn and however long it takes (`LikenessTest`).
-- **It hardly hops.** Allowed by the limit, because some people hardly do either, but it is slower for it: see number 2 in [PATHFINDING_PLAN.md](PATHFINDING_PLAN.md).
+  What is missing is the spread: the middle of STROKE_PEAK alone would be put right by making fewer strokes of exactly four ticks, and the hand would be no nearer to people for it.
+- **It hardly hops.** Allowed by the limit, because some people hardly do either, but it is slower for it: see number 4 in [PATHFINDING_PLAN.md](PATHFINDING_PLAN.md).
 - **It goes the same way twice.** The second time round it was 0.11 and 0.07 blocks beside the first, over 21 and 23 stretches; people are 0.42 to 0.85.
 
 A limit is never moved to let the navigator pass. With fourteen habits it is nothing unusual to miss one, for people as well. So `LikenessGameTest` fails when a habit is further off than that of anybody recorded, or when
 more than three besides the known ones are over their limits at once. What is known to be unlike anybody is named in `FOUND` there and in `LikenessTest`, and the latter also fails once it is put right. Three machine-like hands, one that snaps, one at a steady speed and one that slows down evenly, are told from people, which is tested as well.
+
+**With everybody weighing the same**, the figures further up hold for the view: 4.0 ticks for a turn of 9 degrees and 8.7 for one of 70 (`Gaze` 4.1 and 9.0), and 16° down while walking. The one that moves is hopping: the middle
+person holds jump for 37% of the time they run, the middle half 25 to 46%, and not 51%.
 
 **What it cannot say.**
 

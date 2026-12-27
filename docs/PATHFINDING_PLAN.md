@@ -5,13 +5,13 @@ Every figure says where it comes from:
 
 - **[here]** measured in this repository, with the conditions next to it
 - **[source]** read in source code, **[docs]** in a project's own documentation, **[paper]** in a publication
+- **[relayed]** read in the source of Baritone or a fork of it by another working session and reported to this one, which has not seen the code
 - **[hearsay]** said somewhere and not checked
 
-**What is missing.** Baritone's repository could not be attached to the session this was written in, so neither its source nor its
-issue tracker nor its forks were read. What is said about it comes from its published [settings
-documentation](https://baritone.leijurv.com/baritone/api/Settings.html), which is of version 1.13.1 and old. Which forks are alive and what each of them
-changed is therefore **not answered here**. In its place stands [azalea](https://docs.rs/crate/azalea/latest/source/src/pathfinder/mod.rs)
-0.17.0 for 26.4, a pathfinder in Rust that is maintained and names Baritone as the basis of its costs and of its partial routes. Ideas are named by where they came from, and no code was copied.
+**What was read.** The session that measured all this could not attach Baritone's repository. What is said about Baritone in the table comes from its published
+[settings documentation](https://baritone.leijurv.com/baritone/api/Settings.html), of version 1.13.1 and old. [azalea](https://docs.rs/crate/azalea/latest/source/src/pathfinder/mod.rs) 0.17.0 for 26.4,
+a pathfinder in Rust that names Baritone as its basis, was read as source. Upstream of 2026-12-24 and the forks soprano (by far the most changed), dekrom and Meteor were read by another session; that is marked [relayed]. Nobody
+has read the issue trackers, soprano's networks, or how Meteor flies. Ideas are named by where they came from, and no code was copied.
 
 ## How others do it
 
@@ -38,6 +38,18 @@ whether it lands. None of these was found in azalea's source or in Baritone's do
 
 **What is planned is what happens** [here]. Four legs over generated taiga, 537 blocks: planned at 2,344 ticks and walked in 2,435, 4% more. So there is little to win by walking the same plan more exactly, and
 something by moving in a faster way.
+
+Move by move over the same four legs [here]. Steps passed in one tick share it, so single figures are rough:
+
+| Move | Times | Ticks each | Planned |
+| --- | --- | --- | --- |
+| Level | 379 | 3.7 | 4.0 |
+| Up one | 45 | 9.6 | 6.5 |
+| Down one, priced under 10 | 34 | 9.7 | 8.5 |
+| Down one, priced 10 to 14 | 7 | 9.7 | 10.4 |
+
+Up one takes 139 ticks more than planned, all told, the largest difference there is. Down one is dear in truth, though `Body` says it need not be: the navigator steers for the middle of the cell it lands in and brakes in the air. Without a route, and so standing
+still to think, were 14 of 2,435 ticks.
 
 **Speed of the search** [here]
 
@@ -71,65 +83,73 @@ The "at most 3%" that `RouteSearch` and FOUNDATION_SERVICES.md gave held for the
 
 ## What to change, in this order
 
-### 1. Remember where it has been, and that it was a dead end
+### 1. Get out of dead ends
 
-- **What.** Keep the `int` of every cell read on a journey, in the sections `LiveTerrain` already has, for chunks that are no longer loaded, marked as remembered. Then, where a stretch turned back, raise the estimate
-  around the place it turned from, so the next one is not drawn in again: *depression avoidance* ([Hernández and Baier 2012](https://arxiv.org/abs/1401.5854) [paper]). Baritone remembers chunks as well, and its documentation says that without them it "backtracks far more often" [docs].
-- **Gain.** The only outright failure found. In the model a bay 160 deep goes from never arriving to arriving in five stretches, at 1.67 times the best way [here].
-- **Risk.** Old memories: a door shut since, a bridge gone. What is remembered may be planned over but never stepped on before it is loaded again. A cell is four bytes and a section 16 KB; 1,000 chunks with four sections each are 64 MB, so it needs a limit.
-- **Proof.** The bay as a course in `NavigatorGameTest`, seen to fail first, and the same in a unit test with a world that forgets.
+- **What.** Keep what was seen of chunks that are no longer loaded, for the length of a journey, and hold it against a place that a stretch turned back there: *depression avoidance* ([Hernández and Baier 2012](https://arxiv.org/abs/1401.5854) [paper]).
+  Two bits a block are enough, for air, water, solid and to be avoided, as Baritone does it [relayed], which is 24 KB a chunk of 384 blocks. Our full 32 bits would be about 390 KB.
+- **Gain.** The only outright failure found, and not arriving is worse than arriving late. In the model a bay 160 deep goes from never arriving to arriving in five stretches [here].
+- **Not enough.** Cutting out what the way does twice when the next stretch is joined on, as soprano does [relayed], was tried in the client alone: it still turned round ten times in 3,300 ticks [here]. The way in and the way out are not on the route at the same time.
+- **Risk.** What is remembered may have changed. So it is only planned over, read afresh as soon as it is loaded, and never stepped on before.
+- **Proof.** A course: bedrock, 160 deep, 120 wide, open to the west, four chunks loaded, goal 40 behind it, nothing carried. It fails today.
 
-### 2. Walk the route faster, with the body tried out further ahead
+### 2. Compare every move with its price, always
 
-- **What.** For the next stretch try `Body` out with a few sets of keys (run, hop, hop from here on) towards the furthest steps, and take the fastest that arrives unhurt and on the line, up and down hill too. azalea does it this way [source]. Today a hop needs six level blocks.
-- **Gain.** Hopping takes 2.81 ticks a block against 3.56 running, 21% less; under a ceiling two high 3.07 [here, `Body`]. Over generated taiga the jump key is down 4% of the time, against 38% for people [here, `LikenessGameTest`]. Of 2,435 ticks over four legs there, 57% were level steps, so a journey can get **at most 12% shorter by
-  hopping**, and less where trees hang low. Another 19% went into steps down, nearly half of that with the forward key up, braking in the air; `Body` says that running on would take 0.7 ticks more than a level step.
-- **Risk.** Hunger: a running jump costs more of it than a running step. Time: a try is some twenty ticks of `Body`, so only when a new stretch begins. Farmland and edges, which `landsWell` already minds.
-- **Proof.** Ticks per route against the cost it was planned with, over the legs of `JourneyGameTest` and `LikenessGameTest`, before and after; and HOP_SHARE and SPEED of the likeness measure must stay within people's.
+- **What.** The navigator knows both what a step was priced at and how long it took, and never holds one against the other. Add them up by kind of move, as soprano does [relayed]. The table above was made by hand from a trace.
+- **Gain.** None by itself. It says where the time goes and settles arguments, two of them in this plan already. **Risk.** None.
 
-### 3. Strokes as uneven as a hand's, and never the same way twice
+### 3. Steps up and down without losing the run
 
-- **What.** Draw when a stroke is fastest and how sharply from the recorded spread instead of giving each the average shape; and let the line through open ground wander by a few tenths of a block.
-- **Gain.** The two habits in which it is like nobody recorded, STROKE_PEAK and STROKE_MIDDLE, and the 0.07 to 0.11 blocks between two rounds where people have 0.42 to 0.85; see [HUMAN_PLAY.md](HUMAN_PLAY.md#how-like-a-person).
-- **Risk.** Wandering near an edge. `Body` has to agree to it, and where every step counts there is none.
-- **Proof.** `LikenessTest` and `LikenessGameTest`: `LikenessTest` fails as soon as the strokes are right, so that its list of what is `FOUND` has to be shortened with them.
+- **What.** Do not brake for the middle of the landing cell when the way goes on in much the same direction and what comes after is safe; let `Body` say so. Choose the tick of the jump up a step the same way. **The prices change with the legs and not before**: 5 ticks for a step down is what it takes today.
+- **Gain.** If a step down took the 4.3 ticks `Body` gives and one up the 6.5 it is priced at, those legs would be about 350 ticks of 2,435 shorter, 14%. That is the most there can be, and not a forecast.
+- **What it does not bring.** Better routes. With true prices for going down the search finds ways that are 0.1 to 0.3% quicker [here].
+- **Risk.** Overshooting a ledge; farmland. **Proof.** Number 2, before and after, and `ForesightGameTest` without a scratch.
 
-### 4. Mend the route instead of planning it anew
+### 4. Hop more, but not in the search
 
-- **What.** Where a step has become impossible, search from the last good one to a step some twenty further on and join it up. azalea does that with a limit of 10,000 cells [source].
-- **Gain.** No standing still to think over a shut door or a placed block; a swimmer who stops loses 20 ticks. Nothing for the length of the way.
-- **Risk.** A mend that goes round in a circle where a new plan would have gone elsewhere. If it costs more than half as much again, plan anew.
-- **Proof.** A unit test, and the courses of `NavigatorGameTest` where a wall turns up.
+- **What.** Hop where `Body` says that it is quicker and safe, on slopes as well, instead of over six level blocks only. azalea tries its body out towards the 20th, 15th, 10th ... step and takes the fastest [source].
+- **Gain.** 2.81 ticks a block against 3.56, on the 57% of the ticks that are level steps: at most 12%. The jump key is down 4% of the time over generated taiga, against 38% for people [here].
+- **Why not a gait of its own in the search.** Tried [here, 128 blocks of made-up hills, 15 routes a row]: routes chosen with hopping in the price are 0.1 to 1.5% quicker, 2.2% if it always hopped, for 3.5 to 5 times the cells, because the estimate has to come down with it.
+- **Under a ceiling** two high it takes 3.07 with the key held, and 2.05 pressed anew at every landing [relayed, a simulation]. It looks hectic, so it would be a choice and not the default.
+- **Risk.** Hunger. **Proof.** Number 2, and HOP_SHARE and SPEED within people's.
 
-### 5. Search faster, then less greedily
+### 5. Strokes that differ from each other as people's do
 
-- **What.** Find out first what the client spends its time on: the same search is 3 to 5 times slower there, and reading the ground is not it. `danger`, asked for every cell offered and looking at every threat, and the lookup of the section are the first to look at. Then put what is won into an estimate of 1.2.
-- **Gain.** 1 to 2% shorter routes on average and none that are 10% longer. Not worth it before the search is faster, because it looks at three times as many cells.
-- **Risk.** Small. Searching on another thread would be the bigger step, and needs a copy of the ground, because the game changes chunks while it is read.
-- **Proof.** The table above made again, and cells a second in the client.
+- **What.** Draw for each stroke when it is fastest. **Not noise on the curve**: that would hit the figure and miss the cause.
+- **What is wrong** [here, the hand alone, one thing taken out at a time]. The top speed and the misses change nothing. The mood that lengthens and shortens a stroke moves the middle of STROKE_PEAK from 1.83 to 1.62, because it makes many strokes of exactly four ticks. But without it the hand is as far from people
+  as before, 0.20 against a limit of 0.14: 90 in 100 of its strokes are below 1.87, and of people's below 2.43. The fastest tick comes between 0.42 and 0.58 of the way, and with people between 0.23 and 0.75. It is the spread that is missing, not the middle.
+- **Also.** Let the line over open ground wander by some tenths of a block. The second round is 0.07 to 0.11 blocks beside the first, and people's 0.42 to 0.85.
+- **Proof.** `LikenessTest`, which fails as soon as the strokes are right, so that its list of what is `FOUND` has to be shortened with them.
 
-### 6. True prices for going downhill
+### 6. Hold failures against the step, and forget them in time
 
-- **What.** One step down costs 5 ticks more in `Costs`. `Body` says 0.7.
-- **Gain.** Little, and less than it looks: 0.1 to 0.3% on average and at best 4% over 128 blocks of hills [here]. It is worth it because it is one line and makes the planned cost comparable with the time taken.
-- **Risk.** A few percent more cells. **Proof.** The prices held against `Body` in a unit test.
+Baritone's fork soprano makes the way from one cell to the next dearer each time it fails, and forgets it after half a minute [relayed]. Ours puts 60 ticks on the cell for the whole journey, whichever way one comes. Not measured.
 
-### 7. Straight at any angle, on level ground only
+### 7. Search faster, then less greedily
 
-Theta* inside stretches of level ground without extra cost. 1 to 4% there and nothing in hills. Last, because every other change touches the same code.
+- **What.** The same search is 3 to 5 times slower in the client, and reading the ground is not it. `danger`, asked for every cell offered, and the lookup of the section are the first to look at. Keeping the scores of the heap beside it brought soprano 15% [relayed]. Then put what is won into an estimate of 1.2.
+- **Gain.** 1 to 2% shorter routes on average and none that are 10% longer.
+
+### 8. Mend the route instead of planning it anew
+
+It saves standing still, and that was 14 of 2,435 ticks [here], on a journey where nothing got in the way. It may be worth more in caves, among doors and with other players about. Measure that first.
+
+### 9. Straight at any angle, on level ground only
+
+Theta* inside stretches of level ground without extra cost. 1 to 4% there and nothing in hills.
 
 ## What not to do
 
 - **Hierarchical search (HPA\*).** It wins back what is lost by not seeing far, which is 2%, and has to be kept up to date with a world that is dug up. Dead ends need a memory, not a hierarchy.
 - **Jump point search.** It prunes ways that are the same by symmetry, which takes moves that cost the same everywhere. Digging, building, water, danger and breath each break that.
-- **D\* Lite and LPA\*.** They keep a search tree alive while a fixed graph changes a little. Here the blocks to spare, the breath and the danger are part of the state, the start moves on and most of the graph is not there yet. Number 4 gets most of it.
+- **D\* Lite and LPA\*.** They keep a search tree alive while a fixed graph changes a little. Here the blocks to spare, the breath and the danger are part of the state, the start moves on and most of the graph is not there yet. Number 8 gets most of it.
 - **A learned walker.** [RoPlay](https://arxiv.org/abs/2612.29176) [paper] learned from 250,000 hours of play, and next to a person it was still taken for the human one only 28% of the time. It would also need a model in the jar, and could not say why it did something.
-- **A simplified copy of the world on disk**, as Baritone has. A journey's memory solves what was seen to fail.
+- **A copy of the world on disk**, as Baritone has. A journey's memory solves what was seen to fail.
+- **True prices for going down before the legs keep them.** The search would choose more of what the navigator is slow at.
 - **Tuning anything to what a server can detect.** Being like a person is about how it looks and feels; see [HUMAN_PLAY.md](HUMAN_PLAY.md).
 
 ## Least certain
 
 - The hills are made up. The 2% for seeing only part of the way should be measured again on ground dumped from generated worlds.
-- What the forks of Baritone added, and what its issue tracker says it is bad at.
-- How much of the 12% of number 2 is left once ceilings, slopes and hunger have had their say.
+- What Baritone's issue tracker says it is bad at.
+- How much of the 14% of number 3 and the 12% of number 4 is left once edges, ceilings and hunger have had their say. They come from four legs of 537 blocks in one kind of country.
 - People in the recordings explore and gather, and the navigator goes to a known place. A part of the distance in WINDING, PITCH and ASIDE is that.
