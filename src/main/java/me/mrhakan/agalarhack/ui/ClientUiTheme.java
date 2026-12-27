@@ -225,6 +225,44 @@ public final class ClientUiTheme {
         g.fill(right - inner, y, right - inset, y + 1, border);
     }
 
+    /**
+     * A line of a list, which has no box: nothing is drawn unless there is something to say about it.
+     *
+     * @param hot pointed at @param lit on, or chosen
+     */
+    public static void row(GuiGraphicsExtractor g, int x, int y, int width, int height, boolean hot, boolean lit) {
+        if (!hot && !lit || width <= 0) return;
+        int fill = hot && (!lit || hoverWins()) ? PANEL_HOVER : litFill(hot);
+        if (look != null) {
+            look.row(g, x, y, width, height - 1, fill, lit ? ACCENT : 0);
+            return;
+        }
+        // A pixel short, so that two that are on under each other stay two.
+        surface(g, x, y, width, height - 1, fill, highContrast && hot ? ACCENT : fill);
+        if (lit) g.fill(x, y, x + 2, y + height - 1, ACCENT);
+    }
+
+    /** Something to type into or choose from: a ground a little darker than the window, and a line under it while it is in use. */
+    public static void well(GuiGraphicsExtractor g, int x, int y, int width, int height, boolean used) {
+        surface(g, x, y, width, height, FIELD, look != null && used || highContrast ? ACCENT : FIELD);
+        if (used && look == null) g.fill(x + 1, y + height - 1, x + width - 1, y + height, ACCENT);
+    }
+
+    private static int litFill(boolean hot) {
+        return highContrast ? PANEL : mix(PANEL | 0xFF000000, ACCENT, hot ? 0.24 : 0.14);
+    }
+
+    /** What is written on a {@link #row}: loud when it is on, chosen or pointed at, and quiet otherwise. */
+    public static int rowText(boolean hot, boolean lit) { return hot && (!lit || hoverWins()) ? HOT_TEXT : lit ? TEXT : ASIDE; }
+
+    /** What stands beside it, such as a key. */
+    public static int rowAside(boolean hot, boolean lit) { return hot && (!lit || hoverWins()) ? HOT_MUTED : lit ? MUTED : ASIDE; }
+
+    /** The faint light under a line of settings while the mouse is on it. What is written on it does not change. */
+    public static void glimmer(GuiGraphicsExtractor g, int x, int y, int width, int height) {
+        g.fill(x, y, x + width, y + height, withAlpha(HEADING, highContrast ? 0x30 : 0x12));
+    }
+
     /** A card in the theme's panel colour. */
     public static void panel(GuiGraphicsExtractor g, int x, int y, int width, int height, boolean highlighted) {
         surface(g, x, y, width, height, highlighted ? PANEL_HOVER : PANEL, highlighted ? ACCENT : BORDER);
@@ -249,6 +287,17 @@ public final class ClientUiTheme {
         g.fill(x + 1, y + height - 1, x + width - 1, y + height, color);
         g.fill(x, y + 1, x + 1, y + height - 1, color);
         g.fill(x + width - 1, y + 1, x + width, y + height - 1, color);
+    }
+
+    /** The ground of a line of the HUD in the usual style. @param alpha 0 to 255, for one on its way in or out */
+    public static void shade(GuiGraphicsExtractor g, int x, int y, int width, int height, int alpha) {
+        g.fill(x, y, x + width, y + height, withAlpha(SIDEBAR, (highContrast ? 0xD0 : 0x82) * alpha / 255));
+    }
+
+    /** What a line of the HUD is written on, whatever the style. */
+    public static void hudLine(GuiGraphicsExtractor g, int x, int y, int width, int height) {
+        if (look != null) look.line(g, x - 5, y - 2, width + 10, height + 3, 255);
+        else shade(g, x - 3, y - 1, width + 6, height + 1, 255);
     }
 
     /** Darkens the world behind a window without hiding it. */

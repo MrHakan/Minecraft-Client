@@ -60,6 +60,13 @@ final class FalloutLook implements Look {
     }
 
     @Override
+    public void row(GuiGraphicsExtractor g, int x, int y, int width, int height, int fill, int mark) {
+        g.fill(x, y, x + width, y + height, fill);
+        if ((fill & 0xFFFFFF) == (ClientUiTheme.PANEL_HOVER & 0xFFFFFF)) FalloutStyle.scan(g, x, y, width, height);
+        else if (mark != 0) g.fill(x, y, x + 2, y + height, mark);
+    }
+
+    @Override
     public void window(GuiGraphicsExtractor g, Box box) {
         FalloutStyle.draw(g, Piece.SHADE, box.x() - 9, box.y() - 9, box.width() + 18, box.height() + 18, 0x70000000);
         FalloutStyle.draw(g, Piece.PANE, box.x() - 7, box.y() - 7, box.width() + 14, box.height() + 14, ClientUiTheme.withAlpha(ClientUiTheme.BACKGROUND, 0xF4));

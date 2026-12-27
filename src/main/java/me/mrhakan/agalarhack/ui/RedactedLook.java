@@ -32,6 +32,11 @@ final class RedactedLook implements Look {
         RedactedStyle.strip(g, x, y, width, height, fill, mark);
     }
 
+    @Override public void row(GuiGraphicsExtractor g, int x, int y, int width, int height, int fill, int mark) {
+        RedactedStyle.strip(g, x, y, width, height, fill, 0);
+        if (mark != 0) g.fill(x + 2, y + 3, x + 4, y + height - 3, mark);
+    }
+
     @Override public void window(GuiGraphicsExtractor g, Box box) { RedactedStyle.stack(g, box, ClientUiTheme.BACKGROUND); }
 
     @Override

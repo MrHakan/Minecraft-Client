@@ -47,6 +47,12 @@ final class CyberpunkLook implements Look {
         if (!solid && width >= WIDE && height >= TALL) g.fill(x, y, x + 2, y + height, mark != 0 ? mark : ClientUiTheme.mix(ClientUiTheme.BORDER, ClientUiTheme.MUTED, 0.5));
     }
 
+    @Override
+    public void row(GuiGraphicsExtractor g, int x, int y, int width, int height, int fill, int mark) {
+        CyberpunkStyle.draw(g, Piece.PLATE, x, y, width, height, fill);
+        g.fill(x, y, x + 2, y + height, mark != 0 ? mark : ClientUiTheme.MUTED);
+    }
+
     /** A large box: dark, with red coming in from above. */
     private static void pane(GuiGraphicsExtractor g, int x, int y, int width, int height, int fill, int edge) {
         CyberpunkStyle.draw(g, Piece.PANE, x, y, width, height, fill);

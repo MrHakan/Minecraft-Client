@@ -25,14 +25,14 @@ public final class ColorPickerScreen extends WindowScreen {
     private UiField hex;
 
     public ColorPickerScreen(Screen parent, int initial, IntConsumer apply) {
-        super(parent, "Color", 340, 262);
+        super(parent, "Color", 340, 230);
         before = color = initial;
         this.apply = apply;
         hsv = ColorValue.hsv(initial);
     }
 
     @Override protected int emblem() { return color | 0xFF000000; }
-    @Override protected int bannerHeight() { return 26; }
+    @Override protected int bannerHeight() { return 25; }
 
     @Override
     protected void drawBanner(GuiGraphicsExtractor g, Box banner) {

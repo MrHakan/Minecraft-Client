@@ -37,7 +37,7 @@ public final class ConfirmScreen extends WindowScreen {
     }
 
     @Override protected int emblem() { return ClientUiTheme.DANGER; }
-    @Override protected boolean feedbackLine() { return false; }
+    @Override protected String hint() { return null; }
     @Override protected int bannerHeight() { return detail.size() * 12 + 4; }
 
     @Override

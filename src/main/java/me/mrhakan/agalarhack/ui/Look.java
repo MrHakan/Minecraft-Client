@@ -33,6 +33,9 @@ public interface Look {
     /** @param mark the colour of a border that says something, or 0 for an ordinary one */
     void surface(GuiGraphicsExtractor g, int x, int y, int width, int height, int fill, int mark);
 
+    /** A line of a list that is pointed at, on or chosen; one that is none of these is not drawn at all. @param mark as above */
+    void row(GuiGraphicsExtractor g, int x, int y, int width, int height, int fill, int mark);
+
     void window(GuiGraphicsExtractor g, Box box);
 
     /** What lies between the world and a window. */

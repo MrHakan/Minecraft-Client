@@ -119,6 +119,11 @@ public final class ModuleListHud {
                 int line = mc.font.width(text) + 10;
                 ClientUiTheme.look().line(g, right ? rowX + width - padding - line + 5 : rowX + padding - 5, rowY - (background ? 0 : 1), line, visualHeight + (background ? 0 : 1), alpha);
             } else if (background) g.fill(rowX, rowY, rowX + width, rowY + visualHeight, fade(ClientUiTheme.PANEL, alpha));
+            else {
+                // Enough of a ground to be read against a bright sky, and no box.
+                int line = mc.font.width(text) + 6;
+                ClientUiTheme.shade(g, right ? rowX + width - padding - line + 3 : rowX + padding - 3, rowY, line, visualHeight, alpha);
+            }
             if (sideBar) {
                 int edge = right ? rowX + width - 2 : rowX;
                 g.fill(edge, rowY, edge + 2, rowY + visualHeight, fade(color, alpha));
@@ -135,9 +140,10 @@ public final class ModuleListHud {
         if (tick == cachedTick && maximum == cachedMaximum && modelKey == cachedModelKey
                 && fontIdentity == cachedFontIdentity) return;
 
+        boolean widgets = options.getBooleanSetting("widgets", false);
         entryBuffer.clear();
         for (Module module : modules) {
-            if (module.isToggled() && module.getBooleanSetting("showInHud", true)) {
+            if (module.isToggled() && module.getBooleanSetting("showInHud", true) && (widgets || !module.showsItself())) {
                 entryBuffer.add(new ModuleListModel.Entry(
                         module.getName(), module.getDisplayName(), module.getCategory().name));
             }
@@ -176,6 +182,7 @@ public final class ModuleListHud {
         hash = mix(hash, options.getStringSetting("letterCase", "Normal").hashCode());
         hash = mix(hash, options.getStringSetting("sorting", "Width").hashCode());
         hash = mix(hash, options.getBooleanSetting("overflowIndicator", true) ? 1 : 0);
+        hash = mix(hash, options.getBooleanSetting("widgets", false) ? 1 : 0);
         return mix(hash, maximum);
     }
 

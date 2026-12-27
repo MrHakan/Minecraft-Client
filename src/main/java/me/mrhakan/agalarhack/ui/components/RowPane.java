@@ -16,29 +16,30 @@ import me.mrhakan.agalarhack.ui.SettingLabels;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
-import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.network.chat.Component;
 
 /**
  * A scrolling list of labelled controls, inside whatever box a screen gives it.
+ *
+ * <p>A line is a name and a control and has no box of its own. What it means is said at the foot of the
+ * window while the mouse is on it, so a page holds as many settings as it has room for names.
  *
  * <p>The screen adds the widgets to itself, so focus, narration and key presses stay vanilla's; the
  * pane places them, draws them clipped to its view and keeps the ones scrolled away from answering
  * the mouse.
  */
 public final class RowPane {
-    public static final int ROW = 28, GAP = 3;
+    public static final int ROW = 18;
     /** The height of a control inside a row, and where that puts it. */
-    public static final int CONTROL = 17, CONTROL_Y = (ROW - GAP - CONTROL) / 2;
+    public static final int CONTROL = 15, CONTROL_Y = (ROW - CONTROL) / 2;
     /** What the scrollbar needs to the right of the view. */
-    public static final int BAR = 8;
+    public static final int BAR = ScrollBar.WIDTH;
 
-    private enum Kind { HEADING, NOTE, CONTROL_ROW }
+    private enum Kind { HEADING, TEXT, CONTROL_ROW }
 
     /** One line of the list: a section heading, a sentence, or a control with or without a label. */
-    private record Row(String title, String detail, Kind kind, List<AbstractWidget> widgets, List<Integer> offsets) { }
+    private record Row(String title, String help, String fine, Kind kind, List<AbstractWidget> widgets, List<Integer> offsets) implements Explained { }
 
     private final Font font;
     private final Consumer<AbstractWidget> adopt;
@@ -46,7 +47,7 @@ public final class RowPane {
     private final List<Row> rows = new ArrayList<>();
     private final ScrollModel scroll = new ScrollModel();
     private Box view = new Box(0, 0, 1, 1);
-    private boolean draggingBar;
+    private final ScrollBar bar = new ScrollBar(scroll);
 
     /**
      * @param adopt adds a widget to the screen without having the screen draw it
@@ -72,41 +73,55 @@ public final class RowPane {
     public void toTop() { scroll.reset(); }
 
     /** The rows that fit in a height, and the height that many take. */
-    public static int fitting(int height) { return Math.max(1, (height + GAP) / ROW); }
-    public static int heightOf(int rows) { return Math.max(1, rows * ROW - GAP); }
+    public static int fitting(int height) { return Math.max(1, height / ROW); }
+    public static int heightOf(int rows) { return Math.max(1, rows * ROW); }
 
     public void layout(int y, int shown) {
         view = new Box(view.x(), y, view.width(), heightOf(shown));
         scroll.layout(rows.size(), Math.max(1, shown));
+        bar.beside(view);
         place();
     }
 
-    public void heading(String title) { rows.add(new Row(title, "", Kind.HEADING, List.of(), List.of())); }
+    public void heading(String title) { rows.add(new Row(title, "", "", Kind.HEADING, List.of(), List.of())); }
 
-    /** A sentence in place of controls, for a list with nothing in it yet. */
-    public void note(String first, String second) { rows.add(new Row(first, second, Kind.NOTE, List.of(), List.of())); }
+    /** A part of the list that is only there once it is asked for: add its rows after this if it is {@code open}. */
+    public void fold(String title, String help, java.util.function.Supplier<String> note, boolean open, Runnable turn) {
+        fullRow(box -> List.of(new FoldRow(box.x(), 1, box.width(), ROW - 2, title, help, note, open, turn)));
+    }
+
+    /** Sentences in place of controls, for a list with nothing in it yet, as many lines as they take. */
+    public void note(String first, String second) {
+        rows.add(new Row(first, "", "", Kind.TEXT, List.of(), List.of()));
+        for (var line : font.getSplitter().splitLines(second, view.width(), net.minecraft.network.chat.Style.EMPTY)) {
+            rows.add(new Row("", line.getString(512), "", Kind.TEXT, List.of(), List.of()));
+        }
+    }
 
     /**
      * A labelled control. The widget is created for the box it is given, on the right of the row.
      *
-     * @param detail one line under the title; what does not fit is in the tooltip of the row's control
+     * @param help what it means, for the foot of the window
      */
-    public void row(String title, String detail, Function<Box, List<? extends AbstractWidget>> controls) {
-        int width = view.width() - 12;
-        int controlWidth = Math.clamp((int) (width * 0.46), 80, 190);
-        add(new Row(title, detail == null ? "" : detail, Kind.CONTROL_ROW, new ArrayList<>(), new ArrayList<>()),
-                controls.apply(new Box(view.x() + width - controlWidth + 6, 0, controlWidth, ROW - GAP)));
+    public void row(String title, String help, Function<Box, List<? extends AbstractWidget>> controls) { row(title, help, "", controls); }
+
+    private void row(String title, String help, String fine, Function<Box, List<? extends AbstractWidget>> controls) {
+        int width = view.width() - 10;
+        int controlWidth = Math.clamp((int) (width * 0.44), 80, 170);
+        add(new Row(title, help == null ? "" : help, fine, Kind.CONTROL_ROW, new ArrayList<>(), new ArrayList<>()),
+                controls.apply(new Box(view.x() + width - controlWidth + 6, 0, controlWidth, ROW)));
     }
 
     /** Controls across the whole row, for a list of things to pick from. */
     public void fullRow(Function<Box, List<? extends AbstractWidget>> controls) {
-        add(new Row("", "", Kind.CONTROL_ROW, new ArrayList<>(), new ArrayList<>()),
-                controls.apply(new Box(view.x(), 0, view.width(), ROW - GAP)));
+        add(new Row("", "", "", Kind.CONTROL_ROW, new ArrayList<>(), new ArrayList<>()),
+                controls.apply(new Box(view.x(), 0, view.width(), ROW)));
     }
 
     private void add(Row row, List<? extends AbstractWidget> widgets) {
         for (AbstractWidget widget : widgets) {
             row.widgets.add(widget);
+            if (widget instanceof Hinted hinted) hinted.explain(row.help);
             row.offsets.add(widget.getY());
             adopt.accept(widget);
         }
@@ -125,7 +140,7 @@ public final class RowPane {
     public void sliderRow(String title, String detail, double minimum, double maximum, double initial, DoubleConsumer changed) {
         String[] shown = { "" };
         row(title, detail, box -> {
-            NumberSlider slider = new NumberSlider(box.x(), (ROW - GAP - NumberSlider.HEIGHT) / 2, box.width() - 32, title,
+            NumberSlider slider = new NumberSlider(box.x(), (ROW - NumberSlider.HEIGHT) / 2, box.width() - 32, title,
                     minimum, maximum, initial, value -> {
                         shown[0] = NumberSlider.format(value);
                         changed.accept(value);
@@ -142,15 +157,15 @@ public final class RowPane {
      */
     public void settingRow(Settings settings, SettingSpec spec, Runnable changed) {
         String name = spec.getName(), title = SettingLabels.humanize(name);
-        String detail = spec.getDescription().isBlank() ? spec.getConstraintText() : spec.getDescription();
         Consumer<Object> set = value -> { settings.setSetting(name, value); changed.run(); };
-        row(title, detail, box -> {
+        row(title, spec.getDescription(), SettingLabels.fine(spec), box -> {
             List<AbstractWidget> widgets = new ArrayList<>();
             Object current = settings.getSetting(name);
+            Consumer<Object> shown = value -> { };
             if (spec.getType() == SettingType.BOOLEAN) {
                 widgets.add(toggle(box, title, () -> Boolean.TRUE.equals(settings.getSetting(name)), set::accept));
             } else if (spec.getType() == SettingType.CHOICE) {
-                return List.of(new UiChoice(box.x(), CONTROL_Y, box.width(), CONTROL, title, spec.getChoices(),
+                widgets.add(new UiChoice(box.x(), CONTROL_Y, box.width(), CONTROL, title, spec.getChoices(),
                         () -> String.valueOf(settings.getSetting(name)), set::accept));
             } else {
                 boolean ranged = SettingLabels.ranged(spec);
@@ -159,7 +174,7 @@ public final class RowPane {
                 field.setMaxLength(ranged ? 24 : 256);
                 field.show(SettingLabels.value(current));
                 field.moveCursorToStart(false);
-                NumberSlider slider = !ranged ? null : new NumberSlider(box.x(), (ROW - GAP - NumberSlider.HEIGHT) / 2,
+                NumberSlider slider = !ranged ? null : new NumberSlider(box.x(), (ROW - NumberSlider.HEIGHT) / 2,
                         box.width() - fieldWidth - 6, title, spec.getMin(), spec.getMax(), SettingLabels.number(current), value -> {
                             set.accept(value);
                             field.show(NumberSlider.format(value));
@@ -179,11 +194,16 @@ public final class RowPane {
                 });
                 if (slider != null) widgets.add(slider);
                 widgets.add(field);
+                shown = value -> {
+                    if (slider != null) slider.show(SettingLabels.number(value));
+                    field.show(SettingLabels.value(value));
+                    field.moveCursorToStart(false);
+                };
             }
-            for (AbstractWidget widget : widgets) {
-                widget.setTooltip(Tooltip.create(Component.literal(SettingLabels.explain(spec))));
-                widget.setTooltipDelay(UiMotion.TOOLTIP_DELAY);
-            }
+            Consumer<Object> showing = shown;
+            int first = widgets.stream().mapToInt(widget -> widget instanceof UiField field ? field.getX() - UiField.PAD_X : widget.getX()).min().orElse(box.x());
+            widgets.add(new ResetMark(first - ResetMark.SIZE - 3, (ROW - ResetMark.SIZE) / 2, title, SettingLabels.value(spec.getDefaultValue()),
+                    () -> SettingLabels.changed(settings, spec), () -> { set.accept(spec.getDefaultValue()); showing.accept(spec.getDefaultValue()); }));
             return widgets;
         });
     }
@@ -197,11 +217,11 @@ public final class RowPane {
         for (int index = 0; index < rows.size(); index++) {
             Row row = rows.get(index);
             int top = rowTop(index, position);
-            boolean shown = top + ROW - GAP > view.y() && top < view.bottom();
+            boolean shown = top + ROW > view.y() && top < view.bottom();
             for (int i = 0; i < row.widgets.size(); i++) {
                 AbstractWidget widget = row.widgets.get(i);
                 widget.setY(top + row.offsets.get(i));
-                widget.setVisible(shown);
+                widget.setVisible(shown && !(widget instanceof ResetMark mark && !mark.changed()));
             }
         }
     }
@@ -216,37 +236,40 @@ public final class RowPane {
             if (top + ROW <= view.y() || top >= view.bottom()) continue;
             Row row = rows.get(index);
             switch (row.kind) {
-                case NOTE -> {
-                    g.text(font, ClientUiTheme.truncate(font, row.title, view.width()), view.x(), top + 4, ClientUiTheme.HEADING, false);
-                    g.text(font, ClientUiTheme.truncate(font, row.detail, view.width()), view.x(), top + 15, ClientUiTheme.ASIDE, false);
+                case TEXT -> g.text(font, row.title.isEmpty() ? row.help : ClientUiTheme.truncate(font, row.title, view.width()), view.x() + 4,
+                        ClientUiTheme.textY(top, ROW), row.title.isEmpty() ? ClientUiTheme.ASIDE : ClientUiTheme.HEADING, false);
+                case HEADING -> ClientUiTheme.section(g, font, row.title, view.x(), top + 5, view.right());
+                case CONTROL_ROW -> {
+                    if (row.title.isEmpty()) break;
+                    if (row == at(g.mouseX(), g.mouseY())) ClientUiTheme.glimmer(g, view.x(), top, view.width(), ROW);
+                    int room = row.widgets.stream().filter(AbstractWidget::isVisible).mapToInt(AbstractWidget::getX).min().orElse(view.right()) - view.x() - 10;
+                    g.text(font, ClientUiTheme.truncate(font, row.title, room), view.x() + 5, ClientUiTheme.textY(top, ROW), ClientUiTheme.HEADING, false);
                 }
-                case HEADING -> ClientUiTheme.section(g, font, row.title, view.x(), top + 12, view.right());
-                case CONTROL_ROW -> { if (!row.title.isEmpty()) drawLabel(g, row, top); }
             }
             for (AbstractWidget widget : row.widgets) widget.extractRenderState(g);
         }
         g.disableScissor();
-        drawBar(g);
+        bar.draw(g);
     }
 
-    private void drawLabel(GuiGraphicsExtractor g, Row row, int top) {
-        ClientUiTheme.surface(g, view.x(), top, view.width(), ROW - GAP, ClientUiTheme.PANEL, ClientUiTheme.BORDER);
-        int room = row.widgets.stream().mapToInt(AbstractWidget::getX).min().orElse(view.right()) - view.x() - 14;
-        boolean two = !row.detail.isBlank();
-        g.text(font, ClientUiTheme.truncate(font, row.title, room), view.x() + 8,
-                two ? top + 4 : ClientUiTheme.textY(top, ROW - GAP), ClientUiTheme.TEXT, false);
-        if (two) g.text(font, ClientUiTheme.truncate(font, row.detail, room), view.x() + 8, top + 14, ClientUiTheme.MUTED, false);
+    private Row at(double x, double y) {
+        if (!view.contains(x, y)) return null;
+        for (int index = 0; index < rows.size(); index++) {
+            int top = rowTop(index, scroll.position(UiMotion.now()));
+            if (y >= top && y < top + ROW) return rows.get(index);
+        }
+        return null;
     }
 
-    private Box bar() { return new Box(view.right() + 4, view.y(), 5, view.height()); }
-
-    private void drawBar(GuiGraphicsExtractor g) {
-        Box bar = bar();
-        int[] thumb = scroll.thumb(bar.height(), 14, UiMotion.now());
-        if (thumb == null) return;
-        g.fill(bar.x() + 2, bar.y(), bar.x() + 3, bar.bottom(), ClientUiTheme.BORDER);
-        boolean hot = draggingBar || bar.contains(g.mouseX(), g.mouseY());
-        g.fill(bar.x() + 1, bar.y() + thumb[0], bar.x() + 4, bar.y() + thumb[0] + thumb[1], hot ? ClientUiTheme.MARKING : ClientUiTheme.ASIDE);
+    /** What the player is at: a control that explains itself, or else the row the mouse or the keyboard is on. */
+    public Explained explained(double x, double y) {
+        Row row = at(x, y);
+        if (row == null) {
+            for (Row candidate : rows) if (candidate.widgets.stream().anyMatch(AbstractWidget::isFocused)) row = candidate;
+        }
+        if (row == null || row.kind == Kind.TEXT) return null;
+        Explained own = Explained.current(row.widgets);
+        return own != null && !own.help().isBlank() ? own : row;
     }
 
     // --------------------------------------------------------------------------------------- input
@@ -265,16 +288,7 @@ public final class RowPane {
 
     public void page(int direction) { scrollBy(direction * Math.max(1, scroll.visibleRows() - 1)); }
 
-    public boolean pressBar(MouseButtonEvent event) {
-        if (!event.isLeftMouse() || !scroll.scrollable() || !bar().contains(event.x(), event.y())) return false;
-        draggingBar = true;
-        return dragBar(event);
-    }
-
-    public boolean dragBar(MouseButtonEvent event) {
-        if (draggingBar) scroll.scrollTo(scroll.rowAt(event.y() - bar().y(), bar().height(), 14), UiMotion.now(), 0);
-        return draggingBar;
-    }
-
-    public void releaseBar() { draggingBar = false; }
+    public boolean pressBar(MouseButtonEvent event) { return bar.press(event); }
+    public boolean dragBar(MouseButtonEvent event) { return bar.drag(event); }
+    public void releaseBar() { bar.release(); }
 }

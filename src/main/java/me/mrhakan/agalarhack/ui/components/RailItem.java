@@ -12,7 +12,7 @@ import net.minecraft.client.input.InputWithModifiers;
 import net.minecraft.network.chat.Component;
 
 /** A row of the browser's rail: a category with how many of its modules are on, or another screen. */
-public final class RailItem extends AbstractButton {
+public final class RailItem extends AbstractButton implements Explained {
     /** What lies between a name and its number, about as much as between two words. */
     public static final int SPACE = 4;
     private static final int NUMBER_EDGE = 5;
@@ -21,7 +21,7 @@ public final class RailItem extends AbstractButton {
     private final IntSupplier count;
     private final Runnable action;
 
-    /** @param category the category whose glaze the star takes, "" for all of them, null for a screen */
+    /** @param category the category whose glaze its star takes, or null for a list from all of them, which has none */
     public RailItem(int x, int y, int width, int height, String label, String category, BooleanSupplier selected,
                     IntSupplier count, Runnable action) {
         super(x, y, width, height, Component.literal(label));
@@ -31,24 +31,23 @@ public final class RailItem extends AbstractButton {
         this.action = action;
     }
 
+    @Override public String help() { return ""; }
     @Override public void onPress(InputWithModifiers input) { action.run(); }
 
     @Override
     protected void extractContents(GuiGraphicsExtractor g) {
         boolean chosen = selected.getAsBoolean(), hot = isHighlighted() || isFocused();
         int middle = getY() + getHeight() / 2, y = ClientUiTheme.textY(getY(), getHeight());
-        // The chosen one lies on a card of its own; the others are written on the rail.
+        // The chosen one lies on a card of its own; the others are written on the window.
         int ink = chosen ? ClientUiTheme.TEXT : hot ? ClientUiTheme.HEADING : ClientUiTheme.ASIDE;
-        if (category != null) {
-            ClientUiTheme.star(g, getX() + 9, middle, 3, category.isEmpty() ? ClientUiTheme.ACCENT : ClientUiTheme.category(category));
-        }
+        if (category != null) ClientUiTheme.star(g, getX() + 8, middle, 2, ClientUiTheme.category(category));
         Font font = Minecraft.getInstance().font;
         String number = number();
         g.text(font, ClientUiTheme.label(font, getMessage().getString(), nameRoom(font, number)), nameX(), y, ink, false);
         if (!number.isEmpty()) {
             g.text(font, number, getRight() - NUMBER_EDGE - font.width(number), y, chosen ? ClientUiTheme.MUTED : ClientUiTheme.ASIDE, false);
         }
-        if (hot && !chosen) g.fill(getX() + 7, getBottom() - 1, getRight() - 5, getBottom(), ClientUiTheme.BORDER);
+        if (hot && !chosen) g.fill(getX() + 7, getBottom() - 1, getRight() - 5, getBottom(), ClientUiTheme.withAlpha(ClientUiTheme.ASIDE, 0x80));
     }
 
     private String number() {
@@ -56,7 +55,7 @@ public final class RailItem extends AbstractButton {
         return on == 0 ? "" : Integer.toString(on);
     }
 
-    private int nameX() { return getX() + (category == null ? 7 : 17); }
+    private int nameX() { return getX() + (category == null ? 7 : 15); }
 
     private int nameRoom(Font font, String number) {
         int end = number.isEmpty() ? getRight() - 6 : getRight() - NUMBER_EDGE - font.width(number) - SPACE;

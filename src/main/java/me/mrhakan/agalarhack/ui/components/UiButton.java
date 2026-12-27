@@ -4,13 +4,12 @@ import me.mrhakan.agalarhack.ui.ClientUiTheme;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractButton;
-import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.input.InputWithModifiers;
 import net.minecraft.network.chat.Component;
 
 /** A themed button. Focus, narration, sound and keyboard activation are vanilla's. */
-public final class UiButton extends AbstractButton {
+public final class UiButton extends AbstractButton implements Explained {
     public static final int HEIGHT = 18;
     private static final int PADDING = 8;
 
@@ -27,13 +26,13 @@ public final class UiButton extends AbstractButton {
 
     private final Style style;
     private final Runnable action;
-    private String explicitTooltip;
+    private java.util.function.BooleanSupplier useful;
+    private String explicitTooltip, help = "";
 
     public UiButton(String label, Style style, Runnable action) {
         super(0, 0, preferredWidth(label), HEIGHT, Component.literal(label));
         this.style = style;
         this.action = action;
-        setTooltipDelay(UiMotion.TOOLTIP_DELAY);
     }
 
     public static UiButton plain(String label, Runnable action) { return new UiButton(label, Style.PLAIN, action); }
@@ -57,6 +56,13 @@ public final class UiButton extends AbstractButton {
         return this;
     }
 
+    /** Can only be pressed while there is something for it to do. */
+    public UiButton activeWhen(java.util.function.BooleanSupplier useful) {
+        this.useful = useful;
+        active = useful.getAsBoolean();
+        return this;
+    }
+
     public void setLabel(String label) {
         setMessage(Component.literal(label));
         refreshTooltip();
@@ -67,13 +73,16 @@ public final class UiButton extends AbstractButton {
         String label = getMessage().getString();
         boolean cut = Minecraft.getInstance().font.width(label) > getWidth() - 6;
         String text = explicitTooltip != null ? explicitTooltip : cut ? label : null;
-        setTooltip(text == null ? null : Tooltip.create(Component.literal(text)));
+        help = text == null ? "" : text;
     }
+
+    @Override public String help() { return help; }
 
     @Override public void onPress(InputWithModifiers input) { action.run(); }
 
     @Override
     protected void extractContents(GuiGraphicsExtractor g) {
+        if (useful != null) active = useful.getAsBoolean();
         boolean hot = isActive() && (isHighlighted() || isFocused());
         int fill, border, ink;
         switch (style) {
@@ -84,7 +93,7 @@ public final class UiButton extends AbstractButton {
             }
             case DANGER -> {
                 fill = hot ? ClientUiTheme.mix(ClientUiTheme.PANEL, ClientUiTheme.DANGER, 0.22) : ClientUiTheme.PANEL;
-                border = hot ? ClientUiTheme.DANGER : ClientUiTheme.mix(ClientUiTheme.BORDER, ClientUiTheme.DANGER, 0.5);
+                border = hot ? ClientUiTheme.DANGER : fill;
                 ink = ClientUiTheme.DANGER;
             }
             case QUIET -> {
@@ -94,16 +103,22 @@ public final class UiButton extends AbstractButton {
             }
             default -> {
                 fill = hot ? ClientUiTheme.PANEL_HOVER : ClientUiTheme.PANEL;
-                border = hot ? ClientUiTheme.ACCENT : ClientUiTheme.BORDER;
+                border = hot ? ClientUiTheme.ACCENT : ClientUiTheme.isHighContrast() ? ClientUiTheme.BORDER : fill;
                 ink = ClientUiTheme.text(hot);
             }
         }
-        if (!active) ink = ClientUiTheme.mix(ClientUiTheme.PANEL | 0xFF000000, ClientUiTheme.MUTED, 0.55);
+        if (!active) {
+            fill = border = style == Style.QUIET ? 0 : ClientUiTheme.PANEL;
+            ink = ClientUiTheme.mix(ClientUiTheme.PANEL | 0xFF000000, ClientUiTheme.MUTED, 0.55);
+        }
         if (fill != 0) ClientUiTheme.surface(g, getX(), getY(), getWidth(), getHeight(), fill, border);
         var font = Minecraft.getInstance().font;
         String label = ClientUiTheme.label(font, getMessage().getString(), getWidth() - 6);
         g.text(font, label, getX() + (getWidth() - font.width(label) + 1) / 2, ClientUiTheme.textY(getY(), getHeight()), ink, false);
     }
 
-    @Override protected void updateWidgetNarration(NarrationElementOutput output) { defaultButtonNarrationText(output); }
+    @Override protected void updateWidgetNarration(NarrationElementOutput output) {
+        defaultButtonNarrationText(output);
+        narrateHelp(output);
+    }
 }

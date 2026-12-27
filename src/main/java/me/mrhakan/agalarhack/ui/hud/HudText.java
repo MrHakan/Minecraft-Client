@@ -14,6 +14,28 @@ public final class HudText {
 
     private HudText() { }
 
+    /** What the parts of a long line are separated by. */
+    private static final String PART = " | ";
+
+    /**
+     * Breaks a line where one of its parts ends, so that no line is wider than it may be. A part that is wider by itself
+     * stays whole: half a coordinate is worse than one that reaches too far.
+     */
+    public static java.util.List<String> parts(String text, int maximumWidth, ToIntFunction<String> measure) {
+        if (text.indexOf(PART) < 0 || measure.applyAsInt(text) <= maximumWidth) return java.util.List.of(text);
+        java.util.List<String> lines = new java.util.ArrayList<>();
+        String line = "";
+        for (String part : text.split(java.util.regex.Pattern.quote(PART))) {
+            String longer = line.isEmpty() ? part : line + PART + part;
+            if (!line.isEmpty() && measure.applyAsInt(longer) > maximumWidth) {
+                lines.add(line);
+                line = part;
+            } else line = longer;
+        }
+        lines.add(line);
+        return lines;
+    }
+
     /**
      * Returns the original text when it fits, otherwise uses the caller's width-aware
      * substring operation once and appends an ellipsis if that marker fits.
