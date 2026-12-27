@@ -51,11 +51,12 @@ public final class Gaze {
      * When a stroke is in the greatest hurry, how far that varies, how great it is on average and at the most, and for how much of the stroke.
      * Then how much longer strokes are than the law says, because it was measured on ticks fast enough to be seen and leaves out both ends, and
      * how far that varies. Fitted to the strokes of the people measured (STROKE_TIME, STROKE_PEAK and STROKE_MIDDLE in
-     * {@code src/likeness}), small ones and wide ones each by themselves, with a mark that does not keep quite still.
+     * {@code src/likeness}), both with marks that keep still and with
+     * those of a walk of the navigator, played back. Fitted to one of the two alone, they are wrong for the other.
      */
-    private static final double WHEN = 0.64, WHEN_SPREAD = 1.32, HURRY = 1.44, HURRY_MOST = 4.4, WIDE = 0.375, LONGER = 1.12, MOOD = 0.55;
+    private static final double WHEN = 0.434, WHEN_SPREAD = 1.39, HURRY = 1.1, HURRY_MOST = 5, WIDE = 0.2035, LONGER = 1.3, MOOD = 0.158;
     /** That hurry is hardly ever nearer to either end than this, and the first tick does no more than this of the time: a hand is not at full speed at once. */
-    private static final double SOONEST = 0.04, MOST_AT_ONCE = 0.2;
+    private static final double SOONEST = 0.2275, MOST_AT_ONCE = 0.25;
 
     private final SplittableRandom chance;
     /** Speed and its change, in degrees a tick, for yaw and pitch. */
@@ -72,7 +73,7 @@ public final class Gaze {
     private double turned;
     /** Whether this stroke has taken its moment longer already. It gets one. */
     private boolean eased;
-    private static final double SLOWING = 0.75;
+    private static final double SLOWING = 0.396;
     /** Where the hand left the view. Somewhere else now means that somebody else has moved it. */
     private float lastYaw = Float.NaN, lastPitch = Float.NaN;
 
@@ -118,8 +119,6 @@ public final class Gaze {
             // to where the stroke lands: measured to the mark itself, one that lands beside it would never come to an end.
             double away = Math.hypot(toYaw + missYaw, toPitch + missPitch), ahead = ticks(away) * want.pace().share;
             // One that begins slowly has as far to go late in its time, and is not late for that.
-            // Following something that runs takes all of one's attention, and leaves nothing for an uneven stroke.
-            if (away > toGo + 1) hurry *= 0.5;
             if (away > toGo + 1 && ahead > left * 2 + 2) left = (int) Math.round(ahead);
         }
 
