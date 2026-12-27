@@ -226,7 +226,7 @@ final class Stride {
     }
 
     /**
-     * Whether a run still ends well when the view comes round sooner or later than was thought. It never comes round exactly so, and from the top of a wall
+     * Whether a run still ends well when the view comes round sooner or later than was thought, or to one side of it. It never comes round exactly so, and from the top of a wall
      * a few degrees decide whether one comes down on it. Only as far as the feet are next down is looked at: there it is thought out anew.
      */
     private boolean forgives(Run run, Body from, double facing, Map<Run, Boolean> tried) {
@@ -238,22 +238,34 @@ final class Stride {
         List<Tick> made = way.subList(0, legs + 1).stream().flatMap(one -> one.made.stream()).toList();
         double at = way.get(legs).at;
         return tried.computeIfAbsent(way.get(legs), one -> {
-            for (double turn : TURNS) if (!bears(made, from.copy(), facing, turn, at)) return false;
+            for (double[] other : OTHERWISE) if (!bears(made, from.copy(), facing + other[1], other[0], at)) return false;
             return true;
         });
     }
     /** After so many ticks a run is thought out anew, as soon as the feet are down. */
     private static final int AFRESH = 4;
-    /** How the view may come round instead, as shares of what is left in a tick. */
-    private static final double[] TURNS = { TURN * 0.4, TURN * 1.6 };
+    /** How it may go instead: how much of a turn is made in a tick, and how many degrees beside where one thinks one looks. */
+    private static final double[][] OTHERWISE = { { TURN * 0.4, 0 }, { TURN * 1.6, 0 }, { TURN * 0.7, 10 }, { TURN * 0.7, -10 } };
+
+    /** One tick of a run for a body that is not quite where it was thought to be. Beyond the end of the run it goes on as it was. Returns where it then looks. */
+    private static double act(Body body, double facing, List<Tick> made, int i, double turn) {
+        Tick tick = made.get(Math.min(i, made.size() - 1));
+        double[] to = { tick.aimX, tick.aimZ };
+        facing += wrap(way(body, to) - facing) * turn;
+        body.tick(keys(body, facing, to, tick.jump && i < made.size(), tick.ease));
+        return facing;
+    }
+
+    /** What becomes of a body in the air that carries on with a run, from the tick with that number on, until its feet are down and it has come to a stop. */
+    static Body comesDown(Body body, double facing, List<Tick> made, int from) {
+        for (int i = from; !body.grounded && !body.wet && i < from + 40; i++) facing = act(body, facing, made, i, TURN);
+        return body.grounded ? body.coast(new Body.Keys((float) facing, 0, 0, false, true, false), 10) : body;
+    }
 
     private boolean bears(List<Tick> made, Body body, double facing, double turn, double at) {
         double hurt = body.hurt, lowest = Math.min(body.y, floor(at)) - 1.3;
         for (int i = 0; i < made.size() || !body.grounded && i < 40; i++) {
-            Tick tick = made.get(Math.min(i, made.size() - 1));
-            double[] to = { tick.aimX, tick.aimZ };
-            facing += wrap(way(body, to) - facing) * turn;
-            body.tick(keys(body, facing, to, tick.jump && i < made.size(), tick.ease));
+            facing = act(body, facing, made, i, turn);
             if (body.hurt > hurt || body.wet || body.y < lowest) return false;
         }
         body.coast(new Body.Keys((float) facing, 0, 0, false, true, false), 10);

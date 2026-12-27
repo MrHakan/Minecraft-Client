@@ -387,6 +387,12 @@ public final class Navigator {
         Body.Keys chosen = keys(asked);
         Body end = after(body, chosen);
         if (end.hurt <= planned) return true;
+        // On a run one turns in the air, and that is not one of the ways looked at there. Braking for fear of the edge is what makes one miss it.
+        if (!body.grounded && ran > 0 && !run.isEmpty()) {
+            Body next = body.copy();
+            next.tick(chosen);
+            if (Stride.comesDown(next, chosen.yaw(), run, ran).hurt <= planned) return true;
+        }
         feared = end.cause;
         Body.Keys best = chosen;
         double least = end.hurt;
