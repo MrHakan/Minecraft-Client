@@ -1,7 +1,9 @@
 package me.mrhakan.agalarhack.services.nav;
 
 import java.util.ArrayList;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import me.mrhakan.agalarhack.services.nav.Route.Move;
 import me.mrhakan.agalarhack.services.nav.Route.Step;
 
@@ -97,6 +99,7 @@ final class Stride {
      */
     List<Tick> best(Body body, float facing, boolean lively) {
         Run best = null;
+        Map<Run, Boolean> tried = new IdentityHashMap<>();
         double most = 0, end = far[far.length - 1], start = along(body.x, body.z, 0, end);
         for (double aim : AIMS) {
             // Everything that stands somewhere after so many ticks. A jump goes straight to where it comes down.
@@ -121,7 +124,7 @@ final class Stride {
             last.sort((one, other) -> Double.compare(worth(other), worth(one)));
             for (Run run : last) {
                 if (best != null && worth(run) <= most + 1e-6) break;
-                if (endsWell(run)) { best = run; most = worth(run); break; }
+                if (endsWell(run) && forgives(run, body, facing, tried)) { best = run; most = worth(run); break; }
             }
         }
         // Against a wall every run is as good as the next. One step at a time, with care, there may be a way.
@@ -220,6 +223,41 @@ final class Stride {
         double floor = body.y;
         body.coast(new Body.Keys((float) run.facing, 0, 0, false, true, false), 10);
         return body.hurt == hurt && !body.wet && body.y > floor - 1.3;
+    }
+
+    /**
+     * Whether a run still ends well when the view comes round sooner or later than was thought. It never comes round exactly so, and from the top of a wall
+     * a few degrees decide whether one comes down on it. Only as far as the feet are next down is looked at: there it is thought out anew.
+     */
+    private boolean forgives(Run run, Body from, double facing, Map<Run, Boolean> tried) {
+        List<Run> way = new ArrayList<>();
+        for (Run one = run; one.before != null; one = one.before) way.addFirst(one);
+        int legs = 0;
+        while (legs < way.size() - 1 && way.get(legs).ticks < AFRESH) legs++;
+        if (way.isEmpty()) return true;
+        List<Tick> made = way.subList(0, legs + 1).stream().flatMap(one -> one.made.stream()).toList();
+        double at = way.get(legs).at;
+        return tried.computeIfAbsent(way.get(legs), one -> {
+            for (double turn : TURNS) if (!bears(made, from.copy(), facing, turn, at)) return false;
+            return true;
+        });
+    }
+    /** After so many ticks a run is thought out anew, as soon as the feet are down. */
+    private static final int AFRESH = 4;
+    /** How the view may come round instead, as shares of what is left in a tick. */
+    private static final double[] TURNS = { TURN * 0.4, TURN * 1.6 };
+
+    private boolean bears(List<Tick> made, Body body, double facing, double turn, double at) {
+        double hurt = body.hurt, lowest = Math.min(body.y, floor(at)) - 1.3;
+        for (int i = 0; i < made.size() || !body.grounded && i < 40; i++) {
+            Tick tick = made.get(Math.min(i, made.size() - 1));
+            double[] to = { tick.aimX, tick.aimZ };
+            facing += wrap(way(body, to) - facing) * turn;
+            body.tick(keys(body, facing, to, tick.jump && i < made.size(), tick.ease));
+            if (body.hurt > hurt || body.wet || body.y < lowest) return false;
+        }
+        body.coast(new Body.Keys((float) facing, 0, 0, false, true, false), 10);
+        return body.hurt == hurt && !body.wet && body.y >= lowest;
     }
 
     /** How far along the way a place is, looked for between two others. */

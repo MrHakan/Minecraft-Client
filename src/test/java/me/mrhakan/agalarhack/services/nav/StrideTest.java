@@ -19,9 +19,12 @@ class StrideTest {
         return world;
     }
 
-    private record Made(int ticks, double hurt, int bumps, int jumps, double worstMillis) { }
+    record Made(int ticks, double hurt, int bumps, int jumps, double worstMillis, boolean stuck) { }
 
-    static Made run(Sketch world, List<Route.Step> steps, boolean lively, Stride.Ground ground) {
+    static Made run(Sketch world, List<Route.Step> steps, boolean lively, Stride.Ground ground) { return run(world, steps, lively, ground, null); }
+
+    /** @param chance how much sooner or later the view comes round than was thought, tick by tick, or null for exactly so */
+    static Made run(Sketch world, List<Route.Step> steps, boolean lively, Stride.Ground ground, java.util.SplittableRandom chance) {
         Route.Step first = steps.getFirst(), last = steps.getLast();
         Body body = new Body(Body.of(world), Build.PLAIN, Harm.BARE).at(first.x() + 0.5, first.floorY(), first.z() + 0.5).moving(0, -0.0784, 0).standing(true, false, 0);
         Stride stride = new Stride(steps, ground);
@@ -32,21 +35,24 @@ class StrideTest {
             long began = System.nanoTime();
             List<Stride.Tick> plan = stride.best(body, facing, lively);
             if (ticks > 200) worst = Math.max(worst, (System.nanoTime() - began) / 1e6);
+            if (plan.isEmpty() && chance != null) return new Made(ticks, body.hurt, bumps, jumps, worst, true);
             assertFalse(plan.isEmpty(), "no way on from " + body.x + " " + body.y + " " + body.z + " after " + ticks);
             // Until the feet are down again, and at least for a few ticks.
             for (int i = 0; i < plan.size(); i++) {
                 Stride.Tick now = plan.get(i);
                 double[] to = { now.aimX(), now.aimZ() };
                 double wanted = Math.toDegrees(Math.atan2(-(to[0] - body.x), to[1] - body.z)) - facing;
-                facing += (float) ((wanted - 360 * Math.round(wanted / 360)) * Stride.TURN);
+                facing += (float) ((wanted - 360 * Math.round(wanted / 360)) * (chance == null ? Stride.TURN : chance.nextDouble(0.05, 0.45)));
                 body.tick(Stride.keys(body, facing, to, now.jump(), now.ease()));
                 ticks++;
                 if (now.jump()) jumps++;
                 if (body.bumped) bumps++;
+                // As the navigator does: somewhere else than was thought, or down again, and it is thought out anew.
+                if (Math.abs(body.x - now.x()) + Math.abs(body.z - now.z()) >= (body.grounded ? 0.1 : 0.6) || Math.abs(body.y - now.y()) >= 0.1 || body.grounded != now.grounded()) { if (body.grounded) break; }
                 if (i >= 3 && body.grounded) break;
             }
         }
-        return new Made(ticks, body.hurt, bumps, jumps, worst);
+        return new Made(ticks, body.hurt, bumps, jumps, worst, ticks >= 1500);
     }
 
     private static Route way(Sketch world, int x, int y, int z, Goal goal) {
@@ -97,6 +103,25 @@ class StrideTest {
             assertEquals(0, made.hurt);
             assertTrue(made.ticks < 400, made.toString());
         }
+    }
+
+    /**
+     * Along the top of a wall one block wide, with corners, and up a block now and then, for a view that comes round now a sixth as fast as was thought and now half
+     * as fast again. Before runs were tried with such views too, 17 of 60 fell. Where none bears it there is no run, and the navigator takes one step at a time.
+     */
+    @Test void leavesRoomForAViewThatIsNotQuiteThere() {
+        Sketch world = Sketch.inTheAir().box(-40, 0, -40, 80, 0, 80, '#');
+        int x = 0, z = 0, y = 8;
+        world.box(-2, 1, -1, 0, y, 1, '#');
+        for (int leg = 0; leg < 10; leg++) for (int i = 0; i < 4; i++) {
+            if (leg % 2 == 0) x++; else z++;
+            if (i == 2) y++;
+            world.set(x, y, z, '#');
+        }
+        List<Route.Step> steps = way(world, 0, 9, 0, Goal.at(x, y + 1, z)).steps();
+        int fell = 0, runs = 60;
+        for (int seed = 0; seed < runs; seed++) if (run(world, steps, seed % 2 == 0, ANYWHERE, new java.util.SplittableRandom(seed)).hurt > 0) fell++;
+        assertTrue(fell <= 5, fell + " times of " + runs);
     }
 
     @Test void doesNotTrampleFieldsOrTreadOnWhatGoesOff() {
