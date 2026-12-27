@@ -1,6 +1,58 @@
 # Agalar Hack — AI agent handover
 
-## CURRENT STATE — 2.6.01 (2026-12-27)
+## CURRENT STATE — 2.8.00 (2026-12-27)
+
+The first four steps of `docs/PATHFINDING_PLAN.md`, on top of 2.7.00, which the next section describes:
+
+- **`Stride`** runs over whatever is not level. It lets `Body` run on along the route for 26 ticks, jumping in different ticks and aiming at different distances, thinks in jumps from landing to landing, and
+  returns the best run tick by tick; `Navigator.strides` follows it, thinks again at every landing and whenever the player is not where the plan has them. It is pure: try a change in `StrideTest`, which takes half a second, and only then in `PaceGameTest`.
+- It only gets steps that need nothing done to them (`Navigator.bare`). Everything else, and whatever it finds no run for, is made one step at a time as before. Both have to go on working.
+- **A run has to get somewhere.** Against a wall every run is as good as the next, and once the player ran at one for ever: runs that get less done than `SLOWEST` are none, and after `LONGEST_STEP` ticks on one step the old way takes over.
+- What holds a body up near an edge is not the block under its middle (`Body.footX`). Going by the middle, no way down any stairs was found.
+- **Prices go with the legs, all of them or none.** With steps down at their true price and steps up still too cheap, routes went over more hills and journeys got slower. `MoveTimes` prints both side by side; look there first.
+- `Remembered` keeps the blocks of chunks that unload while somebody travels, packed as the game has them. Only plans see it (`Navigator.map`, not `survey`). `Lessons` keeps how far it has turned out to be from cells that led nowhere, for one goal.
+- `Navigator.holdOn` holds the jump key on the way up, because people do. Let go before landing: held, the game jumps by itself, and only ten ticks after the last time.
+- A dirt path is as high as farmland. Ask `LiveTerrain.field`, not the height.
+
+## 2.7.00 (2026-12-27)
+
+A style can dress the world as well as the interface, and all four game styles do, each with a `WorldPaint` (`skin/*World.java`), a light and sounds of its own:
+
+- **Pictures** (`Part.WORLD`): `SkinPack.paintWorld` hands every picture under `textures/` of the player's own game to `Skin.world()`. `Matter` says by the name what a thing is made of, for
+  all styles alike; the first that fits counts, so ores come before stone. A `WorldPaint` says for each matter in what colours it comes: `Tone` changes them and `Relief` redraws at up to four
+  times the size, with light and grain. Its `Finish` goes over the result last, one frame at a time: rust, lit joints, ink. It must leave alpha alone and has to go on over the edge of a block.
+  Never paint `trims/` and `palettes/`: the game looks their colours up by the exact number. ImageIO brightens grey PNGs, `NativeImage` does not, so previews made outside the game mislead.
+- **Colours without a picture** (`WorldTint`): biomes with a colour of their own, water, and birch and spruce leaves, whose green is a constant. Sodium takes both of these up.
+- **Light** (`Part.LIGHT`): the game asks for the post effect `minecraft:end_of_frame` in every frame and has none, so a skin's pack brings one. While any effect runs, the game keeps the depth of world and hand
+  for it. `SceneLight` swaps the uniform block `Scene` for the numbers of the frame and puts the old one back right after, because the game closes it on a reload. Block and include have to agree; a test checks.
+  Depth is 0 far away, and black in `environment/celestial` has to stay black, or the quad of the sun shows.
+  Which passes a style has is written by `tools/light/chains.py`; change them there. The skylines are data, not pictures: `towns.py` says what their channels mean. Land at the edge of what is loaded
+  has to fade into the very same thing that the sky shows behind it (`town(way, above(...))`), or hills stand there as bright cut-outs. Ink goes on what lies behind an edge, never on the thing itself: grass is one pixel wide.
+- **Sounds** (`Part.SOUNDS`): `skins/<folder>/sounds.json` says which event plays what, `SoundMood` lowers the pitch of others by a line in the game's own list. Positional sounds have to be mono.
+  `tools/sound/synth.py` has the instruments, `tools/<style>/sounds.py` what is played on them.
+- `-PrenderMods=sodium,iris` puts both beside the client for a test run. CI does so for the group `world`. All modules of `ModuleBehaviourGameTest` and `NewModulesGameTest` work
+  there but one: **Xray does nothing with Sodium installed**, because Sodium builds its meshes without `SectionCompiler`. That was so before.
+
+### The interface, rebuilt in the same release
+
+`docs/showcase/menu-before-after.jpg` shows both. The menu was crowded: five modules to a screen, boxes in boxes, everything as loud as everything else. What it is now, and what to keep to:
+
+- **`MenuFrame`** is the window of every place of the menu: the tabs of `MenuTools.Place` along the top, always the same size, and a foot. A `WindowScreen` made with a
+  `Place` gets it; one made with a title is a dialog, as small as what is in it. A new place is a constant of `MenuTools.Place`, and nothing else has to know.
+- **The foot explains** (`HelpLine`, `Explained`). A widget that has more to say than fits on it implements `Explained`; whatever the mouse or the keyboard is on is said there in full, and read out.
+  So a list is a list of names, and nothing is cut off with dots to fit beside one. The one tooltip left is the list of what a `UiChoice` can be. The foot has as many lines as the longest description takes.
+- **A line has no box.** `ClientUiTheme.row` draws only what is pointed at, on or chosen, through `Look.row`. Ink comes from `rowText`/`rowAside`, for a line, and `HEADING`/`ASIDE` on the window.
+  Off is quiet, on is lit in the accent, and that is the only thing that is. The colours of the categories are signs beside a name and nothing larger.
+- **`ClickGuiScreen`** has three widths: rail, list and settings side by side from 560 pixels of room, list and settings from 400, one at a time below. `ModuleBrowse` decides what is listed, without Minecraft, and
+  a search ignores the rail. Split is gone as a menu of its own; `Layout.parse("split")` is the window, so older files go on working.
+- **`SettingsPane`** and `ModuleRows.parts`: what many modules share and nobody touches is folded shut under a heading. Another such group is a constant of `ModuleRows.Group`.
+- **`ColumnPlan`** stacks the panels nobody has moved. `PANELS` keeps its name in the file; the menu says columns.
+- **HUD**: `Module.showsItself()` keeps widgets out of the list of modules. `HudLayoutManager.giveWay` lets a widget move out of another's way until a player has placed it; a skin that
+  has something in the lower left corner says so with `HudParts.lowerLeft()`.
+- The pictures of the menu and the HUD in docs/showcase come from `InterfaceTourGameTest` with `-Dagalarhack.tour.country=true`.
+- `-PgameTests=` and `SMOKE_GROUP` take names of single tests as well as groups.
+
+## 2.6.01 (2026-12-27)
 
 Swimming, rewritten (`Navigator.flatOut` and what follows it; `SwimGameTest` measures it in basins and over a real sea):
 
@@ -195,8 +247,8 @@ request. Sections below this one describe 26.2 and Baritone where they mention t
 **Interface** (`ui/`)
 - `ClientUiTheme` derives every colour from a theme's seven. `PixelShapes`, `Box` and
   `ui/components` draw everything; no screen uses a vanilla widget texture.
-- Three menus over the same `ModuleRows`: `ClickGuiScreen` (window), `PanelsGuiScreen`,
-  `SplitGuiScreen`. `MenuService` remembers which, in `agalarhack-menu.json`.
+- Two menus over the same `ModuleRows`: `ClickGuiScreen` (window) and `PanelsGuiScreen` (columns). A third, Split, went in
+  2.7.00. `MenuService` remembers which, in `agalarhack-menu.json`.
 - `KeyCapture` is the one place a key is captured, inline; every screen offers it input first.
 
 **Travelling** (`services/nav`, described in docs/FOUNDATION_SERVICES.md)

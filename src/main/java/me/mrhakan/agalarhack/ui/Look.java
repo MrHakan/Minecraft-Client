@@ -33,6 +33,9 @@ public interface Look {
     /** @param mark the colour of a border that says something, or 0 for an ordinary one */
     void surface(GuiGraphicsExtractor g, int x, int y, int width, int height, int fill, int mark);
 
+    /** A line of a list that is pointed at, on or chosen; one that is none of these is not drawn at all. @param mark as above */
+    void row(GuiGraphicsExtractor g, int x, int y, int width, int height, int fill, int mark);
+
     void window(GuiGraphicsExtractor g, Box box);
 
     /** What lies between the world and a window. */
@@ -49,9 +52,6 @@ public interface Look {
 
     /** The title of a window over whatever sets it off. {@code x} is where its sign starts. */
     void title(GuiGraphicsExtractor g, Font font, String words, int x, int middle, int emblem);
-
-    /** The heading of a section of a list. */
-    void section(GuiGraphicsExtractor g, Font font, String words, int x, int y, int right);
 
     /** What a line of the HUD is written on. @param alpha 0 to 255, for one that is on its way in or out */
     void line(GuiGraphicsExtractor g, int x, int y, int width, int height, int alpha);

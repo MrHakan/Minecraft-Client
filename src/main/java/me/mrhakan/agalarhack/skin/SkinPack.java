@@ -35,6 +35,7 @@ final class SkinPack implements PackResources {
             "textures/gui/sprites/social_interactions/", "textures/gui/sprites/gamemode_switcher/", "textures/gui/sprites/widget/locked_button",
             "textures/gui/sprites/widget/unlocked_button", "textures/gui/sprites/statistics/");
     private static final int SCALE = 4;
+    private static final String TEXTURES = "textures/", SOUNDS = "sounds.json";
 
     private final PackLocationInfo location;
     private final Path root;
@@ -43,24 +44,60 @@ final class SkinPack implements PackResources {
     /** Everything in here by its name in the pack, sorted, so one folder is a stretch of the map. */
     private final TreeMap<String, IoSupplier<InputStream>> contents = new TreeMap<>();
 
-    /** @param root the folder that holds {@code minecraft/}, @param game the game's own pictures, @param paint what becomes of them */
-    SkinPack(PackLocationInfo location, Path root, PackResources game, Recolour paint) {
+    /** @param root the folder that holds {@code minecraft/}, @param game the game's own pictures, @param parts what of the world goes with it */
+    SkinPack(PackLocationInfo location, Path root, PackResources game, Skin skin, Set<GameSkin.Part> parts) {
         this.location = location;
         this.root = root.resolve(NAMESPACE);
         this.game = game;
-        this.paint = paint;
+        this.paint = skin.paint();
+        if (parts.contains(GameSkin.Part.WORLD)) paintWorld(game, skin.world());
+        if (parts.contains(GameSkin.Part.SOUNDS)) contents.put(SOUNDS, () -> tuned(game, root.resolveSibling(SOUNDS), skin.sounds()));
         game.listResources(PackType.CLIENT_RESOURCES, NAMESPACE, "textures/gui", (id, source) -> {
             String path = id.getPath(), picture = path.endsWith(META) ? path.substring(0, path.length() - META.length()) : path;
             if (RECOLOURED.stream().noneMatch(picture::startsWith)) return;
             contents.put(path, path.endsWith(".png") ? () -> recoloured(path, source) : source);
         });
-        addDrawn();
+        addDrawn(parts);
     }
 
-    private void addDrawn() {
+    /** Everything a player walks past, digs, carries and fights, by what it is made of. */
+    private void paintWorld(PackResources game, WorldPaint world) {
+        game.listResources(PackType.CLIENT_RESOURCES, NAMESPACE, "textures", (id, source) -> {
+            String path = id.getPath(), picture = path.endsWith(META) ? path.substring(0, path.length() - META.length()) : path;
+            if (!picture.endsWith(".png") || !world.paints(name(picture))) return;
+            contents.put(path, path.endsWith(META) ? source : () -> painted(world, path, source));
+        });
+    }
+
+    private static String name(String picture) { return picture.substring(TEXTURES.length(), picture.length() - ".png".length()); }
+
+    private static InputStream painted(WorldPaint world, String path, IoSupplier<InputStream> source) throws IOException {
+        try (InputStream in = source.get(); NativeImage image = NativeImage.read(in)) {
+            WorldPaint.Painted made = world.paint(name(path), image.getPixels(), image.getWidth(), image.getHeight());
+            return made == null ? source.get() : new ByteArrayInputStream(Png.encode(made.pixels(), made.width(), made.height()));
+        } catch (RuntimeException failure) {
+            AgalarHackClient.LOGGER.warn("Left {} as it was", path, failure);
+            return source.get();
+        }
+    }
+
+    /** The game's list of sounds with the skin's in it. @param own the skin's list, beside its {@code assets} */
+    private static InputStream tuned(PackResources game, Path own, SoundMood mood) throws IOException {
+        IoSupplier<InputStream> list = game.getResource(PackType.CLIENT_RESOURCES, Identifier.withDefaultNamespace(SOUNDS));
+        if (list == null) throw new IOException("the game has no list of sounds");
+        return new ByteArrayInputStream(mood.over(SoundMood.read(list.get()), SoundMood.read(Files.newInputStream(own))).toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    }
+
+    private static boolean belongs(String path, Set<GameSkin.Part> parts) {
+        return path.startsWith("post_effect/") ? parts.contains(GameSkin.Part.LIGHT)
+                : !path.startsWith(TEXTURES) || path.startsWith(GUI) || parts.contains(GameSkin.Part.WORLD);
+    }
+
+    private void addDrawn(Set<GameSkin.Part> parts) {
         try (Stream<Path> files = Files.walk(root)) {
             files.filter(Files::isRegularFile).forEach(file -> {
                 String path = root.relativize(file).toString().replace('\\', '/');
+                if (!belongs(path, parts)) return;
                 contents.put(path, IoSupplier.create(file));
                 // How the game's picture stretches says nothing about ours.
                 if (path.endsWith(".png") && !Files.exists(file.resolveSibling(file.getFileName() + META))) contents.remove(path + META);

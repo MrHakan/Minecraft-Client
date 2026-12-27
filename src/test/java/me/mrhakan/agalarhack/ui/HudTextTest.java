@@ -48,4 +48,16 @@ class HudTextTest {
         }
         return text.substring(0, end);
     }
+
+    @Test void aLongLineBreaksBetweenItsPartsAndOnlyThenBetweenWords() {
+        String line = "XYZ: 0.5 / 64.0 / 0.5 | S | Nether: 0.1 / 0.1";
+        java.util.function.ToIntFunction<String> measure = String::length;
+        assertEquals(java.util.List.of(line), HudText.parts(line, 100, measure));
+        assertEquals(java.util.List.of("XYZ: 0.5 / 64.0 / 0.5  S", "Nether: 0.1 / 0.1"), HudText.parts(line, 30, measure));
+        assertEquals(java.util.List.of("XYZ: 0.5 / 64.0 / 0.5", "S  Nether: 0.1 / 0.1"), HudText.parts(line, 22, measure));
+        assertEquals(java.util.List.of("Netherite Sword", "2031/2031 (100%)"), HudText.parts("Netherite Sword 2031/2031 (100%)", 18, measure));
+        assertEquals(java.util.List.of("S", "Netherite", "Sword"), HudText.parts("S | Netherite Sword", 10, measure));
+        assertEquals(java.util.List.of("XYZ: -297.5 / 112.0 / -895.5", "N"), HudText.parts("XYZ: -297.5 / 112.0 / -895.5 | N", 24, measure));
+        assertEquals(java.util.List.of("Unbreakable"), HudText.parts("Unbreakable", 5, measure));
+    }
 }

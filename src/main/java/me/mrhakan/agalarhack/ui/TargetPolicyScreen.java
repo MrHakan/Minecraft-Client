@@ -8,15 +8,9 @@ import net.minecraft.client.gui.screens.Screen;
 
 /** Editor for the shared target filter consumed by combat and target-aware render modules. */
 public final class TargetPolicyScreen extends WindowScreen {
-    public TargetPolicyScreen(Screen parent) { super(parent, "Targets", 460, 400); }
+    public TargetPolicyScreen(Screen parent) { super(parent, MenuTools.Place.TARGETS); }
 
-    @Override protected int bannerHeight() { return 16; }
-
-    @Override
-    protected void drawBanner(GuiGraphicsExtractor g, Box banner) {
-        g.text(font, ClientUiTheme.truncate(font, "Who every module may target, before its own range and view limits.",
-                banner.width()), banner.x(), banner.y() + 1, ClientUiTheme.ASIDE, false);
-    }
+    @Override protected String hint() { return "Whom every module may go for, before its own range and view limits"; }
 
     @Override
     protected void build() {

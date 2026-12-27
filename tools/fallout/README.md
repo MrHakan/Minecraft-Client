@@ -13,6 +13,9 @@ python3 backdrops.py ../../src/main/resources
 
 - `sprites.py`: brackets, measuring scales, cells, lamps, the dial and the steel plate. Pieces with a scale repeat
   between their borders instead of stretching, so that the marks keep their distance (`Shelf.tiled`).
+- `sounds.py`: every sound and the music, put together from the instruments in `../sound/synth.py`. Needs `ffmpeg` for Ogg Vorbis; with names after the
+  folder it makes only those, such as `python3 sounds.py ../../src/main/resources death music`.
+- The ruins on the horizon, the sun and the moon come from `../light/towns.py`.
 - `backdrops.py`: a street of blocks with an open hatch beside it, the same town from further in, and the passage under
   the hatch. It takes about three minutes.
 

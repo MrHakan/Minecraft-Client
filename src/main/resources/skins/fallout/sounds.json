@@ -1,0 +1,256 @@
+{
+ "ui.button.click": [
+  "agalarhack:fallout/click"
+ ],
+ "ui.toast.in": [
+  "agalarhack:fallout/toast_in"
+ ],
+ "ui.toast.out": [
+  "agalarhack:fallout/toast_out"
+ ],
+ "ui.toast.challenge_complete": [
+  "agalarhack:fallout/triumph"
+ ],
+ "entity.player.levelup": [
+  "agalarhack:fallout/grace"
+ ],
+ "entity.experience_orb.pickup": [
+  "agalarhack:fallout/rune1",
+  "agalarhack:fallout/rune2",
+  "agalarhack:fallout/rune3"
+ ],
+ "entity.player.hurt": [
+  "agalarhack:fallout/hurt1",
+  "agalarhack:fallout/hurt2",
+  "agalarhack:fallout/hurt3"
+ ],
+ "entity.player.death": [
+  "agalarhack:fallout/death"
+ ],
+ "entity.player.attack.strong": [
+  "agalarhack:fallout/slash1",
+  "agalarhack:fallout/slash2",
+  "agalarhack:fallout/slash3",
+  "agalarhack:fallout/slash4"
+ ],
+ "entity.player.attack.knockback": [
+  "agalarhack:fallout/slash1",
+  "agalarhack:fallout/slash2",
+  "agalarhack:fallout/slash3",
+  "agalarhack:fallout/slash4"
+ ],
+ "entity.player.attack.sweep": [
+  "agalarhack:fallout/sweep1",
+  "agalarhack:fallout/sweep2",
+  "agalarhack:fallout/sweep3"
+ ],
+ "entity.player.attack.crit": [
+  "agalarhack:fallout/critical1",
+  "agalarhack:fallout/critical2",
+  "agalarhack:fallout/critical3"
+ ],
+ "entity.player.attack.nodamage": [
+  "agalarhack:fallout/miss1",
+  "agalarhack:fallout/miss2",
+  "agalarhack:fallout/miss3"
+ ],
+ "entity.player.attack.weak": [
+  "agalarhack:fallout/miss1",
+  "agalarhack:fallout/miss2",
+  "agalarhack:fallout/miss3"
+ ],
+ "item.shield.block": [
+  "agalarhack:fallout/shield1",
+  "agalarhack:fallout/shield2",
+  "agalarhack:fallout/shield3",
+  "agalarhack:fallout/shield4"
+ ],
+ "item.shield.break": [
+  "agalarhack:fallout/shatter"
+ ],
+ "entity.item.break": [
+  {
+   "name": "agalarhack:fallout/shatter",
+   "volume": 0.6
+  }
+ ],
+ "item.totem.use": [
+  "agalarhack:fallout/rebirth"
+ ],
+ "block.stone.break": [
+  "agalarhack:fallout/stone_break1",
+  "agalarhack:fallout/stone_break2",
+  "agalarhack:fallout/stone_break3",
+  "agalarhack:fallout/stone_break4"
+ ],
+ "block.stone.hit": [
+  "agalarhack:fallout/stone_hit1",
+  "agalarhack:fallout/stone_hit2",
+  "agalarhack:fallout/stone_hit3",
+  "agalarhack:fallout/stone_hit4"
+ ],
+ "block.bell.use": [
+  "agalarhack:fallout/bell1",
+  "agalarhack:fallout/bell2"
+ ],
+ "ambient.cave": [
+  "agalarhack:fallout/cave1",
+  "agalarhack:fallout/cave2",
+  "agalarhack:fallout/cave3",
+  "agalarhack:fallout/cave4"
+ ],
+ "music.menu": [
+  {
+   "name": "agalarhack:fallout/music_menu",
+   "stream": true,
+   "volume": 0.5
+  }
+ ],
+ "music.game": [
+  {
+   "name": "agalarhack:fallout/music_world",
+   "stream": true,
+   "volume": 0.45
+  }
+ ],
+ "music.creative": [
+  {
+   "name": "agalarhack:fallout/music_world",
+   "stream": true,
+   "volume": 0.45
+  }
+ ],
+ "music.overworld.forest": [
+  {
+   "name": "agalarhack:fallout/music_world",
+   "stream": true,
+   "volume": 0.45
+  }
+ ],
+ "music.overworld.meadow": [
+  {
+   "name": "agalarhack:fallout/music_world",
+   "stream": true,
+   "volume": 0.45
+  }
+ ],
+ "music.overworld.flower_forest": [
+  {
+   "name": "agalarhack:fallout/music_world",
+   "stream": true,
+   "volume": 0.45
+  }
+ ],
+ "music.overworld.cherry_grove": [
+  {
+   "name": "agalarhack:fallout/music_world",
+   "stream": true,
+   "volume": 0.45
+  }
+ ],
+ "music.overworld.jungle": [
+  {
+   "name": "agalarhack:fallout/music_world",
+   "stream": true,
+   "volume": 0.45
+  }
+ ],
+ "music.overworld.old_growth_taiga": [
+  {
+   "name": "agalarhack:fallout/music_world",
+   "stream": true,
+   "volume": 0.45
+  }
+ ],
+ "music.overworld.snowy_slopes": [
+  {
+   "name": "agalarhack:fallout/music_world",
+   "stream": true,
+   "volume": 0.45
+  }
+ ],
+ "music.overworld.frozen_peaks": [
+  {
+   "name": "agalarhack:fallout/music_world",
+   "stream": true,
+   "volume": 0.45
+  }
+ ],
+ "music.overworld.jagged_peaks": [
+  {
+   "name": "agalarhack:fallout/music_world",
+   "stream": true,
+   "volume": 0.45
+  }
+ ],
+ "music.overworld.stony_peaks": [
+  {
+   "name": "agalarhack:fallout/music_world",
+   "stream": true,
+   "volume": 0.45
+  }
+ ],
+ "music.overworld.grove": [
+  {
+   "name": "agalarhack:fallout/music_world",
+   "stream": true,
+   "volume": 0.45
+  }
+ ],
+ "music.overworld.desert": [
+  {
+   "name": "agalarhack:fallout/music_world",
+   "stream": true,
+   "volume": 0.45
+  }
+ ],
+ "music.overworld.badlands": [
+  {
+   "name": "agalarhack:fallout/music_world",
+   "stream": true,
+   "volume": 0.45
+  }
+ ],
+ "music.overworld.swamp": [
+  {
+   "name": "agalarhack:fallout/music_world",
+   "stream": true,
+   "volume": 0.45
+  }
+ ],
+ "music.overworld.lush_caves": [
+  {
+   "name": "agalarhack:fallout/music_world",
+   "stream": true,
+   "volume": 0.45
+  }
+ ],
+ "music.overworld.dripstone_caves": [
+  {
+   "name": "agalarhack:fallout/music_world",
+   "stream": true,
+   "volume": 0.45
+  }
+ ],
+ "music.overworld.deep_dark": [
+  {
+   "name": "agalarhack:fallout/music_world",
+   "stream": true,
+   "volume": 0.45
+  }
+ ],
+ "music.overworld.bamboo_jungle": [
+  {
+   "name": "agalarhack:fallout/music_world",
+   "stream": true,
+   "volume": 0.45
+  }
+ ],
+ "music.overworld.sparse_jungle": [
+  {
+   "name": "agalarhack:fallout/music_world",
+   "stream": true,
+   "volume": 0.45
+  }
+ ]
+}

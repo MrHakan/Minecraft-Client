@@ -1,6 +1,7 @@
 package me.mrhakan.agalarhack.ui;
 
 import java.util.Locale;
+import me.mrhakan.agalarhack.managers.Settings;
 import me.mrhakan.agalarhack.managers.Settings.SettingSpec;
 import me.mrhakan.agalarhack.managers.Settings.SettingType;
 import me.mrhakan.agalarhack.ui.components.NumberSlider;
@@ -46,9 +47,20 @@ public final class SettingLabels {
         return spec.getType() == SettingType.NUMBER && spec.getMin() != null && spec.getMax() != null;
     }
 
-    /** Everything there is to say about a setting: what it does, what to type in chat, and its default. */
-    public static String explain(SettingSpec spec) {
-        String detail = spec.getDescription().isBlank() ? "" : spec.getDescription() + "\n\n";
-        return detail + spec.getName() + "  (" + spec.getConstraintText() + ")\nDefault: " + value(spec.getDefaultValue());
+    /** What to type in chat, what may be typed, and what it was to begin with. */
+    public static String fine(SettingSpec spec) {
+        return switch (spec.getType()) {
+            case BOOLEAN -> spec.getName() + ", normally " + (Boolean.TRUE.equals(spec.getDefaultValue()) ? "on" : "off");
+            case NUMBER -> spec.getName() + (ranged(spec) ? ", " + value(spec.getMin()) + " to " + value(spec.getMax()) : "") + ", normally " + value(spec.getDefaultValue());
+            case CHOICE -> spec.getName() + ", normally " + value(spec.getDefaultValue());
+            case STRING -> spec.getName();
+        };
+    }
+
+    /** Whether a setting is no longer what it was to begin with. */
+    public static boolean changed(Settings settings, SettingSpec spec) {
+        Object now = settings.getSetting(spec.getName()), normal = spec.getDefaultValue();
+        if (now instanceof Number a && normal instanceof Number b) return a.doubleValue() != b.doubleValue();
+        return now != null && !now.equals(normal);
     }
 }

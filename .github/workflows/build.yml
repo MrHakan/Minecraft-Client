@@ -177,7 +177,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [client, modules, travel, grind]
+        group: [client, modules, travel, grind, world]
+        render-mods: [""]
+        include:
+          # Most people play with these, and they exchange the part of the game that draws the world.
+          - group: world
+            render-mods: sodium,iris
     steps:
       - name: Checkout
         uses: actions/checkout@v6
@@ -197,6 +202,7 @@ jobs:
           # this automation on 2026-10-10, so the dedicated-server scenarios run on every build.
           AGALARHACK_ACCEPT_SERVER_EULA: "true"
           SMOKE_GROUP: ${{ matrix.group }}
+          SMOKE_RENDER_MODS: ${{ matrix.render-mods }}
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends xvfb mesa-utils libgl1-mesa-dri libegl1 libegl-mesa0
@@ -207,7 +213,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: smoke-client-log-${{ matrix.group }}
+          name: smoke-client-log-${{ matrix.group }}${{ matrix.render-mods && '-with-renderers' || '' }}
           path: |
             build/smoke-client.log
             build/run/clientGameTest/logs/latest.log
@@ -220,6 +226,14 @@ jobs:
         with:
           name: visual-acceptance
           path: build/run/clientGameTest/screenshots/*_visual-*.png
+          if-no-files-found: ignore
+
+      - name: Upload pictures of the world
+        if: always() && matrix.group == 'world'
+        uses: actions/upload-artifact@v4
+        with:
+          name: skin-world${{ matrix.render-mods && '-with-renderers' || '' }}
+          path: build/run/clientGameTest/screenshots/*_skin-world-*.png
           if-no-files-found: ignore
 
   # Only once everything above has passed, and only for a version that has not been published.

@@ -90,8 +90,8 @@ public class Durability extends Module implements HudInfoProvider {
         int percent = candidate.percent();
 
         text.setLength(0);
-        text.append("Durability [").append(slot).append("]: ");
-        if (showName) text.append(stack.getHoverName().getString()).append(' ');
+        // An item is known by its name. Only without it does one have to be told where it is worn.
+        text.append(showName ? stack.getHoverName().getString() : slot + ":").append(' ');
         if (showExact) text.append(remaining).append('/').append(maxDamage);
         if (showPercent) {
             if (showExact) text.append(' ');

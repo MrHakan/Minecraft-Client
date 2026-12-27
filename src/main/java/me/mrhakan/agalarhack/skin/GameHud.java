@@ -38,6 +38,9 @@ public final class GameHud {
         });
     }
 
+    /** What the HUD that is worn takes in the lower left corner, where the client writes its own lines. */
+    public static int lowerLeft() { return GameSkin.skin() == null ? 0 : GameSkin.skin().hud().lowerLeft(); }
+
     private static void moved(HudElement theirs, GuiGraphicsExtractor g, int down) {
         g.pose().pushMatrix();
         g.pose().translate(0, down);

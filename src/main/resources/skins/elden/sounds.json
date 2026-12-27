@@ -1,0 +1,361 @@
+{
+ "ui.button.click": [
+  "agalarhack:elden/click"
+ ],
+ "ui.toast.in": [
+  "agalarhack:elden/toast_in"
+ ],
+ "ui.toast.out": [
+  "agalarhack:elden/toast_out"
+ ],
+ "ui.toast.challenge_complete": [
+  "agalarhack:elden/triumph"
+ ],
+ "entity.player.levelup": [
+  "agalarhack:elden/grace"
+ ],
+ "entity.experience_orb.pickup": [
+  "agalarhack:elden/rune1",
+  "agalarhack:elden/rune2",
+  "agalarhack:elden/rune3"
+ ],
+ "entity.player.hurt": [
+  "agalarhack:elden/hurt1",
+  "agalarhack:elden/hurt2",
+  "agalarhack:elden/hurt3"
+ ],
+ "entity.player.death": [
+  "agalarhack:elden/death"
+ ],
+ "entity.player.attack.strong": [
+  "agalarhack:elden/slash1",
+  "agalarhack:elden/slash2",
+  "agalarhack:elden/slash3",
+  "agalarhack:elden/slash4"
+ ],
+ "entity.player.attack.knockback": [
+  "agalarhack:elden/slash1",
+  "agalarhack:elden/slash2",
+  "agalarhack:elden/slash3",
+  "agalarhack:elden/slash4"
+ ],
+ "entity.player.attack.sweep": [
+  "agalarhack:elden/sweep1",
+  "agalarhack:elden/sweep2",
+  "agalarhack:elden/sweep3"
+ ],
+ "entity.player.attack.crit": [
+  "agalarhack:elden/critical1",
+  "agalarhack:elden/critical2",
+  "agalarhack:elden/critical3"
+ ],
+ "entity.player.attack.nodamage": [
+  "agalarhack:elden/miss1",
+  "agalarhack:elden/miss2",
+  "agalarhack:elden/miss3"
+ ],
+ "entity.player.attack.weak": [
+  "agalarhack:elden/miss1",
+  "agalarhack:elden/miss2",
+  "agalarhack:elden/miss3"
+ ],
+ "item.shield.block": [
+  "agalarhack:elden/shield1",
+  "agalarhack:elden/shield2",
+  "agalarhack:elden/shield3",
+  "agalarhack:elden/shield4"
+ ],
+ "item.shield.break": [
+  "agalarhack:elden/shatter"
+ ],
+ "entity.item.break": [
+  {
+   "name": "agalarhack:elden/shatter",
+   "volume": 0.6
+  }
+ ],
+ "item.totem.use": [
+  "agalarhack:elden/rebirth"
+ ],
+ "block.stone.break": [
+  "agalarhack:elden/stone_break1",
+  "agalarhack:elden/stone_break2",
+  "agalarhack:elden/stone_break3",
+  "agalarhack:elden/stone_break4"
+ ],
+ "block.stone.hit": [
+  "agalarhack:elden/stone_hit1",
+  "agalarhack:elden/stone_hit2",
+  "agalarhack:elden/stone_hit3",
+  "agalarhack:elden/stone_hit4"
+ ],
+ "block.bell.use": [
+  "agalarhack:elden/bell1",
+  "agalarhack:elden/bell2"
+ ],
+ "ambient.cave": [
+  "agalarhack:elden/cave1",
+  "agalarhack:elden/cave2",
+  "agalarhack:elden/cave3",
+  "agalarhack:elden/cave4"
+ ],
+ "music.menu": [
+  {
+   "name": "agalarhack:elden/music_menu",
+   "stream": true,
+   "volume": 0.5
+  }
+ ],
+ "music.game": [
+  {
+   "name": "agalarhack:elden/music_plain",
+   "stream": true,
+   "volume": 0.45
+  },
+  {
+   "name": "agalarhack:elden/music_ruin",
+   "stream": true,
+   "volume": 0.45
+  }
+ ],
+ "music.creative": [
+  {
+   "name": "agalarhack:elden/music_plain",
+   "stream": true,
+   "volume": 0.45
+  },
+  {
+   "name": "agalarhack:elden/music_ruin",
+   "stream": true,
+   "volume": 0.45
+  }
+ ],
+ "music.overworld.forest": [
+  {
+   "name": "agalarhack:elden/music_plain",
+   "stream": true,
+   "volume": 0.45
+  },
+  {
+   "name": "agalarhack:elden/music_ruin",
+   "stream": true,
+   "volume": 0.45
+  }
+ ],
+ "music.overworld.meadow": [
+  {
+   "name": "agalarhack:elden/music_plain",
+   "stream": true,
+   "volume": 0.45
+  },
+  {
+   "name": "agalarhack:elden/music_ruin",
+   "stream": true,
+   "volume": 0.45
+  }
+ ],
+ "music.overworld.flower_forest": [
+  {
+   "name": "agalarhack:elden/music_plain",
+   "stream": true,
+   "volume": 0.45
+  },
+  {
+   "name": "agalarhack:elden/music_ruin",
+   "stream": true,
+   "volume": 0.45
+  }
+ ],
+ "music.overworld.cherry_grove": [
+  {
+   "name": "agalarhack:elden/music_plain",
+   "stream": true,
+   "volume": 0.45
+  },
+  {
+   "name": "agalarhack:elden/music_ruin",
+   "stream": true,
+   "volume": 0.45
+  }
+ ],
+ "music.overworld.jungle": [
+  {
+   "name": "agalarhack:elden/music_plain",
+   "stream": true,
+   "volume": 0.45
+  },
+  {
+   "name": "agalarhack:elden/music_ruin",
+   "stream": true,
+   "volume": 0.45
+  }
+ ],
+ "music.overworld.old_growth_taiga": [
+  {
+   "name": "agalarhack:elden/music_plain",
+   "stream": true,
+   "volume": 0.45
+  },
+  {
+   "name": "agalarhack:elden/music_ruin",
+   "stream": true,
+   "volume": 0.45
+  }
+ ],
+ "music.overworld.snowy_slopes": [
+  {
+   "name": "agalarhack:elden/music_plain",
+   "stream": true,
+   "volume": 0.45
+  },
+  {
+   "name": "agalarhack:elden/music_ruin",
+   "stream": true,
+   "volume": 0.45
+  }
+ ],
+ "music.overworld.frozen_peaks": [
+  {
+   "name": "agalarhack:elden/music_plain",
+   "stream": true,
+   "volume": 0.45
+  },
+  {
+   "name": "agalarhack:elden/music_ruin",
+   "stream": true,
+   "volume": 0.45
+  }
+ ],
+ "music.overworld.jagged_peaks": [
+  {
+   "name": "agalarhack:elden/music_plain",
+   "stream": true,
+   "volume": 0.45
+  },
+  {
+   "name": "agalarhack:elden/music_ruin",
+   "stream": true,
+   "volume": 0.45
+  }
+ ],
+ "music.overworld.stony_peaks": [
+  {
+   "name": "agalarhack:elden/music_plain",
+   "stream": true,
+   "volume": 0.45
+  },
+  {
+   "name": "agalarhack:elden/music_ruin",
+   "stream": true,
+   "volume": 0.45
+  }
+ ],
+ "music.overworld.grove": [
+  {
+   "name": "agalarhack:elden/music_plain",
+   "stream": true,
+   "volume": 0.45
+  },
+  {
+   "name": "agalarhack:elden/music_ruin",
+   "stream": true,
+   "volume": 0.45
+  }
+ ],
+ "music.overworld.desert": [
+  {
+   "name": "agalarhack:elden/music_plain",
+   "stream": true,
+   "volume": 0.45
+  },
+  {
+   "name": "agalarhack:elden/music_ruin",
+   "stream": true,
+   "volume": 0.45
+  }
+ ],
+ "music.overworld.badlands": [
+  {
+   "name": "agalarhack:elden/music_plain",
+   "stream": true,
+   "volume": 0.45
+  },
+  {
+   "name": "agalarhack:elden/music_ruin",
+   "stream": true,
+   "volume": 0.45
+  }
+ ],
+ "music.overworld.swamp": [
+  {
+   "name": "agalarhack:elden/music_plain",
+   "stream": true,
+   "volume": 0.45
+  },
+  {
+   "name": "agalarhack:elden/music_ruin",
+   "stream": true,
+   "volume": 0.45
+  }
+ ],
+ "music.overworld.lush_caves": [
+  {
+   "name": "agalarhack:elden/music_plain",
+   "stream": true,
+   "volume": 0.45
+  },
+  {
+   "name": "agalarhack:elden/music_ruin",
+   "stream": true,
+   "volume": 0.45
+  }
+ ],
+ "music.overworld.dripstone_caves": [
+  {
+   "name": "agalarhack:elden/music_plain",
+   "stream": true,
+   "volume": 0.45
+  },
+  {
+   "name": "agalarhack:elden/music_ruin",
+   "stream": true,
+   "volume": 0.45
+  }
+ ],
+ "music.overworld.deep_dark": [
+  {
+   "name": "agalarhack:elden/music_plain",
+   "stream": true,
+   "volume": 0.45
+  },
+  {
+   "name": "agalarhack:elden/music_ruin",
+   "stream": true,
+   "volume": 0.45
+  }
+ ],
+ "music.overworld.bamboo_jungle": [
+  {
+   "name": "agalarhack:elden/music_plain",
+   "stream": true,
+   "volume": 0.45
+  },
+  {
+   "name": "agalarhack:elden/music_ruin",
+   "stream": true,
+   "volume": 0.45
+  }
+ ],
+ "music.overworld.sparse_jungle": [
+  {
+   "name": "agalarhack:elden/music_plain",
+   "stream": true,
+   "volume": 0.45
+  },
+  {
+   "name": "agalarhack:elden/music_ruin",
+   "stream": true,
+   "volume": 0.45
+  }
+ ]
+}

@@ -12,7 +12,7 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
 /** Something AutoGrind can be sent for, or a line of the plan it is working through: a lamp, a name, and what there is to say about it. */
-public final class GoalRow extends AbstractButton {
+public final class GoalRow extends AbstractButton implements Explained {
     /** How the lamp is lit. */
     public enum Lamp { OFF, CHOSEN, NOW, DONE }
 
@@ -36,6 +36,7 @@ public final class GoalRow extends AbstractButton {
         this(x, y, width, height, title, () -> note, () -> chosen.getAsBoolean() ? Lamp.CHOSEN : Lamp.OFF, press, open);
     }
 
+    @Override public String help() { return note.get().isBlank() ? "" : title + ": " + note.get(); }
     @Override public void onPress(InputWithModifiers input) { if (press != null) press.run(); }
 
     @Override
@@ -48,21 +49,23 @@ public final class GoalRow extends AbstractButton {
     protected void extractContents(GuiGraphicsExtractor g) {
         Lamp lit = lamp.get();
         boolean hot = active && (isHighlighted() || isFocused()), chosen = lit == Lamp.CHOSEN || lit == Lamp.NOW;
-        ClientUiTheme.surface(g, getX(), getY(), getWidth(), getHeight(),
-                hot && (!chosen || ClientUiTheme.hoverWins()) ? ClientUiTheme.PANEL_HOVER : chosen ? ClientUiTheme.mix(ClientUiTheme.PANEL, ClientUiTheme.ACCENT, 0.16) : ClientUiTheme.PANEL,
-                chosen || hot ? ClientUiTheme.ACCENT : ClientUiTheme.BORDER);
-        ClientUiTheme.star(g, getX() + 11, getY() + getHeight() / 2, 5, switch (lit) {
-            case OFF -> ClientUiTheme.OFF;
+        ClientUiTheme.row(g, getX(), getY(), getWidth(), getHeight(), hot, chosen);
+        int ink = lit == Lamp.OFF && !hot ? ClientUiTheme.HEADING : ClientUiTheme.rowText(hot, chosen), quiet = ClientUiTheme.rowAside(hot, chosen);
+        if (lit != Lamp.OFF) ClientUiTheme.star(g, getX() + 9, getY() + getHeight() / 2, 3, hot && ClientUiTheme.hoverWins() ? ink : switch (lit) {
+            case OFF -> quiet;
             case CHOSEN, NOW -> ClientUiTheme.ACCENT;
-            case DONE -> ClientUiTheme.SUCCESS;
+            case DONE -> ClientUiTheme.onGround(ClientUiTheme.SUCCESS);
         });
         var font = Minecraft.getInstance().font;
-        int y = ClientUiTheme.textY(getY(), getHeight()), room = getWidth() - 30;
-        String name = ClientUiTheme.truncate(font, title, Math.max(room / 2, room - 8 - font.width(note.get())));
-        g.text(font, name, getX() + 22, y, lit == Lamp.DONE ? ClientUiTheme.muted(hot) : ClientUiTheme.text(hot), false);
-        String about = ClientUiTheme.truncate(font, note.get(), room - 8 - font.width(name));
-        g.text(font, about, getRight() - 8 - font.width(about), y, ClientUiTheme.muted(hot), false);
+        int y = ClientUiTheme.textY(getY(), getHeight()), room = getWidth() - 24;
+        String name = ClientUiTheme.truncate(font, title, room), about = note.get();
+        g.text(font, name, getX() + 17, y, lit == Lamp.DONE ? quiet : ink, false);
+        // Whole, or at the foot of the window instead.
+        if (font.width(name) + 10 + font.width(about) <= room) g.text(font, about, getRight() - 7 - font.width(about), y, quiet, false);
     }
 
-    @Override protected void updateWidgetNarration(NarrationElementOutput output) { defaultButtonNarrationText(output); }
+    @Override protected void updateWidgetNarration(NarrationElementOutput output) {
+        defaultButtonNarrationText(output);
+        narrateHelp(output);
+    }
 }

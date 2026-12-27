@@ -15,9 +15,7 @@ import me.mrhakan.agalarhack.ui.components.GoalRow;
 import me.mrhakan.agalarhack.ui.components.UiButton;
 import me.mrhakan.agalarhack.ui.components.UiField;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.network.chat.Component;
 
 /**
  * AutoGrind's own screen: while it is idle, what it can be sent for and what that takes; while it
@@ -39,12 +37,14 @@ public final class GrindScreen extends WindowScreen {
     private boolean wasBusy;
     private int completed = -1;
 
-    public GrindScreen(Screen parent) { super(parent, "AutoGrind", 430, 290); }
+    public GrindScreen(Screen parent) { super(parent, MenuTools.Place.GRIND); }
 
     private boolean busy() { return grind.running() || grind.state() == TaskRunner.State.NEEDS_MOVEMENT; }
 
     @Override protected int bannerHeight() { return busy() ? 34 : 26; }
-    @Override protected boolean fitsContent() { return false; }
+    @Override protected String hint() {
+        return busy() ? "It goes on with this closed. A player with a screen open cannot dig" : "A click picks something and says what it takes, a double click starts it";
+    }
 
     @Override
     protected void build() {
@@ -63,14 +63,14 @@ public final class GrindScreen extends WindowScreen {
     }
 
     private void buildChoices() {
-        int right = window.right() - PAD, top = window.y() + HEADER;
+        int right = inside.right(), top = inside.y();
         UiField amount = new UiField(font, right - 46, top, 46, UiButton.HEIGHT, "How many");
         amount.setMaxLength(3);
-        amount.setTooltip(Tooltip.create(Component.literal("How many of an item to get. A campaign takes no number.")));
+        amount.explain("How many of an item to get. A campaign takes no number");
         amount.setValue(Integer.toString(count));
         amount.setResponder(text -> { count = whole(text); });
         amount.onCommit(text -> refresh());
-        UiField search = new UiField(font, window.x() + PAD, top, right - 51 - window.x() - PAD, UiButton.HEIGHT, "Search");
+        UiField search = new UiField(font, inside.x(), top, right - 51 - inside.x(), UiButton.HEIGHT, "Search");
         search.hint("What should it get you?");
         search.setMaxLength(48);
         search.setValue(typed);

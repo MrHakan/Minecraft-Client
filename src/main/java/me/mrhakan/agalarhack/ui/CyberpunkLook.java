@@ -47,6 +47,12 @@ final class CyberpunkLook implements Look {
         if (!solid && width >= WIDE && height >= TALL) g.fill(x, y, x + 2, y + height, mark != 0 ? mark : ClientUiTheme.mix(ClientUiTheme.BORDER, ClientUiTheme.MUTED, 0.5));
     }
 
+    @Override
+    public void row(GuiGraphicsExtractor g, int x, int y, int width, int height, int fill, int mark) {
+        CyberpunkStyle.draw(g, Piece.PLATE, x, y, width, height, fill);
+        g.fill(x, y, x + 2, y + height, mark != 0 ? mark : ClientUiTheme.MUTED);
+    }
+
     /** A large box: dark, with red coming in from above. */
     private static void pane(GuiGraphicsExtractor g, int x, int y, int width, int height, int fill, int edge) {
         CyberpunkStyle.draw(g, Piece.PANE, x, y, width, height, fill);
@@ -89,13 +95,6 @@ final class CyberpunkLook implements Look {
         CyberpunkStyle.draw(g, Piece.CURSOR, x, middle - 6, 13, 13, emblem);
         CyberpunkStyle.torn(g, font, words, x + 19, middle - 4, ClientUiTheme.HEADING, UiMotion.duration() == 0 ? 0 : CyberpunkStyle.jump(now - titledAt));
         CyberpunkStyle.draw(g, Piece.RULE, x, middle + 7, Math.max(170, font.width(words) + 80), 5, ClientUiTheme.ASIDE);
-    }
-
-    @Override
-    public void section(GuiGraphicsExtractor g, Font font, String words, int x, int y, int right) {
-        CyberpunkStyle.draw(g, Piece.TRIANGLE, x, y - 1, 7, 9, ClientUiTheme.MARKING);
-        g.text(font, words, x + 11, y, ClientUiTheme.ASIDE, false);
-        CyberpunkStyle.draw(g, Piece.RULE, x, y + 10, right - x, 5, CyberpunkStyle.thin(ClientUiTheme.MARKING, 0.75));
     }
 
     @Override

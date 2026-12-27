@@ -18,6 +18,7 @@ public final class Radar extends Module {
 
     /** @param x to the right of the player, -1 to 1 @param y behind the player, -1 to 1 */
     public record Dot(double x, double y, int color) { }
+    @Override public boolean showsItself() { return true; }
 
     @Override public void selfSettings() {
         addNumberSetting("range", 48, 16, 128, "Blocks from the middle to the edge");

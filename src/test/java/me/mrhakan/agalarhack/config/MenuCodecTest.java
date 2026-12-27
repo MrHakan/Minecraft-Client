@@ -24,7 +24,7 @@ class MenuCodecTest {
                   "Render":{"x":1.5,"y":2},
                   "World":{"x":999999,"y":2},
                   "Movement":7}}""");
-        assertEquals(Layout.SPLIT, menu.layout());
+        assertEquals(Layout.WINDOW, menu.layout());
         assertEquals(Map.of("Combat", new Panel(1, 2, true)), menu.panels());
     }
 
@@ -34,6 +34,14 @@ class MenuCodecTest {
         assertNull(Layout.parse("radial"));
         assertNull(Layout.parse(null));
         assertEquals(Layout.PANELS, Layout.parse(" panels "));
+        assertEquals(Layout.PANELS, Layout.parse("Columns"));
+    }
+
+    /** Three menus became two. Whoever had chosen the third opens the one that does what it did, and keeps the places of the columns. */
+    @Test void aFileFromTheTimeOfSplitOpensTheWindow() {
+        Menu menu = MenuCodec.decode("{\"schemaVersion\":1,\"layout\":\"split\",\"panels\":{\"World\":{\"x\":3,\"y\":4,\"open\":false}}}");
+        assertEquals(new Menu(Layout.WINDOW, Map.of("World", new Panel(3, 4, false))), menu);
+        assertEquals(menu, MenuCodec.decode(MenuCodec.encode(menu)));
     }
 
     @Test void aDamagedOrNewerFileIsRefusedSoItIsPreserved() {

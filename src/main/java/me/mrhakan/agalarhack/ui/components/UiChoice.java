@@ -8,13 +8,14 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.gui.narration.NarratedElementType;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.input.InputWithModifiers;
 import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.network.chat.Component;
 
 /** Steps through a short list in place: click for the next value, right-click for the one before. */
-public final class UiChoice extends AbstractButton {
+public final class UiChoice extends AbstractButton implements Hinted {
     private final String name;
     private final List<String> choices;
     private final Supplier<String> value;
@@ -37,6 +38,9 @@ public final class UiChoice extends AbstractButton {
         labelled = true;
         return this;
     }
+
+    private String help = "";
+    @Override public void explain(String text) { help = text == null ? "" : text; }
 
     private void describe() {
         String current = value.get();
@@ -68,7 +72,7 @@ public final class UiChoice extends AbstractButton {
     protected void extractContents(GuiGraphicsExtractor g) {
         boolean hot = isHighlighted() || isFocused();
         ClientUiTheme.surface(g, getX(), getY(), getWidth(), getHeight(),
-                hot ? ClientUiTheme.PANEL_HOVER : ClientUiTheme.FIELD, hot ? ClientUiTheme.ACCENT : ClientUiTheme.BORDER);
+                hot ? ClientUiTheme.PANEL_HOVER : ClientUiTheme.FIELD, hot ? ClientUiTheme.ACCENT : ClientUiTheme.FIELD);
         var font = Minecraft.getInstance().font;
         int y = ClientUiTheme.textY(getY(), getHeight());
         int x = getX() + 6, room = getWidth() - 20;
@@ -90,5 +94,8 @@ public final class UiChoice extends AbstractButton {
         }
     }
 
-    @Override protected void updateWidgetNarration(NarrationElementOutput output) { defaultButtonNarrationText(output); }
+    @Override protected void updateWidgetNarration(NarrationElementOutput output) {
+        defaultButtonNarrationText(output);
+        if (!help.isBlank()) output.add(NarratedElementType.HINT, Component.literal(help));
+    }
 }

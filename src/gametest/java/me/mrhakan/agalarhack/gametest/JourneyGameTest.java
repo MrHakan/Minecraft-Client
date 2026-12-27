@@ -73,10 +73,6 @@ public final class JourneyGameTest implements FabricClientGameTest {
             context.runOnClient(client -> client.options.renderDistance().set(before));
         }
         if (!failures.isEmpty()) throw new AssertionError("Journeys that did not work out:\n  " + String.join("\n  ", failures));
-        context.runOnClient(client -> {
-            LOGGER.info("How long moves took against their prices, {} steps left out:", navigator().timing().leftOut());
-            navigator().timing().lines().forEach(line -> LOGGER.info("  {}", line));
-        });
         LOGGER.info("Navigator crossed generated country and came back up from digging");
     }
 

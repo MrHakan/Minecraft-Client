@@ -21,19 +21,21 @@ public final class MenuCodec {
 
     /** The ways to browse modules. The names are stored, so they do not change. */
     public enum Layout {
-        WINDOW("Window", "Cards, a category rail and a search in one window"),
-        PANELS("Panels", "A column per category that you drag where you like; settings unfold in place"),
-        SPLIT("Split", "The module list on the left, the settings of the selected one on the right");
+        /** Everything in one window, the settings of a module beside the list. */
+        WINDOW,
+        /** A column for each category, dragged where one likes; settings unfold in place. */
+        PANELS;
 
-        public final String title, description;
-
-        Layout(String title, String description) {
-            this.title = title;
-            this.description = description;
-        }
-
-        /** @return null when there is no layout by that name */
+        /**
+         * Up to 2.7 there was a third, Split, with the list on the left and the settings on the right. The window does that
+         * now, so whoever chose Split gets the window.
+         *
+         * @return null when there is no layout by that name
+         */
         public static Layout parse(String name) {
+            if (name != null && name.trim().equalsIgnoreCase("split")) return WINDOW;
+            // What the menu calls them. The file keeps the older word.
+            if (name != null && name.trim().equalsIgnoreCase("columns")) return PANELS;
             for (Layout layout : values()) if (layout.name().equalsIgnoreCase(name == null ? "" : name.trim())) return layout;
             return null;
         }

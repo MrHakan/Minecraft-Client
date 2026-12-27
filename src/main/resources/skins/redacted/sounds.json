@@ -1,0 +1,256 @@
+{
+ "ui.button.click": [
+  "agalarhack:redacted/click"
+ ],
+ "ui.toast.in": [
+  "agalarhack:redacted/toast_in"
+ ],
+ "ui.toast.out": [
+  "agalarhack:redacted/toast_out"
+ ],
+ "ui.toast.challenge_complete": [
+  "agalarhack:redacted/triumph"
+ ],
+ "entity.player.levelup": [
+  "agalarhack:redacted/grace"
+ ],
+ "entity.experience_orb.pickup": [
+  "agalarhack:redacted/rune1",
+  "agalarhack:redacted/rune2",
+  "agalarhack:redacted/rune3"
+ ],
+ "entity.player.hurt": [
+  "agalarhack:redacted/hurt1",
+  "agalarhack:redacted/hurt2",
+  "agalarhack:redacted/hurt3"
+ ],
+ "entity.player.death": [
+  "agalarhack:redacted/death"
+ ],
+ "entity.player.attack.strong": [
+  "agalarhack:redacted/slash1",
+  "agalarhack:redacted/slash2",
+  "agalarhack:redacted/slash3",
+  "agalarhack:redacted/slash4"
+ ],
+ "entity.player.attack.knockback": [
+  "agalarhack:redacted/slash1",
+  "agalarhack:redacted/slash2",
+  "agalarhack:redacted/slash3",
+  "agalarhack:redacted/slash4"
+ ],
+ "entity.player.attack.sweep": [
+  "agalarhack:redacted/sweep1",
+  "agalarhack:redacted/sweep2",
+  "agalarhack:redacted/sweep3"
+ ],
+ "entity.player.attack.crit": [
+  "agalarhack:redacted/critical1",
+  "agalarhack:redacted/critical2",
+  "agalarhack:redacted/critical3"
+ ],
+ "entity.player.attack.nodamage": [
+  "agalarhack:redacted/miss1",
+  "agalarhack:redacted/miss2",
+  "agalarhack:redacted/miss3"
+ ],
+ "entity.player.attack.weak": [
+  "agalarhack:redacted/miss1",
+  "agalarhack:redacted/miss2",
+  "agalarhack:redacted/miss3"
+ ],
+ "item.shield.block": [
+  "agalarhack:redacted/shield1",
+  "agalarhack:redacted/shield2",
+  "agalarhack:redacted/shield3",
+  "agalarhack:redacted/shield4"
+ ],
+ "item.shield.break": [
+  "agalarhack:redacted/shatter"
+ ],
+ "entity.item.break": [
+  {
+   "name": "agalarhack:redacted/shatter",
+   "volume": 0.6
+  }
+ ],
+ "item.totem.use": [
+  "agalarhack:redacted/rebirth"
+ ],
+ "block.stone.break": [
+  "agalarhack:redacted/stone_break1",
+  "agalarhack:redacted/stone_break2",
+  "agalarhack:redacted/stone_break3",
+  "agalarhack:redacted/stone_break4"
+ ],
+ "block.stone.hit": [
+  "agalarhack:redacted/stone_hit1",
+  "agalarhack:redacted/stone_hit2",
+  "agalarhack:redacted/stone_hit3",
+  "agalarhack:redacted/stone_hit4"
+ ],
+ "block.bell.use": [
+  "agalarhack:redacted/bell1",
+  "agalarhack:redacted/bell2"
+ ],
+ "ambient.cave": [
+  "agalarhack:redacted/cave1",
+  "agalarhack:redacted/cave2",
+  "agalarhack:redacted/cave3",
+  "agalarhack:redacted/cave4"
+ ],
+ "music.menu": [
+  {
+   "name": "agalarhack:redacted/music_menu",
+   "stream": true,
+   "volume": 0.5
+  }
+ ],
+ "music.game": [
+  {
+   "name": "agalarhack:redacted/music_world",
+   "stream": true,
+   "volume": 0.45
+  }
+ ],
+ "music.creative": [
+  {
+   "name": "agalarhack:redacted/music_world",
+   "stream": true,
+   "volume": 0.45
+  }
+ ],
+ "music.overworld.forest": [
+  {
+   "name": "agalarhack:redacted/music_world",
+   "stream": true,
+   "volume": 0.45
+  }
+ ],
+ "music.overworld.meadow": [
+  {
+   "name": "agalarhack:redacted/music_world",
+   "stream": true,
+   "volume": 0.45
+  }
+ ],
+ "music.overworld.flower_forest": [
+  {
+   "name": "agalarhack:redacted/music_world",
+   "stream": true,
+   "volume": 0.45
+  }
+ ],
+ "music.overworld.cherry_grove": [
+  {
+   "name": "agalarhack:redacted/music_world",
+   "stream": true,
+   "volume": 0.45
+  }
+ ],
+ "music.overworld.jungle": [
+  {
+   "name": "agalarhack:redacted/music_world",
+   "stream": true,
+   "volume": 0.45
+  }
+ ],
+ "music.overworld.old_growth_taiga": [
+  {
+   "name": "agalarhack:redacted/music_world",
+   "stream": true,
+   "volume": 0.45
+  }
+ ],
+ "music.overworld.snowy_slopes": [
+  {
+   "name": "agalarhack:redacted/music_world",
+   "stream": true,
+   "volume": 0.45
+  }
+ ],
+ "music.overworld.frozen_peaks": [
+  {
+   "name": "agalarhack:redacted/music_world",
+   "stream": true,
+   "volume": 0.45
+  }
+ ],
+ "music.overworld.jagged_peaks": [
+  {
+   "name": "agalarhack:redacted/music_world",
+   "stream": true,
+   "volume": 0.45
+  }
+ ],
+ "music.overworld.stony_peaks": [
+  {
+   "name": "agalarhack:redacted/music_world",
+   "stream": true,
+   "volume": 0.45
+  }
+ ],
+ "music.overworld.grove": [
+  {
+   "name": "agalarhack:redacted/music_world",
+   "stream": true,
+   "volume": 0.45
+  }
+ ],
+ "music.overworld.desert": [
+  {
+   "name": "agalarhack:redacted/music_world",
+   "stream": true,
+   "volume": 0.45
+  }
+ ],
+ "music.overworld.badlands": [
+  {
+   "name": "agalarhack:redacted/music_world",
+   "stream": true,
+   "volume": 0.45
+  }
+ ],
+ "music.overworld.swamp": [
+  {
+   "name": "agalarhack:redacted/music_world",
+   "stream": true,
+   "volume": 0.45
+  }
+ ],
+ "music.overworld.lush_caves": [
+  {
+   "name": "agalarhack:redacted/music_world",
+   "stream": true,
+   "volume": 0.45
+  }
+ ],
+ "music.overworld.dripstone_caves": [
+  {
+   "name": "agalarhack:redacted/music_world",
+   "stream": true,
+   "volume": 0.45
+  }
+ ],
+ "music.overworld.deep_dark": [
+  {
+   "name": "agalarhack:redacted/music_world",
+   "stream": true,
+   "volume": 0.45
+  }
+ ],
+ "music.overworld.bamboo_jungle": [
+  {
+   "name": "agalarhack:redacted/music_world",
+   "stream": true,
+   "volume": 0.45
+  }
+ ],
+ "music.overworld.sparse_jungle": [
+  {
+   "name": "agalarhack:redacted/music_world",
+   "stream": true,
+   "volume": 0.45
+  }
+ ]
+}

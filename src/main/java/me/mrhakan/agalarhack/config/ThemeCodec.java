@@ -17,7 +17,7 @@ public final class ThemeCodec {
     private static final Set<String> NUMBERS = Set.of("panelOpacity", "animationSpeed", "hudScale");
 
     private static final Set<String> BOOLEANS = Set.of("shadows", "uiAnimations", "reducedMotion", "highContrast",
-            "enforceContrast", "dressGame");
+            "enforceContrast", "dressGame", "dressWorld", "dressLight", "dressSounds");
 
     private ThemeCodec() { }
 

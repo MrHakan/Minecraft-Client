@@ -60,6 +60,13 @@ final class FalloutLook implements Look {
     }
 
     @Override
+    public void row(GuiGraphicsExtractor g, int x, int y, int width, int height, int fill, int mark) {
+        g.fill(x, y, x + width, y + height, fill);
+        if ((fill & 0xFFFFFF) == (ClientUiTheme.PANEL_HOVER & 0xFFFFFF)) FalloutStyle.scan(g, x, y, width, height);
+        else if (mark != 0) g.fill(x, y, x + 2, y + height, mark);
+    }
+
+    @Override
     public void window(GuiGraphicsExtractor g, Box box) {
         FalloutStyle.draw(g, Piece.SHADE, box.x() - 9, box.y() - 9, box.width() + 18, box.height() + 18, 0x70000000);
         FalloutStyle.draw(g, Piece.PANE, box.x() - 7, box.y() - 7, box.width() + 14, box.height() + 14, ClientUiTheme.withAlpha(ClientUiTheme.BACKGROUND, 0xF4));
@@ -88,16 +95,6 @@ final class FalloutLook implements Look {
         FalloutStyle.draw(g, Piece.DIAL, x - 2, middle - 9, 18, 18, emblem);
         g.text(font, words, x + 21, middle - 4, ClientUiTheme.HEADING, false);
         FalloutStyle.draw(g, Piece.RULE, x + 20, middle + 7, Math.max(150, font.width(words) + 60), 2, ClientUiTheme.BORDER);
-    }
-
-    @Override
-    public void section(GuiGraphicsExtractor g, Font font, String words, int x, int y, int right) {
-        sign(g, x + 3, y + 4, 3, ClientUiTheme.MARKING);
-        g.text(font, words, x + 11, y, ClientUiTheme.MARKING, false);
-        int from = x + 17 + font.width(words);
-        if (from >= right - 4) return;
-        g.fill(from, y + 4, right, y + 5, ClientUiTheme.BORDER);
-        g.fill(right - 1, y + 4, right, y + 8, ClientUiTheme.BORDER);
     }
 
     @Override

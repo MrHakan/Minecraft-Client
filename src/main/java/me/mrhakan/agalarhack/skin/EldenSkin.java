@@ -27,12 +27,24 @@ final class EldenSkin implements Skin {
     /** Where the middle of the game's name is on the first screen, and how large the ring behind it is. */
     private static final int NAME_Y = 53, RING = 190;
 
+    /** Everything out there is a little heavier: what walks at night most of all, then doors, armour and stone. */
+    private static final SoundMood MOOD = new SoundMood()
+            .change("^entity\\.(zombie|husk|drowned|zombie_villager|skeleton|stray|bogged|parched|wither|wither_skeleton|creeper|spider|cave_spider|enderman|witch|vindicator|evoker|pillager|ravager|warden|ghast|blaze|piglin|hoglin|zoglin|iron_golem|phantom|guardian|elder_guardian|creaking|ender_dragon)", 0.84f, 1)
+            .change("^item\\.(armor|mace|trident|crossbow|axe)", 0.86f, 1)
+            .change("^block\\.(chest|ender_chest|wooden_door|iron_door|wooden_trapdoor|iron_trapdoor|fence_gate|barrel|anvil|grindstone|smithing_table|chain|metal|iron|lever)", 0.86f, 1)
+            .change("^block\\.(stone|deepslate|deepslate_bricks|deepslate_tiles|nether_bricks|basalt|tuff|tuff_bricks|netherrack|blackstone|polished_deepslate|dripstone_block|calcite)\\.", 0.88f, 1)
+            .change("^block\\.(wood|grass|gravel|sand|rooted_dirt|mud|wet_grass|bamboo_wood|cherry_wood|nether_wood)\\.", 0.94f, 0.95f)
+            .change("^entity\\.lightning_bolt|^weather\\.rain", 0.90f, 1);
+
     private EldenSkin() { }
 
     @Override public String folder() { return "elden"; }
     @Override public String title() { return "ELDEN RING"; }
     @Override public Recolour paint() { return Recolour.GLASS; }
     @Override public HudParts hud() { return EldenHud.INSTANCE; }
+    @Override public WorldPaint world() { return EldenWorld.PAINT; }
+    @Override public boolean lights() { return true; }
+    @Override public SoundMood sounds() { return MOOD; }
     @Override public int ink(int colour) { return colour == TITLES ? 0xFFD9CFAF : colour; }
     @Override public float askew(AbstractWidget widget, boolean ours) { return 0; }
 

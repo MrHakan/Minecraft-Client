@@ -6,6 +6,7 @@ import me.mrhakan.agalarhack.module.Module;
 /** Controls the existing dynamically registered module-list HUD. */
 public final class ModuleList extends Module {
     public ModuleList() { super("ModuleList", Category.RENDER, "Style, sort and align the enabled-module HUD"); }
+    @Override public boolean showsItself() { return true; }
     @Override public void selfSettings() {
         settings.setSetting("enabled", true);
         settings.setSetting("showInHud", false);
@@ -18,6 +19,7 @@ public final class ModuleList extends Module {
         addBooleanSetting("sideBar", true, "Draw an accent strip on the aligned edge");
         addBooleanSetting("textShadow", true, "Draw a shadow behind module names");
         addBooleanSetting("showCount", false, "Show a compact visible/total module count above the list");
+        addBooleanSetting("widgets", false, "Name modules too that are on the screen anyway, such as Radar and Coordinates");
         addNumberSetting("rowGap", 0, 0, 6, "Extra vertical spacing between module rows");
         addNumberSetting("maximumRows", 32, 1, 64, "Maximum rows, further limited by the screen height");
         addBooleanSetting("overflowIndicator", true, "Show a +N more row when screen space or the row limit hides enabled modules");

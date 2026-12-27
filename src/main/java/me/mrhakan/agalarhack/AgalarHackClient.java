@@ -20,7 +20,6 @@ import me.mrhakan.agalarhack.managers.UtilityActionManager;
 import me.mrhakan.agalarhack.ui.ClickGuiScreen;
 import me.mrhakan.agalarhack.ui.Hud;
 import me.mrhakan.agalarhack.ui.HudEditorScreen;
-import me.mrhakan.agalarhack.ui.ModuleSettingsScreen;
 import me.mrhakan.agalarhack.ui.ProfileScreen;
 import me.mrhakan.agalarhack.ui.TargetPolicyScreen;
 import me.mrhakan.agalarhack.ui.overlay.WorldOverlays;
@@ -159,6 +158,7 @@ public class AgalarHackClient implements ClientModInitializer {
         // After AutoGrind has said what it wants, and ahead of the aim being settled for the tick.
         EVENTS.subscribe(ClientEvents.ClientTick.class, "harvester", 44, event -> harvester.tick());
         EVENTS.subscribe(ClientEvents.ClientTick.class, "navigator", 43, event -> navigator.tick());
+        EVENTS.subscribe(ClientEvents.ChunkUnloaded.class, "navigator-passed", 0, event -> navigator.leaves(event.chunk()));
         EVENTS.subscribe(ClientEvents.WorldChanged.class, "navigator-world", 90, event -> { harvester.stop(); flyer.stop(); navigator.worldChanged(); });
         EVENTS.subscribe(ClientEvents.Disconnected.class, "navigator-disconnect", 90, event -> { harvester.stop(); flyer.stop(); navigator.worldChanged(); });
         EVENTS.subscribe(ClientEvents.WorldChanged.class, "autogrind-world", 100, event -> grind.worldChanged());

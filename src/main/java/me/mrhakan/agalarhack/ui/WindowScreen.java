@@ -6,6 +6,8 @@ import java.util.List;
 import java.util.Optional;
 import me.mrhakan.agalarhack.AgalarHackClient;
 import me.mrhakan.agalarhack.services.Translations;
+import me.mrhakan.agalarhack.ui.components.Explained;
+import me.mrhakan.agalarhack.ui.components.HelpLine;
 import me.mrhakan.agalarhack.ui.components.RowPane;
 import me.mrhakan.agalarhack.ui.components.UiButton;
 import me.mrhakan.agalarhack.ui.components.UiField;
@@ -18,33 +20,46 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
 /**
- * The window most screens of this client are: a header with a way back, a scrolling list of rows, and
- * a footer of actions with room for a message.
+ * What every screen but the module menu is made of: a scrolling list of rows, a line of actions and a foot
+ * that explains.
+ *
+ * <p>There are two kinds. A place of the menu has the {@link MenuFrame} with its tabs; a dialog, which asks one
+ * thing and goes away again, is as small as what is in it and has a way back.
  *
  * <p>A subclass says what its rows and actions are and never works out a coordinate. That is what
- * keeps the client usable at every GUI scale: the window gives way, the list scrolls and the footer
- * wraps, in one place, instead of each screen having its own arithmetic to get wrong.
+ * keeps the client usable at every GUI scale: the window gives way, the list scrolls and the actions
+ * wrap, in one place, instead of each screen having its own arithmetic to get wrong.
  */
 public abstract class WindowScreen extends Screen implements ClientScreen {
-    protected static final int HEADER = 28, PAD = 10;
+    protected static final int HEADER = 26, PAD = 8;
 
     protected final Screen parent;
+    private final MenuTools.Place place;
     private final int wantedWidth, wantedHeight;
-    protected Box window = new Box(0, 0, 1, 1);
+    private final MenuFrame frame = new MenuFrame();
+    private final HelpLine help;
+    /** The window, and what there is of it for rows, banner and actions. */
+    protected Box window = new Box(0, 0, 1, 1), inside = window;
     protected final RowPane rows = new RowPane(font, this::addWidget, this::say);
     private final List<UiButton> actions = new ArrayList<>();
     private final List<AbstractWidget> fixedWidgets = new ArrayList<>();
     private int banner;
-    /** Whether messages fit to the left of the actions, or need a line of their own above them. */
-    private boolean messageBeside;
-    private String feedback = "";
-    private int feedbackColor = ClientUiTheme.MUTED;
 
+    /** A dialog. */
     protected WindowScreen(Screen parent, String title, int wantedWidth, int wantedHeight) {
+        this(parent, title, null, wantedWidth, wantedHeight);
+    }
+
+    /** One of the places of the menu. */
+    protected WindowScreen(Screen parent, MenuTools.Place place) { this(parent, place.title(), place, 0, 0); }
+
+    private WindowScreen(Screen parent, String title, MenuTools.Place place, int wantedWidth, int wantedHeight) {
         super(Component.literal(title));
         this.parent = parent;
+        this.place = place;
         this.wantedWidth = wantedWidth;
         this.wantedHeight = wantedHeight;
+        help = place != null ? frame.help : new HelpLine();
     }
 
     @Override public Screen parentScreen() { return parent; }
@@ -56,35 +71,29 @@ public abstract class WindowScreen extends Screen implements ClientScreen {
     /** Adds the rows and actions. Called on every layout, so it must read current values. */
     protected abstract void build();
 
-    /** Space between the header and the list for something of the screen's own. */
+    /** Space over the list for something of the screen's own. */
     protected int bannerHeight() { return 0; }
 
     protected void drawBanner(GuiGraphicsExtractor g, Box banner) { }
 
-    /** The colour of the star in the header. */
+    /** The colour of the sign in the header of a dialog. */
     protected int emblem() { return ClientUiTheme.ACCENT; }
 
-    /** Whether to keep room for messages by the actions. */
-    protected boolean feedbackLine() { return true; }
-
-    /** Whether the window shrinks to a short list. One whose rows come and go should keep its size. */
-    protected boolean fitsContent() { return true; }
+    /** What the foot says while the mouse is on nothing, or null for a dialog that needs no foot. */
+    protected String hint() { return ""; }
 
     /** Runs once everything has its place, for a screen that starts with something focused. */
     protected void laidOut() { }
 
     protected final void action(UiButton button) { actions.add(button); }
 
-    /** A widget of the banner's, placed relative to the window as it is during {@link #build}. */
+    /** A widget of the banner's, placed relative to {@link #inside} as it is during {@link #build}. */
     protected final <T extends AbstractWidget> T fixed(T widget) {
         fixedWidgets.add(widget);
         return widget;
     }
 
-    protected final void say(String message, boolean good) {
-        feedback = message == null ? "" : message;
-        feedbackColor = good ? ClientUiTheme.SUCCESS : ClientUiTheme.DANGER;
-    }
+    protected final void say(String message, boolean good) { help.say(message, good); }
 
     /** Lays the screen out again with current values, keeping the scroll position. */
     protected final void refresh() { rebuildWidgets(); }
@@ -95,23 +104,33 @@ public abstract class WindowScreen extends Screen implements ClientScreen {
     protected final void init() {
         KeyCapture.cancel();
         actions.clear();
-        window = Box.centred(width, height, wantedWidth, wantedHeight);
+        int foot = hint() == null || place != null ? 0 : HelpLine.heightOf(1) + 2;
+        if (place != null) {
+            frame.layout(font, width, height, place, parent, this::addRenderableWidget);
+            window = frame.window();
+            inside = frame.inside();
+        } else {
+            window = Box.centred(width, height, wantedWidth, wantedHeight);
+            inside = new Box(window.x() + PAD, window.y() + HEADER, window.width() - PAD * 2, window.height() - HEADER - PAD - foot);
+        }
         banner = bannerHeight();
         // Rows and actions are laid out for the window's width; only then is it known how tall it must be.
-        rows.begin(window.x() + PAD, window.width() - PAD * 2 - RowPane.BAR);
+        rows.begin(inside.x(), inside.width() - RowPane.BAR);
         build();
 
         List<List<UiButton>> lines = wrapActions();
-        messageBeside = lines.size() == 1 && window.width() - PAD * 2 - lineWidth(lines.getFirst()) >= 110;
-        int footer = (lines.isEmpty() ? 0 : lines.size() * (UiButton.HEIGHT + 3) - 3) + (feedbackLine() && !messageBeside ? 11 : 0);
-        int around = HEADER + banner + (footer == 0 ? 0 : footer + 7) + PAD;
-        int visible = RowPane.fitting(window.height() - around);
-        // The window ends where its content does, on a whole row, instead of trailing an empty strip.
-        int shown = rows.size() == 0 ? 0 : fitsContent() ? Math.min(visible, rows.size()) : visible;
-        int fitted = Math.min(window.height(), around + (shown == 0 ? 0 : RowPane.heightOf(shown)));
-        int shift = (window.height() - fitted) / 2;
-        window = new Box(window.x(), window.y() + shift, window.width(), fitted);
-        rows.layout(window.y() + HEADER + banner, shown);
+        int below = lines.isEmpty() ? 0 : lines.size() * (UiButton.HEIGHT + 3) + 2;
+        int visible = RowPane.fitting(inside.height() - banner - below), shown = Math.min(visible, rows.size());
+        int shift = 0;
+        if (place == null) {
+            // A dialog ends where its content does, on a whole row, instead of trailing an empty strip.
+            int fitted = Math.min(inside.height(), banner + below + (shown == 0 ? 0 : RowPane.heightOf(shown)));
+            shift = (inside.height() - fitted) / 2;
+            window = new Box(window.x(), window.y() + shift, window.width(), window.height() - inside.height() + fitted);
+            inside = new Box(inside.x(), inside.y() + shift, inside.width(), fitted);
+            help.place(new Box(inside.x(), inside.bottom() + 5, inside.width(), HelpLine.heightOf(1)));
+        }
+        rows.layout(inside.y() + banner, shown);
 
         for (AbstractWidget fixed : fixedWidgets) {
             fixed.setY(fixed.getY() + shift);
@@ -119,19 +138,21 @@ public abstract class WindowScreen extends Screen implements ClientScreen {
         }
         fixedWidgets.clear();
         placeActions(lines);
-        String back = parent == null ? Translations.string("gui.close", "Close") : Translations.string("gui.back", "Back");
-        UiButton leave = UiButton.quiet(ClientUiTheme.look() != null ? ClientUiTheme.look().translated(back) : back, this::onClose);
-        addRenderableWidget(leave.bounds(window.right() - PAD - leave.getWidth() + 4, window.y() + 5, leave.getWidth(), UiButton.HEIGHT));
+        if (place == null) {
+            String back = parent == null ? Translations.string("gui.close", "Close") : Translations.string("gui.back", "Back");
+            UiButton leave = UiButton.quiet(ClientUiTheme.look() != null ? ClientUiTheme.look().translated(back) : back, this::onClose);
+            addRenderableWidget(leave.bounds(window.right() - PAD - leave.getWidth() + 4, window.y() + 4, leave.getWidth(), UiButton.HEIGHT));
+        }
         laidOut();
     }
 
     private int lineWidth(List<UiButton> line) {
-        return line.stream().mapToInt(button -> Math.min(window.width() - PAD * 2, button.getWidth())).sum() + 4 * (line.size() - 1);
+        return line.stream().mapToInt(button -> Math.min(inside.width(), button.getWidth())).sum() + 4 * (line.size() - 1);
     }
 
     /** As many lines as a narrow window needs, in order. */
     private List<List<UiButton>> wrapActions() {
-        int room = window.width() - PAD * 2;
+        int room = inside.width();
         List<List<UiButton>> lines = new ArrayList<>();
         for (UiButton button : actions) {
             if (lines.isEmpty() || lineWidth(lines.getLast()) + 4 + Math.min(room, button.getWidth()) > room) lines.add(new ArrayList<>());
@@ -140,13 +161,13 @@ public abstract class WindowScreen extends Screen implements ClientScreen {
         return lines;
     }
 
-    /** Right-aligned, with the last line on the window's bottom edge. */
+    /** Right-aligned, with the last line on the lower edge. */
     private void placeActions(List<List<UiButton>> lines) {
-        int y = window.bottom() - PAD - lines.size() * (UiButton.HEIGHT + 3) + 3;
+        int y = inside.bottom() - lines.size() * (UiButton.HEIGHT + 3) + 3;
         for (List<UiButton> line : lines) {
-            int x = window.right() - PAD - lineWidth(line);
+            int x = inside.right() - lineWidth(line);
             for (UiButton button : line) {
-                int buttonWidth = Math.min(window.width() - PAD * 2, button.getWidth());
+                int buttonWidth = Math.min(inside.width(), button.getWidth());
                 addRenderableWidget(button.bounds(x, y, buttonWidth, UiButton.HEIGHT));
                 x += buttonWidth + 4;
             }
@@ -165,20 +186,17 @@ public abstract class WindowScreen extends Screen implements ClientScreen {
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor g) {
-        ClientUiTheme.window(g, window);
-        int middle = window.y() + 14;
-        ClientUiTheme.title(g, font, getTitle().getString(), window.x() + PAD, middle, window.width() - 110, emblem());
-        if (ClientUiTheme.look() == null) g.fill(window.x() + 1, window.y() + HEADER - 5, window.right() - 1, window.y() + HEADER - 4, ClientUiTheme.BORDER);
-        if (banner > 0) drawBanner(g, new Box(window.x() + PAD, window.y() + HEADER, window.width() - PAD * 2, banner));
+        if (place != null) frame.draw(g);
+        else {
+            ClientUiTheme.window(g, window);
+            ClientUiTheme.title(g, font, getTitle().getString(), window.x() + PAD, window.y() + 13, window.width() - 100, emblem());
+        }
+        if (banner > 0) drawBanner(g, new Box(inside.x(), inside.y(), inside.width(), banner));
         super.extractRenderState(g);
         rows.draw(g);
-        if (feedbackLine() && !feedback.isBlank()) {
-            int top = actions.stream().mapToInt(UiButton::getY).min().orElse(window.bottom() - PAD + 3);
-            int room = messageBeside ? actions.stream().mapToInt(UiButton::getX).min().orElse(window.right()) - 8 - window.x() - PAD
-                    : window.width() - PAD * 2;
-            g.text(font, ClientUiTheme.truncate(font, feedback, room), window.x() + PAD,
-                    messageBeside ? ClientUiTheme.textY(top, UiButton.HEIGHT) : top - 12, ClientUiTheme.onGround(feedbackColor), false);
-        }
+        if (hint() == null) return;
+        Explained pointed = rows.explained(g.mouseX(), g.mouseY());
+        help.draw(g, font, pointed != null ? pointed : Explained.current(children()), hint());
     }
 
     // --------------------------------------------------------------------------------------- input

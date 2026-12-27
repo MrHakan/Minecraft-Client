@@ -136,16 +136,11 @@ public final class Navigator {
     private final java.util.SplittableRandom chance = new java.util.SplittableRandom();
     private int gaspAgain;
     private final Map<Long, Double> blamed = new HashMap<>();
-    /** The ground this journey has looked at, and the two that searches are looking at now. */
-    private final Memory memory = new Memory();
-    /** What it has found out about how far it is, for its own goal. */
+    private final MoveTimes times = new MoveTimes();
+    /** The ground that was passed and is out of sight. */
+    private final Remembered<net.minecraft.world.level.chunk.LevelChunkSection[]> passed = new Remembered<>();
+    /** What this journey has found out about how far it is, for its own goal. */
     private final Lessons lessons = new Lessons();
-    /** How long moves have taken, over all journeys, and for how long the present step has been going on. */
-    private final Timing timing = new Timing();
-    private int underWay;
-    /** Whether something besides walking went on in this step, so that it says nothing about how long such a step takes. */
-    private boolean disturbed;
-    private LiveTerrain searched, searchedAhead;
     /** The world as it is this tick. */
     private LiveTerrain now;
 
@@ -175,7 +170,7 @@ public final class Navigator {
 
     Toolbelt tools() { return tools; }
     Hands hands() { return hands; }
-    LiveTerrain look() { return new LiveTerrain(mc, tools, keep, preferences.breakBuilt(), false, false, Map.of()); }
+    LiveTerrain look() { return new LiveTerrain(mc, tools, keep, preferences.breakBuilt(), false, false, Map.of(), null); }
     Preferences wishes() { return wishes.get(); }
     /** What made it think better of its last step, or null. */
     public String feared() { return feared; }
@@ -189,7 +184,7 @@ public final class Navigator {
         if (active() && owner.equals(this.owner) && goal.equals(this.goal)) return true;
         halt();
         blamed.clear();
-        memory.forget();
+        times.clear();
         lessons.forget();
         gasping = burning = false;
         burnAgain = doubts = 0;
@@ -204,8 +199,8 @@ public final class Navigator {
     }
 
     public State state() { return state; }
-    /** How long moves take against what they are priced at, over all journeys so far. */
-    public Timing timing() { return timing; }
+    /** What the moves of this journey, or the last one, have taken so far. */
+    MoveTimes times() { return times; }
     public boolean active() { return state == State.SEARCHING || state == State.MOVING; }
     /** Whether this owner's journey is the one that is, or last was, under way. */
     public boolean owns(String owner) { return owner.equals(this.owner); }
@@ -611,10 +606,12 @@ public final class Navigator {
     /** Lets go of whatever was being dug, without giving up the journey. */
     public void hold() { hands.stopDigging(); }
 
-    public void worldChanged() { stop(); BlockTraits.forget(); }
+    public void worldChanged() { stop(); BlockTraits.forget(); passed.forget(); }
 
     private void halt() {
         if (active()) hands.letGo();
+        run = List.of();
+        stride = null;
         search = ahead = null;
         route = null;
     }
@@ -625,18 +622,22 @@ public final class Navigator {
         search = ahead = null;
         aheadTried = false;
         route = null;
+        run = List.of();
+        stride = null;
         waited = 0;
         state = State.SEARCHING;
     }
 
     private void end(State result, String why) {
         halt();
+        LOGGER.debug("{} {}: {}", owner, result, times);
         state = result;
         problem = why;
         listener.ended(owner, result, why);
     }
 
     public void tick() {
+        passed.tick(active());
         if (!active()) return;
         if (mc.player == null || mc.level != world || !mc.player.isAlive()) { end(State.FAILED, "the journey was cut short"); return; }
         // At an open chest or in a paused game. The route is still good afterwards.
@@ -644,12 +645,12 @@ public final class Navigator {
         hands.beginTick();
         try {
             now = survey();
-            if (reacts()) { reacted = disturbed = true; return; }
+            if (reacts()) { reacted = true; return; }
             // Somewhere else now, and for a good reason. The way goes on from here.
             if (reacted) { reacted = false; if (route != null) replan(); }
             if (gasp() || burns()) return;
-            if (route == null) think();
-            else follow();
+            if (route == null) { times.thought(); think(); }
+            else { follow(); holdOn(); }
             if (active()) mindTheStep();
         } catch (RuntimeException failure) {
             // Left to escape, this would be the last tick anything here ever ran.
@@ -722,10 +723,15 @@ public final class Navigator {
         return !active();
     }
 
-    private LiveTerrain survey() { return new LiveTerrain(mc, tools, keep, preferences.breakBuilt(), true, preferences.avoidMobs(), blamed); }
+    /** The world as it can be seen from here. */
+    private LiveTerrain survey() { return new LiveTerrain(mc, tools, keep, preferences.breakBuilt(), true, preferences.avoidMobs(), blamed, null); }
+    /** The same, and what was seen on the way here. For planning over, and nothing else. */
+    private LiveTerrain map() { return new LiveTerrain(mc, tools, keep, preferences.breakBuilt(), true, preferences.avoidMobs(), blamed, passed); }
 
-    /** The same for planning: where nothing is loaded, what was seen there before. */
-    private LiveTerrain chart() { return new LiveTerrain(mc, tools, keep, preferences.breakBuilt(), true, preferences.avoidMobs(), blamed, memory); }
+    /** A chunk is about to go out of sight. */
+    public void leaves(net.minecraft.world.level.chunk.LevelChunk chunk) {
+        if (passed.listens() && chunk.getLevel() == mc.level) passed.leaves(chunk.getPos().x(), chunk.getPos().z(), chunk.getSections());
+    }
 
     private void think() {
         // Thinking takes a few ticks, and beginning to swim again a second. So a swimmer goes on meanwhile.
@@ -739,7 +745,7 @@ public final class Navigator {
                 if (++waited > (start == null ? 200 : MAX_WAIT)) end(State.FAILED, start == null ? "there is nothing here to stand on" : "the world around you has not loaded");
                 return;
             }
-            LiveTerrain ground = searched = chart();
+            LiveTerrain ground = map();
             search = new RouteSearch(ground, gasping ? air(ground) : burning ? water(ground) : goal, rules(), start.getX(), start.getY(), start.getZ(), Math.max(0, RouteSearch.stand(now, start.getX(), start.getY(), start.getZ())), gasping || burning ? null : lessons);
             if (mc.player.isUnderWater()) search.airFor(mc.player.getAirSupply() - SPARE_AIR);
         }
@@ -756,7 +762,6 @@ public final class Navigator {
                 replan();
             }
             case FOUND, PARTIAL -> {
-                searched.remember();
                 route = search.route();
                 search = null;
                 drifted = 0;
@@ -764,8 +769,6 @@ public final class Navigator {
                 index = 1;
                 farthest = 0;
                 stepTicks = 0;
-                underWay = 0;
-                disturbed = false;
                 linedUp = false;
                 // Whatever danger this way passes, it was chosen knowing about it.
                 nerves = Double.POSITIVE_INFINITY;
@@ -811,16 +814,16 @@ public final class Navigator {
         Step end = route.end();
         if (ahead == null) {
             if (mc.player.position().distanceTo(middle(end)) > LOOK_AHEAD) return;
-            ahead = new RouteSearch(searchedAhead = chart(), goal, rules(), end.x(), end.y(), end.z(), end.rise(), lessons);
+            ahead = new RouteSearch(map(), goal, rules(), end.x(), end.y(), end.z(), end.rise(), lessons);
         }
         switch (ahead.advance(WALKING_SLICE)) {
             case RUNNING -> { }
             case UNREACHABLE -> { ahead = null; aheadTried = true; }
             case FOUND, PARTIAL -> {
-                searchedAhead.remember();
                 // What has been walked is dropped, so a journey of any length stays a short list.
                 List<Step> left = route.steps().subList(index - 1, route.steps().size());
                 route = new Route(left, false, 0).then(ahead.route());
+                runFrom -= index - 1;
                 index = 1;
                 farthest = 0;
                 ahead = null;
@@ -831,26 +834,25 @@ public final class Navigator {
     // ---------------------------------------------------------------- walking it
 
     private void follow() {
-        underWay++;
+        if (--mood <= 0) { mood = 30 + chance.nextInt(60); lively = chance.nextDouble() < LIVELY; }
         List<Step> steps = route.steps();
         for (int i = Math.min(index + 4, steps.size() - 1); i >= index; i--) if (isAt(steps.get(i), i > 0 ? steps.get(i - 1) : null)) { reached(i); break; }
         lookAhead();
         steps = route.steps();
         if (index >= steps.size()) { finish(steps.getLast()); return; }
 
+        if (strides()) return;
         Step from = steps.get(index - 1), to = steps.get(index);
         if (lost(from, to)) { retry(null); return; }
-        // Digging is allowed the time it takes; everything else has a few seconds.
-        if (++stepTicks > 80 + 4 * Math.min(to.cost(), 2000)) { retry(to); return; }
+        // Planned from memory, and not here again yet. Nobody walks into what has not been sent.
         if ((now.at(to.x(), to.y(), to.z()) & Terrain.UNKNOWN) != 0) {
-            // The way leads over what is only remembered. It has to be seen again first, and the server is behind with it.
             hands.stopDigging();
-            stepTicks = 0;
-            disturbed = true;
             if (++waited > MAX_WAIT) end(State.FAILED, "the world around you has not loaded");
             return;
         }
         waited = 0;
+        // Digging is allowed the time it takes; everything else has a few seconds.
+        if (++stepTicks > 80 + 4 * Math.min(to.cost(), 2000)) { retry(to); return; }
         if ((now.at(to.x(), to.y(), to.z()) & Terrain.UNSAFE) != 0) { retry(to); return; }
         if (closerThanPlanned()) { replan(); return; }
         // Over what burns, crouching all the way: from the step before it to the one after.
@@ -873,25 +875,12 @@ public final class Navigator {
     }
 
     private void reached(int i) {
-        clock(i);
+        if (i >= index && index > 0) times.passed(route.steps(), index, i, Math.max(1, stepTicks));
         index = i + 1;
         stepTicks = 0;
         linedUp = false;
         // Getting well past where the last trouble was means it is behind us.
         if (index > farthest + 8) { farthest = index; retries = 0; }
-    }
-
-    /** Holds the steps up to this one against their prices. */
-    private void clock(int i) {
-        List<Step> steps = route.steps();
-        int first = Math.max(index, 1);
-        // What is dangerous or has failed before was made dearer than it is long.
-        for (int at = first; at <= i && !disturbed; at++) { Step step = steps.get(at); disturbed = now.danger(step.x(), step.y(), step.z()) > 0 || blamed.containsKey(BlockPos.asLong(step.x(), step.y(), step.z())); }
-        // The first step begins with turning round and gathering speed.
-        if (i >= first && first > 1 && underWay > 0 && !disturbed) timing.made(steps.subList(first - 1, i + 1), underWay);
-        else timing.leftOut(Math.max(0, i - first + 1));
-        underWay = 0;
-        disturbed = false;
     }
 
     private boolean onCoals(Step step) { return step.rise() == 0 && Terrain.searing(now.at(step.x(), step.y() - 1, step.z())) && !harm().fireproof(); }
@@ -958,6 +947,89 @@ public final class Navigator {
         onward(to);
     }
 
+    /** How far ahead a step up or down is run at, and how much of the way is thought about for it, in blocks. */
+    private static final double RUN_UP = 5, STRETCH = 16;
+    /** Less than this is not worth a run. */
+    private static final double SHORTEST_RUN = 3.5;
+    /** Ticks after which a run that has not got past a step is not going to. */
+    private static final int LONGEST_STEP = 40;
+
+    /** The run being made, how much of it is done, and with which step of the route it began. */
+    private List<Stride.Tick> run = List.of();
+    private Stride stride;
+    private int ran, runFrom, noRun;
+
+    /** Runs over steps up and down without stopping for each, wherever {@link Stride} finds a way to. Returns whether that is what is being done. */
+    private boolean strides() {
+        if (noRun > 0) noRun--;
+        Vec3 at = mc.player.position();
+        if (ran < run.size() && ran > 0) {
+            Stride.Tick was = run.get(ran - 1);
+            boolean there = Math.abs(at.x - was.x()) + Math.abs(at.z - was.z()) < (mc.player.onGround() ? 0.1 : 0.6) && Math.abs(at.y - was.y()) < 0.1 && mc.player.onGround() == was.grounded();
+            // Every landing is a place to think again, and so is every few ticks of running.
+            if (!there || was.grounded() && ran > 3) run = List.of();
+        }
+        if (stride != null && mc.player.onGround() && runFrom < route.steps().size()) {
+            int passed = runFrom + stride.passed(at.x, at.z);
+            if (passed >= index && passed < route.steps().size() && Math.abs(route.steps().get(passed).floorY() - at.y) < 1.1) reached(passed);
+        }
+        if (ran >= run.size()) {
+            run = List.of();
+            ran = 0;
+            stride = null;
+            // Where it does not get on by running, it is done one step at a time.
+            if (stepTicks > LONGEST_STEP) noRun = 40;
+            if (noRun > 0 || !mc.player.onGround() || !preferences.sprint() || mc.player.isInWater() || mc.player.onClimbable() || mc.player.isShiftKeyDown() || mc.player.getFoodData().getFoodLevel() <= 6 || index >= route.steps().size()) return false;
+            List<Step> stretch = stretch();
+            if (stretch.isEmpty()) return false;
+            runFrom = index - 1;
+            stride = new Stride(stretch, footing);
+            run = stride.length() < SHORTEST_RUN ? List.of() : stride.best(body(now), hands.facing(), hops());
+            if (run.isEmpty()) { stride = null; noRun = 4; return false; }
+        }
+        Stride.Tick next = run.get(ran++);
+        stepTicks++;
+        face(next.aimX(), next.aimZ(), true);
+        for (Key key : held(Stride.keys(body(now), hands.facing(), new double[] { next.aimX(), next.aimZ() }, next.jump(), next.ease()))) PlayerInputOverrides.hold(key);
+        return true;
+    }
+
+    /** What the ground beside the way is like for somebody who runs. */
+    private final Stride.Ground footing = new Stride.Ground() {
+        @Override public boolean welcome(int x, int y, int z) { return RouteSearch.stand(now, x, y, z) >= 0 && (now.at(x, y, z) & (Terrain.WATER | Terrain.CLIMB)) == 0 && now.danger(x, y, z) < 2; }
+        @Override public boolean lands(int x, int y, int z) { return !now.field(x, y, z); }
+        @Override public boolean touchy(int x, int y, int z) { return now.caution(x, y, z) > 0; }
+    };
+
+    /** The steps from here on that can be run, or none when there is no step up or down among the next of them. */
+    private List<Step> stretch() {
+        List<Step> steps = route.steps(), stretch = new ArrayList<>();
+        stretch.add(steps.get(index - 1));
+        double far = 0;
+        boolean uneven = false;
+        int i = index;
+        for (; i < steps.size() && far < STRETCH; i++) {
+            Step from = steps.get(i - 1), to = steps.get(i);
+            if (!Stride.runs(from, to) || !bare(from, to)) break;
+            far += Math.hypot(to.x() - from.x(), to.z() - from.z());
+            if (far <= RUN_UP && Math.abs(to.floorY() - from.floorY()) > 0.1) uneven = true;
+            stretch.add(to);
+        }
+        if (!uneven) return List.of();
+        // Whatever comes after it is done with care, and nobody does that at full speed.
+        for (int spare = i == steps.size() && route.complete() || i < steps.size() && precise(steps.get(i).move()) ? 2 : i < steps.size() && far < STRETCH ? 1 : 0; spare > 0 && stretch.size() > 1; spare--) stretch.removeLast();
+        return stretch.size() < 2 ? List.of() : stretch;
+    }
+
+    /** Whether a step can be made as it is: nothing in the way, no door, solid ground to come down on. */
+    private boolean bare(Step from, Step to) {
+        int feet = now.at(to.x(), to.y(), to.z()), odd = Terrain.OBSTACLE | Terrain.UNSAFE | Terrain.SHUT_X | Terrain.SHUT_Z | Terrain.WATER | Terrain.CLIMB;
+        if ((feet & odd) != 0 || RouteSearch.stand(now, to.x(), to.y(), to.z()) < 0) return false;
+        int top = Math.max(from.y(), to.y()) + 1;
+        for (int y = to.y() + 1; y <= top; y++) if (!Terrain.open(now.at(to.x(), y, to.z())) || (now.at(to.x(), y, to.z()) & odd) != 0) return false;
+        return to.move() != Move.JUMP || Terrain.open(now.at(from.x(), from.y() + 2, from.z()));
+    }
+
     /** Along the floor, straight for the furthest cell of the route that nothing stands between. */
     private void onward(Step to) {
         List<Step> steps = route.steps();
@@ -983,14 +1055,27 @@ public final class Navigator {
 
     /** Jumps along while there is nothing but flat ground ahead, as people do about half of the time they run. */
     private void hop(double clear, Step aim) {
-        if (--mood <= 0) { mood = 30 + chance.nextInt(60); lively = chance.nextDouble() < LIVELY; }
-        if (!preferences.hop() || !preferences.sprint() || !lively || !mc.player.onGround() || !mc.player.isSprinting() || clear < RUNWAY) return;
-        // On farmland it would leave nothing but dirt, and under a ceiling it only makes one slower.
-        if (aim.rise() != 0 || mc.player.getFoodData().getFoodLevel() < HUNGRY || Math.abs(hands.turn(Hands.yaw(aim.x() + 0.5 - mc.player.getX(), aim.z() + 0.5 - mc.player.getZ()))) > 12) return;
+        if (!hops() || !preferences.sprint() || !mc.player.onGround() || !mc.player.isSprinting() || clear < RUNWAY) return;
+        // On farmland it would leave nothing but dirt. Under a ceiling it is quicker still, and looks like a flea.
+        if (aim.rise() != 0 || Math.abs(hands.turn(Hands.yaw(aim.x() + 0.5 - mc.player.getX(), aim.z() + 0.5 - mc.player.getZ()))) > 12) return;
         double dx = (aim.x() + 0.5 - mc.player.getX()) / clear, dz = (aim.z() + 0.5 - mc.player.getZ()) / clear;
         for (int far = 0; far < RUNWAY; far++) if (!Terrain.open(now.at((int) Math.floor(mc.player.getX() + dx * far), aim.y() + 2, (int) Math.floor(mc.player.getZ() + dz * far)))) return;
         if (landsWell(dx, dz)) PlayerInputOverrides.hold(Key.JUMP);
     }
+
+    /**
+     * Whoever jumps along keeps the key down for most of the way up and over, and does not tap it. It makes no difference to where one comes down, as long as
+     * it is up again by then: held on landing, the game would jump by itself, and not before ten ticks are over.
+     */
+    private void holdOn() {
+        if (mc.player.onGround()) { leapt = PlayerInputOverrides.asked().contains(Key.JUMP); return; }
+        if (leapt && mc.player.getDeltaMovement().y > -0.15 && !mc.player.isInWater() && !mc.player.onClimbable() && !mc.player.getAbilities().flying) PlayerInputOverrides.hold(Key.JUMP);
+        else leapt = false;
+    }
+    private boolean leapt;
+
+    /** Whether this is a stretch to hop along. */
+    private boolean hops() { return preferences.hop() && lively && mc.player.getFoodData().getFoodLevel() >= HUNGRY; }
 
     /** In the air there is no stopping, so a hop is tried out in thought first: down on the same level, near the line, and unhurt when it has come to rest. */
     private boolean landsWell(double dx, double dz) {
@@ -1382,7 +1467,6 @@ public final class Navigator {
         if (RouteSearch.holdsBack(now, x, y, z, Terrain.LAVA)) { retry(route.steps().get(Math.min(index, route.steps().size() - 1))); return false; }
         BlockPos pos = new BlockPos(x, y, z);
         if (mc.player.isInWater()) PlayerInputOverrides.hold(Key.JUMP);
-        disturbed = true;
         if (hands.dig(pos, now) == Hands.Dig.BLOCKED) {
             // Not from here. A step back to the middle of the last cell is where the plan expected to dig from.
             Step from = route.steps().get(index - 1);
@@ -1413,15 +1497,22 @@ public final class Navigator {
     private void steer(double x, double z, boolean sprint) {
         double dx = x - mc.player.getX(), dz = z - mc.player.getZ();
         if (dx * dx + dz * dz < 0.0025) return;
+        float yaw = face(x, z, sprint);
+        // Nobody sets off backwards. Turn round first, and then go.
+        if (hands.natural() && Math.abs(Mth.wrapDegrees(yaw - hands.facing())) > 100 && mc.player.onGround() && !mc.player.isInWater()) return;
+        press(yaw, sprint);
+    }
+
+    /** Turns the view to where one is going. Returns which way that is. */
+    private float face(double x, double z, boolean sprint) {
+        double dx = x - mc.player.getX(), dz = z - mc.player.getZ();
         float yaw = heading(dx, dz);
         if (!hands.looking()) {
             // Out in the open the view is put right now and then. Where every step counts it stays on it.
             boolean open = sprint && Math.hypot(dx, dz) > 2;
             hands.look(yaw, downTheRoad(), hands.natural() ? open ? 5 : 2.5F : 0, Math.abs(hands.turn(yaw)) > 60 ? Gaze.Pace.BRISK : Gaze.Pace.CALM);
         }
-        // Nobody sets off backwards. Turn round first, and then go.
-        if (hands.natural() && Math.abs(Mth.wrapDegrees(yaw - hands.facing())) > 100 && mc.player.onGround() && !mc.player.isInWater()) return;
-        press(yaw, sprint);
+        return yaw;
     }
 
     /** How far down to look on the way: at the ground five or six blocks on, uphill or down. */

@@ -38,6 +38,8 @@ public final class ThemeService {
         public Style style = Style.TILE;
         /** Whether a style that has a skin for Minecraft's own interface puts it on. */
         public boolean dressGame = true;
+        /** And how much of the world goes with it: its pictures, its light, its sounds. */
+        public boolean dressWorld = true, dressLight = true, dressSounds = true;
         public int background = 0xff0e1433, panel = 0xff182150, accent = 0xff3fd0c0, text = 0xfff6f0e2,
                 muted = 0xffa3aed2, on = 0xff55d6b0, off = 0xff5a659a;
         public double panelOpacity=0.92,animationSpeed=1;

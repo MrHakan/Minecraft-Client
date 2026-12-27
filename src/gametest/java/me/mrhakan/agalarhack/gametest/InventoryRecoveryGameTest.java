@@ -3,7 +3,7 @@ package me.mrhakan.agalarhack.gametest;
 import me.mrhakan.agalarhack.AgalarHackClient;
 import me.mrhakan.agalarhack.services.ClientServices;
 import me.mrhakan.agalarhack.services.InventoryService;
-import me.mrhakan.agalarhack.ui.ModuleSettingsScreen;
+import me.mrhakan.agalarhack.ui.ClickGuiScreen;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -37,7 +37,7 @@ public final class InventoryRecoveryGameTest implements FabricClientGameTest {
             context.waitFor(client -> client.player.inventoryMenu.getCarried().is(Items.DIAMOND_HELMET));
             context.runOnClient(client -> {
                 var module = AgalarHackClient.moduleManager.getModule("AutoArmor");
-                client.gui.setScreen(new ModuleSettingsScreen(null, module));
+                client.gui.setScreen(new ClickGuiScreen(module));
                 module.setToggled(false, false);
                 var transfers = ClientServices.require(InventoryService.class).transfers();
                 require(transfers.owns("autoarmor") && transfers.recovering(),

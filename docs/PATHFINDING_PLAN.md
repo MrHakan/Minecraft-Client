@@ -1,6 +1,6 @@
 # Making the pathfinder a first-class one
 
-What others do, how ours compares, and what to change in which order. The first two steps are built, the rest is there to be argued about.
+What others do, how ours compares, and what to change in which order. The first four steps are built, the rest is there to be argued about.
 Every figure says where it comes from:
 
 - **[here]** measured in this repository, with the conditions next to it
@@ -84,36 +84,38 @@ The "at most 3%" that `RouteSearch` and FOUNDATION_SERVICES.md gave held for the
 
 ### 1. Get out of dead ends: done
 
-- **What.** `Memory` keeps what a journey has read, for chunks that are no longer loaded. Half a byte a block and not two bits as Baritone has: a wall that must not be dug has to be told from one that can, or the way is planned through it again. At most 16 MB, for one journey. Only plans
-  see it; the navigator waits when the server has not sent the ground again.
+- **What.** `Remembered` keeps the blocks of chunks that go out of sight while somebody travels, packed as the game itself has them. That is about 25 KB a chunk, as much as Baritone's two bits a block, with every trait there and nothing to be packed when a row of
+  chunks goes at once. Only plans see it; the navigator waits when the server has not sent the ground again.
 - **That was not enough** [here]. It got out of bays 160 deep, and not out of deeper or wider ones: searching all of what is remembered runs into the limit of 160,000 cells, and then the end of the bay is the nearest place to the goal again. So `Lessons` keeps for each cell searched in vain how far it has turned out to be, which is
   Real-Time Adaptive A* (Koenig and Likhachev 2006), named from memory and not looked up again, and a search that runs into the limit goes on from its rim and not from the inside.
 - **Gain** [here]. The bay in the client, 160 deep: 1,952 ticks and two turns, where it had not arrived after 7,000 and 20. In the model every bay tried up to 300 deep and 220 wide, seeing 64 to 128 blocks, and every maze of long walls that has a way through.
 - **Cutting loops** when the next stretch is joined on, as soprano does [relayed], was tried alone before: ten turns in 3,300 ticks.
 - **What is left.** Lessons hold what was dangerous at the time against a place for the rest of the journey. A remembered way that has changed is found out on getting there.
-- **Proof.** `MemoryTest` and `DeadEndGameTest`.
+- **Proof.** `LessonsTest` and `DeadEndGameTest`.
 
-### 2. Compare every move with its price, always: done
+### 2. Compare every move with its price, always: done (`MoveTimes`)
 
-- **What.** `Timing` adds up by kind of move what the search priced and what the navigator took. Steps during which it dug, dodged or waited, or whose cell was made dearer for danger or an earlier failure, are left out and counted. Steps passed in one tick share it by price. The idea is soprano's [relayed].
-  `JourneyGameTest` writes the list at its end, and `Navigator.timing()` has it at any time.
-- **What it says** [here, one run of `JourneyGameTest`, 653 steps counted and 43 left out]:
+- **What.** The navigator knows both what a step was priced at and how long it took, and never holds one against the other. Add them up by kind of move, as soprano does [relayed]. The table above was made by hand from a trace.
+- **Gain.** None by itself. It says where the time goes and settles arguments, two of them in this plan already. **Risk.** None.
 
-| Move | Times | Planned | Took | All told |
-| --- | --- | --- | --- | --- |
-| Up one | 47 | 6.1 | 9.8 | +174 |
-| Up one, aslant | 22 | 7.5 | 10.4 | +62 |
-| Down one | 14 | 9.5 | 8.9 | -9 |
-| Down one, aslant | 21 | 10.2 | 11.0 | +18 |
-| Level | 241 | 3.6 | 3.5 | -8 |
-| Level, aslant | 137 | 5.0 | 4.7 | -52 |
-| Swimming, straight and aslant | 149 | 5.7, 7.9 | 5.5, 6.8 | -85 |
-| Up on blocks of its own | 20 | 14.0 | 9.9 | -83 |
+### 3. Steps up and down without losing the run: done, together with number 4
 
-  Going up is where plan and legs disagree, and by a long way. Building up under oneself is priced too high.
-- **Proof.** `TimingTest`, and the list itself.
+What came of it is `Stride`: runs thought through with `Body` for 26 ticks, from landing to landing, jumping in different ticks and cutting corners more or less. Lanes in the client, in ticks [here, `PaceGameTest`]:
 
-### 3. Steps up and down without losing the run
+| Lane | Step by step | `Stride` |
+| --- | --- | --- |
+| Up every block, 24 of 40 | 277 | 270 |
+| Up every third block, 56 long | 276 | 170 |
+| Down every block, 24 of 40 | 278 | 154 |
+| Down every third block, 56 long | 276 | 190 |
+| Down two every fifth block, 56 long | 264 | 175 |
+| Hills, 80 long | 474 | 348 |
+| Up and down again every third block, 60 long | 308 | 205 |
+
+Stairs with a step to every block stay as slow as they were: nine ticks from jump to landing is what the game takes. The prices are now what the moves take, to about a tick: a step down 2 more than a block, two down 3.5, a jump 4. As was foreseen that makes no better routes, and putting right only the steps down made worse
+ones. The jump key is down for 28% of the walking, where it was 4 to 5%, and people's 38%.
+
+What had been planned:
 
 - **What.** Do not brake for the middle of the landing cell when the way goes on in much the same direction and what comes after is safe; let `Body` say so. Choose the tick of the jump up a step the same way. **The prices change with the legs and not before**: 5 ticks for a step down is what it takes today.
 - **Gain.** If a step down took the 4.3 ticks `Body` gives and one up the 6.5 it is priced at, those legs would be about 350 ticks of 2,435 shorter, 14%. That is the most there can be, and not a forecast.
@@ -121,7 +123,7 @@ The "at most 3%" that `RouteSearch` and FOUNDATION_SERVICES.md gave held for the
 - **Others.** Baritone runs on when the step after goes the same way, and stops running otherwise. Its price is in series as ours is, 3.7 + 5.6 [source], so there is no better one to take over.
 - **Risk.** Overshooting a ledge; farmland. **Proof.** Number 2, before and after, and `ForesightGameTest` without a scratch.
 
-### 4. Hop more, but not in the search
+### 4. Hop more, but not in the search: done, see number 3
 
 - **What.** Hop where `Body` says that it is quicker and safe, on slopes as well, instead of over six level blocks only. azalea tries its body out towards the 20th, 15th, 10th ... step and takes the fastest [source].
   Baritone tries each hop with 85, 100 and 115% of the speed there is and jumps only if all three land well [source], which is worth doing here too: a server may see a little less or more speed than we do.

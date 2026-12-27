@@ -1073,6 +1073,7 @@ Style, sort and align the enabled-module HUD
 | `sideBar` | `true` | `true/false or on/off` | Draw an accent strip on the aligned edge |
 | `textShadow` | `true` | `true/false or on/off` | Draw a shadow behind module names |
 | `showCount` | `false` | `true/false or on/off` | Show a compact visible/total module count above the list |
+| `widgets` | `false` | `true/false or on/off` | Name modules too that are on the screen anyway, such as Radar and Coordinates |
 | `rowGap` | `0` | `0..6` | Extra vertical spacing between module rows |
 | `maximumRows` | `32` | `1..64` | Maximum rows, further limited by the screen height |
 | `overflowIndicator` | `true` | `true/false or on/off` | Show a +N more row when screen space or the row limit hides enabled modules |
