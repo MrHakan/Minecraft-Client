@@ -1,6 +1,6 @@
 # Making the pathfinder a first-class one
 
-What others do, how ours compares, and what to change in which order. The first step is built, the rest is there to be argued about.
+What others do, how ours compares, and what to change in which order. The first two steps are built, the rest is there to be argued about.
 Every figure says where it comes from:
 
 - **[here]** measured in this repository, with the conditions next to it
@@ -93,10 +93,25 @@ The "at most 3%" that `RouteSearch` and FOUNDATION_SERVICES.md gave held for the
 - **What is left.** Lessons hold what was dangerous at the time against a place for the rest of the journey. A remembered way that has changed is found out on getting there.
 - **Proof.** `MemoryTest` and `DeadEndGameTest`.
 
-### 2. Compare every move with its price, always
+### 2. Compare every move with its price, always: done
 
-- **What.** The navigator knows both what a step was priced at and how long it took, and never holds one against the other. Add them up by kind of move, as soprano does [relayed]. The table above was made by hand from a trace.
-- **Gain.** None by itself. It says where the time goes and settles arguments, two of them in this plan already. **Risk.** None.
+- **What.** `Timing` adds up by kind of move what the search priced and what the navigator took. Steps during which it dug, dodged or waited, or whose cell was made dearer for danger or an earlier failure, are left out and counted. Steps passed in one tick share it by price. The idea is soprano's [relayed].
+  `JourneyGameTest` writes the list at its end, and `Navigator.timing()` has it at any time.
+- **What it says** [here, one run of `JourneyGameTest`, 653 steps counted and 43 left out]:
+
+| Move | Times | Planned | Took | All told |
+| --- | --- | --- | --- | --- |
+| Up one | 47 | 6.1 | 9.8 | +174 |
+| Up one, aslant | 22 | 7.5 | 10.4 | +62 |
+| Down one | 14 | 9.5 | 8.9 | -9 |
+| Down one, aslant | 21 | 10.2 | 11.0 | +18 |
+| Level | 241 | 3.6 | 3.5 | -8 |
+| Level, aslant | 137 | 5.0 | 4.7 | -52 |
+| Swimming, straight and aslant | 149 | 5.7, 7.9 | 5.5, 6.8 | -85 |
+| Up on blocks of its own | 20 | 14.0 | 9.9 | -83 |
+
+  Going up is where plan and legs disagree, and by a long way. Building up under oneself is priced too high.
+- **Proof.** `TimingTest`, and the list itself.
 
 ### 3. Steps up and down without losing the run
 

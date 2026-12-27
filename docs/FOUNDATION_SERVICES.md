@@ -67,6 +67,8 @@ against worlds drawn as text.
   harvester as well.
 - `HarmAuditTest` reads the game's classes for every block that hurts, holds on to somebody or changes a fall, and
   fails when there is one that `BlockTraits` has not been taught.
+- `Timing` holds how long every kind of move took against what the search priced it at; `Navigator.timing()` has it. Look there before
+  changing a figure in `Costs` or the way a move is walked.
 - `Navigator` walks a route. Every move is checked against the world as it is now, what is in the way is
   dug, and what no longer works leads to a new plan with the place that failed held against it. It has
   one owner at a time; `go`, `cancel(owner)` and `owns(owner)` keep callers out of each other's way.
