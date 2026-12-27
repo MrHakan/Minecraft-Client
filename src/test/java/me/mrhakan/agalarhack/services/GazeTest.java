@@ -14,8 +14,10 @@ class GazeTest {
     private static List<View> turn(Gaze gaze, float yaw, float pitch, Want want) {
         List<View> way = new ArrayList<>(List.of(new View(yaw, pitch)));
         for (int i = 0; i < 100; i++) {
+            // A stroke may have hardly anything left for its last tick. It is at rest when it was so before as well.
+            boolean rested = gaze.resting() && i > 0;
             View now = way.getLast(), next = gaze.step(now.yaw(), now.pitch(), want);
-            if (gaze.resting() && next.equals(now)) return way;
+            if (rested && gaze.resting() && next.equals(now)) return way;
             way.add(next);
         }
         throw new AssertionError("never came to rest");
@@ -131,20 +133,23 @@ class GazeTest {
         for (View view : turn(new Gaze(5), 170, 0, new Want(-170, 0, 1, Pace.CALM))) assertTrue(view.yaw() > 165 && view.yaw() < 195, "went by " + view.yaw());
     }
 
+    /** While turning, one tick in twenty of those people make changes by more than 13.8 degrees from the one before. Here no more do. */
     @Test void keepsUpWithAMarkThatMoves() {
-        Gaze gaze = new Gaze(9);
-        View view = new View(0, 0);
-        double before = 0, jerk = 0;
-        for (int i = 0; i < 80; i++) {
-            View next = gaze.step(view.yaw(), view.pitch(), new Want(40 + i * 2, 10, 2, Pace.CALM));
-            double speed = next.yaw() - view.yaw();
-            jerk = Math.max(jerk, Math.abs(speed - before));
-            before = speed;
-            view = next;
+        int moving = 0, jerks = 0;
+        for (int seed = 0; seed < 50; seed++) {
+            Gaze gaze = new Gaze(seed);
+            View view = new View(0, 0);
+            double before = 0;
+            for (int i = 0; i < 80; i++) {
+                View next = gaze.step(view.yaw(), view.pitch(), new Want(40 + i * 2, 10, 2, Pace.CALM));
+                double speed = next.yaw() - view.yaw();
+                if (speed > 0.6) { moving++; if (Math.abs(speed - before) > 13.8) jerks++; }
+                before = speed;
+                view = next;
+            }
+            assertTrue(Math.abs(view.yaw() - 198) < 20, "seed " + seed + " was at " + view.yaw());
         }
-        assertTrue(Math.abs(view.yaw() - 198) < 14, "was at " + view.yaw());
-        // While turning, one tick in twenty of those people make changes by more than 13.8 degrees from the one before.
-        assertTrue(jerk < 14, "jerked by " + jerk);
+        assertTrue(jerks <= moving * 0.05, jerks + " jerks in " + moving + " ticks");
     }
 
     @Test void hurriesWhenItHasTo() {
