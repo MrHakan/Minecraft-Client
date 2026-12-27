@@ -42,7 +42,7 @@ class StrideTest {
                 Stride.Tick now = plan.get(i);
                 double[] to = { now.aimX(), now.aimZ() };
                 double wanted = Math.toDegrees(Math.atan2(-(to[0] - body.x), to[1] - body.z)) - facing;
-                facing += (float) ((wanted - 360 * Math.round(wanted / 360)) * (chance == null ? Stride.TURN : chance.nextDouble(0.05, 0.45)));
+                facing += (float) ((wanted - 360 * Math.round(wanted / 360)) * (chance == null ? Stride.TURN : chance.nextDouble(0.2, 1.5) * Stride.TURN));
                 body.tick(Stride.keys(body, facing, to, now.jump(), now.ease()));
                 ticks++;
                 if (now.jump()) jumps++;
@@ -106,7 +106,7 @@ class StrideTest {
     }
 
     /**
-     * Along the top of a wall one block wide, with corners, and up a block now and then, for a view that comes round now a sixth as fast as was thought and now half
+     * Along the top of a wall one block wide, with corners, and up a block now and then, for a view that comes round now a fifth as fast as was thought and now half
      * as fast again. Before runs were tried with such views too, 17 of 60 fell. Where none bears it there is no run, and the navigator takes one step at a time.
      */
     @Test void leavesRoomForAViewThatIsNotQuiteThere() {
