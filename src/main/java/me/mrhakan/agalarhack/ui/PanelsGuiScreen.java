@@ -305,8 +305,8 @@ public final class PanelsGuiScreen extends Screen implements ClientScreen {
         g.disableScissor();
         // A list that goes on fades out over an arrow, which is seen without looking for a scroll bar.
         if (panel.scroll.top() < panel.scroll.maximum()) {
-            g.fillGradient(body.x(), body.bottom() - 16, body.right(), body.bottom(), ClientUiTheme.withAlpha(ClientUiTheme.BACKGROUND, 0), ClientUiTheme.BACKGROUND | 0xFF000000);
-            ModuleRow.arrowDown(g, body.x() + body.width() / 2 - 3, body.bottom() - 5, ClientUiTheme.ASIDE);
+            g.fillGradient(body.x(), body.bottom() - PanelLine.HEIGHT, body.right(), body.bottom(), ClientUiTheme.withAlpha(ClientUiTheme.BACKGROUND, 0), ClientUiTheme.withAlpha(ClientUiTheme.BACKGROUND, 0xC0));
+            ModuleRow.arrowDown(g, body.right() - 12, body.bottom() - 6, ClientUiTheme.ASIDE);
         }
         int[] thumb = panel.scroll.thumb(body.height(), 10, UiMotion.now());
         if (thumb != null) g.fill(body.right() - 1, body.y() + thumb[0], body.right(), body.y() + thumb[0] + thumb[1], body.contains(g.mouseX(), g.mouseY()) ? ClientUiTheme.MARKING : ClientUiTheme.withAlpha(ClientUiTheme.ASIDE, 0x70));
