@@ -18,14 +18,15 @@ final class Straight {
 
     private Straight() { }
 
-    static List<Step> of(Terrain terrain, List<Step> steps) {
+    /** @param run what the search took a block of level ground for */
+    static List<Step> of(Terrain terrain, List<Step> steps, double run) {
         List<Step> made = null;
         for (int from = 0; from < steps.size() - 1; ) {
             int to = from;
-            while (to + 1 < steps.size() && level(steps.get(from), steps.get(to + 1))) to++;
+            while (to + 1 < steps.size() && level(steps.get(from), steps.get(to + 1), run)) to++;
             if (to - from >= WORTHWHILE) {
                 if (made == null) made = new ArrayList<>(steps);
-                lay(terrain, made, from, to);
+                lay(terrain, made, from, to, run);
             }
             from = Math.max(to, from + 1);
         }
@@ -33,24 +34,24 @@ final class Straight {
     }
 
     /** A step over nothing but ordinary floor: whatever is slow, dangerous or has failed before was priced higher. */
-    private static boolean level(Step start, Step step) {
-        return step.move() == Move.WALK && step.y() == start.y() && step.rise() == 0 && start.rise() == 0 && step.cost() < Costs.SPRINT * Costs.DIAGONAL + 0.01;
+    private static boolean level(Step start, Step step, double run) {
+        return step.move() == Move.WALK && step.y() == start.y() && step.rise() == 0 && start.rise() == 0 && step.cost() < run * Costs.DIAGONAL + 0.01;
     }
 
     /** All of it in one line, or each half when something is in the way. The number of steps never changes, because no search takes more than it needs. */
-    private static void lay(Terrain terrain, List<Step> steps, int from, int to) {
+    private static void lay(Terrain terrain, List<Step> steps, int from, int to, double run) {
         if (to - from < WORTHWHILE) return;
         Step a = steps.get(from), b = steps.get(to);
         int dx = b.x() - a.x(), dz = b.z() - a.z(), n = Math.max(Math.abs(dx), Math.abs(dz));
-        List<Step> line = n == to - from ? line(terrain, a, dx, dz, n) : null;
+        List<Step> line = n == to - from ? line(terrain, a, dx, dz, n, run) : null;
         if (line == null) {
             int middle = (from + to) / 2;
-            lay(terrain, steps, from, middle);
-            lay(terrain, steps, middle, to);
+            lay(terrain, steps, from, middle, run);
+            lay(terrain, steps, middle, to, run);
         } else for (int i = 0; i < n; i++) steps.set(from + 1 + i, line.get(i));
     }
 
-    private static List<Step> line(Terrain terrain, Step a, int dx, int dz, int n) {
+    private static List<Step> line(Terrain terrain, Step a, int dx, int dz, int n, double run) {
         List<Step> line = new ArrayList<>(n);
         int x = a.x(), z = a.z();
         for (int i = 1; i <= n; i++) {
@@ -58,7 +59,7 @@ final class Straight {
             boolean aslant = tx != x && tz != z;
             if (!plain(terrain, tx, a.y(), tz) || aslant && !(plain(terrain, tx, a.y(), z) && plain(terrain, x, a.y(), tz))) return null;
             if (terrain.blame(x, a.y(), z, tx, a.y(), tz) > 0) return null;
-            line.add(new Step(Move.WALK, tx, a.y(), tz, 0, Costs.SPRINT * (aslant ? Costs.DIAGONAL : 1)));
+            line.add(new Step(Move.WALK, tx, a.y(), tz, 0, run * (aslant ? Costs.DIAGONAL : 1)));
             x = tx;
             z = tz;
         }

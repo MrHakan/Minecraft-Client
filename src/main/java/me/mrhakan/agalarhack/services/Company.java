@@ -127,6 +127,11 @@ public final class Company {
     /** The way goes under water for the next few ticks, where Jesus would not let it. */
     public void dive() { dives = 5; }
 
+    /** What the Speed module does to somebody who runs. */
+    public me.mrhakan.agalarhack.services.nav.Boost boost() {
+        return modules.getModule("Speed") instanceof me.mrhakan.agalarhack.module.movement.Speed speed && speed.acts() ? speed.boost() : me.mrhakan.agalarhack.services.nav.Boost.NONE;
+    }
+
     /** Whether water carries the player, because Jesus is on for it. */
     public boolean carriedByWater() { return modules.getModule("Jesus") instanceof me.mrhakan.agalarhack.module.movement.Jesus jesus && jesus.isToggled() && jesus.getBooleanSetting("water", true); }
 

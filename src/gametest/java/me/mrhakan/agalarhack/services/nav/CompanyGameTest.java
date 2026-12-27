@@ -35,7 +35,7 @@ public final class CompanyGameTest implements FabricClientGameTest {
     private static final List<String> ALL = List.of("", "Jesus", "Step", "Speed", "Flight", "BunnyHop", "AutoWalk", "AutoSneak", "AutoSwim", "SafeWalk", "Parkour", "LongJump", "HighJump", "Glide", "Spider",
             "FastClimb", "ReverseStep", "AirJump", "AntiVoid", "NoFall", "NoJumpDelay", "Sprint", "InventoryMove", "Scaffold", "Nuker", "AutoMine", "AntiAfk", "Freecam", "FastBreak", "FastPlace", "AutoTool", "AutoTorch", "Surround", "Velocity", "Aura");
 
-    private record Walk(Navigator.State state, int ticks, float health, double far, String problem, double lowest, double highest) {
+    private record Walk(Navigator.State state, int ticks, float health, double far, String problem, double lowest, double highest, boolean dug) {
         boolean good() { return state == Navigator.State.ARRIVED && health >= 20; }
     }
 
@@ -66,6 +66,7 @@ public final class CompanyGameTest implements FabricClientGameTest {
             }
             withJesus();
             withStep();
+            withSpeed();
             withFreecam();
             atWork();
         }
@@ -88,6 +89,19 @@ public final class CompanyGameTest implements FabricClientGameTest {
         context.runOnClient(client -> module("Step").settings.setSetting("height", 1.0));
         say("Step", "wall", up);
         if (!up.good() || up.highest < 1.9 || up.ticks > 220) throw new AssertionError("Did not step up the wall: " + up);
+    }
+
+    /** Twice as fast, over steps too, unhurt, and round what somebody slower digs through. */
+    private void withSpeed() {
+        context.runOnClient(client -> module("Speed").settings.setSetting("multiplier", 1.6));
+        Walk alone = walk("round", List.of()), fast = walk("round", List.of("Speed")), steps = walk("steps", List.of("Speed"));
+        context.runOnClient(client -> module("Speed").settings.setSetting("multiplier", 1.2));
+        say("nobody", "round or through", alone);
+        say("Speed", "round or through", fast);
+        say("Speed", "steps", steps);
+        if (!alone.good() || !alone.dug) throw new AssertionError("By itself it was to dig through: " + alone);
+        if (!fast.good() || fast.dug || fast.ticks > alone.ticks) throw new AssertionError("With Speed it was to go round, and to be sooner there: " + fast + " against " + alone);
+        if (!steps.good() || steps.ticks > 125) throw new AssertionError("Speed did not get it over the steps any sooner: " + steps);
     }
 
     /** The body goes its way, and the camera stays where it was put. */
@@ -133,7 +147,7 @@ public final class CompanyGameTest implements FabricClientGameTest {
                 walk.state == Navigator.State.ARRIVED ? "" : String.format(Locale.ROOT, " at %.1f %s", walk.far, walk.problem));
     }
 
-    private BlockPos lane(String kind) { return start.offset(0, 8, 8 + 10 * List.of("steps", "water", "work", "wall").indexOf(kind)); }
+    private BlockPos lane(String kind) { return start.offset(0, 8, (kind.equals("round") ? 40 : 8) + 10 * List.of("steps", "water", "work", "wall", "round").indexOf(kind)); }
 
     private Walk walk(String kind, List<String> names) {
         BlockPos from = lane(kind);
@@ -187,10 +201,19 @@ public final class CompanyGameTest implements FabricClientGameTest {
         context.runOnClient(client -> { for (Module module : modules) module.setToggled(false, false); });
         if (!idle.isEmpty() || !still.isEmpty()) throw new AssertionError("Switched off: " + idle + ", and not carrying on afterwards: " + still);
         context.waitTicks(5);
-        return new Walk(state, ticks, health, far, problem, lowest, highest);
+        boolean dug = kind.equals("round") && world.getServer().computeOnServer(server -> { for (int z = -1; z <= 1; z++) if (server.overworld().getBlockState(from.offset(20, 0, z)).isAir()) return true; return false; });
+        return new Walk(state, ticks, health, far, problem, lowest, highest, dug);
     }
 
     private static void build(net.minecraft.server.level.ServerLevel level, BlockPos from, String kind) {
+        if (kind.equals("round")) {
+            // Open ground with a wall across, two thick, twenty-two blocks to either end of it.
+            for (int x = -3; x <= LONG + 3; x++) for (int z = -27; z <= 27; z++) for (int y = -1; y <= 4; y++) {
+                boolean rim = Math.abs(z) == 27 || x == -3 || x == LONG + 3, wall = (x == 20 || x == 21) && Math.abs(z) <= 22;
+                level.setBlock(from.offset(x, y, z), (y < 0 ? Blocks.STONE : rim ? Blocks.BEDROCK : wall ? Blocks.DEEPSLATE : Blocks.AIR).defaultBlockState(), Block.UPDATE_CLIENTS);
+            }
+            return;
+        }
         for (int x = -3; x <= LONG + 3; x++) {
             int ground = switch (kind) {
                 case "steps" -> x < 6 ? 0 : x < 18 ? (x - 3) / 3 : x < 24 ? 4 : x < 27 ? 3 : x < 30 ? 2 : -1;

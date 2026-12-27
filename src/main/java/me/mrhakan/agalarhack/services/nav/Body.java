@@ -33,7 +33,8 @@ final class Body {
     }
 
     /** What kind of a body it is: its speed without running, and what else potions and boots may change. */
-    record Build(double speed, double sneaking, double jump, double gravity, double step, double height) {
+    record Build(double speed, double sneaking, double jump, double gravity, double step, double height, Boost boost) {
+        Build(double speed, double sneaking, double jump, double gravity, double step, double height) { this(speed, sneaking, jump, gravity, step, height, Boost.NONE); }
         static final Build PLAIN = new Build(0.1F, 0.3, 0.42F, 0.08, 0.6F, 1.8F);
     }
 
@@ -143,7 +144,32 @@ final class Body {
         vy = (vy - build.gravity()) * 0.98F;
         touch(keys.sneak(), Math.min(wasX, x), Math.min(wasY, y), Math.min(wasZ, z), Math.max(wasX, x), Math.max(wasY, y), Math.max(wasZ, z));
         low = keys.sneak();
+        if (length > 0) push();
     }
+
+    /** What the Speed module does after the game has moved the player, if it does anything. */
+    void push() {
+        if (build.boost() == Boost.NONE || !grounded || wet || low && !build.boost().sneaking()) return;
+        double times = build.boost().at(speed());
+        vx *= times;
+        vz *= times;
+    }
+
+    /** Ticks a block takes somebody of this build over level ground, once they are at full speed. */
+    static double pace(Build build, boolean sprint, boolean hop) {
+        Body body = new Body(LEVEL, build, Harm.BARE).at(0.5, 0, 0.5).standing(true, sprint, 0);
+        Keys keys = new Keys(0, 1, 0, hop, false, sprint);
+        // A hop is twelve ticks long, so whole ones are counted.
+        for (int i = 0; i < 48; i++) body.tick(keys);
+        double from = body.z;
+        for (int i = 0; i < 48; i++) body.tick(keys);
+        return 48 / Math.max(body.z - from, 1e-3);
+    }
+
+    private static final Space LEVEL = new Space() {
+        @Override public int at(int x, int y, int z) { return y < 0 ? Terrain.FULL : 0; }
+        @Override public void solids(int x, int y, int z, List<Box> into) { if (y < 0) into.add(new Box(x, y, z, x + 1, y + 1, z + 1)); }
+    };
 
     /** Goes on with the same keys until it stands still, is wet, or this many ticks are over. */
     Body coast(Keys keys, int ticks) {

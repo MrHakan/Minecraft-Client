@@ -337,13 +337,34 @@ public final class Navigator {
     /** The player's body as it is now, to be moved about in thought. */
     Body body(LiveTerrain ground) {
         Vec3 at = mc.player.position(), motion = mc.player.getDeltaMovement();
-        var build = new Body.Build(mc.player.getAttributeValue(Attributes.MOVEMENT_SPEED) / (mc.player.isSprinting() ? 1.3F : 1), mc.player.getAttributeValue(Attributes.SNEAKING_SPEED),
-                mc.player.getAttributeValue(Attributes.JUMP_STRENGTH) + mc.player.getJumpBoostPower(), mc.player.getAttributeValue(Attributes.GRAVITY),
-                mc.player.maxUpStep(), mc.player.getBbHeight());
-        Body body = new Body(ground.space(mc.player), build, harm()).at(at.x, at.y, at.z).moving(motion.x, motion.y, motion.z)
+        Body body = new Body(ground.space(mc.player), build(), harm()).at(at.x, at.y, at.z).moving(motion.x, motion.y, motion.z)
                 .standing(mc.player.onGround(), mc.player.isSprinting(), mc.player.fallDistance);
         body.low = mc.player.isShiftKeyDown();
+        // The Speed module has its turn after this, and before anything moves again.
+        if (mc.player.input.getMoveVector().lengthSquared() > 0) body.push();
         return body;
+    }
+
+    private Body.Build build() {
+        return new Body.Build(mc.player.getAttributeValue(Attributes.MOVEMENT_SPEED) / (mc.player.isSprinting() ? 1.3F : 1), mc.player.getAttributeValue(Attributes.SNEAKING_SPEED),
+                mc.player.getAttributeValue(Attributes.JUMP_STRENGTH) + mc.player.getJumpBoostPower(), mc.player.getAttributeValue(Attributes.GRAVITY),
+                mc.player.maxUpStep(), mc.player.getBbHeight(), company == null ? Boost.NONE : company.boost());
+    }
+
+    /** What a block takes this player, running and hopping, and for whom that was worked out. */
+    private double running = Costs.SPRINT, hopping;
+    private Body.Build paced;
+    private boolean sprinted;
+
+    /** Finds out how fast the player is now: potions, boots and the Speed module change it, and so does hunger. */
+    private void takePace(boolean sprint) {
+        Body.Build build = build();
+        if (build.equals(paced) && sprint == sprinted) return;
+        paced = build;
+        sprinted = sprint;
+        double usual = Body.pace(Body.Build.PLAIN, true, false);
+        running = Costs.SPRINT * Math.clamp(Body.pace(build, sprint, false) / usual, 0.2, 5);
+        hopping = Costs.SPRINT * Math.clamp(Body.pace(build, sprint, true) / usual, 0.2, 5);
     }
 
     private Body.Keys keys(java.util.Set<Key> asked) {
@@ -683,7 +704,8 @@ public final class Navigator {
     private RouteSearch.Rules rules() {
         int spare = preferences.build() ? Math.min(tools.spareBlocks(), 256) : 0;
         boolean canSprint = mc.player.getFoodData().getFoodLevel() > 6 || mc.player.getAbilities().mayfly;
-        RouteSearch.Rules rules = new RouteSearch.Rules(preferences.dig(), spare, preferences.maxDrop(), preferences.leap() && canSprint).with(harm()).carried(afloat(), (int) (mc.player.maxUpStep() * 16));
+        takePace(canSprint && preferences.sprint());
+        RouteSearch.Rules rules = new RouteSearch.Rules(preferences.dig(), spare, preferences.maxDrop(), preferences.leap() && canSprint).with(harm()).carried(afloat(), (int) (mc.player.maxUpStep() * 16)).running(running);
         // Whoever is after air already goes for the nearest there is, however far.
         return gasping || needsNoAir() ? rules.holding(Integer.MAX_VALUE) : rules;
     }
@@ -1143,7 +1165,7 @@ public final class Navigator {
     private boolean leapt;
 
     /** Whether this is a stretch to hop along. */
-    private boolean hops() { return preferences.hop() && lively && mc.player.getFoodData().getFoodLevel() >= HUNGRY; }
+    private boolean hops() { return preferences.hop() && lively && hopping < running && mc.player.getFoodData().getFoodLevel() >= HUNGRY; }
 
     /** In the air there is no stopping, so a hop is tried out in thought first: down on the same level, near the line, and unhurt when it has come to rest. */
     private boolean landsWell(double dx, double dz) {

@@ -63,6 +63,15 @@ class RouteSearchTest {
         assertEquals(10 * Costs.SPRINT + 60, route.cost(), 1e-6);
     }
 
+    /** Whoever is twice as fast gets round it in half the time, and no sooner through it. */
+    @Test void goesRoundWhatASlowerOneDigsThrough() {
+        Sketch world = plain().box(5, 1, -9, 5, 3, 9, '#');
+        assertTrue(route(world, Goal.at(10, 1, 0), DIG, 0, 1, 0).steps().stream().anyMatch(step -> step.x() == 5 && step.z() == 0));
+        Route round = route(world, Goal.at(10, 1, 0), DIG.running(Costs.SPRINT / 2.5), 0, 1, 0);
+        assertTrue(round.steps().stream().noneMatch(step -> step.x() == 5 && Math.abs(step.z()) <= 9), round.toString());
+        assertTrue(round.cost() < 60, round.toString());
+    }
+
     /** Closes the plain in, so a search that finds nothing ends. */
     private static Sketch boxed(Sketch world) {
         return world.box(-21, 1, -21, -21, 4, 21, '#').box(61, 1, -21, 61, 4, 21, '#')

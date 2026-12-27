@@ -28,15 +28,17 @@ public final class RouteSearch {
      * @param breath  how long the head may be under water at a stretch, in ticks
      * @param harm    what falls and hot floors do to whoever is going, and how much of that there is to spare
      * @param afloat  whether water holds the player up, as it does with Jesus on. They keep to the top of it then, and do not swim
+     * @param run     ticks that a block of level ground takes, however fast that is
      * @param step    the highest rise that is walked up without a jump, in sixteenths of a block. More than a block of it takes them up walls, as Step does
      */
-    public record Rules(boolean dig, int blocks, int maxDrop, boolean leap, int breath, Harm harm, boolean afloat, int step) {
+    public record Rules(boolean dig, int blocks, int maxDrop, boolean leap, int breath, Harm harm, boolean afloat, int step, double run) {
         /** A third of what there is: as much again to come back the same way, and the rest for whatever holds one up. */
         static final int BREATH = 110;
-        public Rules(boolean dig, int blocks, int maxDrop, boolean leap) { this(dig, blocks, maxDrop, leap, BREATH, Harm.BARE, false, STEP); }
-        Rules holding(int breath) { return new Rules(dig, blocks, maxDrop, leap, breath, harm, afloat, step); }
-        Rules with(Harm harm) { return new Rules(dig, blocks, maxDrop, leap, breath, harm, afloat, step); }
-        Rules carried(boolean afloat, int step) { return new Rules(dig, blocks, maxDrop, leap, breath, harm, afloat, Math.clamp(step, STEP, HIGHEST_STEP)); }
+        public Rules(boolean dig, int blocks, int maxDrop, boolean leap) { this(dig, blocks, maxDrop, leap, BREATH, Harm.BARE, false, STEP, Costs.SPRINT); }
+        Rules holding(int breath) { return new Rules(dig, blocks, maxDrop, leap, breath, harm, afloat, step, run); }
+        Rules running(double run) { return new Rules(dig, blocks, maxDrop, leap, breath, harm, afloat, step, run); }
+        Rules with(Harm harm) { return new Rules(dig, blocks, maxDrop, leap, breath, harm, afloat, step, run); }
+        Rules carried(boolean afloat, int step) { return new Rules(dig, blocks, maxDrop, leap, breath, harm, afloat, Math.clamp(step, STEP, HIGHEST_STEP), run); }
         public static final Rules WALK_ONLY = new Rules(false, 0, 3, false);
     }
 
@@ -173,7 +175,7 @@ public final class RouteSearch {
                     parent[at] == NONE ? 0 : spent[at] - spent[parent[at]]));
         }
         Collections.reverse(steps);
-        route = new Route(Straight.of(terrain, steps), result == Status.FOUND, spent[node]);
+        route = new Route(Straight.of(terrain, steps, rules.run()), result == Status.FOUND, spent[node]);
         if (result == Status.PARTIAL && lessons != null) teach(node);
         status = result;
     }
@@ -523,7 +525,7 @@ public final class RouteSearch {
             boolean under = (terrain.at(x, y + 1, z) & WATER) != 0;
             ticks = rules.afloat() && !under ? Costs.ON_WATER : (deep ? Costs.SWIM_DEEP : Costs.SWIM) + (under ? Costs.UNDERWATER : 0);
         } else {
-            ticks = Costs.SPRINT * (((cell | terrain.at(x, y - 1, z)) & SLOW) != 0 ? 2.5 : 1);
+            ticks = rules.run() * (((cell | terrain.at(x, y - 1, z)) & SLOW) != 0 ? 2.5 : 1);
         }
         int around = terrain.at(x + 1, y, z) | terrain.at(x - 1, y, z) | terrain.at(x, y, z + 1) | terrain.at(x, y, z - 1)
                 | terrain.at(x + 1, y - 1, z) | terrain.at(x - 1, y - 1, z) | terrain.at(x, y - 1, z + 1) | terrain.at(x, y - 1, z - 1);
@@ -597,7 +599,9 @@ public final class RouteSearch {
         int node = count++;
         nx[node] = x; ny[node] = y; nz[node] = z;
         slot[node] = NONE;
-        left[node] = lessons == null ? goal.estimate(x, y, z) : Math.max(goal.estimate(x, y, z), lessons.at(x, y, z));
+        // Goals reckon with an ordinary run.
+        double estimate = goal.estimate(x, y, z) * rules.run() / Costs.SPRINT;
+        left[node] = lessons == null ? estimate : Math.max(estimate, lessons.at(x, y, z));
         insert(node);
         return node;
     }
