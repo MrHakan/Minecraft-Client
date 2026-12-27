@@ -121,7 +121,7 @@ recordings, for a unit test and for a client game test.
 - **It goes the same way twice.** The second time round it was 0.11 and 0.07 blocks beside the first, over 21 and 23 stretches; people are 0.42 to 0.85.
 
 A limit is never moved to let the navigator pass. With fourteen habits it is nothing unusual to miss one, for people as well. So `LikenessGameTest` fails when a habit is further off than that of anybody recorded, or when
-more than three besides the known ones are over their limits at once. What is known to be unlike anybody is named in `FOUND` there and in `LikenessTest`, and the latter also fails once it is put right. Three machine-like hands, one that snaps, one at a steady speed and one that slows down evenly, are told from people, which is tested as well.
+more than three besides the known ones are over their limits at once. What is known to be unlike anybody is named in `FOUND` there and in `LikenessTest`, and the latter also fails once it is put right. Those lists may only ever get shorter. Three machine-like hands, one that snaps, one at a steady speed and one that slows down evenly, are told from people, which is tested as well.
 
 **With everybody weighing the same**, the figures further up hold for the view: 4.0 ticks for a turn of 9 degrees and 8.7 for one of 70 (`Gaze` 4.1 and 9.0), and 16° down while walking. The one that moves is hopping: the middle
 person holds jump for 37% of the time they run, the middle half 25 to 46%, and not 51%.

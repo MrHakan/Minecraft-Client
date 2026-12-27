@@ -90,7 +90,7 @@ The "at most 3%" that `RouteSearch` and FOUNDATION_SERVICES.md gave held for the
 - **Gain.** The only outright failure found, and not arriving is worse than arriving late. In the model a bay 160 deep goes from never arriving to arriving in five stretches [here].
 - **Not enough.** Cutting out what the way does twice when the next stretch is joined on, as soprano does [relayed], was tried in the client alone: it still turned round ten times in 3,300 ticks [here]. The way in and the way out are not on the route at the same time.
 - **Risk.** What is remembered may have changed. So it is only planned over, read afresh as soon as it is loaded, and never stepped on before.
-- **Proof.** A course: bedrock, 160 deep, 120 wide, open to the west, four chunks loaded, goal 40 behind it, nothing carried. It fails today.
+- **Proof.** `DeadEndGameTest`, run by its own name with `SMOKE_GROUP=deadEnd tools/smoke-client.sh`. It fails today and is in no group of `build.gradle` until this is built.
 
 ### 2. Compare every move with its price, always
 
@@ -109,7 +109,7 @@ The "at most 3%" that `RouteSearch` and FOUNDATION_SERVICES.md gave held for the
 - **What.** Hop where `Body` says that it is quicker and safe, on slopes as well, instead of over six level blocks only. azalea tries its body out towards the 20th, 15th, 10th ... step and takes the fastest [source].
 - **Gain.** 2.81 ticks a block against 3.56, on the 57% of the ticks that are level steps: at most 12%. The jump key is down 4% of the time over generated taiga, against 38% for people [here].
 - **Why not a gait of its own in the search.** Tried [here, 128 blocks of made-up hills, 15 routes a row]: routes chosen with hopping in the price are 0.1 to 1.5% quicker, 2.2% if it always hopped, for 3.5 to 5 times the cells, because the estimate has to come down with it.
-- **Under a ceiling** two high it takes 3.07 with the key held, and 2.05 pressed anew at every landing [relayed, a simulation]. It looks hectic, so it would be a choice and not the default.
+- **Under a ceiling** two high it takes 3.07 with the key held, and 2.06 pressed anew at every landing [relayed, and confirmed here with `Body`]. The comment in `Navigator.hop` that it only makes one slower there is wrong. It looks hectic, so it would be a choice and not the default.
 - **Risk.** Hunger. **Proof.** Number 2, and HOP_SHARE and SPEED within people's.
 
 ### 5. Strokes that differ from each other as people's do
@@ -122,11 +122,13 @@ The "at most 3%" that `RouteSearch` and FOUNDATION_SERVICES.md gave held for the
 
 ### 6. Hold failures against the step, and forget them in time
 
-Baritone's fork soprano makes the way from one cell to the next dearer each time it fails, and forgets it after half a minute [relayed]. Ours puts 60 ticks on the cell for the whole journey, whichever way one comes. Not measured.
+In the bay of number 1 no step ever failed, so this does not help there. Baritone's fork soprano makes the way from one cell to the next dearer each time it fails, and forgets it after half a minute [relayed]. Ours puts 60 ticks on the cell for the whole journey, whichever way one comes. Not measured.
 
 ### 7. Search faster, then less greedily
 
-- **What.** The same search is 3 to 5 times slower in the client, and reading the ground is not it. `danger`, asked for every cell offered, and the lookup of the section are the first to look at. Keeping the scores of the heap beside it brought soprano 15% [relayed]. Then put what is won into an estimate of 1.2.
+- **What.** The same search is 3 to 5 times slower in the client. A sampling profile of 25 seconds of it [here, no monsters about; samples taken from outside favour some places, so read them as rough]: 29% of the time goes into
+  finding the section of a cell in a hash map (`LiveTerrain.section`), 19% into `caution`, which reads the state of two blocks for every cell offered. An array of sections around the start, and a bit in the cell for what calls for caution, would take most of both.
+  Keeping the scores of the heap beside it brought soprano 15% [relayed]. Then put what is won into an estimate of 1.2.
 - **Gain.** 1 to 2% shorter routes on average and none that are 10% longer.
 
 ### 8. Mend the route instead of planning it anew

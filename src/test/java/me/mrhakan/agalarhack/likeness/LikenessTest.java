@@ -88,7 +88,8 @@ class LikenessTest {
 
     /**
      * In what the hand is known not to be like people's yet. Every stroke of it has the one shape that the average of many
-     * strokes has, while single ones are uneven and fastest early or late. A limit is never moved for it; see docs/HUMAN_PLAY.md.
+     * strokes has, while single ones are uneven and fastest early or late. A limit is never moved for it, and
+     * this list may only ever get shorter; see docs/HUMAN_PLAY.md.
      */
     private static final Set<Habit> FOUND = EnumSet.of(Habit.STROKE_PEAK, Habit.STROKE_MIDDLE);
 

@@ -39,7 +39,7 @@ public final class LikenessGameTest implements FabricClientGameTest {
     private static final Logger LOGGER = LoggerFactory.getLogger("agalarhack-gametest");
     private static final int LEG = 110, VIEW = 6, ROUNDS = 6, STRIDE = 96;
 
-    /** In what the navigator is known not to be like anybody yet. {@code LikenessTest} says when the strokes are put right, because there chance has no say in it. */
+    /** In what the navigator is known not to be like anybody yet. {@code LikenessTest} says when the strokes are put right, because there chance has no say in it. This list may only ever get shorter. */
     private static final Set<Habit> FOUND = EnumSet.of(Habit.STROKE_PEAK, Habit.STROKE_MIDDLE);
 
     private ClientGameTestContext context;
@@ -111,6 +111,7 @@ public final class LikenessGameTest implements FabricClientGameTest {
         Set<Habit> over = EnumSet.noneOf(Habit.class), off = EnumSet.noneOf(Habit.class);
         for (Crowd.Score score : scores) { if (!score.human()) over.add(score.habit()); if (score.nobody()) off.add(score.habit()); }
         LOGGER.info("  over the limit in {} habits, and 95 in 100 people are in at most {}: {}. Like nobody in {}", over.size(), Crowd.recorded().most(), over, off);
+        for (Habit known : FOUND) if (!off.contains(known)) LOGGER.warn("  *** {} IS NO LONGER LIKE NOBODY. If it stays so, take it off FOUND in LikenessGameTest ***", known);
         off.removeAll(FOUND);
         over.removeAll(FOUND);
         if (!off.isEmpty() || over.size() > Crowd.recorded().most()) throw new AssertionError("Like nobody in " + off + " and over the limit in " + over + ", besides what is known, " + FOUND + ":\n  "
