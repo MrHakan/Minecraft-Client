@@ -95,7 +95,8 @@ public final class InterfaceTourGameTest implements FabricClientGameTest {
             context.runOnClient(client -> { for (String name : USUAL) module(name).setToggled(true, false); });
             for (String look : looks) {
                 if (!only.getFirst().isEmpty() && !only.contains(look)) continue;
-                context.runOnClient(client -> { themes.preview(themes.preset(look)); themes.save(); });
+                // The light of a theme is behind all this and slow to draw without a graphics card, so only the pictures for docs/showcase have it.
+                context.runOnClient(client -> { ThemeService.Theme theme = themes.preset(look); theme.dressLight &= country; themes.preview(theme); themes.save(); });
                 context.waitTicks(5);
                 context.waitFor(client -> !(client.gui.overlay() instanceof LoadingOverlay), 1200);
                 List<Size> sizes = country ? List.of(new Size(960, 540, 2)) : look.equals(ThemeService.DEFAULT) ? List.of(new Size(1280, 720, 2), new Size(1280, 960, 4), new Size(960, 540, 2), new Size(1280, 720, 1))

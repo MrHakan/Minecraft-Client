@@ -24,6 +24,15 @@ They used to stop at menus, HUD and font. Now each of them goes for everything y
 - All of it is drawn, painted and worked out for this client. Nothing is taken from the games the themes are named after, and the pictures are painted from your own copy of
   Minecraft while it loads. That takes a few seconds longer than before.
 
+### A menu that gets out of the way
+- **One window for everything.** Tabs along the top lead to Modules, AutoGrind, Targets, HUD, Profiles and Theme, and are in the same place on every screen.
+- **Four times as many modules on a screen.** What is on is lit, what is off is a quiet word. What each one does is said in full at the foot of the window.
+- **Settings open beside the list.** Switch, key, favorite and HUD take two lines. Settings that many modules share are folded away, and an arrow puts a changed one back.
+- **The search looks everywhere**, and Enter switches the first thing it finds. **On**, **Favorites** and **With a key** are one click on the left.
+- **Two menus instead of three.** Window does what Split did, and whoever had chosen Split gets it. The columns are one click away, fill the screen evenly, and show when a list goes on.
+- **The HUD no longer writes over itself.** Radar, keys and coordinates make room for each other and for the hotbar until you move them. The list of modules leaves out what can be seen anyway;
+  **Widgets** in ModuleList brings it back.
+
 ## [2.6.01] - 2026-12-27
 
 ### It swims
