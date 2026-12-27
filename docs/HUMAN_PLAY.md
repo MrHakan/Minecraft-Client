@@ -101,27 +101,24 @@ recordings, for a unit test and for a client game test.
 | HOP_SHARE | 0.08 | 0.38 | 0.58 | 0.37 |
 | RUN_SHARE, faster than 0.25 blocks a tick | 0.45 | 0.65 | 0.79 | 0.62 |
 
-**The navigator on 2026-12-27**, in two runs of `LikenessGameTest` over generated taiga, 2,447 and 2,494 ticks of walking. Within the limit in 11 of 14, and three over it at once is as many as a person may be:
+**The navigator on 2026-12-27**, in ten rounds of `LikenessGameTest` over generated taiga, about 2,500 ticks of walking each. In nine of them all fourteen were within the limit, and in one STROKE_PEAK and WINDING were just over it:
 
-| Habit | People, half | Navigator, half | Off by | Limit | Further than so many people |
-| --- | --- | --- | --- | --- | --- |
-| STROKE_PEAK | 1.78 | 1.52, 1.53 | 0.32, 0.31 | 0.14 | all |
-| STROKE_MIDDLE | 0.50 | 0.50, 0.50 | 0.070, 0.095 | 0.050 | all |
-| VIEW_SPEED | 2.0 | 3.8, 4.1 | 1.58, 1.73 | 1.54 | 95%, 98% |
-| CORNER | 2.4 | 1.7, 1.1 | 0.50, 0.67 | 0.69 | 80%, 94% |
-| STROKE_TIME | 0.93 | 0.82, 0.82 | 0.22, 0.23 | 0.25 | 89%, 92% |
-| WINDING | 4.6% | 3%, 4% | 7.8%, 7.3% | 9.4% | 91%, 89% |
-| HOP_SHARE | 38% | 4%, 4% | 32%, 32% | 37% | 89%, 90% |
-| The other seven | | | | | 18 to 82% |
+| Habit | Before, off by | Off by | Limit | Further than so many people |
+| --- | --- | --- | --- | --- |
+| STROKE_PEAK | 0.32, 0.31 | 0.03 to 0.16 | 0.14 | 3 to 97% |
+| STROKE_MIDDLE | 0.070, 0.095 | 0.018 to 0.047 | 0.050 | 16 to 92% |
+| STROKE_TIME | 0.22, 0.23 | 0.14 to 0.19 | 0.25 | 64 to 79% |
+| VIEW_SPEED | 1.58, 1.73 | 0.41 to 0.61 | 1.54 | 39 to 66% |
+| CORNER | 0.50, 0.67 | 0.20 to 0.64 | 0.69 | 19 to 93% |
+| WINDING | 7.8%, 7.3% | 7.3% to 9.5% | 9.4% | 89 to 95% |
+| HOP_SHARE | 32%, 32% | 16% to 18% | 37% | 1 to 29% |
 
-- **Its strokes are too even.** `Gaze` gives every stroke the shape that the median of many has. Single ones of people are uneven, and fastest anywhere from a quarter to three quarters of the way; laid over each other that evens out.
-  The hand alone is like that as well, whatever the size of the turn and however long it takes (`LikenessTest`).
-  What is missing is the spread: the middle of STROKE_PEAK alone would be put right by making fewer strokes of exactly four ticks, and the hand would be no nearer to people for it.
-- **It hardly hopped**, 4%. Since `Stride` the key is down for 28% of the walking: see number 3 in [PATHFINDING_PLAN.md](PATHFINDING_PLAN.md).
-- **It goes the same way twice.** The second time round it was 0.11 and 0.07 blocks beside the first, over 21 and 23 stretches; people are 0.42 to 0.85.
+- **Its strokes were too even**, each with the shape that the median of many has. Now every one has a shape of its own.
+- **WINDING is the nearest to its limit.** The navigator goes straighter than people, who explore and gather. It will be over it now and then, as one person in twenty is.
+- **It goes the same way twice.** The second time round it is 0.13 to 0.18 blocks beside the first, where it was 0.07 and 0.11; people are 0.42 to 0.85.
 
 A limit is never moved to let the navigator pass. With fourteen habits it is nothing unusual to miss one, for people as well. So `LikenessGameTest` fails when a habit is further off than that of anybody recorded, or when
-more than three besides the known ones are over their limits at once. What is known to be unlike anybody is named in `FOUND` there and in `LikenessTest`, and the latter also fails once it is put right. Those lists may only ever get shorter. Three machine-like hands, one that snaps, one at a steady speed and one that slows down evenly, are told from people, which is tested as well.
+more than three besides the known ones are over their limits at once. What is known to be unlike anybody would be named in `FOUND` there and in `LikenessTest` (both are empty), and the latter also fails once it is put right. Those lists may only ever get shorter. Three machine-like hands, one that snaps, one at a steady speed and one that slows down evenly, are told from people, which is tested as well.
 
 **With everybody weighing the same**, the figures further up hold for the view: 4.0 ticks for a turn of 9 degrees and 8.7 for one of 70 (`Gaze` 4.1 and 9.0), and 16° down while walking. The one that moves is hopping: the middle
 person holds jump for 37% of the time they run, the middle half 25 to 46%, and not 51%.

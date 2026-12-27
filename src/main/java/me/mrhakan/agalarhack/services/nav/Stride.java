@@ -26,8 +26,8 @@ final class Stride {
     private static final double[] AIMS = { 1.6, 3, 5 };
     /** How far beside the way the feet may come down, and how far beside it they may be in the air. */
     private static final double BESIDE = 1.2;
-    /** How much of what is left of a turn is made in a tick, more or less. */
-    static final double TURN = 0.3;
+    /** How much of what is left of a turn is made in a tick, more or less: what {@code Gaze} does on average in one of 45 degrees. It is 0.19 at 25 and 0.135 at 90. */
+    static final double TURN = 0.16;
     /** What a good run gets through in a tick, in what the search counts. */
     private static final double RATE = 1.2;
     /** Whoever gets less done than this is not running. Stairs with a jump to every block are 0.7. */
