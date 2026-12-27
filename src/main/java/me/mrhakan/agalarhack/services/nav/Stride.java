@@ -28,6 +28,8 @@ final class Stride {
     static final double TURN = 0.3;
     /** What a good run gets through in a tick, in what the search counts. */
     private static final double RATE = 1.2;
+    /** Whoever gets less done than this is not running. Stairs with a jump to every block are 0.7. */
+    private static final double SLOWEST = 0.3;
 
     /** What the ground is like beside the way, and on it. */
     interface Ground {
@@ -122,7 +124,8 @@ final class Stride {
                 if (endsWell(run)) { best = run; most = worth(run); break; }
             }
         }
-        if (best == null) return List.of();
+        // Against a wall every run is as good as the next. One step at a time, with care, there may be a way.
+        if (best == null || paid(best.at) - paid(start) < SLOWEST * best.ticks) return List.of();
         List<List<Tick>> made = new ArrayList<>();
         for (Run run = best; run != null; run = run.before) made.addFirst(run.made);
         return made.stream().flatMap(List::stream).toList();

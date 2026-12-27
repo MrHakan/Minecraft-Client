@@ -646,7 +646,7 @@ public final class Navigator {
             if (reacted) { reacted = false; if (route != null) replan(); }
             if (gasp() || burns()) return;
             if (route == null) { times.thought(); think(); }
-            else follow();
+            else { follow(); holdOn(); }
             if (active()) mindTheStep();
         } catch (RuntimeException failure) {
             // Left to escape, this would be the last tick anything here ever ran.
@@ -946,6 +946,8 @@ public final class Navigator {
     private static final double RUN_UP = 5, STRETCH = 16;
     /** Less than this is not worth a run. */
     private static final double SHORTEST_RUN = 3.5;
+    /** Ticks after which a run that has not got past a step is not going to. */
+    private static final int LONGEST_STEP = 40;
 
     /** The run being made, how much of it is done, and with which step of the route it began. */
     private List<Stride.Tick> run = List.of();
@@ -970,6 +972,8 @@ public final class Navigator {
             run = List.of();
             ran = 0;
             stride = null;
+            // Where it does not get on by running, it is done one step at a time.
+            if (stepTicks > LONGEST_STEP) noRun = 40;
             if (noRun > 0 || !mc.player.onGround() || !preferences.sprint() || mc.player.isInWater() || mc.player.onClimbable() || mc.player.isShiftKeyDown() || mc.player.getFoodData().getFoodLevel() <= 6 || index >= route.steps().size()) return false;
             List<Step> stretch = stretch();
             if (stretch.isEmpty()) return false;
@@ -988,7 +992,7 @@ public final class Navigator {
     /** What the ground beside the way is like for somebody who runs. */
     private final Stride.Ground footing = new Stride.Ground() {
         @Override public boolean welcome(int x, int y, int z) { return RouteSearch.stand(now, x, y, z) >= 0 && (now.at(x, y, z) & (Terrain.WATER | Terrain.CLIMB)) == 0 && now.danger(x, y, z) < 2; }
-        @Override public boolean lands(int x, int y, int z) { return Terrain.top(now.at(x, y, z)) != 15; }
+        @Override public boolean lands(int x, int y, int z) { return !now.field(x, y, z); }
         @Override public boolean touchy(int x, int y, int z) { return now.caution(x, y, z) > 0; }
     };
 
@@ -1053,6 +1057,17 @@ public final class Navigator {
         for (int far = 0; far < RUNWAY; far++) if (!Terrain.open(now.at((int) Math.floor(mc.player.getX() + dx * far), aim.y() + 2, (int) Math.floor(mc.player.getZ() + dz * far)))) return;
         if (landsWell(dx, dz)) PlayerInputOverrides.hold(Key.JUMP);
     }
+
+    /**
+     * Whoever jumps along keeps the key down for most of the way up and over, and does not tap it. It makes no difference to where one comes down, as long as
+     * it is up again by then: held on landing, the game would jump by itself, and not before ten ticks are over.
+     */
+    private void holdOn() {
+        if (mc.player.onGround()) { leapt = PlayerInputOverrides.asked().contains(Key.JUMP); return; }
+        if (leapt && mc.player.getDeltaMovement().y > -0.15 && !mc.player.isInWater() && !mc.player.onClimbable() && !mc.player.getAbilities().flying) PlayerInputOverrides.hold(Key.JUMP);
+        else leapt = false;
+    }
+    private boolean leapt;
 
     /** Whether this is a stretch to hop along. */
     private boolean hops() { return preferences.hop() && lively && mc.player.getFoodData().getFoodLevel() >= HUNGRY; }

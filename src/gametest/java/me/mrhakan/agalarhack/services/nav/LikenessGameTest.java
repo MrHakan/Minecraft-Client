@@ -150,6 +150,8 @@ public final class LikenessGameTest implements FabricClientGameTest {
         String problem = context.computeOnClient(client -> navigator().problem());
         context.runOnClient(client -> navigator().stop());
         LOGGER.info("  to {} {}: {} in {} ticks", x, z, state, into.size() - before);
+        String times = context.computeOnClient(client -> navigator().times().toString());
+        LOGGER.info("    {}", times);
         if (state != Navigator.State.ARRIVED) throw new AssertionError("Did not get to " + x + " " + z + ": " + state + ", " + problem);
     }
 

@@ -28,7 +28,7 @@ class StrideTest {
         float facing = (float) Math.toDegrees(Math.atan2(-(steps.get(1).x() - first.x()), steps.get(1).z() - first.z()));
         int ticks = 0, bumps = 0, jumps = 0;
         double worst = 0;
-        while (ticks < 1500 && Math.hypot(body.x - last.x() - 0.5, body.z - last.z() - 0.5) > 0.6) {
+        while (ticks < 1500 && stride.passed(body.x, body.z) < steps.size() - 1) {
             long began = System.nanoTime();
             List<Stride.Tick> plan = stride.best(body, facing, lively);
             if (ticks > 200) worst = Math.max(worst, (System.nanoTime() - began) / 1e6);
@@ -125,5 +125,8 @@ class StrideTest {
         Body body = new Body(Body.of(world), Build.PLAIN, Harm.BARE).at(0.5, 1, 0.5).moving(0, -0.0784, 0).standing(true, false, 0);
         List<Stride.Tick> made = new Stride(steps, of(world)).best(body, -90, true);
         assertTrue(made.isEmpty() || made.getLast().x() < 2.71);
+        // And right in front of it, it does not pass running at it for a run.
+        body.at(2.6, 1, 0.5);
+        assertEquals(List.of(), new Stride(steps, of(world)).best(body, -90, true));
     }
 }

@@ -87,6 +87,12 @@ final class LiveTerrain implements Terrain {
         return false;
     }
 
+    /** Whether this is farmland, which whoever comes down on it from above turns back into dirt. */
+    boolean field(int x, int y, int z) {
+        BlockState state = y < bottom || y > top ? null : state(x, y, z);
+        return state != null && state.is(Blocks.FARMLAND);
+    }
+
     private boolean besideField(int x, int y, int z) {
         for (net.minecraft.core.Direction side : net.minecraft.core.Direction.Plane.HORIZONTAL) {
             BlockState beside = state(x + side.getStepX(), y, z + side.getStepZ());

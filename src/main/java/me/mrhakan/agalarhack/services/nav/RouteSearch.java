@@ -274,7 +274,7 @@ public final class RouteSearch {
         if (dig == Costs.INFINITE) return;
         int stand = dig > 0 ? floor(terrain.at(tx, y - 2, tz)) ? 0 : NONE : stand(tx, y - 1, tz);
         if (stand != NONE) {
-            offer(Move.DROP, tx, y - 1, tz, stand, pace(tx, y - 1, tz, terrain.at(tx, y - 1, tz) & WATER) + Costs.fall(1) + through + dig, 0);
+            offer(Move.DROP, tx, y - 1, tz, stand, pace(tx, y - 1, tz, terrain.at(tx, y - 1, tz) & WATER) + (through + dig == 0 ? Costs.down(1) : Costs.fall(1)) + through + dig, 0);
             return;
         }
         if (dig == 0) fall(Move.DROP, x, y, z, h, tx, tz, y - 2, Costs.WALK + through);
@@ -293,7 +293,9 @@ public final class RouteSearch {
                     if (cushion(landing) == 0 && (int) (far + 1e-6) > rules.maxDrop()) return;
                     hurt = rules.harm().price(rules.harm().fall(far, landing)) + (cushion(landing) == BOUNCY ? Costs.BOUNCE : 0);
                 }
-                offer(how, tx, ty, tz, stand, cost + Costs.fall(fallen) + 2 + hurt, 0);
+                // Two blocks are run off like one. From higher up one goes to the edge and looks.
+                boolean runs = how == Move.DROP && cost == Costs.WALK && fallen <= 2 && hurt == 0 && (cell & (WATER | CLIMB)) == 0;
+                offer(how, tx, ty, tz, stand, runs ? pace(tx, ty, tz, cell) + Costs.down(fallen) : cost + Costs.fall(fallen) + 2 + hurt, 0);
                 return;
             }
             if (!open(cell)) return;
