@@ -72,7 +72,7 @@ final class Stride {
         this.ground = ground;
         lineX = new double[steps.size()];
         lineZ = new double[steps.size()];
-        for (int i = 0; i < steps.size(); i++) lay(i, whim);
+        lay(whim);
         far = new double[steps.size()];
         price = new double[steps.size()];
         for (int i = 1; i < steps.size(); i++) {
@@ -82,13 +82,25 @@ final class Stride {
         }
     }
 
-    private void lay(int i, Whim whim) {
-        Step step = steps.get(i);
-        double x = step.x() + 0.5, z = step.z() + 0.5, east = whim.x(x, z), south = whim.z(x, z);
-        for (double share = 1; share > 0.2; share -= 0.2) if (roomy(step, x + east * share, z + south * share)) { x += east * share; z += south * share; break; }
-        lineX[i] = x;
-        lineZ[i] = z;
+    /** Lays the line as far beside the way as one feels like and there is room, and gets there and back little by little: from one step to the next it may not jump from side to side. */
+    private void lay(Whim whim) {
+        int n = steps.size();
+        double[] share = new double[n];
+        for (int i = 0; i < n; i++) {
+            Step step = steps.get(i);
+            double x = step.x() + 0.5, z = step.z() + 0.5, east = whim.x(x, z), south = whim.z(x, z);
+            if (east != 0 || south != 0) while (share[i] < 0.99 && roomy(step, x + east * (share[i] + EASE), z + south * (share[i] + EASE))) share[i] += EASE;
+        }
+        for (int i = 1; i < n; i++) share[i] = Math.min(share[i], share[i - 1] + EASE);
+        for (int i = n - 2; i >= 0; i--) share[i] = Math.min(share[i], share[i + 1] + EASE);
+        for (int i = 0; i < n; i++) {
+            double x = steps.get(i).x() + 0.5, z = steps.get(i).z() + 0.5;
+            lineX[i] = x + whim.x(x, z) * share[i];
+            lineZ[i] = z + whim.z(x, z) * share[i];
+        }
     }
+    /** By how much of a whim one more or less is given in to from one step to the next. */
+    static final double EASE = 0.2;
 
     /** Whether the whole of the body has as good a place there as on the way itself. */
     private boolean roomy(Step step, double x, double z) {

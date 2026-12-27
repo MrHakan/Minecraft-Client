@@ -129,6 +129,8 @@ public final class Navigator {
     /** Where this journey would rather go when nothing speaks against it, and how much open ground ahead that takes. */
     private Whim whim = Whim.NONE;
     private static final double OPEN = 5;
+    /** How much of it is given in to just now. It grows little by little, or one would run from side to side whenever a tree goes by. */
+    private double given;
     /** One gets where one is making for only slowly, and before that it is somewhere else again. So the further off it is, in blocks, the more is made of it. */
     private static final double SLOWLY = 5;
     private int mood, wary;
@@ -1134,8 +1136,12 @@ public final class Navigator {
         // Over open ground nobody keeps to a line, or takes the same one twice.
         if (run && !careful && hands.natural() && long_ > OPEN) {
             double more = 1 + long_ / SLOWLY, east = whim.x(x, z) * more, south = whim.z(x, z) * more;
-            for (double share = 1; share > 0.2; share -= 0.2) if (sweep(at, aim, x + east * share, z + south * share, worst + 2)) { x += east * share; z += south * share; break; }
-        }
+            double most = Math.min(1, given + 0.05);
+            given = 0;
+            for (double share = most; share > 0.1; share -= 0.15) if (sweep(at, aim, x + east * share, z + south * share, worst + 2)) { given = share; break; }
+            x += east * given;
+            z += south * given;
+        } else given = Math.max(0, given - 0.05);
         steer(x, z, run);
         if (run && !PlayerInputOverrides.asked().contains(Key.SNEAK)) hop(x, z, aim);
     }

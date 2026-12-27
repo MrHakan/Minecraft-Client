@@ -10,8 +10,9 @@ publishes the section as the GitHub release notes.
   When there is not enough wood for another it goes back to the old one, up to 24 blocks, instead of looking for a tree. The same goes for furnaces.
 - **It knows how fast you are.** With **Speed** on, a potion, or too hungry to run, the pathfinder now plans for that: what a slow player digs through, a fast one walks round. Its runs over steps are thought out for that speed too,
   and it stops hopping along where running is faster.
-- **It no longer takes the same way twice.** Every journey has a line of its own: round the other side of a tree, a little to the left over a meadow. Two walks between the same places are about half a block apart now, where they were
-  0.13; for people it is 0.42 to 0.85. It costs about 2% of the time, and **Pathfinder → natural** off goes without.
+- **It no longer takes the very same way twice.** Every journey has a line of its own: round the other side of a tree, a little to the left over a meadow. About one stretch in five now leads somewhere else altogether, and the others
+  are 0.2 blocks apart where they were 0.13. People are 0.42 to 0.85 apart; going that far cost 7 to 11% of the speed, and this costs about 3%. **Pathfinder → natural** off goes without.
+- It plans up to four times as quickly over hills: finished places are no longer looked at again for a tenth of a tick.
 
 ## [2.8.00] - 2026-12-27
 
