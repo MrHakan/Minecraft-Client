@@ -140,6 +140,11 @@ public final class Navigator {
     private final Memory memory = new Memory();
     /** What it has found out about how far it is, for its own goal. */
     private final Lessons lessons = new Lessons();
+    /** How long moves have taken, over all journeys, and for how long the present step has been going on. */
+    private final Timing timing = new Timing();
+    private int underWay;
+    /** Whether something besides walking went on in this step, so that it says nothing about how long such a step takes. */
+    private boolean disturbed;
     private LiveTerrain searched, searchedAhead;
     /** The world as it is this tick. */
     private LiveTerrain now;
@@ -199,6 +204,8 @@ public final class Navigator {
     }
 
     public State state() { return state; }
+    /** How long moves take against what they are priced at, over all journeys so far. */
+    public Timing timing() { return timing; }
     public boolean active() { return state == State.SEARCHING || state == State.MOVING; }
     /** Whether this owner's journey is the one that is, or last was, under way. */
     public boolean owns(String owner) { return owner.equals(this.owner); }
@@ -637,7 +644,7 @@ public final class Navigator {
         hands.beginTick();
         try {
             now = survey();
-            if (reacts()) { reacted = true; return; }
+            if (reacts()) { reacted = disturbed = true; return; }
             // Somewhere else now, and for a good reason. The way goes on from here.
             if (reacted) { reacted = false; if (route != null) replan(); }
             if (gasp() || burns()) return;
@@ -757,6 +764,8 @@ public final class Navigator {
                 index = 1;
                 farthest = 0;
                 stepTicks = 0;
+                underWay = 0;
+                disturbed = false;
                 linedUp = false;
                 // Whatever danger this way passes, it was chosen knowing about it.
                 nerves = Double.POSITIVE_INFINITY;
@@ -822,6 +831,7 @@ public final class Navigator {
     // ---------------------------------------------------------------- walking it
 
     private void follow() {
+        underWay++;
         List<Step> steps = route.steps();
         for (int i = Math.min(index + 4, steps.size() - 1); i >= index; i--) if (isAt(steps.get(i), i > 0 ? steps.get(i - 1) : null)) { reached(i); break; }
         lookAhead();
@@ -836,6 +846,7 @@ public final class Navigator {
             // The way leads over what is only remembered. It has to be seen again first, and the server is behind with it.
             hands.stopDigging();
             stepTicks = 0;
+            disturbed = true;
             if (++waited > MAX_WAIT) end(State.FAILED, "the world around you has not loaded");
             return;
         }
@@ -862,11 +873,25 @@ public final class Navigator {
     }
 
     private void reached(int i) {
+        clock(i);
         index = i + 1;
         stepTicks = 0;
         linedUp = false;
         // Getting well past where the last trouble was means it is behind us.
         if (index > farthest + 8) { farthest = index; retries = 0; }
+    }
+
+    /** Holds the steps up to this one against their prices. */
+    private void clock(int i) {
+        List<Step> steps = route.steps();
+        int first = Math.max(index, 1);
+        // What is dangerous or has failed before was made dearer than it is long.
+        for (int at = first; at <= i && !disturbed; at++) { Step step = steps.get(at); disturbed = now.danger(step.x(), step.y(), step.z()) > 0 || blamed.containsKey(BlockPos.asLong(step.x(), step.y(), step.z())); }
+        // The first step begins with turning round and gathering speed.
+        if (i >= first && first > 1 && underWay > 0 && !disturbed) timing.made(steps.subList(first - 1, i + 1), underWay);
+        else timing.leftOut(Math.max(0, i - first + 1));
+        underWay = 0;
+        disturbed = false;
     }
 
     private boolean onCoals(Step step) { return step.rise() == 0 && Terrain.searing(now.at(step.x(), step.y() - 1, step.z())) && !harm().fireproof(); }
@@ -1357,6 +1382,7 @@ public final class Navigator {
         if (RouteSearch.holdsBack(now, x, y, z, Terrain.LAVA)) { retry(route.steps().get(Math.min(index, route.steps().size() - 1))); return false; }
         BlockPos pos = new BlockPos(x, y, z);
         if (mc.player.isInWater()) PlayerInputOverrides.hold(Key.JUMP);
+        disturbed = true;
         if (hands.dig(pos, now) == Hands.Dig.BLOCKED) {
             // Not from here. A step back to the middle of the last cell is where the plan expected to dig from.
             Step from = route.steps().get(index - 1);
