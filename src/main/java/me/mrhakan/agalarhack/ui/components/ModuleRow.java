@@ -113,7 +113,7 @@ public final class ModuleRow extends AbstractButton implements Explained {
     }
 
     /** The same, pointing down, for something that is folded out. */
-    static void arrowDown(GuiGraphicsExtractor g, int x, int middle, int ink) {
+    public static void arrowDown(GuiGraphicsExtractor g, int x, int middle, int ink) {
         for (int i = -3; i <= 3; i++) g.fill(x + 3 + i, middle + 1 - Math.abs(i), x + 4 + i, middle + 3 - Math.abs(i), ink);
     }
 

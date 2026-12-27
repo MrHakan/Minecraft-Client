@@ -21,6 +21,7 @@ import me.mrhakan.agalarhack.ui.components.Explained;
 import me.mrhakan.agalarhack.ui.components.HelpLine;
 import me.mrhakan.agalarhack.ui.components.IconButton;
 import me.mrhakan.agalarhack.ui.components.IconButton.Icon;
+import me.mrhakan.agalarhack.ui.components.ModuleRow;
 import me.mrhakan.agalarhack.ui.components.PanelLine;
 import me.mrhakan.agalarhack.ui.components.PanelSlider;
 import me.mrhakan.agalarhack.ui.components.ScrollModel;
@@ -269,9 +270,8 @@ public final class PanelsGuiScreen extends Screen implements ClientScreen {
     @Override
     public void extractBackground(GuiGraphicsExtractor g) {
         if (minecraft.level == null) super.extractBackground(g);
-        // Lighter than behind a window: with columns, most of the screen is still the game.
-        if (ClientUiTheme.look() != null) ClientUiTheme.dim(g, width, height);
-        else g.fill(0, 0, width, height, ClientUiTheme.withAlpha(ClientUiTheme.SIDEBAR, 0x68));
+        // As dark as behind the window, or a bright sky shines through between the columns.
+        ClientUiTheme.dim(g, width, height);
     }
 
     @Override
@@ -303,6 +303,11 @@ public final class PanelsGuiScreen extends Screen implements ClientScreen {
         g.enableScissor(body.x(), body.y(), body.right(), body.bottom());
         for (AbstractWidget line : panel.lines) line.extractRenderState(g);
         g.disableScissor();
+        // A list that goes on fades out over an arrow, which is seen without looking for a scroll bar.
+        if (panel.scroll.top() < panel.scroll.maximum()) {
+            g.fillGradient(body.x(), body.bottom() - 16, body.right(), body.bottom(), ClientUiTheme.withAlpha(ClientUiTheme.BACKGROUND, 0), ClientUiTheme.BACKGROUND | 0xFF000000);
+            ModuleRow.arrowDown(g, body.x() + body.width() / 2 - 3, body.bottom() - 5, ClientUiTheme.ASIDE);
+        }
         int[] thumb = panel.scroll.thumb(body.height(), 10, UiMotion.now());
         if (thumb != null) g.fill(body.right() - 1, body.y() + thumb[0], body.right(), body.y() + thumb[0] + thumb[1], body.contains(g.mouseX(), g.mouseY()) ? ClientUiTheme.MARKING : ClientUiTheme.withAlpha(ClientUiTheme.ASIDE, 0x70));
     }

@@ -16,6 +16,8 @@ public final class HudText {
 
     /** What the parts of a long line are separated by. */
     private static final String PART = " | ";
+    /** What stands between two parts once the line is broken: a bar after a single letter would look like the start of a list. */
+    private static final String BROKEN = "  ";
     /** Stands in for a space at which a line must not be broken. */
     private static final String TIED = "\u0001";
 
@@ -42,7 +44,7 @@ public final class HudText {
         java.util.List<String> lines = new java.util.ArrayList<>();
         String line = "";
         for (String piece : text.split(java.util.regex.Pattern.quote(separator))) {
-            String longer = line.isEmpty() ? piece : line + separator + piece;
+            String longer = line.isEmpty() ? piece : line + (separator.equals(PART) ? BROKEN : separator) + piece;
             if (!line.isEmpty() && measure.applyAsInt(longer) > maximumWidth) {
                 lines.add(line);
                 line = piece;
