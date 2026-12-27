@@ -68,6 +68,11 @@ public final class Gaze {
     private double when = 0.5, hurry;
     /** How far it was still to go after the last tick. More than that now means that the mark has moved away. */
     private double toGo;
+    /** How far it turned in the last tick, and how much of that at the most the very last one does. */
+    private double turned;
+    /** Whether this stroke has taken its moment longer already. It gets one. */
+    private boolean eased;
+    private static final double SLOWING = 0.75;
     /** Where the hand left the view. Somewhere else now means that somebody else has moved it. */
     private float lastYaw = Float.NaN, lastPitch = Float.NaN;
 
@@ -76,7 +81,7 @@ public final class Gaze {
     private Gaze(Gaze other) {
         chance = null;
         yawSpeed = other.yawSpeed; pitchSpeed = other.pitchSpeed; yawPush = other.yawPush; pitchPush = other.pitchPush;
-        left = other.left; whole = other.whole; when = other.when; hurry = other.hurry; toGo = other.toGo; missYaw = other.missYaw; missPitch = other.missPitch;
+        left = other.left; whole = other.whole; when = other.when; hurry = other.hurry; toGo = other.toGo; turned = other.turned; eased = other.eased; missYaw = other.missYaw; missPitch = other.missPitch;
         lastYaw = other.lastYaw; lastPitch = other.lastPitch;
     }
 
@@ -119,6 +124,8 @@ public final class Gaze {
         double nextYaw, nextPitch, way = Math.hypot(toYaw + missYaw, toPitch + missPitch);
         // The end of a stroke is no time to do all of another one in, when the mark has jumped somewhere else meanwhile.
         if (left <= 1 && way > want.pace().most / PEAK) left = (int) Math.ceil(way * PEAK / want.pace().most);
+        // Nor is it where a hand is fastest. When the mark has moved a little, it takes a moment longer to come to rest there.
+        else if (left <= 1 && !eased && want.pace() != Pace.URGENT && way > 1 && way > turned * SLOWING) { left = 2; eased = true; }
         if (left <= 1) {
             nextYaw = toYaw + missYaw;
             nextPitch = toPitch + missPitch;
@@ -135,16 +142,17 @@ public final class Gaze {
             nextYaw = sideways[0]; yawSpeed = sideways[1]; yawPush = sideways[2];
             nextPitch = upright[0]; pitchSpeed = upright[1]; pitchPush = upright[2];
             left--;
-            double turned = Math.hypot(nextYaw, nextPitch);
-            if (turned > want.pace().most) {
+            double far = Math.hypot(nextYaw, nextPitch);
+            if (far > want.pace().most) {
                 // As fast as it goes, and for as long as it takes.
-                double less = want.pace().most / turned;
+                double less = want.pace().most / far;
                 nextYaw *= less; nextPitch *= less;
                 yawSpeed = nextYaw / now; pitchSpeed = nextPitch / now;
                 yawPush = pitchPush = 0;
                 left = Math.max(left, (int) Math.ceil((way - want.pace().most) * PEAK / want.pace().most));
             }
         }
+        turned = Math.hypot(nextYaw, nextPitch);
         toGo = Math.hypot(toYaw + missYaw - nextYaw, toPitch + missPitch - nextPitch);
         lastYaw = yaw + (float) nextYaw;
         lastPitch = Math.clamp(pitch + (float) nextPitch, -90, 90);
@@ -155,6 +163,8 @@ public final class Gaze {
         double mood = chance == null ? 1 : LONGER * Math.exp(gauss() * MOOD);
         left = Math.max((int) Math.ceil(hand * PEAK / want.pace().most), Math.max(2, (int) Math.round(ticks(hand) * want.pace().share * Math.clamp(mood, 0.6, 1.9))));
         whole = left;
+        turned = Double.MAX_VALUE;
+        eased = false;
         when = chance == null ? 0.5 : Math.clamp(WHEN + chance.nextGaussian() * WHEN_SPREAD, SOONEST, 1 - SOONEST);
         hurry = chance == null ? 0 : HURRY * -Math.log(1 - chance.nextDouble());
         hurry = Math.min(hurry, HURRY_MOST);
