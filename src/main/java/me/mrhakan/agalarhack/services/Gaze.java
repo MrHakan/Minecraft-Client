@@ -50,11 +50,12 @@ public final class Gaze {
     /**
      * When a stroke is in the greatest hurry, how far that varies, how great it is on average and at the most, and for how much of the stroke.
      * Then how much longer strokes are than the law says, because it was measured on ticks fast enough to be seen and leaves out both ends, and
-     * how far that varies. Fitted to the strokes of the people measured (STROKE_TIME, STROKE_PEAK and STROKE_MIDDLE in {@code src/likeness}).
+     * how far that varies. Fitted to the strokes of the people measured (STROKE_TIME, STROKE_PEAK and STROKE_MIDDLE in
+     * {@code src/likeness}), small ones and wide ones each by themselves, with a mark that does not keep quite still.
      */
-    private static final double WHEN = 0.64, WHEN_SPREAD = 0.49, HURRY = 1.04, HURRY_MOST = 2.82, WIDE = 0.17, LONGER = 1.03, MOOD = 0.5;
-    /** That hurry is never nearer to either end than this, and never does more than this of the time left in one tick: a hand is not at full speed at once. */
-    private static final double SOONEST = 0.2, MOST_AT_ONCE = 0.33;
+    private static final double WHEN = 0.43, WHEN_SPREAD = 1.15, HURRY = 1.33, HURRY_MOST = 5, WIDE = 0.28, LONGER = 1.06, MOOD = 0.57;
+    /** That hurry is hardly ever nearer to either end than this, and the first tick does no more than this of the time: a hand is not at full speed at once. */
+    private static final double SOONEST = 0.03, MOST_AT_ONCE = 0.25;
 
     private final SplittableRandom chance;
     /** Speed and its change, in degrees a tick, for yaw and pitch. */
@@ -129,7 +130,7 @@ public final class Gaze {
             double now = haste(left), rest = 0;
             for (int i = left; i > 0; i--) rest += haste(i);
             // Nobody is under way at full speed in the first tick.
-            now = Math.min(now, rest * MOST_AT_ONCE);
+            if (left == whole) now = Math.min(now, rest * MOST_AT_ONCE);
             double[] sideways = stroke(toYaw + missYaw, yawSpeed, yawPush, rest, now), upright = stroke(toPitch + missPitch, pitchSpeed, pitchPush, rest, now);
             nextYaw = sideways[0]; yawSpeed = sideways[1]; yawPush = sideways[2];
             nextPitch = upright[0]; pitchSpeed = upright[1]; pitchPush = upright[2];

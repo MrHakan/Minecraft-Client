@@ -35,7 +35,8 @@ class GazeTest {
                 // A stroke and its correction, both of them slow.
                 assertTrue(ticks >= 2 && ticks <= one[2] * 2 + 3, one[0] + " degrees took " + ticks);
             }
-            assertTrue(usual >= 150, one[0] + " degrees took as long as usual only " + usual + " times of 200");
+            // Eight in ten of people's strokes do, each by itself. Here one and its correction count as one, which takes some of them over it.
+            assertTrue(usual >= 140, one[0] + " degrees took as long as usual only " + usual + " times of 200");
             assertTrue(sum / 200 >= one[1] + 0.5 && sum / 200 <= one[2], one[0] + " degrees took " + sum / 200 + " on average");
         }
     }
