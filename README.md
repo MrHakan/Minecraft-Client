@@ -30,6 +30,11 @@ its own in place of hearts and hotbar. The same place at the same hour, four tim
 
 ![The module menu in the four themes](docs/showcase/themes-menu.jpg)
 
+**ELDEN RING** dresses the world as well: every block, item and creature is repainted, trees turn to gold, mist lies over the land, and a tree of
+light stands on the horizon. It has sounds and music of its own. The game as it is on the left, the theme on the right:
+
+![The world in the ELDEN RING theme](docs/showcase/elden-world.jpg)
+
 ### `.goto` finds the way
 
 It climbs, swims, digs, bridges and opens doors. Switch **Pathfinder** on to see the way it takes.
@@ -72,7 +77,7 @@ Type `.build <file>`, look at the hologram, and let it work. It takes its own sc
 
 1. Install Fabric Loader for Minecraft 26.4.1.
 2. Put Fabric API and `agalarhack-*.jar` in `.minecraft/mods/`.
-3. Launch the Fabric profile. No other mod is needed. The HUD should report **Agalar Hack 2.6.01**.
+3. Launch the Fabric profile. No other mod is needed. The HUD should report **Agalar Hack 2.7.00**.
 
 ## Versioning
 
@@ -112,6 +117,10 @@ beside an emblem in the corner, a compass along the top, and a land under a tree
 **FALLOUT** puts everything on the green tube of a terminal, with health and food in cells and a heartbeat that
 quickens when health is low. **CYBERPUNK 2077** is red lines and cyan on maroon and navy, with cut corners and a city at night.
 **Minecraft too** under **Theme** leaves the game as it is.
+
+ELDEN RING goes further than the interface, and **World**, **Light** and **Sounds** switch each part of that off. The pictures are worked out from your own copy of the
+game while it loads, which takes a few seconds longer. The light is a screen effect and runs with Sodium and Iris installed as well;
+on a weak graphics card switch it off first.
 
 ## HUD editor
 

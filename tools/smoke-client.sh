@@ -77,6 +77,12 @@ if [ -n "${SMOKE_GROUP:-}" ]; then
     GROUP_FLAG=(-PgameTests="$SMOKE_GROUP")
 fi
 
+# Other people's renderers beside the client, such as sodium,iris; see renderMods in build.gradle.
+if [ -n "${SMOKE_RENDER_MODS:-}" ]; then
+    echo "With ${SMOKE_RENDER_MODS} beside it"
+    GROUP_FLAG+=(-PrenderMods="$SMOKE_RENDER_MODS")
+fi
+
 timeout "$TIMEOUT" xvfb-run -a --server-args="-screen 0 1280x720x24" \
     ./gradlew runClientGameTest --init-script "$INIT_SCRIPT" "${EULA_FLAG[@]+"${EULA_FLAG[@]}"}" "${GROUP_FLAG[@]+"${GROUP_FLAG[@]}"}" > "$LOG" 2>&1
 status=$?
@@ -103,6 +109,12 @@ fi
 OUT="$RUN_DIR/.mixin.out/class"
 while read -r target; do
     [ -z "$target" ] && continue
+    # Sodium builds the meshes of the world itself and never loads the game's way of doing it. Xray hangs on that one, and does
+    # nothing with Sodium installed.
+    if [ -n "${SMOKE_RENDER_MODS:-}" ] && [ "$target" = "net/minecraft/client/renderer/chunk/SectionCompiler" ]; then
+        echo "not loaded beside ${SMOKE_RENDER_MODS}: $target"
+        continue
+    fi
     if [ ! -f "$OUT/$target.class" ]; then
         note "$target was never transformed"
         continue

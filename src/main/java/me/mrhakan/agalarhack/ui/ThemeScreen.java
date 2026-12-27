@@ -9,6 +9,7 @@ import java.util.function.IntSupplier;
 import me.mrhakan.agalarhack.services.ClientServices;
 import me.mrhakan.agalarhack.services.HudScale;
 import me.mrhakan.agalarhack.services.ThemeService;
+import me.mrhakan.agalarhack.skin.GameSkin;
 import me.mrhakan.agalarhack.services.ThemeService.Theme;
 import me.mrhakan.agalarhack.ui.components.ColorSwatch;
 import me.mrhakan.agalarhack.ui.components.ThemeTile;
@@ -63,7 +64,11 @@ public final class ThemeScreen extends WindowScreen {
                     refresh();
                 })));
         if (editing.style != ThemeService.Style.TILE) {
-            switchRow("Minecraft too", "Its menus, HUD and font, once this is saved", editing.dressGame, value -> editing.dressGame = value);
+            switchRow("Minecraft too", "Its menus, HUD and font, once this is saved", editing.dressGame, value -> { editing.dressGame = value; refresh(); });
+            // What a style does not have yet is not offered.
+            if (editing.dressGame && GameSkin.has(editing.style, GameSkin.Part.WORLD)) switchRow("World", "Blocks, items and creatures", editing.dressWorld, value -> editing.dressWorld = value);
+            if (editing.dressGame && GameSkin.has(editing.style, GameSkin.Part.LIGHT)) switchRow("Light", "Mist, glow and colours. Off is faster", editing.dressLight, value -> editing.dressLight = value);
+            if (editing.dressGame && GameSkin.has(editing.style, GameSkin.Part.SOUNDS)) switchRow("Sounds", "Menus, fights, digging and music", editing.dressSounds, value -> editing.dressSounds = value);
         }
         slider("Panel opacity", "How much of the world shows through", 0.2, 1, editing.panelOpacity, value -> editing.panelOpacity = value);
         slider("Corner cut", "0 is square", 0, 12, editing.cornerRadius, value -> editing.cornerRadius = (int) Math.round(value));

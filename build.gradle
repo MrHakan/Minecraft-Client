@@ -57,6 +57,22 @@ fabricApi {
     }
 }
 
+// Sodium and Iris beside the client, for a run of the client game tests: -PrenderMods=sodium or -PrenderMods=sodium,iris.
+// Most people play with them, and both exchange the part of the game that draws the world. They are there for that run
+// only: nothing here compiles against them, and none of it reaches the jar.
+def renderMods = (project.findProperty('renderMods') ?: '').toString().split(',').findAll { it }
+if (renderMods) {
+    repositories {
+        exclusiveContent {
+            forRepository { maven { name = 'Modrinth'; url = 'https://api.modrinth.com/maven' } }
+            filter { includeGroup 'maven.modrinth' }
+        }
+    }
+    dependencies {
+        renderMods.each { mod -> gametestRuntimeOnly "maven.modrinth:${mod}:${project.property("${mod}_version")}" }
+    }
+}
+
 processResources {
     inputs.property "version", project.version
     inputs.property "commit", buildCommit
@@ -262,6 +278,8 @@ def gameTestGroups = [
         // Swimming belongs with travel, which has no time left for it.
         modules: ['ModuleBehaviourGameTest', 'NewModulesGameTest', 'SwimGameTest'],
         travel : ['NavigatorGameTest', 'ForesightGameTest', 'JourneyGameTest', 'FlightGameTest', 'BuilderGameTest', 'TravelCampaignGameTest'],
+        // Once as it is and once with other people's renderers beside it: SMOKE_RENDER_MODS in tools/smoke-client.sh.
+        world  : ['SkinWorldGameTest'],
         grind  : ['SurvivalTasksGameTest', 'WildCampaignGameTest', 'NetherCampaignGameTest'],
 ]
 tasks.named('processGametestResources') {

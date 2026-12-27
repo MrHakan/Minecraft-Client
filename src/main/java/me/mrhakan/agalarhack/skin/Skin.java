@@ -59,6 +59,15 @@ interface Skin {
 
     HudParts hud();
 
+    /** What becomes of the pictures of the world, or null when they stay as they are. */
+    default WorldPaint world() { return null; }
+
+    /** Whether there is a light of the skin's own in its folder. */
+    default boolean lights() { return false; }
+
+    /** What becomes of the sounds of the game, or null when they stay as they are. What it brings itself is listed in {@code sounds.json} in its folder. */
+    default SoundMood sounds() { return null; }
+
     /** The parts of the HUD a skin draws itself. Each is called when the game would have drawn its own. */
     interface HudParts {
         void hotbar(GuiGraphicsExtractor g);

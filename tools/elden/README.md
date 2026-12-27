@@ -10,6 +10,9 @@ python3 backdrops.py ../../src/main/resources
 ```
 
 - `sprites.py`: light, hairlines, frames, bars, the emblem and the ring behind the name of the game.
+- `tree.py`: the tree of light on the horizon of the world. `sky.py`: the sun and the moon.
+- `sounds.py`: every sound and the music, worked out from sines and noise. Needs `ffmpeg` for Ogg Vorbis; with names after the folder it makes
+  only those, such as `python3 sounds.py ../../src/main/resources death music`.
 - `backdrops.py`: the land under the tree, once by day and once hardly there, and the mist of the menus. It takes about a minute
   and a half.
 

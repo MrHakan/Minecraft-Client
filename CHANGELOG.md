@@ -4,6 +4,22 @@ Releases are numbered **2.x.yy**: `x` is the major version and `yy` a two-digit 
 [Versioning](README.md#versioning)). Every version needs a section here before it can be merged; CI
 publishes the section as the GitHub release notes.
 
+## [2.7.00] - 2026-12-27
+
+### ELDEN RING dresses the whole world
+The theme used to stop at menus, HUD and font. Now it goes for everything you see and hear.
+
+- **Every block, item and creature is repainted**, more than two and a half thousand pictures: stone turns to weathered walls with light on every edge, metal
+  looks forged, wood has a grain, grass goes olive and the trees turn gold. Ores can still be told apart at a glance.
+- **A light of its own**: golden mist over the land, soft shadows in corners, glow around whatever shines, rays from the sun, and a tree of
+  light on the horizon, always in the same direction, by day in the haze and at night the brightest thing there is. The sun and the moon are new too.
+- **Sounds and music of its own**: menus, blades, shields, falling, dying, levelling up, breaking stone, bells and caves, one piece for the menu and two for the
+  world. Whatever walks at night, doors and armour sound a little deeper.
+- **World**, **Light** and **Sounds** under **Theme** switch each of them off. High contrast leaves the game as it is.
+- It works with Sodium and Iris installed, also with a shader pack on, and every change is now tested with both.
+- All of it is drawn, painted and worked out for this client. Nothing is taken from the game ELDEN RING, and the pictures are painted from your own copy of
+  Minecraft while it loads. That takes a few seconds longer than before.
+
 ## [2.6.01] - 2026-12-27
 
 ### It swims

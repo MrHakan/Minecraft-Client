@@ -5,6 +5,8 @@
   "compatibilityLevel": "JAVA_25",
   "client": [
     "AbstractWidgetMixin",
+    "BiomeMixin",
+    "BlockColorsMixin",
     "BlockItemAccessor",
     "BlockLightCacheMixin",
     "BlockMixin",
@@ -23,6 +25,8 @@
     "MultiPlayerGameModeAccessor",
     "PackSourceMixin",
     "PlayerEdgeMixin",
+    "PostChainAccessor",
+    "PostPassAccessor",
     "ScreenMixin",
     "SectionCompilerMixin",
     "StringWidgetMixin"

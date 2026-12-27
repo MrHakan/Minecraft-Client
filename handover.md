@@ -1,6 +1,21 @@
 # Agalar Hack — AI agent handover
 
-## CURRENT STATE — 2.6.01 (2026-12-27)
+## CURRENT STATE — 2.7.00 (2026-12-27)
+
+A style can dress the world as well as the interface; ELDEN RING is the first to. The other three are to follow, each with a `WorldPaint`, a light and sounds of its own:
+
+- **Pictures** (`Part.WORLD`): `SkinPack.paintWorld` hands every picture under `textures/` of the player's own game to `Skin.world()`. `WorldPaint` finds the first rule that fits the
+  name; `Tone` changes colours and `Relief` redraws at up to four times the size, with light and grain. Rules are looked through in order, so ores come before stone.
+  Never paint `trims/` and `palettes/`: the game looks their colours up by the exact number. ImageIO brightens grey PNGs, `NativeImage` does not, so previews made outside the game mislead.
+- **Colours without a picture** (`WorldTint`): biomes with a colour of their own, water, and birch and spruce leaves, whose green is a constant. Sodium takes both of these up.
+- **Light** (`Part.LIGHT`): the game asks for the post effect `minecraft:end_of_frame` in every frame and has none, so a skin's pack brings one. While any effect runs, the game keeps the depth of world and hand
+  for it. `SceneLight` swaps the uniform block `Scene` for the numbers of the frame and puts the old one back right after, because the game closes it on a reload. Block and include have to agree; a test checks.
+  Depth is 0 far away, and black in `environment/celestial` has to stay black, or the quad of the sun shows.
+- **Sounds** (`Part.SOUNDS`): `skins/<folder>/sounds.json` says which event plays what, `SoundMood` lowers the pitch of others by a line in the game's own list. Positional sounds have to be mono.
+- `-PrenderMods=sodium,iris` puts both beside the client for a test run. CI does so for the group `world`. All modules of `ModuleBehaviourGameTest` and `NewModulesGameTest` work
+  there but one: **Xray does nothing with Sodium installed**, because Sodium builds its meshes without `SectionCompiler`. That was so before.
+
+## 2.6.01 (2026-12-27)
 
 Swimming, rewritten (`Navigator.flatOut` and what follows it; `SwimGameTest` measures it in basins and over a real sea):
 
