@@ -87,11 +87,10 @@ class LikenessTest {
     }
 
     /**
-     * In what the hand is known not to be like people's yet. Every stroke of it has the one shape that the average of many
-     * strokes has, while single ones are uneven and fastest early or late. A limit is never moved for it, and
-     * this list may only ever get shorter; see docs/HUMAN_PLAY.md.
+     * In what the hand is known not to be like people's yet: nothing, since every stroke has a shape of its own. A limit is never moved for
+     * it, and this list may only ever get shorter; see docs/HUMAN_PLAY.md.
      */
-    private static final Set<Habit> FOUND = EnumSet.of(Habit.STROKE_PEAK, Habit.STROKE_MIDDLE);
+    private static final Set<Habit> FOUND = EnumSet.noneOf(Habit.class);
 
     /** Turns from 6 to 100 degrees, one after another, by the hand of the client. Only how it turns, not when or where to. */
     @Test void theHandTurnsLikeAPersons() {

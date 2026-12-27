@@ -40,7 +40,7 @@ public final class LikenessGameTest implements FabricClientGameTest {
     private static final int LEG = 110, VIEW = 6, ROUNDS = 6, STRIDE = 96;
 
     /** In what the navigator is known not to be like anybody yet. {@code LikenessTest} says when the strokes are put right, because there chance has no say in it. This list may only ever get shorter. */
-    private static final Set<Habit> FOUND = EnumSet.of(Habit.STROKE_PEAK, Habit.STROKE_MIDDLE);
+    private static final Set<Habit> FOUND = EnumSet.noneOf(Habit.class);
 
     private ClientGameTestContext context;
     private TestSingleplayerContext world;
