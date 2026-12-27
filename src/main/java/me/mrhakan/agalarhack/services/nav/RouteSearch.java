@@ -80,10 +80,14 @@ public final class RouteSearch {
     private byte[] move = new byte[4096], rise = new byte[4096];
     private short[] placed = new short[4096];
     private double[] spent = new double[4096], left = new double[4096];
+    /** What it costs to be in a cell, whatever move leads there. It takes some looking about, so it is worked out once. */
+    private double[] extra = new double[4096];
     /** Ticks since the last breath. */
     private float[] held = new float[4096];
     private int[] table = new int[16384];
     private int[] heap = new int[4096];
+    /** The scores of what is in the heap, in the same order. Looked up by way of the node, each comparison is two misses of the cache. */
+    private double[] scores = new double[4096];
     private int heaped;
 
     private final int[] best = new int[PATIENCE.length];
@@ -511,15 +515,17 @@ public final class RouteSearch {
 
     private void offer(Move how, int x, int y, int z, int height, double cost, int blocks) {
         if (cost == Costs.INFINITE || Double.isNaN(cost)) return;
-        double total = from == NONE ? cost : spent[from] + cost + terrain.blame(x, y, z) + terrain.danger(x, y, z), breath = 0;
+        int node = find(x, y, z);
+        // Most cells are offered from all sides, and nearly always for more than they have been reached for already.
+        if (node != NONE && spent[from] + cost + extra[node] >= spent[node] - 1e-9) return;
+        double more = from == NONE ? 0 : node != NONE ? extra[node] : terrain.blame(x, y, z) + terrain.danger(x, y, z);
+        double total = from == NONE ? cost : spent[from] + cost + more, breath = 0;
         if (from != NONE && (terrain.at(x, y + 1, z) & WATER) != 0) {
             // The time it takes, without what was put on top to make a dive unattractive.
             breath = held[from] + (cost > Costs.UNDERWATER ? Math.max(Costs.SWIM_DEEP, cost - Costs.UNDERWATER) : cost);
             if (breath > rules.breath()) return;
         }
-        int node = find(x, y, z);
-        if (node == NONE) node = add(x, y, z);
-        else if (total >= spent[node] - 1e-9) return;
+        if (node == NONE) { node = add(x, y, z); extra[node] = more; }
         spent[node] = total;
         held[node] = (float) breath;
         parent[node] = from;
@@ -534,7 +540,7 @@ public final class RouteSearch {
     }
 
     private void enqueue(int node) {
-        if (heaped == heap.length) heap = Arrays.copyOf(heap, heaped * 2);
+        if (heaped == heap.length) { heap = Arrays.copyOf(heap, heaped * 2); scores = Arrays.copyOf(scores, heaped * 2); }
         slot[node] = heaped;
         heap[heaped++] = node;
         rise(slot[node]);
@@ -569,7 +575,7 @@ public final class RouteSearch {
         nx = Arrays.copyOf(nx, size); ny = Arrays.copyOf(ny, size); nz = Arrays.copyOf(nz, size);
         parent = Arrays.copyOf(parent, size); slot = Arrays.copyOf(slot, size);
         move = Arrays.copyOf(move, size); rise = Arrays.copyOf(rise, size); placed = Arrays.copyOf(placed, size);
-        spent = Arrays.copyOf(spent, size); left = Arrays.copyOf(left, size); held = Arrays.copyOf(held, size);
+        spent = Arrays.copyOf(spent, size); left = Arrays.copyOf(left, size); extra = Arrays.copyOf(extra, size); held = Arrays.copyOf(held, size);
         table = new int[size * 4];
         Arrays.fill(table, NONE);
         for (int node = 0; node < count; node++) insert(node);
@@ -594,21 +600,21 @@ public final class RouteSearch {
         double score = score(node);
         while (at > 0) {
             int up = at - 1 >> 1;
-            if (score(heap[up]) <= score) break;
-            heap[at] = heap[up]; slot[heap[at]] = at;
+            if (scores[up] <= score) break;
+            heap[at] = heap[up]; scores[at] = scores[up]; slot[heap[at]] = at;
             at = up;
         }
-        heap[at] = node; slot[node] = at;
+        heap[at] = node; scores[at] = score; slot[node] = at;
     }
 
     private void sink(int at) {
         int node = heap[at];
         double score = score(node);
         for (int down; (down = 2 * at + 1) < heaped; at = down) {
-            if (down + 1 < heaped && score(heap[down + 1]) < score(heap[down])) down++;
-            if (score(heap[down]) >= score) break;
-            heap[at] = heap[down]; slot[heap[at]] = at;
+            if (down + 1 < heaped && scores[down + 1] < scores[down]) down++;
+            if (scores[down] >= score) break;
+            heap[at] = heap[down]; scores[at] = scores[down]; slot[heap[at]] = at;
         }
-        heap[at] = node; slot[node] = at;
+        heap[at] = node; scores[at] = score; slot[node] = at;
     }
 }

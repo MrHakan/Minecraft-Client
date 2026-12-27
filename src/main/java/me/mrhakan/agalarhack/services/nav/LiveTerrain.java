@@ -40,6 +40,10 @@ final class LiveTerrain implements Terrain {
     private final List<BlockPos> geysers = new ArrayList<>();
     private long lastKey = Long.MIN_VALUE;
     private int[] last;
+    /** Those sections and chunks looked at lately, each at a place of its own: a search goes back and forth between a few dozen. */
+    private final long[] nearKeys = new long[512], groundKeys = new long[256];
+    private final int[][] near = new int[512][];
+    private final LevelChunkSection[][] grounds = new LevelChunkSection[256][];
 
     /**
      * @param keep       blocks that must stay whatever they are made of
@@ -73,9 +77,13 @@ final class LiveTerrain implements Terrain {
     }
 
     private int[] section(long key) {
-        last = sections.computeIfAbsent(key, missing -> new int[4096]);
+        int place = (int) (key * 0x9E3779B97F4A7C15L >>> 55);
+        if (nearKeys[place] != key || near[place] == null) {
+            near[place] = sections.computeIfAbsent(key, missing -> new int[4096]);
+            nearKeys[place] = key;
+        }
         lastKey = key;
-        return last;
+        return last = near[place];
     }
 
     /** One block out of its frame and the whole portal is gone, and with it the way home. */
@@ -123,7 +131,9 @@ final class LiveTerrain implements Terrain {
 
     private BlockState state(int x, int y, int z) {
         long key = (long) (x >> 4) << 32 ^ z >> 4 & 0xffffffffL;
-        LevelChunkSection[] ground = chunks.get(key);
+        int place = z >> 4 & 15 | (x >> 4 & 15) << 4;
+        LevelChunkSection[] ground = groundKeys[place] == key ? grounds[place] : null;
+        if (ground == null) ground = chunks.get(key);
         if (ground == null) {
             LevelChunk chunk = level.getChunkSource().getChunkNow(x >> 4, z >> 4);
             if (chunk != null) {
@@ -133,6 +143,8 @@ final class LiveTerrain implements Terrain {
             if (ground == null) return null;
             chunks.put(key, ground);
         }
+        grounds[place] = ground;
+        groundKeys[place] = key;
         return ground[level.getSectionIndex(y)].getBlockState(x & 15, y & 15, z & 15);
     }
 
