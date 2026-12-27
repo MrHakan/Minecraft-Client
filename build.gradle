@@ -282,8 +282,8 @@ def gameTestGroups = [
         client : ['ClientScreensGameTest', 'ModuleLifecycleGameTest', 'AutoGrindLifeGameTest', 'RemainingSafetyGameTest', 'InventoryRecoveryGameTest',
                   'WorldTransitionGameTest', 'InventoryContentionGameTest', 'ProfileBindingGameTest', 'ExternalAddonGameTest',
                   'VisualAcceptanceGameTest', 'ModuleBrowserGameTest', 'InterfaceTourGameTest', 'SkinGameTest', 'DedicatedServerGameTest'],
-        // Swimming and dead ends belong with travel, which has no time left for them.
-        modules: ['ModuleBehaviourGameTest', 'NewModulesGameTest', 'SwimGameTest', 'DeadEndGameTest'],
+        // Swimming, dead ends and pace belong with travel, which has no time left for them.
+        modules: ['ModuleBehaviourGameTest', 'NewModulesGameTest', 'SwimGameTest', 'DeadEndGameTest', 'PaceGameTest'],
         travel : ['NavigatorGameTest', 'ForesightGameTest', 'JourneyGameTest', 'FlightGameTest', 'BuilderGameTest', 'TravelCampaignGameTest'],
         // Once as it is and once with other people's renderers beside it: SMOKE_RENDER_MODS in tools/smoke-client.sh.
         world  : ['SkinWorldGameTest'],

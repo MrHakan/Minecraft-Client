@@ -136,6 +136,7 @@ public final class Navigator {
     private final java.util.SplittableRandom chance = new java.util.SplittableRandom();
     private int gaspAgain;
     private final Map<Long, Double> blamed = new HashMap<>();
+    private final MoveTimes times = new MoveTimes();
     private final Remembered<net.minecraft.world.level.chunk.LevelChunkSection[]> passed = new Remembered<>();
     /** The world as it is this tick. */
     private LiveTerrain now;
@@ -180,6 +181,7 @@ public final class Navigator {
         if (active() && owner.equals(this.owner) && goal.equals(this.goal)) return true;
         halt();
         blamed.clear();
+        times.clear();
         gasping = burning = false;
         burnAgain = doubts = 0;
         gaspAgain = 0;
@@ -193,6 +195,8 @@ public final class Navigator {
     }
 
     public State state() { return state; }
+    /** What the moves of this journey, or the last one, have taken so far. */
+    MoveTimes times() { return times; }
     public boolean active() { return state == State.SEARCHING || state == State.MOVING; }
     /** Whether this owner's journey is the one that is, or last was, under way. */
     public boolean owns(String owner) { return owner.equals(this.owner); }
@@ -618,6 +622,7 @@ public final class Navigator {
 
     private void end(State result, String why) {
         halt();
+        LOGGER.debug("{} {}: {}", owner, result, times);
         state = result;
         problem = why;
         listener.ended(owner, result, why);
@@ -636,7 +641,7 @@ public final class Navigator {
             // Somewhere else now, and for a good reason. The way goes on from here.
             if (reacted) { reacted = false; if (route != null) replan(); }
             if (gasp() || burns()) return;
-            if (route == null) think();
+            if (route == null) { times.thought(); think(); }
             else follow();
             if (active()) mindTheStep();
         } catch (RuntimeException failure) {
@@ -858,6 +863,7 @@ public final class Navigator {
     }
 
     private void reached(int i) {
+        if (i >= index && index > 0) times.passed(route.steps(), index, i, Math.max(1, stepTicks));
         index = i + 1;
         stepTicks = 0;
         linedUp = false;
