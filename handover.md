@@ -1,6 +1,14 @@
 # Agalar Hack — AI agent handover
 
-## CURRENT STATE — 2.8.00 (2026-12-27)
+## CURRENT STATE — 2.8.01 (2026-12-27)
+
+On top of 2.8.00, which the next section describes:
+
+- **Stations**: ask `GrindStations.near`, `atHand` and `known`, never `stationPosition` alone. That remembers the last table wherever it is, and a task that was to put one down took it for its own (`GrindPlaceStationTask.placed`).
+- **Speed**: `Navigator.takePace` lets a `Body` run and hop on level ground, and the search counts in that (`Rules.run`). Anything new that makes the player faster belongs into `Body.Build`, or runs come down beside where they were thought to.
+- **`Whim`**: how far apart two journeys are is measured with `-Dagalarhack.likeness=twice` on `LikenessGameTest`, four rounds against each other, 13 minutes. Two rounds give anything from 0.34 to 0.53. The less greedy the search the more the toll does, and the more cells it looks at; `RECKONED` is that balance.
+
+## 2.8.00 (2026-12-27)
 
 All of `docs/PATHFINDING_PLAN.md`, on top of 2.7.00, which the next section describes:
 

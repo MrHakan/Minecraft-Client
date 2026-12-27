@@ -118,9 +118,10 @@ public final class LikenessGameTest implements FabricClientGameTest {
         for (Crowd.Score score : scores) LOGGER.info("  {}", score);
         double[] apart = Twice.gaps(rounds.get(0), rounds.get(1)).stream().mapToDouble(Double::doubleValue).sorted().toArray();
         double middle = apart.length == 0 ? Double.NaN : apart[apart.length / 2];
-        // Five people came past somewhere often enough. That is too few for a limit, so it is only said.
+        // Five people came past somewhere often enough. That is too few for a limit, and so are two rounds for a figure: they give 0.34 to 0.53. Half of the least of anybody is asked for, which it was far from while every journey went the same way.
         LOGGER.info("  the same way twice: {} blocks apart over {} legs, people {}", String.format(Locale.ROOT, "%.2f", middle), apart.length, java.util.Arrays.toString(Crowd.recorded().beside()));
 
+        if (apart.length > 5 && middle < Crowd.recorded().beside()[0] / 2) throw new AssertionError("Went the same way twice, only " + middle + " blocks beside the first");
         if (ticks < Crowd.TICKS) throw new AssertionError("Only " + ticks + " ticks of walking, and the limits are for " + Crowd.TICKS);
         Set<Habit> over = EnumSet.noneOf(Habit.class), off = EnumSet.noneOf(Habit.class);
         for (Crowd.Score score : scores) { if (!score.human()) over.add(score.habit()); if (score.nobody()) off.add(score.habit()); }

@@ -59,20 +59,47 @@ final class Stride {
     private final List<Step> steps;
     /** Where on the way each step is, in blocks, and what it takes to get there. */
     private final double[] far, price;
+    /** The line that is run along: through the middle of every step, or as far beside it as one feels like where there is room. */
+    private final double[] lineX, lineZ;
     private final Ground ground;
 
     /** @param steps of the way that can be run, beginning with the one that was made last */
-    Stride(List<Step> steps, Ground ground) {
+    Stride(List<Step> steps, Ground ground) { this(steps, ground, Whim.NONE); }
+
+    /** @param whim how far beside the way to run */
+    Stride(List<Step> steps, Ground ground, Whim whim) {
         this.steps = steps;
         this.ground = ground;
+        lineX = new double[steps.size()];
+        lineZ = new double[steps.size()];
+        for (int i = 0; i < steps.size(); i++) lay(i, whim);
         far = new double[steps.size()];
         price = new double[steps.size()];
         for (int i = 1; i < steps.size(); i++) {
             Step from = steps.get(i - 1), to = steps.get(i);
-            far[i] = far[i - 1] + Math.hypot(to.x() - from.x(), to.z() - from.z());
+            far[i] = far[i - 1] + Math.max(Math.hypot(lineX[i] - lineX[i - 1], lineZ[i] - lineZ[i - 1]), 0.1);
             price[i] = price[i - 1] + Math.max(to.cost(), 1);
         }
     }
+
+    private void lay(int i, Whim whim) {
+        Step step = steps.get(i);
+        double x = step.x() + 0.5, z = step.z() + 0.5, east = whim.x(x, z), south = whim.z(x, z);
+        for (double share = 1; share > 0.2; share -= 0.2) if (roomy(step, x + east * share, z + south * share)) { x += east * share; z += south * share; break; }
+        lineX[i] = x;
+        lineZ[i] = z;
+    }
+
+    /** Whether the whole of the body has as good a place there as on the way itself. */
+    private boolean roomy(Step step, double x, double z) {
+        for (int corner = 0; corner < 4; corner++) {
+            int cx = (int) Math.floor(x + ((corner & 1) == 0 ? -0.3 : 0.3)), cz = (int) Math.floor(z + ((corner & 2) == 0 ? -0.3 : 0.3));
+            if ((cx != step.x() || cz != step.z()) && !bears(cx, step.y(), cz)) return false;
+        }
+        return true;
+    }
+
+    private boolean bears(int x, int y, int z) { return ground.welcome(x, y, z) && ground.lands(x, y, z) && !ground.touchy(x, y, z); }
 
     /** Whether a step can be run at all: nothing to be dug, opened, built or swum. The ground has to be looked at besides. */
     static boolean runs(Step from, Step to) {
@@ -277,8 +304,8 @@ final class Stride {
         double nearest = Double.MAX_VALUE, at = from;
         for (int i = 1; i < far.length; i++) {
             if (far[i] < from || far[i - 1] > to) continue;
-            double ax = steps.get(i - 1).x() + 0.5, az = steps.get(i - 1).z() + 0.5, dx = steps.get(i).x() + 0.5 - ax, dz = steps.get(i).z() + 0.5 - az;
-            double share = Math.clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz), 0, 1), off = Math.hypot(x - ax - dx * share, z - az - dz * share);
+            double ax = lineX[i - 1], az = lineZ[i - 1], dx = lineX[i] - ax, dz = lineZ[i] - az;
+            double share = Math.clamp(((x - ax) * dx + (z - az) * dz) / Math.max(dx * dx + dz * dz, 1e-6), 0, 1), off = Math.hypot(x - ax - dx * share, z - az - dz * share);
             if (off < nearest - 1e-9) { nearest = off; at = far[i - 1] + (far[i] - far[i - 1]) * share; }
         }
         return at;
@@ -288,8 +315,7 @@ final class Stride {
         int i = 1;
         while (i < far.length - 1 && far[i] < at) i++;
         double share = Math.clamp((at - far[i - 1]) / (far[i] - far[i - 1]), 0, 1);
-        Step from = steps.get(i - 1), to = steps.get(i);
-        return new double[] { from.x() + 0.5 + (to.x() - from.x()) * share, from.z() + 0.5 + (to.z() - from.z()) * share };
+        return new double[] { lineX[i - 1] + (lineX[i] - lineX[i - 1]) * share, lineZ[i - 1] + (lineZ[i] - lineZ[i - 1]) * share };
     }
 
     private static double wrap(double degrees) { return degrees - 360 * Math.round(degrees / 360); }

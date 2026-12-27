@@ -131,6 +131,8 @@ column first and looks again when they are. A journey is only ever stopped by wh
 you send yourself somewhere with `.goto` during a run, AutoGrind pauses and says so instead of taking
 the wheel back. What a journey may do on the way, such as digging or bridging, is set in the
 **Pathfinder** module, and a journey that cannot be finished pauses with the reason.
+A crafting table or furnace within 8 blocks is used. One up to 24 blocks back is gone back to only when another would have to be gathered for (`GrindExecutionPlan.Near`); otherwise a new one
+is made and put down where the work is. Whoever has one in the pack never walks back for another.
 Lost portable crafting/furnace stations can be recreated near the player after a mining journey.
 
 Other modules may be on. Those that would work against it wait while it runs and carry on afterwards (see `Company`), and

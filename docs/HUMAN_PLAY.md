@@ -115,7 +115,7 @@ recordings, for a unit test and for a client game test.
 
 - **Its strokes were too even**, each with the shape that the median of many has. Now every one has a shape of its own.
 - **WINDING is the nearest to its limit.** The navigator goes straighter than people, who explore and gather. It will be over it now and then, as one person in twenty is.
-- **It goes the same way twice.** The second time round it is 0.13 to 0.18 blocks beside the first, where it was 0.07 and 0.11; people are 0.42 to 0.85.
+- **It no longer goes the same way twice.** The second time round it is 0.34 to 0.53 blocks beside the first, where it was 0.13 to 0.18 and people are 0.42 to 0.85, and nearly half of the stretches lead somewhere else altogether. `Whim` does that.
 
 A limit is never moved to let the navigator pass. With fourteen habits it is nothing unusual to miss one, for people as well. So `LikenessGameTest` fails when a habit is further off than that of anybody recorded, or when
 more than three besides the known ones are over their limits at once. What is known to be unlike anybody would be named in `FOUND` there and in `LikenessTest` (both are empty), and the latter also fails once it is put right. Those lists may only ever get shorter. Three machine-like hands, one that snaps, one at a steady speed and one that slows down evenly, are told from people, which is tested as well.
@@ -126,7 +126,7 @@ person holds jump for 37% of the time they run, the middle half 25 to 46%, and n
 **What it cannot say.**
 
 - Reaction time. In 331 cases of somebody being hurt, neither keys nor view show any change afterwards that can be told from what they do anyway, so the recordings give no figure.
-- Going the same way twice. Five people came past the same places often enough, 49 stretches of twelve blocks in all, and were 0.42 to 0.85 blocks beside their first way. That is too few for a limit and is only reported.
+- Going the same way twice. Five people came past the same places often enough, 49 stretches of twelve blocks in all, and were 0.42 to 0.85 blocks beside their first way. That is too few for a limit; the game test asks for half of the least of them.
 - People there explore and gather. The navigator knows where it is going, and a part of the distance in WINDING, PITCH and ASIDE is that.
 - Whether anybody watching would notice. [Milani and others](https://arxiv.org/abs/2303.02160) found that judges go by the smoothness of the movement in 40 to 49% of the reasons they give, which is what the strokes and rests are about.
 

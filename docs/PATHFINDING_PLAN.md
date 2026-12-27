@@ -140,7 +140,8 @@ What had been planned:
   to those of a recorded walk of the navigator, played back. Either alone comes out wrong for the other: a fit to the first was like nobody in 33 of 40 playbacks of the second.
 - **And.** A stroke no longer does all that is left in its last tick when the mark has moved meanwhile. Over open ground the navigator makes for a point up to a block and a half beside the way.
 - **Gain** [here, `LikenessGameTest`]. In ten rounds of the client no habit was like nobody's, and in nine of them none was over its limit. STROKE_PEAK is 0.03 to 0.16 off where it was 0.31 and 0.32 (limit 0.14), STROKE_MIDDLE 0.02 to 0.05 where it was 0.07 and 0.10 (limit 0.05).
-  Going the same way twice is still far from people: 0.13 to 0.18 blocks apart, and people 0.42 to 0.85.
+  Going the same way twice was still far from people then: 0.13 to 0.18 blocks apart, and people 0.42 to 0.85. Since 2.8.01 it is about half a block (`Whim`): each journey pays a toll of its own, up to 1.4 ticks a cell, and strays up to two blocks from the way where the ground is level. Straying on
+  slopes as well was tried and left out: a block lower beside the way it took itself for lost. Seven legs side by side took 3,953 ticks with it and 3,863 without.
 - **What it brought to light.** With turns that take as long as people's, three places failed now and then that had relied on the view being quick or dead straight: the leaf of an open door, a jump beside a drop before the view had turned, and a block of which less could be seen than the hand is exact. All three are put right.
 
 ### 6. Hold failures against the step: done

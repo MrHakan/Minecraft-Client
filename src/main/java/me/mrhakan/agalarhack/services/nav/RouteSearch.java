@@ -125,6 +125,10 @@ public final class RouteSearch {
     /** For whoever sets out under water: for how many ticks what air is left lasts until the first breath. Before the search begins. */
     void airFor(double ticks) { if (rules.breath() != Integer.MAX_VALUE) held[0] = (float) (rules.breath() - ticks); }
 
+    /** Where whoever goes would rather go, with nothing to choose between two ways. Before the search begins. */
+    RouteSearch feeling(Whim whim) { this.whim = whim; return this; }
+    private Whim whim = Whim.NONE;
+
     /** Looks for a better way, which takes longer. Before the search begins. */
     void takeTime() { greed = PATIENT; }
 
@@ -172,7 +176,7 @@ public final class RouteSearch {
         List<Route.Step> steps = new ArrayList<>();
         for (int at = node; at != NONE; at = parent[at]) {
             steps.add(new Route.Step(MOVES[move[at]], nx[at], ny[at], nz[at], rise[at],
-                    parent[at] == NONE ? 0 : spent[at] - spent[parent[at]]));
+                    parent[at] == NONE ? 0 : spent[at] - spent[parent[at]] - whim.toll(nx[at], nz[at])));
         }
         Collections.reverse(steps);
         route = new Route(Straight.of(terrain, steps, rules.run()), result == Status.FOUND, spent[node]);
@@ -558,7 +562,7 @@ public final class RouteSearch {
         int node = find(x, y, z);
         // Most cells are offered from all sides, and nearly always for more than they have been reached for already.
         if (node != NONE && spent[from] + cost + blame + extra[node] >= spent[node] - 1e-9) return;
-        double more = from == NONE ? 0 : node != NONE ? extra[node] : terrain.blame(x, y, z) + terrain.danger(x, y, z);
+        double more = from == NONE ? 0 : node != NONE ? extra[node] : terrain.blame(x, y, z) + terrain.danger(x, y, z) + whim.toll(x, z);
         double total = from == NONE ? cost : spent[from] + cost + blame + more, breath = 0;
         if (from != NONE && (terrain.at(x, y + 1, z) & WATER) != 0) {
             // The time it takes, without what was put on top to make a dive unattractive.
@@ -600,7 +604,7 @@ public final class RouteSearch {
         nx[node] = x; ny[node] = y; nz[node] = z;
         slot[node] = NONE;
         // Goals reckon with an ordinary run.
-        double estimate = goal.estimate(x, y, z) * rules.run() / Costs.SPRINT;
+        double estimate = goal.estimate(x, y, z) * (rules.run() + whim.usual()) / Costs.SPRINT;
         left[node] = lessons == null ? estimate : Math.max(estimate, lessons.at(x, y, z));
         insert(node);
         return node;

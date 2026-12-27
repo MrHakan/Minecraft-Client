@@ -126,9 +126,11 @@ public final class Navigator {
     private String feared;
     /** Whether this stretch is hopped along, and how near danger was when it was last looked at. */
     private boolean lively;
-    /** How far to one side of the way one is making for just now, in blocks, how far that may be, and how much open ground ahead it takes. */
-    private double stray;
-    private static final double ASTRAY = 1.5, OPEN = 5;
+    /** Where this journey would rather go when nothing speaks against it, and how much open ground ahead that takes. */
+    private Whim whim = Whim.NONE;
+    private static final double OPEN = 5;
+    /** One gets where one is making for only slowly, and before that it is somewhere else again. So the further off it is, in blocks, the more is made of it. */
+    private static final double SLOWLY = 5;
     private int mood, wary;
     /** Whether the last tick was for getting out of the way of something. */
     private boolean reacted;
@@ -197,6 +199,7 @@ public final class Navigator {
         blamed.forget();
         times.clear();
         lessons.forget();
+        whim = wishes.get().natural() ? new Whim(chance.nextLong()) : Whim.NONE;
         gasping = burning = false;
         burnAgain = doubts = 0;
         gaspAgain = 0;
@@ -785,7 +788,7 @@ public final class Navigator {
                 return;
             }
             LiveTerrain ground = map();
-            search = new RouteSearch(ground, gasping ? air(ground) : burning ? water(ground) : goal, rules(), start.getX(), start.getY(), start.getZ(), Math.max(0, RouteSearch.stand(now, start.getX(), start.getY(), start.getZ())), gasping || burning ? null : lessons);
+            search = new RouteSearch(ground, gasping ? air(ground) : burning ? water(ground) : goal, rules(), start.getX(), start.getY(), start.getZ(), Math.max(0, RouteSearch.stand(now, start.getX(), start.getY(), start.getZ())), gasping || burning ? null : lessons).feeling(gasping || burning ? Whim.NONE : whim);
             if (mc.player.isUnderWater()) search.airFor(mc.player.getAirSupply() - SPARE_AIR);
         }
         switch (search.advance(STANDING_SLICE)) {
@@ -853,7 +856,7 @@ public final class Navigator {
         Step end = route.end();
         if (ahead == null) {
             if (mc.player.position().distanceTo(middle(end)) > LOOK_AHEAD) return;
-            ahead = new RouteSearch(map(), goal, rules(), end.x(), end.y(), end.z(), end.rise(), lessons);
+            ahead = new RouteSearch(map(), goal, rules(), end.x(), end.y(), end.z(), end.rise(), lessons).feeling(whim);
             ahead.takeTime();
         }
         // Better any way in time than a good one too late.
@@ -876,7 +879,7 @@ public final class Navigator {
     // ---------------------------------------------------------------- walking it
 
     private void follow() {
-        if (--mood <= 0) { mood = 30 + chance.nextInt(60); lively = chance.nextDouble() < LIVELY; stray = (chance.nextDouble() * 2 - 1) * ASTRAY; }
+        if (--mood <= 0) { mood = 30 + chance.nextInt(60); lively = chance.nextDouble() < LIVELY; }
         List<Step> steps = route.steps();
         for (int i = Math.min(index + 4, steps.size() - 1); i >= index; i--) if (isAt(steps.get(i), i > 0 ? steps.get(i - 1) : null)) { reached(i); break; }
         lookAhead();
@@ -1061,7 +1064,7 @@ public final class Navigator {
                 return true;
             }
             runFrom = index - 1;
-            stride = new Stride(stretch, footing);
+            stride = new Stride(stretch, footing, whim);
             run = stride.length() < SHORTEST_RUN ? List.of() : stride.best(body(now), hands.facing(), hops());
             if (run.isEmpty()) { stride = null; noRun = 4; return false; }
         }
@@ -1130,8 +1133,8 @@ public final class Navigator {
         double x = aim.x() + 0.5, z = aim.z() + 0.5, long_ = Math.hypot(x - at.x, z - at.z);
         // Over open ground nobody keeps to a line, or takes the same one twice.
         if (run && !careful && hands.natural() && long_ > OPEN) {
-            double aside = -(z - at.z) / long_ * stray, along = (x - at.x) / long_ * stray;
-            if (sweep(at, aim, x + aside, z + along, worst + 2)) { x += aside; z += along; }
+            double more = 1 + long_ / SLOWLY, east = whim.x(x, z) * more, south = whim.z(x, z) * more;
+            for (double share = 1; share > 0.2; share -= 0.2) if (sweep(at, aim, x + east * share, z + south * share, worst + 2)) { x += east * share; z += south * share; break; }
         }
         steer(x, z, run);
         if (run && !PlayerInputOverrides.asked().contains(Key.SNEAK)) hop(x, z, aim);
