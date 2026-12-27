@@ -1,6 +1,6 @@
 # Making the pathfinder a first-class one
 
-What others do, how ours compares, and what to change in which order. Nothing here is built yet; it is there to be argued about.
+What others do, how ours compares, and what to change in which order. The first step is built, the rest is there to be argued about.
 Every figure says where it comes from:
 
 - **[here]** measured in this repository, with the conditions next to it
@@ -76,20 +76,22 @@ The "at most 3%" that `RouteSearch` and FOUNDATION_SERVICES.md gave held for the
 
 **Where it fails** [here]
 
-- **It can run to and fro for ever.** A bay of bedrock 160 deep and 120 wide, four chunks loaded, the goal behind it: after 7,000 ticks the client had turned round 20 times between the same two places and would have
+- **It could run to and fro for ever**, until number 1 below. A bay of bedrock 160 deep and 120 wide, four chunks loaded, the goal behind it: after 7,000 ticks the client had turned round 20 times between the same two places and would have
   gone on. From the end of the bay the way out is chosen; from outside, the end is no longer loaded and straight in looks best again. In a bay 130 deep and 50 wide it turned round four times and arrived after 1,995 ticks, where about 1,030 would do.
 - With digging allowed, 160,000 cells are not enough for 512 blocks of hills in 10 of 16 cases. That does no harm as long as the world ends sooner than that.
 
 ## What to change, in this order
 
-### 1. Get out of dead ends
+### 1. Get out of dead ends: done
 
-- **What.** Keep what was seen of chunks that are no longer loaded, for the length of a journey, and hold it against a place that a stretch turned back there: *depression avoidance* ([Hernández and Baier 2012](https://arxiv.org/abs/1401.5854) [paper]).
-  Two bits a block are enough, for air, water, solid and to be avoided, as Baritone does it (`CachedChunk`) [source], which is 24 KB a chunk of 384 blocks. Our full 32 bits would be about 390 KB.
-- **Gain.** The only outright failure found, and not arriving is worse than arriving late. In the model a bay 160 deep goes from never arriving to arriving in five stretches [here].
-- **Not enough.** Cutting out what the way does twice when the next stretch is joined on, as soprano does [relayed], was tried in the client alone: it still turned round ten times in 3,300 ticks [here]. The way in and the way out are not on the route at the same time.
-- **Risk.** What is remembered may have changed. So it is only planned over, read afresh as soon as it is loaded, and never stepped on before.
-- **Proof.** `DeadEndGameTest`, run by its own name with `SMOKE_GROUP=deadEnd tools/smoke-client.sh`. It fails today and is in no group of `build.gradle` until this is built.
+- **What.** `Memory` keeps what a journey has read, for chunks that are no longer loaded. Half a byte a block and not two bits as Baritone has: a wall that must not be dug has to be told from one that can, or the way is planned through it again. At most 16 MB, for one journey. Only plans
+  see it; the navigator waits when the server has not sent the ground again.
+- **That was not enough** [here]. It got out of bays 160 deep, and not out of deeper or wider ones: searching all of what is remembered runs into the limit of 160,000 cells, and then the end of the bay is the nearest place to the goal again. So `Lessons` keeps for each cell searched in vain how far it has turned out to be, which is
+  Real-Time Adaptive A* (Koenig and Likhachev 2006), named from memory and not looked up again, and a search that runs into the limit goes on from its rim and not from the inside.
+- **Gain** [here]. The bay in the client, 160 deep: 1,952 ticks and two turns, where it had not arrived after 7,000 and 20. In the model every bay tried up to 300 deep and 220 wide, seeing 64 to 128 blocks, and every maze of long walls that has a way through.
+- **Cutting loops** when the next stretch is joined on, as soprano does [relayed], was tried alone before: ten turns in 3,300 ticks.
+- **What is left.** Lessons hold what was dangerous at the time against a place for the rest of the journey. A remembered way that has changed is found out on getting there.
+- **Proof.** `MemoryTest` and `DeadEndGameTest`.
 
 ### 2. Compare every move with its price, always
 

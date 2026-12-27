@@ -136,6 +136,11 @@ public final class Navigator {
     private final java.util.SplittableRandom chance = new java.util.SplittableRandom();
     private int gaspAgain;
     private final Map<Long, Double> blamed = new HashMap<>();
+    /** The ground this journey has looked at, and the two that searches are looking at now. */
+    private final Memory memory = new Memory();
+    /** What it has found out about how far it is, for its own goal. */
+    private final Lessons lessons = new Lessons();
+    private LiveTerrain searched, searchedAhead;
     /** The world as it is this tick. */
     private LiveTerrain now;
 
@@ -179,6 +184,8 @@ public final class Navigator {
         if (active() && owner.equals(this.owner) && goal.equals(this.goal)) return true;
         halt();
         blamed.clear();
+        memory.forget();
+        lessons.forget();
         gasping = burning = false;
         burnAgain = doubts = 0;
         gaspAgain = 0;
@@ -710,6 +717,9 @@ public final class Navigator {
 
     private LiveTerrain survey() { return new LiveTerrain(mc, tools, keep, preferences.breakBuilt(), true, preferences.avoidMobs(), blamed); }
 
+    /** The same for planning: where nothing is loaded, what was seen there before. */
+    private LiveTerrain chart() { return new LiveTerrain(mc, tools, keep, preferences.breakBuilt(), true, preferences.avoidMobs(), blamed, memory); }
+
     private void think() {
         // Thinking takes a few ticks, and beginning to swim again a second. So a swimmer goes on meanwhile.
         if (mc.player.isInWater() && mc.player.isSwimming() && !gasping && ++drifted <= LONGEST_DRIFT) {
@@ -722,8 +732,8 @@ public final class Navigator {
                 if (++waited > (start == null ? 200 : MAX_WAIT)) end(State.FAILED, start == null ? "there is nothing here to stand on" : "the world around you has not loaded");
                 return;
             }
-            LiveTerrain ground = survey();
-            search = new RouteSearch(ground, gasping ? air(ground) : burning ? water(ground) : goal, rules(), start.getX(), start.getY(), start.getZ(), Math.max(0, RouteSearch.stand(now, start.getX(), start.getY(), start.getZ())));
+            LiveTerrain ground = searched = chart();
+            search = new RouteSearch(ground, gasping ? air(ground) : burning ? water(ground) : goal, rules(), start.getX(), start.getY(), start.getZ(), Math.max(0, RouteSearch.stand(now, start.getX(), start.getY(), start.getZ())), gasping || burning ? null : lessons);
             if (mc.player.isUnderWater()) search.airFor(mc.player.getAirSupply() - SPARE_AIR);
         }
         switch (search.advance(STANDING_SLICE)) {
@@ -739,6 +749,7 @@ public final class Navigator {
                 replan();
             }
             case FOUND, PARTIAL -> {
+                searched.remember();
                 route = search.route();
                 search = null;
                 drifted = 0;
@@ -791,12 +802,13 @@ public final class Navigator {
         Step end = route.end();
         if (ahead == null) {
             if (mc.player.position().distanceTo(middle(end)) > LOOK_AHEAD) return;
-            ahead = new RouteSearch(survey(), goal, rules(), end.x(), end.y(), end.z(), end.rise());
+            ahead = new RouteSearch(searchedAhead = chart(), goal, rules(), end.x(), end.y(), end.z(), end.rise(), lessons);
         }
         switch (ahead.advance(WALKING_SLICE)) {
             case RUNNING -> { }
             case UNREACHABLE -> { ahead = null; aheadTried = true; }
             case FOUND, PARTIAL -> {
+                searchedAhead.remember();
                 // What has been walked is dropped, so a journey of any length stays a short list.
                 List<Step> left = route.steps().subList(index - 1, route.steps().size());
                 route = new Route(left, false, 0).then(ahead.route());
@@ -820,6 +832,14 @@ public final class Navigator {
         if (lost(from, to)) { retry(null); return; }
         // Digging is allowed the time it takes; everything else has a few seconds.
         if (++stepTicks > 80 + 4 * Math.min(to.cost(), 2000)) { retry(to); return; }
+        if ((now.at(to.x(), to.y(), to.z()) & Terrain.UNKNOWN) != 0) {
+            // The way leads over what is only remembered. It has to be seen again first, and the server is behind with it.
+            hands.stopDigging();
+            stepTicks = 0;
+            if (++waited > MAX_WAIT) end(State.FAILED, "the world around you has not loaded");
+            return;
+        }
+        waited = 0;
         if ((now.at(to.x(), to.y(), to.z()) & Terrain.UNSAFE) != 0) { retry(to); return; }
         if (closerThanPlanned()) { replan(); return; }
         // Over what burns, crouching all the way: from the step before it to the one after.

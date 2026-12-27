@@ -50,6 +50,9 @@ against worlds drawn as text.
   estimate 1.4 to 1, which measured 1 to 2% longer than the best route over 256 blocks of hills, and 10% in the worst case,
   while looking at an eighth to a twentieth of the cells. It is advanced in slices: 12 ms a tick
   standing still, 3 ms while walking. A search that meets the edge of the loaded world ends there.
+- `Memory` keeps what a journey has read of the ground, half a byte a block, for when it is no longer loaded. Only plans see it: nobody sets
+  foot on what is remembered before it is loaded again. `Lessons` keeps how far it has turned out to be from cells that led nowhere, for the
+  goal of the journey, so that the next stretch is not drawn there (Real-Time Adaptive A*). Together they got out of every dead end tried (`MemoryTest`).
 - `Harm` is what a fall, lava, fire and hot ground do to this player with what they wear and drank. The search
   prices a move in it (`Harm.price`), and nothing is chosen that leaves less than `Harm.RESERVE`.
 - Where it is too deep to drop, `Move.LEDGE` puts a block against the wall two further down and drops onto that. It takes a spare block, and is

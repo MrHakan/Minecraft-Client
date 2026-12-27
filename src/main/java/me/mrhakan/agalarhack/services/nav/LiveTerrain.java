@@ -38,6 +38,12 @@ final class LiveTerrain implements Terrain {
     private final List<BlockPos> geysers = new ArrayList<>();
     private long lastKey = Long.MIN_VALUE;
     private int[] last;
+    /** What was seen of chunks that are not loaded any more, or null for whoever is going to walk on it. */
+    private final Memory memory;
+
+    LiveTerrain(Minecraft mc, Toolbelt tools, Predicate<BlockPos> keep, boolean breakBuilt, boolean plans, boolean avoidMobs, Map<Long, Double> blamed) {
+        this(mc, tools, keep, breakBuilt, plans, avoidMobs, blamed, null);
+    }
 
     /**
      * @param keep       blocks that must stay whatever they are made of
@@ -45,8 +51,10 @@ final class LiveTerrain implements Terrain {
      * @param plans      whether a way is going to be planned over it, for which it matters what moves about there
      * @param avoidMobs  whether monsters are among what matters
      * @param blamed     cells that did not work out before, and how much to hold it against them
+     * @param memory     what to go by where nothing is loaded, and what to add to with {@link #remember}. For plans only
      */
-    LiveTerrain(Minecraft mc, Toolbelt tools, Predicate<BlockPos> keep, boolean breakBuilt, boolean plans, boolean avoidMobs, Map<Long, Double> blamed) {
+    LiveTerrain(Minecraft mc, Toolbelt tools, Predicate<BlockPos> keep, boolean breakBuilt, boolean plans, boolean avoidMobs, Map<Long, Double> blamed, Memory memory) {
+        this.memory = memory;
         this.level = mc.level;
         this.tools = tools;
         this.keep = keep;
@@ -95,7 +103,7 @@ final class LiveTerrain implements Terrain {
         if (y < bottom) return HURTS;
         if (y > top) return 0;
         BlockState state = state(x, y, z);
-        if (state == null) return UNKNOWN | KEEP;
+        if (state == null) return memory == null ? UNKNOWN | KEEP : memory.at(BlockPos.asLong(x >> 4, y >> 4, z >> 4), (y & 15) << 8 | (z & 15) << 4 | x & 15);
         int traits = BlockTraits.of(state);
         if ((traits & BlockTraits.BUILT) != 0 && !breakBuilt) traits |= KEEP;
         if (state.is(Blocks.OBSIDIAN) && framesPortal(x, y, z)) traits |= KEEP;
@@ -124,8 +132,11 @@ final class LiveTerrain implements Terrain {
 
     @Override public double digTicks(int x, int y, int z) {
         BlockState state = state(x, y, z);
-        return state == null ? Costs.INFINITE : tools.ticks(state);
+        return state != null ? tools.ticks(state) : memory == null ? Costs.INFINITE : Memory.DIG;
     }
+
+    /** Keeps what has been read here for when it is no longer loaded. */
+    void remember() { if (memory != null) sections.forEach((section, cells) -> memory.keep(section, cells, 0)); }
 
     /** The same world for a {@link Body} to move in, with every shape as it is. */
     Body.Space space(net.minecraft.world.entity.Entity whose) {
