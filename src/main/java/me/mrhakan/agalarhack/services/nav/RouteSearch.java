@@ -529,12 +529,13 @@ public final class RouteSearch {
 
     private void offer(Move how, int x, int y, int z, int height, double cost, int blocks) {
         if (cost == Costs.INFINITE || Double.isNaN(cost)) return;
-        if (from != NONE) cost += terrain.blame(nx[from], ny[from], nz[from], x, y, z);
+        // Kept apart from what the step costs, for it takes no time: under water it would count as holding one's breath.
+        double blame = from == NONE ? 0 : terrain.blame(nx[from], ny[from], nz[from], x, y, z);
         int node = find(x, y, z);
         // Most cells are offered from all sides, and nearly always for more than they have been reached for already.
-        if (node != NONE && spent[from] + cost + extra[node] >= spent[node] - 1e-9) return;
+        if (node != NONE && spent[from] + cost + blame + extra[node] >= spent[node] - 1e-9) return;
         double more = from == NONE ? 0 : node != NONE ? extra[node] : terrain.blame(x, y, z) + terrain.danger(x, y, z);
-        double total = from == NONE ? cost : spent[from] + cost + more, breath = 0;
+        double total = from == NONE ? cost : spent[from] + cost + blame + more, breath = 0;
         if (from != NONE && (terrain.at(x, y + 1, z) & WATER) != 0) {
             // The time it takes, without what was put on top to make a dive unattractive.
             breath = held[from] + (cost > Costs.UNDERWATER ? Math.max(Costs.SWIM_DEEP, cost - Costs.UNDERWATER) : cost);

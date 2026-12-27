@@ -471,6 +471,16 @@ class RouteSearchTest {
         assertEquals(Faults.HINT + Faults.CELL, one.cell(5, 1, 0));
     }
 
+    /** What is held against a step takes no time. Under water it once counted as breath, and the only way through was forbidden instead of dearer. */
+    @Test void aFailureUnderWaterCostsNoBreath() {
+        Sketch world = Sketch.inTheAir().box(-8, 0, -4, 24, 8, 4, 'B').box(-6, 4, 0, 1, 6, 0, '.').box(1, 1, 0, 1, 4, 0, '~').box(-6, 3, 0, 0, 3, 0, 'B')
+            .box(1, 1, 0, 7, 2, 0, '~').box(7, 1, 0, 7, 4, 0, '~').box(7, 5, 0, 20, 6, 0, '.').box(8, 4, 0, 20, 4, 0, '.');
+        assertEquals(Status.FOUND, search(world, Goal.at(12, 4, 0), WALK, -4, 4, 0).status());
+        Faults faults = new Faults();
+        for (int y = 1; y <= 2; y++) faults.failed(new Route.Step(Move.SWIM, 3, y, 0, 0, 0), new Route.Step(Move.SWIM, 4, y, 0, 0, 0));
+        assertEquals(Status.FOUND, search(world.after(faults), Goal.at(12, 4, 0), WALK, -4, 4, 0).status());
+    }
+
     @Test void keepsToTheLineOverOpenGround() {
         Route route = route(plain(), Goal.at(50, 1, 17), WALK, 0, 1, 0);
         assertEquals((33 + 17 * Costs.DIAGONAL) * Costs.SPRINT, route.cost(), 1e-6);

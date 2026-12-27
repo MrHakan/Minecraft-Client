@@ -238,7 +238,8 @@ final class Hands {
         if (!cell.equals(besideWhat)) { besideWhat = cell; beside = 0; }
         if (!puts(hit, cell)) {
             // Of a side seen at a slant there may be less to see than the hand is exact. It would wait here for ever; from a little further on there is more.
-            if (rotations.resting()) beside++;
+            // On its way to another bit of it the hand gets the same time again.
+            beside = rotations.resting() ? beside + 1 : 0;
             return beside > LONG_ENOUGH ? Place.CANNOT_SEE : Place.WORKING;
         }
         beside = 0;

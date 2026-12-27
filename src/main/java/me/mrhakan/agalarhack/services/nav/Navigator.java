@@ -1023,7 +1023,7 @@ public final class Navigator {
             double aheadX = first.x() + 0.5 - at.x, aheadZ = first.z() + 0.5 - at.z;
             if (mc.player.getDeltaMovement().horizontalDistanceSqr() < 0.0036 && Math.abs(hands.turn(Hands.yaw(aheadX, aheadZ))) > 20 && Math.hypot(aheadX, aheadZ) > 0.3 && brink(route.steps().get(index - 1), first)) {
                 stepTicks++;
-                hands.look(Hands.yaw(aheadX, aheadZ), downTheRoad(), 5, Gaze.Pace.BRISK);
+                if (!hands.looking()) hands.look(Hands.yaw(aheadX, aheadZ), downTheRoad(), 5, Gaze.Pace.BRISK);
                 return true;
             }
             runFrom = index - 1;
@@ -1100,15 +1100,21 @@ public final class Navigator {
             if (sweep(at, aim, x + aside, z + along, worst + 2)) { x += aside; z += along; }
         }
         steer(x, z, run);
-        if (run && !PlayerInputOverrides.asked().contains(Key.SNEAK)) hop(at.distanceTo(middle(aim)), aim);
+        if (run && !PlayerInputOverrides.asked().contains(Key.SNEAK)) hop(x, z, aim);
     }
 
-    /** Jumps along while there is nothing but flat ground ahead, as people do about half of the time they run. */
-    private void hop(double clear, Step aim) {
+    /**
+     * Jumps along while there is nothing but flat ground ahead, as people do about half of the time they run.
+     *
+     * @param x where the player is running to, which may be a little beside the step
+     */
+    private void hop(double x, double z, Step aim) {
+        double dx = x - mc.player.getX(), dz = z - mc.player.getZ(), clear = Math.hypot(dx, dz);
         if (!hops() || !preferences.sprint() || !mc.player.onGround() || !mc.player.isSprinting() || clear < RUNWAY) return;
         // On farmland it would leave nothing but dirt. Under a ceiling it is quicker still, and looks like a flea.
-        if (aim.rise() != 0 || Math.abs(hands.turn(Hands.yaw(aim.x() + 0.5 - mc.player.getX(), aim.z() + 0.5 - mc.player.getZ()))) > 12) return;
-        double dx = (aim.x() + 0.5 - mc.player.getX()) / clear, dz = (aim.z() + 0.5 - mc.player.getZ()) / clear;
+        if (aim.rise() != 0 || Math.abs(hands.turn(Hands.yaw(dx, dz))) > 12) return;
+        dx /= clear;
+        dz /= clear;
         for (int far = 0; far < RUNWAY; far++) if (!Terrain.open(now.at((int) Math.floor(mc.player.getX() + dx * far), aim.y() + 2, (int) Math.floor(mc.player.getZ() + dz * far)))) return;
         if (landsWell(dx, dz)) PlayerInputOverrides.hold(Key.JUMP);
     }
@@ -1196,7 +1202,7 @@ public final class Navigator {
         if (straight && Math.abs(across) > 0.25 && !mc.player.horizontalCollision && tight(from, to, across)) { approach(from.x() + 0.5, from.z() + 0.5, 0.2); return; }
         // Keys go by eighths of a turn, and half of one to the side is enough to miss. Beside a drop one faces the step first.
         float way = Hands.yaw(x - mc.player.getX(), z - mc.player.getZ());
-        if (Math.abs(hands.turn(way)) > 20 && brink(from, to)) { hands.look(way, 12, 5, Gaze.Pace.BRISK); PlayerInputOverrides.hold(Key.SNEAK); return; }
+        if (Math.abs(hands.turn(way)) > 20 && brink(from, to)) { if (!hands.looking()) hands.look(way, 12, 5, Gaze.Pace.BRISK); PlayerInputOverrides.hold(Key.SNEAK); return; }
         steer(x, z, true);
         // Nobody jumps up stairs. Whatever can be walked up is walked up.
         if (walksUp(to)) return;
