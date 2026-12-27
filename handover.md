@@ -17,12 +17,12 @@ A style can dress the world as well as the interface; ELDEN RING is the first to
 
 ### The interface, rebuilt in the same release
 
-The menu was crowded: five modules to a screen, boxes in boxes, everything as loud as everything else. What it is now, and what to keep to:
+`docs/showcase/menu-before-after.jpg` shows both. The menu was crowded: five modules to a screen, boxes in boxes, everything as loud as everything else. What it is now, and what to keep to:
 
 - **`MenuFrame`** is the window of every place of the menu: the tabs of `MenuTools.Place` along the top, always the same size, and a foot. A `WindowScreen` made with a
   `Place` gets it; one made with a title is a dialog, as small as what is in it. A new place is a constant of `MenuTools.Place`, and nothing else has to know.
 - **The foot explains** (`HelpLine`, `Explained`). A widget that has more to say than fits on it implements `Explained`; whatever the mouse or the keyboard is on is said there in full, and read out.
-  So a list is a list of names, and nothing is cut off with dots to fit beside one. No screen of ours has tooltips any more. The foot has as many lines as the longest description takes.
+  So a list is a list of names, and nothing is cut off with dots to fit beside one. The one tooltip left is the list of what a `UiChoice` can be. The foot has as many lines as the longest description takes.
 - **A line has no box.** `ClientUiTheme.row` draws only what is pointed at, on or chosen, through `Look.row`. Ink comes from `rowText`/`rowAside`, for a line, and `HEADING`/`ASIDE` on the window.
   Off is quiet, on is lit in the accent, and that is the only thing that is. The colours of the categories are signs beside a name and nothing larger.
 - **`ClickGuiScreen`** has three widths: rail, list and settings side by side from 560 pixels of room, list and settings from 400, one at a time below. `ModuleBrowse` decides what is listed, without Minecraft, and
@@ -31,6 +31,7 @@ The menu was crowded: five modules to a screen, boxes in boxes, everything as lo
 - **`ColumnPlan`** stacks the panels nobody has moved. `PANELS` keeps its name in the file; the menu says columns.
 - **HUD**: `Module.showsItself()` keeps widgets out of the list of modules. `HudLayoutManager.giveWay` lets a widget move out of another's way until a player has placed it; a skin that
   has something in the lower left corner says so with `HudParts.lowerLeft()`.
+- The pictures of the menu and the HUD in docs/showcase come from `InterfaceTourGameTest` with `-Dagalarhack.tour.country=true`.
 - `-PgameTests=` and `SMOKE_GROUP` take names of single tests as well as groups.
 
 ## 2.6.01 (2026-12-27)

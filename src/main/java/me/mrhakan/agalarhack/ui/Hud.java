@@ -101,7 +101,7 @@ public class Hud implements HudElement {
     /** Half the hotbar and a little air. */
     private static final int HOTBAR = 97;
     /** With less than this beside the hotbar the lines go over it, clear of hearts and armour. */
-    private static final int NARROW = 110, OVER_HEARTS = 62;
+    private static final int NARROW = 110, OVER_HEARTS = 62, OVER_HOTBAR = 50;
 
     private static int besideHotbar() { return AgalarHackClient.HUD_LAYOUT.logicalWidth(Minecraft.getInstance().getWindow().getGuiScaledWidth()) / 2 - HOTBAR; }
     private int infoWidth = INFO_WIDTH, infoHeight = INFO_HEIGHT;
@@ -427,7 +427,8 @@ public class Hud implements HudElement {
         // Beside the hotbar and not over it, for as long as it is down there.
         var place = AgalarHackClient.HUD_LAYOUT.get("info");
         boolean low = place.anchor == me.mrhakan.agalarhack.managers.HudLayoutManager.Anchor.BOTTOM_LEFT || place.anchor == me.mrhakan.agalarhack.managers.HudLayoutManager.Anchor.BOTTOM_RIGHT;
-        int limit = !low ? Integer.MAX_VALUE : besideHotbar() < NARROW ? AgalarHackClient.HUD_LAYOUT.logicalWidth(graphics.guiWidth()) / 2 : besideHotbar() - place.offsetX;
+        boolean over = AgalarHackClient.HUD_LAYOUT.offsetY("info") >= OVER_HOTBAR;
+        int limit = !low ? Integer.MAX_VALUE : over ? AgalarHackClient.HUD_LAYOUT.logicalWidth(graphics.guiWidth()) / 2 : besideHotbar() - place.offsetX;
         for (int i = infoLines.size() - 1; i >= 0; i--) {
             HudLine line = infoLines.get(i);
             List<String> parts = me.mrhakan.agalarhack.ui.hud.HudText.parts(line.text(), limit, font::width);

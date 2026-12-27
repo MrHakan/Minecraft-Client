@@ -20,7 +20,7 @@ import net.minecraft.network.chat.Style;
  * and paints its own surface around the text, so the vanilla widget is the text line itself and the
  * padding around it is added back for the mouse.
  */
-public final class UiField extends EditBox implements Hinted {
+public final class UiField extends EditBox implements Hinted, Explained {
     public static final int PAD_X = 6;
     private static final int LINE = 9;
     private final int padTop, outerHeight;
@@ -59,6 +59,7 @@ public final class UiField extends EditBox implements Hinted {
     }
 
     private String help = "";
+    @Override public String help() { return help; }
     @Override public void explain(String text) { help = text == null ? "" : text; }
 
     @Override public void updateWidgetNarration(NarrationElementOutput output) {

@@ -63,11 +63,6 @@ public final class UiButton extends AbstractButton implements Explained {
         return this;
     }
 
-    public void setLabel(String label) {
-        setMessage(Component.literal(label));
-        refreshTooltip();
-    }
-
     /** A label that had to be cut is still readable by pointing at it. */
     private void refreshTooltip() {
         String label = getMessage().getString();

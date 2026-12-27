@@ -55,12 +55,6 @@ final class RedactedLook implements Look {
         g.text(font, words, x + 19, middle - 4, ClientUiTheme.TEXT, false);
     }
 
-    @Override
-    public void section(GuiGraphicsExtractor g, Font font, String words, int x, int y, int right) {
-        surface(g, x - 1, y - 4, font.width(words) + 18, 15, ClientUiTheme.ACCENT, 0);
-        g.text(font, words, x + 8, y, ClientUiTheme.ON_ACCENT, false);
-    }
-
     /** Every line is a strip of its own and as long as what is on it. */
     @Override
     public void line(GuiGraphicsExtractor g, int x, int y, int width, int height, int alpha) {

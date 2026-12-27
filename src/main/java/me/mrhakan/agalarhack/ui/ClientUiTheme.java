@@ -366,17 +366,6 @@ public final class ClientUiTheme {
         g.text(font, words, x + 19, middle - 4, HEADING, false);
     }
 
-    /** The heading of a section, over the line that sets it off. */
-    public static void section(GuiGraphicsExtractor g, Font font, String title, int x, int y, int right) {
-        String words = label(title);
-        if (look != null) {
-            look.section(g, font, words, x, y, right);
-            return;
-        }
-        g.text(font, words, x + 1, y, MARKING, false);
-        g.fill(x + font.width(words) + 8, y + 4, right, y + 5, BORDER);
-    }
-
     /** Vertically centres one line of text in a box, by the height of its capitals. */
     public static int textY(int top, int height) { return top + (height - 8) / 2 + (height % 2 == 0 ? 0 : 1); }
 

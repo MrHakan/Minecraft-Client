@@ -98,16 +98,6 @@ final class FalloutLook implements Look {
     }
 
     @Override
-    public void section(GuiGraphicsExtractor g, Font font, String words, int x, int y, int right) {
-        sign(g, x + 3, y + 4, 3, ClientUiTheme.MARKING);
-        g.text(font, words, x + 11, y, ClientUiTheme.MARKING, false);
-        int from = x + 17 + font.width(words);
-        if (from >= right - 4) return;
-        g.fill(from, y + 4, right, y + 5, ClientUiTheme.BORDER);
-        g.fill(right - 1, y + 4, right, y + 8, ClientUiTheme.BORDER);
-    }
-
-    @Override
     public void line(GuiGraphicsExtractor g, int x, int y, int width, int height, int alpha) {
         g.fill(x, y, x + width, y + height, ClientUiTheme.withAlpha(FalloutStyle.GLASS, 0xA4 * alpha / 255));
         g.fill(x, y, x + 1, y + height, ClientUiTheme.withAlpha(ClientUiTheme.BORDER, alpha));

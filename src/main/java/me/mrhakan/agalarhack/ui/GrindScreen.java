@@ -15,9 +15,7 @@ import me.mrhakan.agalarhack.ui.components.GoalRow;
 import me.mrhakan.agalarhack.ui.components.UiButton;
 import me.mrhakan.agalarhack.ui.components.UiField;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.network.chat.Component;
 
 /**
  * AutoGrind's own screen: while it is idle, what it can be sent for and what that takes; while it
@@ -68,7 +66,7 @@ public final class GrindScreen extends WindowScreen {
         int right = inside.right(), top = inside.y();
         UiField amount = new UiField(font, right - 46, top, 46, UiButton.HEIGHT, "How many");
         amount.setMaxLength(3);
-        amount.setTooltip(Tooltip.create(Component.literal("How many of an item to get. A campaign takes no number.")));
+        amount.explain("How many of an item to get. A campaign takes no number");
         amount.setValue(Integer.toString(count));
         amount.setResponder(text -> { count = whole(text); });
         amount.onCommit(text -> refresh());

@@ -36,9 +36,9 @@ public final class RowPane {
     /** What the scrollbar needs to the right of the view. */
     public static final int BAR = ScrollBar.WIDTH;
 
-    private enum Kind { HEADING, TEXT, CONTROL_ROW }
+    private enum Kind { TEXT, CONTROL_ROW }
 
-    /** One line of the list: a section heading, a sentence, or a control with or without a label. */
+    /** One line of the list: a sentence, or a control with or without a label. */
     private record Row(String title, String help, String fine, Kind kind, List<AbstractWidget> widgets, List<Integer> offsets) implements Explained { }
 
     private final Font font;
@@ -82,8 +82,6 @@ public final class RowPane {
         bar.beside(view);
         place();
     }
-
-    public void heading(String title) { rows.add(new Row(title, "", "", Kind.HEADING, List.of(), List.of())); }
 
     /** A part of the list that is only there once it is asked for: add its rows after this if it is {@code open}. */
     public void fold(String title, String help, java.util.function.Supplier<String> note, boolean open, Runnable turn) {
@@ -238,7 +236,6 @@ public final class RowPane {
             switch (row.kind) {
                 case TEXT -> g.text(font, row.title.isEmpty() ? row.help : ClientUiTheme.truncate(font, row.title, view.width()), view.x() + 4,
                         ClientUiTheme.textY(top, ROW), row.title.isEmpty() ? ClientUiTheme.ASIDE : ClientUiTheme.HEADING, false);
-                case HEADING -> ClientUiTheme.section(g, font, row.title, view.x(), top + 5, view.right());
                 case CONTROL_ROW -> {
                     if (row.title.isEmpty()) break;
                     if (row == at(g.mouseX(), g.mouseY())) ClientUiTheme.glimmer(g, view.x(), top, view.width(), ROW);
@@ -269,7 +266,8 @@ public final class RowPane {
         }
         if (row == null || row.kind == Kind.TEXT) return null;
         Explained own = Explained.current(row.widgets);
-        return own != null && !own.help().isBlank() ? own : row;
+        // A control was told what it is for by its row, which has the finer print as well.
+        return own != null && !(own instanceof Hinted) && !own.help().isBlank() ? own : row;
     }
 
     // --------------------------------------------------------------------------------------- input

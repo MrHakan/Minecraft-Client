@@ -77,13 +77,6 @@ final class EldenLook implements Look {
     }
 
     @Override
-    public void section(GuiGraphicsExtractor g, Font font, String words, int x, int y, int right) {
-        sign(g, x + 3, y + 4, 3, ClientUiTheme.MARKING);
-        g.text(font, words, x + 11, y, ClientUiTheme.MARKING, false);
-        EldenStyle.draw(g, Piece.HAIRLINE_LEFT, x, y + 11, right - x, 2, EldenStyle.thin(ClientUiTheme.ACCENT, 0.7));
-    }
-
-    @Override
     public void line(GuiGraphicsExtractor g, int x, int y, int width, int height, int alpha) {
         EldenStyle.draw(g, Piece.BAND, x - 10, y, width + 20, height, ClientUiTheme.withAlpha(EldenStyle.NIGHT, 0x96 * alpha / 255));
     }

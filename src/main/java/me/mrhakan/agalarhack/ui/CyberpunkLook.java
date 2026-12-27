@@ -98,13 +98,6 @@ final class CyberpunkLook implements Look {
     }
 
     @Override
-    public void section(GuiGraphicsExtractor g, Font font, String words, int x, int y, int right) {
-        CyberpunkStyle.draw(g, Piece.TRIANGLE, x, y - 1, 7, 9, ClientUiTheme.MARKING);
-        g.text(font, words, x + 11, y, ClientUiTheme.ASIDE, false);
-        CyberpunkStyle.draw(g, Piece.RULE, x, y + 10, right - x, 5, CyberpunkStyle.thin(ClientUiTheme.MARKING, 0.75));
-    }
-
-    @Override
     public void line(GuiGraphicsExtractor g, int x, int y, int width, int height, int alpha) {
         CyberpunkStyle.draw(g, Piece.PLATE, x, y, width, height, ClientUiTheme.withAlpha(ClientUiTheme.FIELD, 0xA8 * alpha / 255));
         g.fill(x, y, x + 1, y + height, ClientUiTheme.withAlpha(ClientUiTheme.MUTED, 0xC0 * alpha / 255));

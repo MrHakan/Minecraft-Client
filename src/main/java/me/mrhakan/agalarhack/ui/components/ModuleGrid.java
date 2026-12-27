@@ -111,7 +111,6 @@ public final class ModuleGrid {
     /** One that is scrolled away is still a child of the screen; it must not answer the mouse. */
     public boolean hides(GuiEventListener child, double x, double y) { return child instanceof ModuleRow && !view.contains(x, y); }
 
-    public boolean contains(double x, double y) { return x >= view.x() && x < view.right() + ScrollBar.WIDTH && y >= view.y() && y < view.bottom(); }
     public boolean press(MouseButtonEvent event) { return bar.press(event); }
     public boolean drag(MouseButtonEvent event) { return bar.drag(event); }
     public void release() { bar.release(); }
