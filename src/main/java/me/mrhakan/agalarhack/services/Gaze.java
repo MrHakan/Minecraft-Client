@@ -118,6 +118,8 @@ public final class Gaze {
             // to where the stroke lands: measured to the mark itself, one that lands beside it would never come to an end.
             double away = Math.hypot(toYaw + missYaw, toPitch + missPitch), ahead = ticks(away) * want.pace().share;
             // One that begins slowly has as far to go late in its time, and is not late for that.
+            // Following something that runs takes all of one's attention, and leaves nothing for an uneven stroke.
+            if (away > toGo + 1) hurry *= 0.5;
             if (away > toGo + 1 && ahead > left * 2 + 2) left = (int) Math.round(ahead);
         }
 
