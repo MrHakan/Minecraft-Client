@@ -407,6 +407,11 @@ public final class AutoGrindLifeGameTest implements FabricClientGameTest {
         String near = nextGoal(5, 4, 0);
         reset();
         String poor = nextGoal(18, 1, 0);
+        reset();
+        // One far back that it remembers, and somebody else's two steps away.
+        onServer(player -> player.level().setBlockAndUpdate(base.offset(3, 0, 0), Blocks.CRAFTING_TABLE.defaultBlockState()));
+        String other = nextGoal(18, 4, 1);
+        if (other != null) return "with another beside it: " + other;
         return near != null ? "five blocks away: " + near : poor != null ? "without wood: " + poor : null;
     }
 

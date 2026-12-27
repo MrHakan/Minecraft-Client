@@ -30,16 +30,22 @@ final class GrindStations {
     /** So many steps away a station is as good as here, and so many are still worth going back for one. */
     static final int AT_HAND = 8, FAR = 24;
 
-    /** The station that was used last, as long as it stands and there is a way to it, or else the nearest to be seen around here. */
-    BlockPos known(GrindExecutor.Station station) {
-        BlockPos pos = stationPosition(station);
-        return pos != null && g.client.level.getBlockState(pos).is(station.block) && !outOfReach.contains(pos) ? pos : g.reach.findNearbyBlock(station.block);
+    /** The one there is right here, or null: the one used last before any other. */
+    BlockPos atHand(GrindExecutor.Station station) {
+        BlockPos last = last(station);
+        return last != null && steps(last) <= AT_HAND ? last : g.reach.findNearbyBlock(station.block);
     }
 
-    /** The one there is right here, or null. */
-    BlockPos atHand(GrindExecutor.Station station) {
-        BlockPos pos = known(station);
-        return pos != null && steps(pos) <= AT_HAND ? pos : g.reach.findNearbyBlock(station.block);
+    /** The one right here, or else the one used last, wherever that is. */
+    BlockPos known(GrindExecutor.Station station) {
+        BlockPos here = atHand(station);
+        return here != null ? here : last(station);
+    }
+
+    /** The one used last, as long as it stands and there is a way to it. */
+    private BlockPos last(GrindExecutor.Station station) {
+        BlockPos pos = stationPosition(station);
+        return pos != null && g.client.level.getBlockState(pos).is(station.block) && !outOfReach.contains(pos) ? pos : null;
     }
 
     int steps(BlockPos pos) { return g.client.player.blockPosition().distManhattan(pos); }
