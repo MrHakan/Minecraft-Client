@@ -53,9 +53,9 @@ public final class Gaze {
      * how far that varies. Fitted to the strokes of the people measured (STROKE_TIME, STROKE_PEAK and STROKE_MIDDLE in
      * {@code src/likeness}), small ones and wide ones each by themselves, with a mark that does not keep quite still.
      */
-    private static final double WHEN = 0.43, WHEN_SPREAD = 1.15, HURRY = 1.33, HURRY_MOST = 5, WIDE = 0.28, LONGER = 1.06, MOOD = 0.57;
+    private static final double WHEN = 0.64, WHEN_SPREAD = 1.32, HURRY = 1.44, HURRY_MOST = 4.4, WIDE = 0.375, LONGER = 1.12, MOOD = 0.55;
     /** That hurry is hardly ever nearer to either end than this, and the first tick does no more than this of the time: a hand is not at full speed at once. */
-    private static final double SOONEST = 0.03, MOST_AT_ONCE = 0.25;
+    private static final double SOONEST = 0.04, MOST_AT_ONCE = 0.2;
 
     private final SplittableRandom chance;
     /** Speed and its change, in degrees a tick, for yaw and pitch. */
@@ -125,7 +125,7 @@ public final class Gaze {
         // The end of a stroke is no time to do all of another one in, when the mark has jumped somewhere else meanwhile.
         if (left <= 1 && way > want.pace().most / PEAK) left = (int) Math.ceil(way * PEAK / want.pace().most);
         // Nor is it where a hand is fastest. When the mark has moved a little, it takes a moment longer to come to rest there.
-        else if (left <= 1 && !eased && want.pace() != Pace.URGENT && way > 1 && way > turned * SLOWING) { left = 2; eased = true; }
+        else if (left <= 1 && !eased && want.pace() != Pace.URGENT && way > 1 && way > turned * SLOWING) { left = way > turned ? 3 : 2; eased = true; }
         if (left <= 1) {
             nextYaw = toYaw + missYaw;
             nextPitch = toPitch + missPitch;
@@ -137,7 +137,7 @@ public final class Gaze {
             double now = haste(left), rest = 0;
             for (int i = left; i > 0; i--) rest += haste(i);
             // Nobody is under way at full speed in the first tick.
-            if (left == whole) now = Math.min(now, rest * MOST_AT_ONCE);
+            if (left == whole) now = Math.min(now, rest * Math.max(MOST_AT_ONCE, 1.0 / left));
             double[] sideways = stroke(toYaw + missYaw, yawSpeed, yawPush, rest, now), upright = stroke(toPitch + missPitch, pitchSpeed, pitchPush, rest, now);
             nextYaw = sideways[0]; yawSpeed = sideways[1]; yawPush = sideways[2];
             nextPitch = upright[0]; pitchSpeed = upright[1]; pitchPush = upright[2];
