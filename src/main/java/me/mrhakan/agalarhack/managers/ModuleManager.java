@@ -68,7 +68,7 @@ public class ModuleManager {
         var timings = registry == null ? null : registry.find(me.mrhakan.agalarhack.services.ModuleTimings.class).orElse(null);
         boolean measure = timings != null && timings.isRecording();
         for (Module module : modules) {
-            if (!module.isToggled() || (!worldReady && !module.runsWithoutWorld())) continue;
+            if (!module.acts() || (!worldReady && !module.runsWithoutWorld())) continue;
             try {
                 if (measure) {
                     long started = System.nanoTime();
@@ -87,7 +87,7 @@ public class ModuleManager {
 
     public void onWorldChanged(boolean worldReady) {
         for (Module module : modules) {
-            if (!module.isToggled() || module.runsWithoutWorld()) continue;
+            if (!module.acts() || module.runsWithoutWorld()) continue;
             try { module.onWorldChanged(worldReady); }
             catch (RuntimeException failure) {
                 AgalarHackClient.LOGGER.error("World transition failed for {}", module.getName(), failure);

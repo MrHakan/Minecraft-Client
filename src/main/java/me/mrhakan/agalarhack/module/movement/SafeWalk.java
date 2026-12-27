@@ -28,7 +28,7 @@ public class SafeWalk extends Module {
         var manager = AgalarHackClient.moduleManager;
         if (manager == null) return false;
         var module = manager.getModule("SafeWalk");
-        if (!(module instanceof SafeWalk safeWalk) || !safeWalk.isToggled()) return false;
+        if (!(module instanceof SafeWalk safeWalk) || !safeWalk.acts()) return false;
         return safeWalk.active();
     }
 

@@ -155,6 +155,12 @@ public final class Navigator {
         hands = new Hands(mc, rotations, tools);
     }
 
+    /** Who knows what the other modules do for the player. */
+    public void company(me.mrhakan.agalarhack.services.Company company) { this.company = company; }
+    private me.mrhakan.agalarhack.services.Company company;
+    /** Whether water holds the player up, so that they go along the top of it and do not swim. */
+    private boolean afloat() { return company != null && company.carriedByWater(); }
+
     /** Told once when a journey ends by itself, whether it got there or not. */
     public interface Listener { void ended(String owner, State state, String problem); }
 
@@ -677,7 +683,7 @@ public final class Navigator {
     private RouteSearch.Rules rules() {
         int spare = preferences.build() ? Math.min(tools.spareBlocks(), 256) : 0;
         boolean canSprint = mc.player.getFoodData().getFoodLevel() > 6 || mc.player.getAbilities().mayfly;
-        RouteSearch.Rules rules = new RouteSearch.Rules(preferences.dig(), spare, preferences.maxDrop(), preferences.leap() && canSprint).with(harm());
+        RouteSearch.Rules rules = new RouteSearch.Rules(preferences.dig(), spare, preferences.maxDrop(), preferences.leap() && canSprint).with(harm()).carried(afloat(), (int) (mc.player.maxUpStep() * 16));
         // Whoever is after air already goes for the nearest there is, however far.
         return gasping || needsNoAir() ? rules.holding(Integer.MAX_VALUE) : rules;
     }
@@ -950,7 +956,7 @@ public final class Navigator {
         double x0 = from.x() + 0.5, z0 = from.z() + 0.5, dx = to.x() - from.x(), dz = to.z() - from.z(), length = dx * dx + dz * dz;
         double along = length == 0 ? 0 : Math.clamp(((at.x - x0) * dx + (at.z - z0) * dz) / length, 0, 1);
         double off = Math.hypot(at.x - x0 - dx * along, at.z - z0 - dz * along);
-        if (off > 2.6 && !(cutsAcross && mc.player.isInWater())) return true;
+        if (off > 2.6 && !(cutsAcross && (mc.player.isInWater() || afloat()))) return true;
         boolean sinks = mc.player.isInWater() && (now.at(to.x(), to.y(), to.z()) & Terrain.WATER) != 0;
         return (mc.player.onGround() || mc.player.isInWater()) && at.y < Math.min(from.floorY(), to.floorY()) - (sinks ? 2.6 : 0.9);
     }
@@ -1262,9 +1268,20 @@ public final class Navigator {
     private Step after() { return route.steps().get(Math.min(index + 1, route.steps().size() - 1)); }
 
     private void swim(Step from, Step to) {
-        if (!clear(to.x(), to.y(), to.z(), to.rise()) || !doors(from, to) || flatOut(from, to)) return;
+        // Jesus sees to it that one stays on top, and has to let go for whoever is under water on purpose.
+        boolean carried = afloat() && !mc.player.isUnderWater();
+        if (afloat() && !carried) company.dive();
+        if (!clear(to.x(), to.y(), to.z(), to.rise()) || !doors(from, to) || !carried && flatOut(from, to)) return;
         double y = mc.player.getY();
         boolean along = to.x() != from.x() || to.z() != from.z(), under = (now.at(to.x(), to.y() + 1, to.z()) & Terrain.WATER) != 0;
+        if (carried && !under) {
+            Step aim = farthestSwum(to, LEAST_ROOM);
+            cutsAcross = aim != null;
+            if (aim == null) aim = to;
+            if (aim != to || !shoulders(from, to)) steer(aim.x() + 0.5, aim.z() + 0.5, preferences.sprint());
+            return;
+        }
+        if (carried) company.dive();
         if (!along) approach(to.x() + 0.5, to.z() + 0.5, 0.2);
         else if (!shoulders(from, to)) steer(to.x() + 0.5, to.z() + 0.5, false);
         if (!mc.player.isInWater()) return;

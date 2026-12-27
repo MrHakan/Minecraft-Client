@@ -36,6 +36,8 @@ public class Jesus extends Module {
 		if (mc.player.isInWater() && getBooleanSetting("water", true) && mc.level != null) {
 			double surfaceY = waterSurfaceY(mc.level, mc.player.blockPosition());
 			if (Double.isFinite(surfaceY)) {
+				// Swimming against a bank lifts the player out of the water. Holding them at the surface then would keep them in it for good.
+				if (mc.player.horizontalCollision && velocity.y > maxCorrection) return;
 				double error = surfaceY - mc.player.getY();
 				// Correct toward the measured fluid surface and damp existing vertical motion. The
 				// small gravity allowance keeps the player near the surface instead of sinking a

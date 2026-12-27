@@ -27,6 +27,7 @@ public final class Pathfinder extends Module {
         addBooleanSetting("natural", true, "Turn the view and work the way a person does. Off is quicker and looks like a machine");
         addBooleanSetting("hop", true, "Jump along while running straight on. Faster, and makes hungry sooner");
         addBooleanSetting("crouch", true, "Crouch for the bottom of a tree, then stand up and work upwards");
+        addBooleanSetting("othersWait", true, "Let modules that would get in the way, such as Scaffold, SafeWalk or Nuker, wait until it is done");
     }
 
     public Navigator.Preferences preferences() {

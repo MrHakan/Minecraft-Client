@@ -83,6 +83,34 @@ class RouteSearchTest {
         assertEquals(Status.UNREACHABLE, search(world, Goal.at(10, 1, 0), DIG, 0, 1, 0).status());
     }
 
+    /** With Jesus on, water is walked on, at the speed that has, and one goes under only for what is down there. */
+    @Test void keepsToTheTopOfWaterThatCarries() {
+        // Four deep, between two walls.
+        Sketch lake = Sketch.inTheAir().box(-5, 0, -3, 30, 0, 3, 'B').box(-5, 1, -3, 30, 4, 3, 'B').box(0, 1, -2, 19, 4, 2, '~').box(-5, 5, -3, 30, 7, -3, 'B').box(-5, 5, 3, 30, 7, 3, 'B');
+        RouteSearch.Rules carried = WALK.carried(true, 9);
+        Route over = route(lake, Goal.at(25, 5, 0), carried, -3, 5, 0);
+        assertTrue(over.steps().stream().allMatch(step -> step.y() >= 4), over.toString());
+        assertEquals(20 * Costs.ON_WATER, over.steps().stream().filter(step -> step.y() == 4).mapToDouble(Route.Step::cost).sum(), 12);
+        assertTrue(over.cost() > route(lake, Goal.at(25, 5, 0), WALK, -3, 5, 0).cost());
+        assertEquals(1, route(lake, Goal.at(10, 1, 0), carried, -3, 5, 0).end().y());
+    }
+
+    /** With Step on, a rise is walked up, and one of two blocks as well when it is set to that. */
+    @Test void walksUpWhatStepLetsItWalkUp() {
+        Sketch world = room().box(5, 1, -5, 15, 2, 5, 'B');
+        assertEquals(Status.UNREACHABLE, search(world, Goal.at(10, 3, 0), WALK, 0, 1, 0).status());
+        assertEquals(Status.UNREACHABLE, search(world, Goal.at(10, 3, 0), WALK.carried(false, 16), 0, 1, 0).status());
+        // From the block before it one needs four high to get up two.
+        assertEquals(Status.UNREACHABLE, search(world, Goal.at(10, 3, 0), WALK.carried(false, 32), 0, 1, 0).status());
+        world.box(-5, 4, -5, 15, 4, 5, '.');
+        Route up = route(world, Goal.at(10, 3, 0), WALK.carried(false, 32), 0, 1, 0);
+        assertEquals(1, count(up, Move.JUMP));
+        assertEquals(10 * Costs.SPRINT + Costs.JUMP / 2, up.cost(), 1e-6);
+        world.box(5, 2, -5, 15, 2, 5, '.');
+        assertEquals(10 * Costs.SPRINT, route(world, Goal.at(10, 2, 0), WALK.carried(false, 16), 0, 1, 0).cost(), 1e-6);
+        assertEquals(10 * Costs.SPRINT + Costs.JUMP, route(world, Goal.at(10, 2, 0), WALK, 0, 1, 0).cost(), 1e-6);
+    }
+
     /** A room of bedrock, so that there is no way round, over or under. */
     private static Sketch room() { return new Sketch('B').box(-5, 1, -5, 15, 3, 5, '.'); }
 
