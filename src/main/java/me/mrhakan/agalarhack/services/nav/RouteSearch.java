@@ -103,6 +103,9 @@ public final class RouteSearch {
         offer(Move.START, x, y, z, startRise, 0, 0);
     }
 
+    /** For whoever sets out under water: for how many ticks what air is left lasts until the first breath. Before the search begins. */
+    void airFor(double ticks) { if (rules.breath() != Integer.MAX_VALUE) held[0] = (float) (rules.breath() - ticks); }
+
     public Status status() { return status; }
     /** The route once there is one, or null. */
     public Route route() { return route; }
@@ -179,9 +182,9 @@ public final class RouteSearch {
         }
         if (water) {
             // Up is only a way to go with room for the head there: under a lintel or a sheet of ice there is none.
-            if ((above & WATER) != 0) offer(Move.SWIM, x, y + 1, z, 0, Costs.SWIM + headroom + ((terrain.at(x, y + 2, z) & WATER) != 0 ? Costs.UNDERWATER : 0), 0);
+            if ((above & WATER) != 0) offer(Move.SWIM, x, y + 1, z, 0, Costs.SWIM_UP + headroom + ((terrain.at(x, y + 2, z) & WATER) != 0 ? Costs.UNDERWATER : 0), 0);
             else if ((above & CLIMB) != 0) offer(Move.CLIMB, x, y + 1, z, 0, Costs.CLIMB_UP + headroom, 0);
-            if ((terrain.at(x, y - 1, z) & WATER) != 0) offer(Move.SWIM, x, y - 1, z, 0, Costs.SWIM + Costs.UNDERWATER, 0);
+            if ((terrain.at(x, y - 1, z) & WATER) != 0) offer(Move.SWIM, x, y - 1, z, 0, Costs.SWIM_DOWN + Costs.UNDERWATER, 0);
         } else if (climb) {
             if ((above & CLIMB) != 0) offer(Move.CLIMB, x, y + 1, z, 0, Costs.CLIMB_UP + clear(x, y + 2, z), 0);
             int below = terrain.at(x, y - 1, z);
@@ -204,6 +207,7 @@ public final class RouteSearch {
             int stand = stand(tx, y, tz);
             if (stand != NONE) {
                 double open = clear(tx, y + 1, tz) + (stand > 3 ? clear(tx, y + 2, tz) : 0);
+                if (water && open > 0) open = open * Costs.AFLOAT + Costs.STOP_SWIMMING;
                 int up = stand - h;
                 if (loose || up <= STEP) offer(water || (feet & WATER) != 0 ? Move.SWIM : Move.WALK, tx, y, tz, stand, pace(tx, y, tz, feet) + upstream(x, y, z, tx, tz) + open + doors, 0);
                 else if (up <= JUMP) offer(Move.JUMP, tx, y, tz, stand, pace(tx, y, tz, feet) + Costs.JUMP + open + headroom + doors, 0);

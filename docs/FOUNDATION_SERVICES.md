@@ -54,6 +54,8 @@ against worlds drawn as text.
   prices a move in it (`Harm.price`), and nothing is chosen that leaves less than `Harm.RESERVE`.
 - Where it is too deep to drop, `Move.LEDGE` puts a block against the wall two further down and drops onto that. It takes a spare block, and is
   only offered where there is no other way over that edge.
+- In water the navigator lies down and swims with the eyes just above the surface, straight to the furthest step of the route with nothing but
+  water in between (`Navigator.waterway`). Treading water is for shallows, shafts and whoever is too hungry to sprint.
 - `Body` is the player's body moved a tick at a time by the game's own rules. `Body.Space` is what it moves in:
   drawn in a test, or `LiveTerrain.space` with every collision shape as it is. `Navigator.foresee` runs the keys
   just chosen through it before they are used and exchanges the ones that end in more harm than planned.

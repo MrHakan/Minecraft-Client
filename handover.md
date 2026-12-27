@@ -1,6 +1,18 @@
 # Agalar Hack — AI agent handover
 
-## CURRENT STATE — 2.6.00 (2026-12-26)
+## CURRENT STATE — 2.6.01 (2026-12-27)
+
+Swimming, rewritten (`Navigator.flatOut` and what follows it; `SwimGameTest` measures it in basins and over a real sea):
+
+- The game lets one **begin** to swim only while sprinting with the eyes under water, which takes sneaking down in water two deep. It
+  goes on for as long as the player sprints and is in any water at all, the head may be out. So swim at `level()`, eyes just out, and air never matters.
+- Swimming ends in the tick in which the key for forward is up, unless the one for sneaking is down (`kick`). It ends when a bank is
+  brushed as well: `jumpOutOfFluid` throws a swimmer up 0.3 a tick on any collision to the side. That is what `ROOM` is for, and it is how one gets out at the shore.
+- Beginning again costs about 20 ticks. Whatever stops a swimmer, such as digging or planning anew, has to be worth that (`Costs.STOP_SWIMMING`, `think`).
+- Flat out is 0.196 blocks a tick, treading 0.098. In water one deep there is no beginning to swim, so 0.1 is all there is.
+- `RouteSearch.airFor` tells a search that begins under water how long the air lasts. `Rules.breath` is for dives from the surface.
+
+## 2.6.00 (2026-12-26)
 
 The pathfinder sees harm coming and moves like a person, on top of 2.5.02, which the next section describes:
 

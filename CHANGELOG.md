@@ -4,6 +4,19 @@ Releases are numbered **2.x.yy**: `x` is the major version and `yy` a two-digit 
 [Versioning](README.md#versioning)). Every version needs a section here before it can be merged; CI
 publishes the section as the GitHub release notes.
 
+## [2.6.01] - 2026-12-27
+
+### It swims
+- **It swims flat out all the way**, as people do: lying in the water with the head out of it. Before, it kept its head under,
+  ran out of air after forty blocks, and from then on stopped every eleven to breathe. It crosses 150 blocks of sea in about 800 ticks
+  instead of 950, which is within a few percent of the fastest the game allows without potions or enchantments.
+- It begins to swim in any water two deep that goes on for three blocks. It used to take six in a straight line. Once swimming it stays
+  at it through shallows, round corners and right up to the bank, where it used to stop and tread water.
+- It heads straight for the furthest point it can see across the water, up to 48 steps of the way ahead, instead of following the blocks.
+- **From more than twelve blocks under water it no longer says that there is no way.** It goes by the air there really is, and
+  when that does not last it comes up for breath first and carries on from there.
+- It goes round lily pads instead of stopping at each one to dig it, and dives under something low only when it gets there.
+
 ## [2.6.00] - 2026-12-26
 
 The pathfinder behind `.goto`, `.mine` and AutoGrind, rebuilt around two questions: is this going to hurt, and would a
