@@ -35,7 +35,7 @@ final class LiveTerrain implements Terrain {
     private final Map<Long, int[]> sections = new HashMap<>();
     private final Map<Long, LevelChunkSection[]> chunks = new HashMap<>();
     private final Remembered<LevelChunkSection[]> remembered;
-    private final Map<Long, Double> blamed;
+    private final Faults blamed;
     private final List<Threats.Threat> threats;
     private final List<BlockPos> geysers = new ArrayList<>();
     private long lastKey = Long.MIN_VALUE;
@@ -53,7 +53,7 @@ final class LiveTerrain implements Terrain {
      * @param blamed     cells that did not work out before, and how much to hold it against them
      * @param remembered what was seen of the ground that is not loaded any more, or null to go only by what is
      */
-    LiveTerrain(Minecraft mc, Toolbelt tools, Predicate<BlockPos> keep, boolean breakBuilt, boolean plans, boolean avoidMobs, Map<Long, Double> blamed, Remembered<LevelChunkSection[]> remembered) {
+    LiveTerrain(Minecraft mc, Toolbelt tools, Predicate<BlockPos> keep, boolean breakBuilt, boolean plans, boolean avoidMobs, Faults blamed, Remembered<LevelChunkSection[]> remembered) {
         this.remembered = remembered;
         this.level = mc.level;
         this.tools = tools;
@@ -177,7 +177,8 @@ final class LiveTerrain implements Terrain {
         };
     }
 
-    @Override public double blame(int x, int y, int z) { return blamed.isEmpty() ? 0 : blamed.getOrDefault(BlockPos.asLong(x, y, z), 0.0); }
+    @Override public double blame(int x, int y, int z) { return blamed.cell(x, y, z); }
+    @Override public double blame(int fromX, int fromY, int fromZ, int x, int y, int z) { return blamed.way(fromX, fromY, fromZ, x, y, z); }
 
     /** What gives way, sets something off or wakes somebody, at the feet or under them. */
     @Override public double caution(int x, int y, int z) {

@@ -54,6 +54,8 @@ public final class RouteSearch {
      * length for 256 blocks, 10% in the worst case, and looks at a seventh of the cells; see docs/PATHFINDING_PLAN.md.
      */
     private static final double GREED = 1.4;
+    /** The same for whoever has the time, because the way before it is still being walked: 0.2 to 0.8% longer than the best, for three times the cells. */
+    private static final double PATIENT = 1.2;
     /** A route shorter than this, squared, is not worth starting on when it does not reach the goal. */
     private static final int WORTHWHILE = 25;
     /** How much a detour may cost against the ground it gains, tried in this order for a partial route. */
@@ -70,6 +72,7 @@ public final class RouteSearch {
     private final Goal goal;
     private final Rules rules;
     private final Lessons lessons;
+    private double greed = GREED;
     private Status status = Status.RUNNING;
     private Route route;
     private int expanded;
@@ -115,6 +118,17 @@ public final class RouteSearch {
     /** For whoever sets out under water: for how many ticks what air is left lasts until the first breath. Before the search begins. */
     void airFor(double ticks) { if (rules.breath() != Integer.MAX_VALUE) held[0] = (float) (rules.breath() - ticks); }
 
+    /** Looks for a better way, which takes longer. Before the search begins. */
+    void takeTime() { greed = PATIENT; }
+
+    /** No more time after all: goes on from what there is as greedily as usual. */
+    void hurry() {
+        if (greed == GREED) return;
+        greed = GREED;
+        for (int at = 0; at < heaped; at++) scores[at] = score(heap[at]);
+        for (int at = heaped / 2 - 1; at >= 0; at--) sink(at);
+    }
+
     public Status status() { return status; }
     /** The route once there is one, or null. */
     public Route route() { return route; }
@@ -154,7 +168,7 @@ public final class RouteSearch {
                     parent[at] == NONE ? 0 : spent[at] - spent[parent[at]]));
         }
         Collections.reverse(steps);
-        route = new Route(steps, result == Status.FOUND, spent[node]);
+        route = new Route(Straight.of(terrain, steps), result == Status.FOUND, spent[node]);
         if (result == Status.PARTIAL && lessons != null) teach(node);
         status = result;
     }
@@ -515,6 +529,7 @@ public final class RouteSearch {
 
     private void offer(Move how, int x, int y, int z, int height, double cost, int blocks) {
         if (cost == Costs.INFINITE || Double.isNaN(cost)) return;
+        if (from != NONE) cost += terrain.blame(nx[from], ny[from], nz[from], x, y, z);
         int node = find(x, y, z);
         // Most cells are offered from all sides, and nearly always for more than they have been reached for already.
         if (node != NONE && spent[from] + cost + extra[node] >= spent[node] - 1e-9) return;
@@ -586,7 +601,7 @@ public final class RouteSearch {
         return mixed ^ mixed >>> 15;
     }
 
-    private double score(int node) { return spent[node] + GREED * left[node]; }
+    private double score(int node) { return spent[node] + greed * left[node]; }
 
     private int pop() {
         int first = heap[0], last = heap[--heaped];

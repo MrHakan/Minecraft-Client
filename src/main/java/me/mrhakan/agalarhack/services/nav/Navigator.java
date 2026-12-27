@@ -70,6 +70,8 @@ public final class Navigator {
     private static final long STANDING_SLICE = 12_000_000, WALKING_SLICE = 3_000_000;
     /** Blocks from the end of an unfinished route at which working out the rest begins. */
     private static final double LOOK_AHEAD = 24;
+    /** Blocks from there at which it had better be done. */
+    private static final double HURRY = 12;
     private static final int MAX_RETRIES = 8;
     /** Ticks to give a slow server to send the ground the player is about to walk on. */
     private static final int MAX_WAIT = 1200;
@@ -124,6 +126,9 @@ public final class Navigator {
     private String feared;
     /** Whether this stretch is hopped along, and how near danger was when it was last looked at. */
     private boolean lively;
+    /** How far to one side of the way one is making for just now, in blocks, how far that may be, and how much open ground ahead it takes. */
+    private double stray;
+    private static final double ASTRAY = 1.5, OPEN = 5;
     private int mood, wary;
     /** Whether the last tick was for getting out of the way of something. */
     private boolean reacted;
@@ -135,7 +140,7 @@ public final class Navigator {
     private static final int LONGEST_DRIFT = 12;
     private final java.util.SplittableRandom chance = new java.util.SplittableRandom();
     private int gaspAgain;
-    private final Map<Long, Double> blamed = new HashMap<>();
+    private final Faults blamed = new Faults();
     private final MoveTimes times = new MoveTimes();
     /** The ground that was passed and is out of sight. */
     private final Remembered<net.minecraft.world.level.chunk.LevelChunkSection[]> passed = new Remembered<>();
@@ -170,7 +175,7 @@ public final class Navigator {
 
     Toolbelt tools() { return tools; }
     Hands hands() { return hands; }
-    LiveTerrain look() { return new LiveTerrain(mc, tools, keep, preferences.breakBuilt(), false, false, Map.of(), null); }
+    LiveTerrain look() { return new LiveTerrain(mc, tools, keep, preferences.breakBuilt(), false, false, new Faults(), null); }
     Preferences wishes() { return wishes.get(); }
     /** What made it think better of its last step, or null. */
     public String feared() { return feared; }
@@ -183,7 +188,7 @@ public final class Navigator {
         if (mc.player == null || mc.level == null || !mc.player.isAlive()) return false;
         if (active() && owner.equals(this.owner) && goal.equals(this.goal)) return true;
         halt();
-        blamed.clear();
+        blamed.forget();
         times.clear();
         lessons.forget();
         gasping = burning = false;
@@ -815,7 +820,10 @@ public final class Navigator {
         if (ahead == null) {
             if (mc.player.position().distanceTo(middle(end)) > LOOK_AHEAD) return;
             ahead = new RouteSearch(map(), goal, rules(), end.x(), end.y(), end.z(), end.rise(), lessons);
+            ahead.takeTime();
         }
+        // Better any way in time than a good one too late.
+        if (mc.player.position().distanceTo(middle(end)) < HURRY) ahead.hurry();
         switch (ahead.advance(WALKING_SLICE)) {
             case RUNNING -> { }
             case UNREACHABLE -> { ahead = null; aheadTried = true; }
@@ -834,7 +842,7 @@ public final class Navigator {
     // ---------------------------------------------------------------- walking it
 
     private void follow() {
-        if (--mood <= 0) { mood = 30 + chance.nextInt(60); lively = chance.nextDouble() < LIVELY; }
+        if (--mood <= 0) { mood = 30 + chance.nextInt(60); lively = chance.nextDouble() < LIVELY; stray = (chance.nextDouble() * 2 - 1) * ASTRAY; }
         List<Step> steps = route.steps();
         for (int i = Math.min(index + 4, steps.size() - 1); i >= index; i--) if (isAt(steps.get(i), i > 0 ? steps.get(i - 1) : null)) { reached(i); break; }
         lookAhead();
@@ -907,7 +915,8 @@ public final class Navigator {
     }
 
     private void retry(Step blame) {
-        if (blame != null) blamed.merge(BlockPos.asLong(blame.x(), blame.y(), blame.z()), 60.0, Double::sum);
+        int at = blame == null || route == null ? -1 : route.steps().indexOf(blame);
+        if (at > 0) blamed.failed(route.steps().get(at - 1), blame);
         if (++retries > MAX_RETRIES) {
             end(State.FAILED, "kept getting stuck near " + mc.player.blockPosition().toShortString());
             return;
@@ -1049,7 +1058,13 @@ public final class Navigator {
         boolean careful = last || precise(steps.get(Math.min(far + 1, steps.size() - 1)).move());
         if (careful && far == index && far + 1 >= steps.size()) { approach(aim.x() + 0.5, aim.z() + 0.5, 0.2); return; }
         boolean run = !careful || at.distanceTo(middle(aim)) > 2.5;
-        steer(aim.x() + 0.5, aim.z() + 0.5, run);
+        double x = aim.x() + 0.5, z = aim.z() + 0.5, long_ = Math.hypot(x - at.x, z - at.z);
+        // Over open ground nobody keeps to a line, or takes the same one twice.
+        if (run && !careful && hands.natural() && long_ > OPEN) {
+            double aside = -(z - at.z) / long_ * stray, along = (x - at.x) / long_ * stray;
+            if (sweep(at, aim, x + aside, z + along, worst + 2)) { x += aside; z += along; }
+        }
+        steer(x, z, run);
         if (run && !PlayerInputOverrides.asked().contains(Key.SNEAK)) hop(at.distanceTo(middle(aim)), aim);
     }
 
@@ -1098,8 +1113,11 @@ public final class Navigator {
     private static boolean precise(Move move) { return move == Move.BRIDGE || move == Move.LEDGE || move == Move.PILLAR || move == Move.DIG_DOWN || move == Move.LEAP; }
 
     /** Whether the player's whole width can walk a straight line to a cell with ground under it all the way. */
-    private boolean sweep(Vec3 at, Step to, double risk) {
-        double dx = to.x() + 0.5 - at.x, dz = to.z() + 0.5 - at.z;
+    private boolean sweep(Vec3 at, Step to, double risk) { return sweep(at, to, to.x() + 0.5, to.z() + 0.5, risk); }
+
+    /** The same to any point as high as that cell. */
+    private boolean sweep(Vec3 at, Step to, double toX, double toZ, double risk) {
+        double dx = toX - at.x, dz = toZ - at.z;
         int points = (int) Math.ceil(Math.hypot(dx, dz) * 4);
         for (int i = 1; i <= points; i++) {
             double x = at.x + dx * i / points, z = at.z + dz * i / points;

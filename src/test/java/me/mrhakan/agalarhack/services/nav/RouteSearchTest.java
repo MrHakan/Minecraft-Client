@@ -446,4 +446,58 @@ class RouteSearchTest {
         long took = (System.nanoTime() - started) / 1_000_000;
         assertTrue(took < 5000, "took " + took + " ms for " + search.expanded() + " cells");
     }
+
+    /** Going into a cell aslant failed. It is as good as ever from the front, and no reason to go all the way round. */
+    @Test void holdsAFailureAgainstTheStepAndNotTheCell() {
+        // A wall with a gap in it, and a longer way round its end.
+        Sketch world = plain().box(5, 1, -20, 5, 3, 12, '#').box(5, 1, 0, 5, 3, 0, '.');
+        Goal goal = Goal.at(10, 1, 0);
+        Route before = route(world, goal, WALK, 0, 1, 0);
+        int gap = before.steps().stream().filter(step -> step.x() == 5).findFirst().map(before.steps()::indexOf).orElseThrow();
+        Route.Step behind = before.steps().get(gap + 1), beyond = new Route.Step(Move.WALK, 6, 1, 1, 0, 0);
+        Faults faults = new Faults();
+        faults.failed(before.steps().get(gap), new Route.Step(Move.WALK, 6, 1, 0, 0, 0));
+        faults.failed(before.steps().get(gap), beyond);
+        faults.failed(before.steps().get(gap), new Route.Step(Move.WALK, 6, 1, -1, 0, 0));
+        // Every way out of the gap has failed: then it is round the end after all.
+        Route round = route(world.after(faults), goal, WALK, 0, 1, 0);
+        assertTrue(round.steps().stream().noneMatch(step -> step.x() == 5 && step.z() == 0), "went back into the gap");
+        Faults one = new Faults();
+        one.failed(new Route.Step(Move.WALK, 4, 1, -1, 0, 0), new Route.Step(Move.WALK, 5, 1, 0, 0, 0));
+        Route again = route(world.after(one), goal, WALK, 0, 1, 0);
+        assertTrue(again.steps().stream().anyMatch(step -> step.x() == 5 && step.z() == 0), "one bad step kept it out of the gap");
+        assertTrue(again.cost() <= before.cost() + Faults.HINT + 1e-6);
+        one.failed(new Route.Step(Move.WALK, 4, 1, 0, 0, 0), new Route.Step(Move.WALK, 5, 1, 0, 0, 0));
+        assertEquals(Faults.HINT + Faults.CELL, one.cell(5, 1, 0));
+    }
+
+    @Test void keepsToTheLineOverOpenGround() {
+        Route route = route(plain(), Goal.at(50, 1, 17), WALK, 0, 1, 0);
+        assertEquals((33 + 17 * Costs.DIAGONAL) * Costs.SPRINT, route.cost(), 1e-6);
+        assertEquals(route.cost(), route.steps().stream().mapToDouble(Route.Step::cost).sum(), 1e-6);
+        for (Route.Step step : route.steps()) assertTrue(Math.abs(step.z() - step.x() * 17 / 50.0) <= 0.51, step + " is beside the line");
+        // Round what stands in the way, and never through a corner.
+        Sketch world = plain().box(20, 1, 0, 21, 3, 12, '#').box(35, 1, 10, 36, 3, 18, '#');
+        List<Route.Step> steps = route(world, Goal.at(50, 1, 17), WALK, 0, 1, 0).steps();
+        for (int i = 1; i < steps.size(); i++) {
+            Route.Step a = steps.get(i - 1), b = steps.get(i);
+            assertTrue(Math.abs(a.x() - b.x()) <= 1 && Math.abs(a.z() - b.z()) <= 1);
+            assertTrue(Terrain.open(world.at(b.x(), 1, b.z())) && Terrain.open(world.at(a.x(), 1, b.z())) && Terrain.open(world.at(b.x(), 1, a.z())), "cuts a corner at " + b);
+        }
+    }
+
+    @Test void takingItsTimeFindsNoWorseAWayAndHurryingStillArrives() {
+        Sketch world = plain().box(10, 1, -14, 11, 3, 20, '#').box(25, 1, -20, 26, 3, 14, '#').box(40, 1, -14, 41, 3, 20, '#');
+        Goal goal = Goal.at(55, 1, 0);
+        double usual = route(world, goal, WALK, 0, 1, 0).cost();
+        RouteSearch patient = new RouteSearch(world, goal, WALK, 0, 1, 0, 0), late = new RouteSearch(world, goal, WALK, 0, 1, 0, 0);
+        patient.takeTime();
+        assertEquals(Status.FOUND, patient.finish());
+        assertTrue(patient.route().cost() <= usual + 1e-6);
+        late.takeTime();
+        late.advance(0);
+        late.hurry();
+        assertEquals(Status.FOUND, late.finish());
+        assertTrue(late.route().cost() < usual * 1.4);
+    }
 }
