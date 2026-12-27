@@ -50,8 +50,8 @@ public final class RouteSearch {
     private static final int MAX_EXPANDED = 160_000;
     /**
      * How much more a tick still to come counts than one already spent. At 1 the route is the very best
-     * one and the search fills everything around it. Measured over hills, 1.4 costs at most 3% in route
-     * length for 256 blocks and looks at an eighth to a twentieth of the cells.
+     * one and the search fills everything around it. Measured over hills, 1.4 costs 1 to 2% in route
+     * length for 256 blocks, 10% in the worst case, and looks at a seventh of the cells; see docs/PATHFINDING_PLAN.md.
      */
     private static final double GREED = 1.4;
     /** A route shorter than this, squared, is not worth starting on when it does not reach the goal. */
