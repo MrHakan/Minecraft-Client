@@ -1186,11 +1186,24 @@ public final class Navigator {
         boolean straight = from.x() == to.x() || from.z() == to.z();
         double across = from.x() == to.x() ? mc.player.getX() - x : mc.player.getZ() - z;
         if (straight && Math.abs(across) > 0.25 && !mc.player.horizontalCollision && tight(from, to, across)) { approach(from.x() + 0.5, from.z() + 0.5, 0.2); return; }
+        // Keys go by eighths of a turn, and half of one to the side is enough to miss. Beside a drop one faces the step first.
+        float way = Hands.yaw(x - mc.player.getX(), z - mc.player.getZ());
+        if (Math.abs(hands.turn(way)) > 20 && brink(from, to)) { hands.look(way, 12, 5, Gaze.Pace.BRISK); PlayerInputOverrides.hold(Key.SNEAK); return; }
         steer(x, z, true);
         // Nobody jumps up stairs. Whatever can be walked up is walked up.
         if (walksUp(to)) return;
         double left = Math.max(Math.abs(mc.player.getX() - x), Math.abs(mc.player.getZ() - z));
         if (left < 1.45 && to.floorY() - mc.player.getY() > 0.55) PlayerInputOverrides.hold(Key.JUMP);
+    }
+
+    /** Whether there is a drop on any side of a step but the one that is gone to. */
+    private boolean brink(Step from, Step to) {
+        for (int[] side : new int[][] { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }) {
+            int x = from.x() + side[0], z = from.z() + side[1];
+            if (x == to.x() && z == to.z() || !Terrain.open(now.at(x, from.y(), z)) || !Terrain.open(now.at(x, from.y() + 1, z))) continue;
+            if (Terrain.open(now.at(x, from.y() - 1, z)) && Terrain.open(now.at(x, from.y() - 2, z))) return true;
+        }
+        return false;
     }
 
     /** Whether there is something beside this step that shoulders this far off its middle would catch on. */
