@@ -1018,6 +1018,14 @@ public final class Navigator {
             if (noRun > 0 || !mc.player.onGround() || !preferences.sprint() || mc.player.isInWater() || mc.player.onClimbable() || mc.player.isShiftKeyDown() || mc.player.getFoodData().getFoodLevel() <= 6 || index >= route.steps().size()) return false;
             List<Step> stretch = stretch();
             if (stretch.isEmpty()) return false;
+            // From standing still one faces the way first. A run is thought out for a view that comes round at an even pace, and beside a drop a tick or two of difference is a step to the side.
+            Step first = stretch.get(1);
+            double aheadX = first.x() + 0.5 - at.x, aheadZ = first.z() + 0.5 - at.z;
+            if (mc.player.getDeltaMovement().horizontalDistanceSqr() < 0.0036 && Math.abs(hands.turn(Hands.yaw(aheadX, aheadZ))) > 20 && Math.hypot(aheadX, aheadZ) > 0.3 && brink(route.steps().get(index - 1), first)) {
+                stepTicks++;
+                hands.look(Hands.yaw(aheadX, aheadZ), downTheRoad(), 5, Gaze.Pace.BRISK);
+                return true;
+            }
             runFrom = index - 1;
             stride = new Stride(stretch, footing);
             run = stride.length() < SHORTEST_RUN ? List.of() : stride.best(body(now), hands.facing(), hops());

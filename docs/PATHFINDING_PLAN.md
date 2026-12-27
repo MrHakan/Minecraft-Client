@@ -132,32 +132,33 @@ What had been planned:
 - **Under a ceiling** two high it takes 3.07 with the key held, and 2.06 pressed anew at every landing [relayed, and confirmed here with `Body`]. The comment in `Navigator.hop` that it only makes one slower there is wrong. It looks hectic, so it would be a choice and not the default.
 - **Risk.** Hunger. **Proof.** Number 2, and HOP_SHARE and SPEED within people's.
 
-### 5. Strokes that differ from each other as people's do
+### 5. Strokes that differ from each other as people's do: done
 
-- **What.** Draw for each stroke when it is fastest. **Not noise on the curve**: that would hit the figure and miss the cause.
-- **What is wrong** [here, the hand alone, one thing taken out at a time]. The top speed and the misses change nothing. The mood that lengthens and shortens a stroke moves the middle of STROKE_PEAK from 1.83 to 1.62, because it makes many strokes of exactly four ticks. But without it the hand is as far from people
-  as before, 0.20 against a limit of 0.14: 90 in 100 of its strokes are below 1.87, and of people's below 2.43. The fastest tick comes between 0.42 and 0.58 of the way, and with people between 0.23 and 0.75. It is the spread that is missing, not the middle.
-- **Also.** Let the line over open ground wander by some tenths of a block. The second round is 0.07 to 0.11 blocks beside the first, and people's 0.42 to 0.85.
-- **Proof.** `LikenessTest`, which fails as soon as the strokes are right, so that its list of what is `FOUND` has to be shortened with them.
+- **What.** When a stroke begins, `Gaze` draws when it is in the greatest hurry and how great that is, and how long it takes. Within that it is as smooth as before; there is no noise on it. The figures were fitted to people's strokes [here], four sizes of turn each by itself and with a mark that
+  does not keep still, because the first fit, to a mark that did, came out fastest at the very end in the client.
+- **And.** A stroke no longer does all that is left in its last tick when the mark has moved meanwhile. Over open ground the navigator makes for a point up to a block and a half beside the way.
+- **Gain** [here, `LikenessGameTest`]. No habit is like nobody's any more. @LIKE@
+- **What it brought to light.** With turns that take as long as people's, three places failed now and then that had relied on the view being quick or dead straight: the leaf of an open door, a jump beside a drop before the view had turned, and a block of which less could be seen than the hand is exact. All three are put right.
 
-### 6. Hold failures against the step, and forget them in time
+### 6. Hold failures against the step: done
 
-In the bay of number 1 no step ever failed, so this does not help there. Baritone's fork soprano makes the way from one cell to the next dearer each time it fails, and forgets it after half a minute [relayed]. Ours puts 60 ticks on the cell for the whole journey, whichever way one comes. Not measured.
+`Faults` makes the way from one cell to the next 120 ticks dearer when it fails, and the cell itself only 15, until it fails from somewhere else as well. Forgetting after a while, as soprano does [relayed], was left out: a journey gives up after eight failures in one place, and what is forgotten could be run into for ever.
+Proof: `RouteSearchTest`. How often it matters on a journey is not known.
 
-### 7. Search faster, then less greedily
+### 7. Search faster, then less greedily: done
 
-- **What.** The same search is 3 to 5 times slower in the client. A sampling profile of 25 seconds of it [here, no monsters about; samples taken from outside favour some places, so read them as rough]: 29% of the time goes into
-  finding the section of a cell in a hash map (`LiveTerrain.section`), 19% into `caution`, which reads the state of two blocks for every cell offered. Baritone met the same: its nodes lie in cells of 16 by 8 by 16 with the last one at hand, because the next node is nearly always in it [source]. Here it holds for the nodes and for the ground. An array of sections around the start, and a bit in the cell for what calls for caution, would take most of both.
-  Keeping the scores of the heap beside it brought soprano 15% [relayed]. Then put what is won into an estimate of 1.2.
-- **Gain.** 1 to 2% shorter routes on average and none that are 10% longer.
+- **Faster.** What it costs to be in a cell is worked out once and not for each of the dozen moves that lead there; the sections and chunks looked at lately are kept at hand; the heap has its scores beside it. In the client: 180,000 to 330,000 cells a second where it was 180,000 to 230,000, and 166,000 against 108,000
+  on a search as large as they get [here, two runs from places a few blocks apart].
+- **Less greedily, where there is time.** The next stretch is planned with an estimate of 1.2 while the one before it is being walked, and falls back to 1.4 when the end of that is twelve blocks away. The first one, for which the player stands and waits, stays at 1.4: 1% off the way is less than the ticks it would take to find it.
 
-### 8. Mend the route instead of planning it anew
+### 8. Mend the route instead of planning it anew: not built
 
-It saves standing still, and that was 14 of 2,435 ticks [here], on a journey where nothing got in the way. It may be worth more in caves, among doors and with other players about. Measure that first.
+Measured first, as the plan asked. Standing still to think took 14 of 2,435 ticks, and later 1 to 7 of each 400 to 850 [here]. There is nothing to be had.
 
-### 9. Straight at any angle, on level ground only
+### 9. Straight over level ground: done, without another search
 
-Theta* inside stretches of level ground without extra cost. 1 to 4% there and nothing in hills.
+`Straight` lays level stretches of a finished route along the straight line, all of it or each half. It costs no more by cells, and what is walked goes from 4.5% longer than the best to none on open ground, and from 3.9 to 2.4% with things standing on a fiftieth of it [here, model]. Theta* would bring no more there and would have to know
+every price the search knows.
 
 ## What not to do
 

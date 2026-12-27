@@ -17,7 +17,15 @@ publishes the section as the GitHub release notes.
 - **A bay longer than one can see is no trap any more.** It used to go in, find the end, come out, forget it and go in again, for ever. Now it remembers the ground it has passed and what led
   nowhere, comes out once and goes round.
 
+### It looks about like a person
+- **No two turns of the view are the same.** Some are quickest at the start, some near the end, some slow and some sharp, in the same measure as those of the people it was measured from. They used to
+  have one shape. Over open ground it no longer takes the very same line twice either.
+- It walks straight across a meadow instead of first aslant and then along.
+- It no longer catches on the leaf of an open door, waits for ever to put a block of which hardly anything can be seen, or slips off a pillar while it is still turning round.
+
 ### Under the hood
+- The search is up to half as fast again, and plans the next stretch more carefully while the one before it is being walked.
+- A step that failed is held against the way it was tried from, and not against the place.
 - What every kind of move takes is held against what the search takes it for, and the prices have been put right: a step down was priced at nearly twice what it takes.
 
 ## [2.7.00] - 2026-12-27
