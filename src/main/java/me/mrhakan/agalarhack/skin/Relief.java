@@ -105,7 +105,7 @@ final class Relief {
         return high;
     }
 
-    private static float bright(int argb) { return ((argb >> 16 & 255) * 0.3f + (argb >> 8 & 255) * 0.59f + (argb & 255) * 0.11f) / 255; }
+    static float bright(int argb) { return ((argb >> 16 & 255) * 0.3f + (argb >> 8 & 255) * 0.59f + (argb & 255) * 0.11f) / 255; }
 
     private static float[] blurred(float[] from, int w, int h, boolean tiles) {
         float[] to = new float[from.length];
@@ -161,7 +161,7 @@ final class Relief {
     // ---------------------------------------------------------------- what repeats with the picture
 
     /** Smooth noise between -1 and 1 in cells of about this size. As many of them as fit, so that it repeats. */
-    private static float noise(int x, int y, int w, int h, int cell, int seed) {
+    static float noise(int x, int y, int w, int h, int cell, int seed) {
         int across = Math.max(1, Math.round(w / (float) cell)), down = Math.max(1, Math.round(h / (float) cell));
         float fx = (x + 0.5f) * across / w, fy = (y + 0.5f) * down / h;
         int left = (int) Math.floor(fx), top = (int) Math.floor(fy);
@@ -175,7 +175,7 @@ final class Relief {
     private static float value(int x, int y, int across, int down, int seed) { return (hash(Math.floorMod(x, across), Math.floorMod(y, down), seed) & 0xFFFF) / 32767.5f - 1; }
 
     /** Nearest and second nearest of some points strewn over the picture, one to a cell, and which one is nearest. */
-    private static float[] strewn(int x, int y, int w, int h, int cell, int seed) {
+    static float[] strewn(int x, int y, int w, int h, int cell, int seed) {
         int across = Math.max(2, Math.round(w / (float) cell)), down = Math.max(2, Math.round(h / (float) cell));
         float fx = (x + 0.5f) * across / w, fy = (y + 0.5f) * down / h, near = 9, next = 9;
         int left = (int) Math.floor(fx), top = (int) Math.floor(fy), which = 0;
@@ -188,7 +188,7 @@ final class Relief {
     }
 
     /** A few thin cracks, 1 in the middle of one, that come and go. */
-    private static float crack(int x, int y, int w, int h, int seed) {
+    static float crack(int x, int y, int w, int h, int seed) {
         float[] near = strewn(x, y, w, h, 24, seed + 7);
         float there = noise(x, y, w, h, 12, seed + 8);
         return there < 0.25f ? 0 : Math.max(0, 1 - (near[1] - near[0]) * 14) * Math.min(1, (there - 0.25f) * 4);

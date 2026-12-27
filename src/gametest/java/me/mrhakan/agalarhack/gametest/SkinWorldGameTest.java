@@ -89,11 +89,14 @@ public final class SkinWorldGameTest implements FabricClientGameTest {
             });
             onServer(player -> player.teleportTo(home.getX() + 0.5, home.getY() + 2, home.getZ() + 0.5));
             context.waitTicks(40);
-            List<View> views = build();
+            List<View> views = new ArrayList<>(build());
+            // For whoever is at work on one of them; the test as it runs otherwise looks at all.
+            String some = System.getProperty("agalarhack.views", "");
+            if (!some.isEmpty()) views.removeIf(view -> !List.of(some.split("\\+")).contains(view.name()));
             context.waitFor(client -> loaded(client, 5), 6000);
             pictures("plain", views);
             for (ThemeService.Style style : ThemeService.Style.values()) {
-                if (!GameSkin.has(style, GameSkin.Part.WORLD) || !only.isEmpty() && !only.equals(style.title)) continue;
+                if (!GameSkin.has(style, GameSkin.Part.WORLD) || !only.isEmpty() && !List.of(only.split("\\+")).contains(style.name())) continue;
                 context.runOnClient(client -> { themes.preview(themes.preset(style.title)); themes.save(); });
                 settle();
                 String name = style.title.toLowerCase(Locale.ROOT).replace(' ', '-');

@@ -14,7 +14,7 @@
  "passes": [
   {
    "vertex_shader": "minecraft:core/screentriangle",
-   "fragment_shader": "agalarhack:post/elden_shade",
+   "fragment_shader": "agalarhack:post/shade",
    "inputs": [
     {
      "sampler_name": "Depth",
@@ -27,6 +27,28 @@
     "Scene": [
      {
       "name": "ToWorld",
+      "type": "matrix4x4",
+      "value": [
+       1.0,
+       0,
+       0,
+       0,
+       0,
+       1.0,
+       0,
+       0,
+       0,
+       0,
+       1.0,
+       0,
+       0,
+       0,
+       0,
+       1.0
+      ]
+     },
+     {
+      "name": "ToScreen",
       "type": "matrix4x4",
       "value": [
        1.0,
@@ -131,6 +153,28 @@
     "Scene": [
      {
       "name": "ToWorld",
+      "type": "matrix4x4",
+      "value": [
+       1.0,
+       0,
+       0,
+       0,
+       0,
+       1.0,
+       0,
+       0,
+       0,
+       0,
+       1.0,
+       0,
+       0,
+       0,
+       0,
+       1.0
+      ]
+     },
+     {
+      "name": "ToScreen",
       "type": "matrix4x4",
       "value": [
        1.0,
@@ -375,7 +419,8 @@
    "inputs": [
     {
      "sampler_name": "In",
-     "target": "scene"
+     "target": "scene",
+     "bilinear": true
     },
     {
      "sampler_name": "Glow",
@@ -388,6 +433,28 @@
     "Scene": [
      {
       "name": "ToWorld",
+      "type": "matrix4x4",
+      "value": [
+       1.0,
+       0,
+       0,
+       0,
+       0,
+       1.0,
+       0,
+       0,
+       0,
+       0,
+       1.0,
+       0,
+       0,
+       0,
+       0,
+       1.0
+      ]
+     },
+     {
+      "name": "ToScreen",
       "type": "matrix4x4",
       "value": [
        1.0,

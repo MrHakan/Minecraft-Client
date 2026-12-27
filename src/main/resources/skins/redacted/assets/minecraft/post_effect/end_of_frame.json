@@ -1,0 +1,133 @@
+{
+ "targets": {
+  "scene": {}
+ },
+ "passes": [
+  {
+   "vertex_shader": "minecraft:core/screentriangle",
+   "fragment_shader": "agalarhack:post/redacted_scene",
+   "inputs": [
+    {
+     "sampler_name": "In",
+     "target": "minecraft:main"
+    },
+    {
+     "sampler_name": "Depth",
+     "target": "minecraft:main",
+     "use_depth_buffer": true
+    }
+   ],
+   "output": "scene",
+   "uniforms": {
+    "Scene": [
+     {
+      "name": "ToWorld",
+      "type": "matrix4x4",
+      "value": [
+       1.0,
+       0,
+       0,
+       0,
+       0,
+       1.0,
+       0,
+       0,
+       0,
+       0,
+       1.0,
+       0,
+       0,
+       0,
+       0,
+       1.0
+      ]
+     },
+     {
+      "name": "ToScreen",
+      "type": "matrix4x4",
+      "value": [
+       1.0,
+       0,
+       0,
+       0,
+       0,
+       1.0,
+       0,
+       0,
+       0,
+       0,
+       1.0,
+       0,
+       0,
+       0,
+       0,
+       1.0
+      ]
+     },
+     {
+      "name": "Sun",
+      "type": "vec4",
+      "value": [
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ]
+     },
+     {
+      "name": "SunAt",
+      "type": "vec4",
+      "value": [
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ]
+     },
+     {
+      "name": "Air",
+      "type": "vec4",
+      "value": [
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ]
+     },
+     {
+      "name": "Reach",
+      "type": "vec4",
+      "value": [
+       1000.0,
+       2000.0,
+       0.0,
+       0.0
+      ]
+     },
+     {
+      "name": "Place",
+      "type": "vec4",
+      "value": [
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "vertex_shader": "minecraft:core/screentriangle",
+   "fragment_shader": "agalarhack:post/copy",
+   "inputs": [
+    {
+     "sampler_name": "In",
+     "target": "scene"
+    }
+   ],
+   "output": "minecraft:main",
+   "uniforms": {}
+  }
+ ]
+}

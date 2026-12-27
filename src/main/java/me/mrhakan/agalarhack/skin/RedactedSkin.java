@@ -22,12 +22,24 @@ final class RedactedSkin implements Skin {
     static final RedactedSkin INSTANCE = new RedactedSkin();
     private static final int LABEL_INK = 0x0A0A0B, LABEL_RED = 0xC22F38;
 
+    /** Everything a little lower and drier than one expects, as behind a wall. */
+    private static final SoundMood MOOD = new SoundMood()
+            .change("^entity\\.(zombie|husk|drowned|zombie_villager|skeleton|stray|bogged|parched|wither|wither_skeleton|creeper|spider|cave_spider|enderman|witch|vindicator|evoker|pillager|ravager|warden|ghast|blaze|piglin|hoglin|zoglin|iron_golem|phantom|guardian|elder_guardian|creaking|ender_dragon)", 0.88f, 1)
+            .change("^item\\.(armor|mace|trident|crossbow|axe)", 0.74f, 1)
+            .change("^block\\.(chest|ender_chest|wooden_door|iron_door|wooden_trapdoor|iron_trapdoor|fence_gate|barrel|anvil|grindstone|smithing_table|chain|metal|iron|lever)", 0.74f, 1)
+            .change("^block\\.(stone|deepslate|deepslate_bricks|deepslate_tiles|nether_bricks|basalt|tuff|tuff_bricks|netherrack|blackstone|polished_deepslate|dripstone_block|calcite)\\.", 0.92f, 1)
+            .change("^block\\.(wood|grass|gravel|sand|rooted_dirt|mud|wet_grass|bamboo_wood|cherry_wood|nether_wood)\\.", 0.88f, 0.95f)
+            .change("^entity\\.lightning_bolt|^weather\\.rain", 0.82f, 1);
+
     private RedactedSkin() { }
 
     @Override public String folder() { return "redacted"; }
     @Override public String title() { return "REDACTED"; }
     @Override public Recolour paint() { return Recolour.PAPER; }
     @Override public HudParts hud() { return RedactedHud.INSTANCE; }
+    @Override public WorldPaint world() { return RedactedWorld.PAINT; }
+    @Override public boolean lights() { return true; }
+    @Override public SoundMood sounds() { return MOOD; }
     @Override public int ink(int colour) { return colour; }
 
     @Override

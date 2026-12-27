@@ -40,12 +40,24 @@ final class CyberpunkSkin implements Skin {
     private record Written(Component message, int colour, int width, Component label) { }
     private final Map<AbstractWidget, Written> labels = new WeakHashMap<>();
 
+    /** Steps ring a little on all that steel; what lives here has something built in and sounds it. */
+    private static final SoundMood MOOD = new SoundMood()
+            .change("^entity\\.(zombie|husk|drowned|zombie_villager|skeleton|stray|bogged|parched|wither|wither_skeleton|creeper|spider|cave_spider|enderman|witch|vindicator|evoker|pillager|ravager|warden|ghast|blaze|piglin|hoglin|zoglin|iron_golem|phantom|guardian|elder_guardian|creaking|ender_dragon)", 0.92f, 1)
+            .change("^item\\.(armor|mace|trident|crossbow|axe)", 1.12f, 1)
+            .change("^block\\.(chest|ender_chest|wooden_door|iron_door|wooden_trapdoor|iron_trapdoor|fence_gate|barrel|anvil|grindstone|smithing_table|chain|metal|iron|lever)", 1.12f, 1)
+            .change("^block\\.(stone|deepslate|deepslate_bricks|deepslate_tiles|nether_bricks|basalt|tuff|tuff_bricks|netherrack|blackstone|polished_deepslate|dripstone_block|calcite)\\.", 1.06f, 1)
+            .change("^block\\.(wood|grass|gravel|sand|rooted_dirt|mud|wet_grass|bamboo_wood|cherry_wood|nether_wood)\\.", 0.96f, 0.95f)
+            .change("^entity\\.lightning_bolt|^weather\\.rain", 0.94f, 1);
+
     private CyberpunkSkin() { }
 
     @Override public String folder() { return "cyberpunk"; }
     @Override public String title() { return "CYBERPUNK 2077"; }
     @Override public Recolour paint() { return PAINT; }
     @Override public HudParts hud() { return CyberpunkHud.INSTANCE; }
+    @Override public WorldPaint world() { return CyberpunkWorld.PAINT; }
+    @Override public boolean lights() { return true; }
+    @Override public SoundMood sounds() { return MOOD; }
     @Override public float askew(AbstractWidget widget, boolean ours) { return 0; }
 
     /** What the game writes in white is cyan here, and what it writes in grey is red. */

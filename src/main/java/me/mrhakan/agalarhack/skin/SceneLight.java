@@ -35,7 +35,7 @@ import org.joml.Vector4f;
  */
 public final class SceneLight {
     private static final String BLOCK = "Scene";
-    private static final int SIZE = new Std140SizeCalculator().putMat4f().putVec4().putVec4().putVec4().putVec4().putVec4().get();
+    private static final int SIZE = new Std140SizeCalculator().putMat4f().putMat4f().putVec4().putVec4().putVec4().putVec4().putVec4().get();
     private static final Matrix4f projection = new Matrix4f();
     private static final List<Runnable> back = new ArrayList<>();
     private static MappableRingBuffer numbers;
@@ -94,10 +94,10 @@ public final class SceneLight {
         Vector4f at = toScreen.transform(new Vector4f(sun.x, sun.y, sun.z, 0));
         boolean ahead = at.w > 0.05f;
         float shines = !above || !ahead ? 0 : smooth((sun.y + 0.10f) / 0.16f) * (1 - 0.9f * rain) * dry * smooth((at.w - 0.05f) / 0.4f);
-        Matrix4f toWorld = toScreen.invert();
+        Matrix4f toWorld = toScreen.invert(new Matrix4f());
         float width = state.windowRenderState.width, height = Math.max(1, state.windowRenderState.height);
         try (GpuBufferSlice.MappedView view = numbers.currentBuffer().map(false, true)) {
-            Std140Builder.intoBuffer(view.data()).putMat4f(toWorld)
+            Std140Builder.intoBuffer(view.data()).putMat4f(toWorld).putMat4f(toScreen)
                     .putVec4(sun.x, sun.y, sun.z, day)
                     .putVec4(ahead ? at.x / at.w * 0.5f + 0.5f : 0.5f, ahead ? at.y / at.w * 0.5f + 0.5f : 0.5f, shines, width / height)
                     .putVec4(camera.fogData.color.x(), camera.fogData.color.y(), camera.fogData.color.z(), rain)

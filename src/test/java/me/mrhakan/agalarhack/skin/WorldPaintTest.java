@@ -77,6 +77,25 @@ class WorldPaintTest {
         }
     }
 
+    /** Whatever there is, every world says how it looks. */
+    @Test void nothingIsForgotten() {
+        for (Skin skin : skins()) if (skin.world() != null) assertEquals(List.of(), skin.world().forgotten(), skin.title());
+    }
+
+    /** Rust, light and ink go over what is there. They may neither fill a hole nor make one, and a wall of one block has to go on without a break. */
+    @Test void whatIsPutOnLastKeepsTheShape() {
+        for (Skin skin : skins()) {
+            if (skin.world() == null) continue;
+            for (String name : List.of("block/iron_door_top", "item/iron_sword", "entity/zombie/zombie", "block/oak_leaves")) {
+                int[] from = noisy(16, 4, true);
+                WorldPaint.Painted made = skin.world().paint(name, from, 16, 16);
+                for (int pixel : made.pixels()) assertTrue(pixel >>> 24 == 0 || pixel >>> 24 == 255, skin.title() + " " + name);
+                long before = java.util.Arrays.stream(from).filter(pixel -> pixel >>> 24 == 0).count(), after = java.util.Arrays.stream(made.pixels()).filter(pixel -> pixel >>> 24 == 0).count();
+                assertEquals(before / 256.0, after / (double) made.pixels().length, 0.08, skin.title() + " " + name);
+            }
+        }
+    }
+
     /** The hue of the most colourful points of a picture once it is painted. */
     private static float hue(WorldPaint paint, String block) throws IOException {
         BufferedImage picture = ImageIO.read(WorldPaintTest.class.getResourceAsStream("/assets/minecraft/textures/block/" + block + ".png"));
