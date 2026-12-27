@@ -953,7 +953,34 @@ public final class Navigator {
         if (!clear(to.x(), to.y(), to.z(), to.rise()) || !doors(from, to)) return;
         if (to.rise() == 0 && (now.at(to.x(), to.y(), to.z()) & Terrain.CLIMB) == 0 && !Terrain.floor(now.at(to.x(), to.y() - 1, to.z()))
                 && !Terrain.searing(now.at(to.x(), to.y() - 1, to.z()))) { retry(to); return; }
+        if (squeezesPast(from, to)) return;
         onward(to);
+    }
+
+    /**
+     * Past the leaf of an open door. It takes a fifth of the way through, so whoever keeps to the middle has a hundredth of a block to spare and
+     * catches on it sooner or later. True while that is what is being done.
+     */
+    private boolean squeezesPast(Step from, Step to) {
+        int leaf = Terrain.SHUT_X | Terrain.SHUT_Z;
+        Step door = (now.at(to.x(), to.y(), to.z()) & leaf) != 0 ? to : (now.at(from.x(), from.y(), from.z()) & leaf) != 0 ? from : null;
+        boolean alongX = from.z() == to.z();
+        if (door == null || !alongX && from.x() != to.x()) return false;
+        List<Body.Box> boxes = new ArrayList<>();
+        now.space(mc.player).solids(door.x(), door.y(), door.z(), boxes);
+        double low = 0, high = 1;
+        for (Body.Box box : boxes) {
+            double a = alongX ? box.z0() - door.z() : box.x0() - door.x(), b = alongX ? box.z1() - door.z() : box.x1() - door.x();
+            if (b < 0.5) low = Math.max(low, b); else if (a > 0.5) high = Math.min(high, a);
+        }
+        if (low == 0 && high == 1) return false;
+        double middle = (low + high) / 2 + (alongX ? door.z() : door.x()), off = (alongX ? mc.player.getZ() : mc.player.getX()) - middle;
+        double along = alongX ? mc.player.getX() - door.x() - 0.5 : mc.player.getZ() - door.z() - 0.5;
+        // Lined up in front of it first. In it already, there is no going wrong any more.
+        if (door == to && Math.abs(off) > 0.08 && Math.abs(along) > 0.75) { approach(alongX ? from.x() + 0.5 : middle, alongX ? middle : from.z() + 0.5, 0.07); return true; }
+        double on = 0.4;
+        steer(alongX ? to.x() + 0.5 + on * (to.x() - from.x()) : middle, alongX ? middle : to.z() + 0.5 + on * (to.z() - from.z()), false);
+        return true;
     }
 
     /** How far ahead a step up or down is run at, and how much of the way is thought about for it, in blocks. */
