@@ -38,6 +38,12 @@ public class Module {
 		return this;
 	}
 
+	/**
+	 * Whether it can be seen by itself that this is on, because it is a widget of the HUD. The list of modules leaves
+	 * these out: beside the radar, a line that says "Radar" says nothing.
+	 */
+	public boolean showsItself() { return this instanceof me.mrhakan.agalarhack.ui.hud.HudInfoProvider; }
+
 	public boolean isExperimental() { return experimental; }
 
 	public void registerSettings() {

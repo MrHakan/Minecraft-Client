@@ -62,11 +62,13 @@ Type `.build <file>`, look at the hologram, and let it work. It takes its own sc
 
 ![A cottage by a lake goes up from its hologram](docs/showcase/builder.webp)
 
-### Three menus to choose from
+### A menu that gets out of the way
 
-| Window | Panels | Split |
+What is on is lit, what is off is a quiet word, and the line at the bottom says what the thing under the mouse is for.
+
+| The modules | The settings of one, beside them | The same as columns |
 | --- | --- | --- |
-| ![Window](docs/showcase/layout-window.jpg) | ![Panels](docs/showcase/layout-panels.jpg) | ![Split](docs/showcase/layout-split.jpg) |
+| ![Modules](docs/showcase/menu-modules.jpg) | ![Settings](docs/showcase/menu-settings.jpg) | ![Columns](docs/showcase/menu-columns.jpg) |
 
 ## Requirements
 
@@ -100,19 +102,23 @@ numbering; 2.0.00 is the first release under this scheme. The build fails if `mo
 
 ## The menu
 
-Press **Right Shift** or use `.gui` / `.clickgui`. Pick the menu you like under **Layout**, or with
-`.gui window`, `.gui panels` or `.gui split`:
+Press **Right Shift** or use `.gui` / `.clickgui`. The tabs along the top lead everywhere and are always in the same
+place: **Modules**, **AutoGrind**, **Targets**, **HUD**, **Profiles** and **Theme**.
 
-| Layout | What it is |
+| To | Do this |
 | --- | --- |
-| **Window** | One window: categories on a rail, module cards beside it |
-| **Panels** | A panel per category that you drag where you want it and fold away |
-| **Split** | A list of modules with the chosen one's settings next to it |
+| Switch a module | Click it, or type part of its name and press Enter |
+| Change its settings | Right-click it, or click the arrow at its end. Esc leads back |
+| Give it a key | Middle-click it and press the key, or click the key in its settings. Backspace removes it, Esc leaves it |
+| See what is on | **On**, on the left; **Favorites** and **With a key** are there too |
+| Put a setting back | Click the arrow beside it, which is there once it has been changed |
+| Have a column for every category | The icon beside the search, or `.gui columns`. Drag a column by its name; right-click the name to fold it up |
 
-Left-click a module to switch it on, right-click for its settings. To bind a key, click the key in the
-module's settings and press the new one: Escape cancels, Delete unbinds. Typing in any layout searches
-names, descriptions and settings. Themes, HUD, profiles and the target policy are reached from the
-menu too; a theme is seven colours, and everything on screen is derived from them.
+Typing searches names, descriptions and settings, wherever you are. The foot of the window explains whatever the mouse
+or the keyboard is on. A theme is seven colours, and everything on screen is derived from them.
+
+The HUD lists the modules that are on, but not those that can be seen anyway, such as Radar; **Widgets** in the settings of
+ModuleList brings them back.
 
 **REDACTED** is more than colours: torn tape, paper and ink in the style of the game of that name, for the
 client and, once the theme is saved, for Minecraft itself. Its menus, containers and font change, and hearts
@@ -177,7 +183,7 @@ Profiles store complete module state/settings/keybinds, Global Target Policy and
 | `.farm [radius]` / `.farm stop` | Works the field around you and fills the chests beside it |
 | `.trade [radius]` / `.trade stop` | Calls on every villager around; AutoTrade does the trading |
 | `.kit save|get|swap|show|delete <name>` / `.kit list` | Remembers what you carry and stocks up to it again |
-| `.gui [window|panels|split]` | Opens the menu, or changes its layout |
+| `.gui [window|columns]` | Opens the menu, or changes what it looks like |
 | `.panic` | Stops AutoGrind, building and all travelling where you are, and disables every module |
 
 See [AutoGrind](docs/AUTOGRIND.md) for setup, progression, inventory-pressure recovery and limits. It is made to be left alone: it travels, gathers, defends itself, heals, and comes back for its things after a death. The menu has a screen for it under **AutoGrind**. Start in the Overworld. After diamond it goes through a portal of its own, digs ancient debris, and looks for a bastion with an upgrade template in it; enchantments use vanilla level-30 offers.
@@ -283,7 +289,7 @@ Minecraft multiplayer does not always synchronize complete active-effect state f
 | `config/agalarhack.json` | Module state, keybinds and settings |
 | `config/agalarhack-friends.json` | Friend list |
 | `config/agalarhack-hud.json` | HUD layout |
-| `config/agalarhack-menu.json` | Menu layout and where its panels are |
+| `config/agalarhack-menu.json` | Whether the menu is a window or columns, and where the columns are |
 | `config/agalarhack-target-policy.json` | Shared target filter |
 | `config/agalarhack-kits.json` | Kits saved with `.kit` |
 | `config/agalarhack-profiles/*.json` | Named complete snapshots |

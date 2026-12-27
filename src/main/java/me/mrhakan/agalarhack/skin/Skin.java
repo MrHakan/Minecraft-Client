@@ -82,5 +82,7 @@ interface Skin {
         default void more(GuiGraphicsExtractor g) { }
         /** How much lower the bars of bosses have to be, to make room for that. */
         default int bossesDown() { return 0; }
+        /** How much of the lower left corner this HUD has something in, counted from the bottom. */
+        default int lowerLeft() { return 0; }
     }
 }

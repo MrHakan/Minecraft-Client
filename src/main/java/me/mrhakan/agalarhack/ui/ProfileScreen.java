@@ -7,7 +7,6 @@ import me.mrhakan.agalarhack.ui.components.ConfirmScreen;
 import me.mrhakan.agalarhack.ui.components.ProfileRow;
 import me.mrhakan.agalarhack.ui.components.UiButton;
 import me.mrhakan.agalarhack.ui.components.UiField;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 
 /**
@@ -22,7 +21,7 @@ public final class ProfileScreen extends WindowScreen {
     private UiField name;
 
     public ProfileScreen(Screen parent) {
-        super(parent, "Profiles", 420, 290);
+        super(parent, MenuTools.Place.PROFILES);
         String active = AgalarHackClient.PROFILES.getActiveProfile();
         selected = active == null || active.isBlank() ? null : active;
     }
@@ -30,15 +29,13 @@ public final class ProfileScreen extends WindowScreen {
     private static ProfileManager profiles() { return AgalarHackClient.PROFILES; }
 
     @Override protected int bannerHeight() { return 26; }
-    @Override protected boolean fitsContent() { return false; }
-    @Override protected void drawBanner(GuiGraphicsExtractor g, Box banner) { }
+    @Override protected String hint() { return "A click picks a profile, a double click loads it"; }
 
     @Override
     protected void build() {
         UiButton save = UiButton.primary("Save current", this::saveCurrent);
-        int right = window.right() - PAD;
-        fixed(save.bounds(right - save.getWidth(), window.y() + HEADER, save.getWidth(), UiButton.HEIGHT));
-        name = new UiField(font, window.x() + PAD, window.y() + HEADER, save.getX() - 5 - window.x() - PAD, UiButton.HEIGHT, "Profile name");
+        fixed(save.bounds(inside.right() - save.getWidth(), inside.y(), save.getWidth(), UiButton.HEIGHT));
+        name = new UiField(font, inside.x(), inside.y(), save.getX() - 5 - inside.x(), UiButton.HEIGHT, "Profile name");
         name.hint(selected == null ? "Name a new profile" : "New name, or save over " + selected);
         name.setMaxLength(64);
         name.setValue(typed);

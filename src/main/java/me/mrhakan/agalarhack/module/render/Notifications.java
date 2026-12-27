@@ -7,6 +7,7 @@ import me.mrhakan.agalarhack.services.NotificationService;
 public final class Notifications extends Module {
     private String lastPosition;
     public Notifications() { super("Notifications", Category.RENDER, "Bounded first-party status and error toasts"); }
+    @Override public boolean showsItself() { return true; }
     @Override public void selfSettings() {
         settings.setSetting("enabled", true);
         addNumberSetting("duration", 4, 0.5, 30, "Seconds each new notification remains visible");

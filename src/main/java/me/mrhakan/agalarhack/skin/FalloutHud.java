@@ -60,6 +60,9 @@ final class FalloutHud extends HudDrawing {
     private static int left(GuiGraphicsExtractor g) { return roomy(g) ? EDGE : middle(g) - HALF; }
     private static int right(GuiGraphicsExtractor g) { return roomy(g) ? g.guiWidth() - EDGE : middle(g) + HALF; }
     /** Where the words over the cells are. */
+    /** The health with the compass under it. */
+    @Override public int lowerLeft() { return mortal() ? 56 : 0; }
+
     private static int top(GuiGraphicsExtractor g) { return g.guiHeight() - (roomy(g) ? 38 : 50); }
 
     private static Font font() { return Minecraft.getInstance().font; }

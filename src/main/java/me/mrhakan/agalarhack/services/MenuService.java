@@ -11,7 +11,6 @@ import me.mrhakan.agalarhack.config.MenuCodec.Menu;
 import me.mrhakan.agalarhack.config.MenuCodec.Panel;
 import me.mrhakan.agalarhack.ui.ClickGuiScreen;
 import me.mrhakan.agalarhack.ui.PanelsGuiScreen;
-import me.mrhakan.agalarhack.ui.SplitGuiScreen;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.gui.screens.Screen;
 
@@ -31,7 +30,13 @@ public final class MenuService {
 
     public Layout layout() { return menu.layout(); }
 
-    public void choose(Layout layout) { save(new Menu(layout, menu.panels())); }
+    /** Keeps a layout and opens it. */
+    public Screen choose(Layout layout) {
+        save(new Menu(layout, menu.panels()));
+        return open();
+    }
+
+    public boolean arranged() { return !menu.panels().isEmpty(); }
 
     public Panel panel(String category) { return menu.panels().get(category); }
 
@@ -57,7 +62,6 @@ public final class MenuService {
         return switch (layout()) {
             case WINDOW -> new ClickGuiScreen();
             case PANELS -> new PanelsGuiScreen();
-            case SPLIT -> new SplitGuiScreen();
         };
     }
 }

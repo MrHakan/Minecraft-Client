@@ -266,12 +266,32 @@ public class HudLayoutManager {
         return Math.max(0, Math.min(Math.max(0, screenWidth - contentWidth), x));
     }
 
+    /** Where a widget goes for as long as nobody has put it somewhere: told the offset it has, answers the one it needs. */
+    private final Map<String, java.util.function.IntUnaryOperator> givingWay = new java.util.HashMap<>();
+
+    /**
+     * Lets a widget make room for another while it is where it was put to begin with. Once a player has moved it, it
+     * stays exactly there.
+     */
+    public void giveWay(String id, java.util.function.IntUnaryOperator offsetY) { givingWay.put(id, offsetY); }
+
+    /** How far a widget is from the top or the bottom, whichever it is held by, after it has made room. */
+    public int offsetY(String id) { return offsetY(id, get(id)); }
+
+    private int offsetY(String id, WidgetState state) {
+        var other = givingWay.get(id);
+        WidgetState declared = defaults.get(id);
+        if (other == null || declared == null || state.anchor != declared.anchor || state.offsetX != declared.offsetX || state.offsetY != declared.offsetY) return state.offsetY;
+        return Math.max(0, other.applyAsInt(state.offsetY));
+    }
+
     public int resolveY(String id, int physicalHeight, int contentHeight) {
         int screenHeight = logicalHeight(physicalHeight);
         WidgetState state = get(id);
+        int offsetY = offsetY(id, state);
         int y = switch (state.anchor) {
-            case BOTTOM_LEFT, BOTTOM_RIGHT -> screenHeight - contentHeight - state.offsetY;
-            default -> state.offsetY;
+            case BOTTOM_LEFT, BOTTOM_RIGHT -> screenHeight - contentHeight - offsetY;
+            default -> offsetY;
         };
         return Math.max(0, Math.min(Math.max(0, screenHeight - contentHeight), y));
     }

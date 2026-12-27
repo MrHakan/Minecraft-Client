@@ -13,6 +13,7 @@ public final class Keystrokes extends Module {
 
     private final ArrayDeque<Long> left = new ArrayDeque<>(), right = new ArrayDeque<>();
     private EventBus.Subscription clicks;
+    @Override public boolean showsItself() { return true; }
 
     @Override public void selfSettings() {
         addBooleanSetting("mouse", true, "Show the mouse buttons and clicks per second");

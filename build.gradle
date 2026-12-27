@@ -274,7 +274,7 @@ tasks.matching { it.name == 'runClientGameTest' }.configureEach {
 def gameTestGroups = [
         client : ['ClientScreensGameTest', 'ModuleLifecycleGameTest', 'AutoGrindLifeGameTest', 'RemainingSafetyGameTest', 'InventoryRecoveryGameTest',
                   'WorldTransitionGameTest', 'InventoryContentionGameTest', 'ProfileBindingGameTest', 'ExternalAddonGameTest',
-                  'VisualAcceptanceGameTest', 'ModuleBrowserGameTest', 'SkinGameTest', 'DedicatedServerGameTest'],
+                  'VisualAcceptanceGameTest', 'ModuleBrowserGameTest', 'InterfaceTourGameTest', 'SkinGameTest', 'DedicatedServerGameTest'],
         // Swimming belongs with travel, which has no time left for it.
         modules: ['ModuleBehaviourGameTest', 'NewModulesGameTest', 'SwimGameTest'],
         travel : ['NavigatorGameTest', 'ForesightGameTest', 'JourneyGameTest', 'FlightGameTest', 'BuilderGameTest', 'TravelCampaignGameTest'],
@@ -296,8 +296,9 @@ tasks.named('processGametestResources') {
                     + "${all.dropRight(1).collect(simple) - grouped}, unknown: ${grouped - all.collect(simple)}")
         }
         if (!group) return
-        def chosen = gameTestGroups[group]
-        if (chosen == null) throw new GradleException("There is no game test group ${group}, only ${gameTestGroups.keySet()}")
+        // The name of a group, or of single tests while working on them: -PgameTests=ModuleBrowserGameTest,SkinGameTest.
+        def chosen = gameTestGroups[group] ?: group.toString().split(',').toList()
+        if (!grouped.containsAll(chosen)) throw new GradleException("There is no game test group ${group}, only ${gameTestGroups.keySet()} and the tests in them")
         json.entrypoints['fabric-client-gametest'] = all.findAll { chosen.contains(simple(it)) } + [last]
         metadata.text = groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(json))
     }

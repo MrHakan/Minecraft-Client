@@ -6,6 +6,7 @@ import me.mrhakan.agalarhack.services.ScreenTransition;
 import me.mrhakan.agalarhack.ui.ClientUiTheme;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractButton;
+import net.minecraft.client.gui.narration.NarratedElementType;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.input.InputWithModifiers;
 import net.minecraft.network.chat.Component;
@@ -16,7 +17,7 @@ import net.minecraft.network.chat.Component;
  * <p>Reads its value every frame rather than remembering it, so a module switched off by a keybind
  * or by its own failure while the screen is open shows as off.
  */
-public final class UiToggle extends AbstractButton {
+public final class UiToggle extends AbstractButton implements Hinted {
     public static final int WIDTH = 26, HEIGHT = 13;
     private static final int KNOB = 5;
 
@@ -34,6 +35,9 @@ public final class UiToggle extends AbstractButton {
         shown = value.getAsBoolean();
         describe();
     }
+
+    private String help = "";
+    @Override public void explain(String text) { help = text == null ? "" : text; }
 
     private void describe() { setMessage(Component.literal(name + (shown ? ": on" : ": off"))); }
 
@@ -62,5 +66,8 @@ public final class UiToggle extends AbstractButton {
         if (on < 0.5) ClientUiTheme.star(g, knob, middle, 2, ClientUiTheme.FIELD);
     }
 
-    @Override protected void updateWidgetNarration(NarrationElementOutput output) { defaultButtonNarrationText(output); }
+    @Override protected void updateWidgetNarration(NarrationElementOutput output) {
+        defaultButtonNarrationText(output);
+        if (!help.isBlank()) output.add(NarratedElementType.HINT, Component.literal(help));
+    }
 }

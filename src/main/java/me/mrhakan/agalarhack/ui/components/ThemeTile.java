@@ -29,12 +29,11 @@ public final class ThemeTile extends AbstractButton {
     @Override
     protected void extractContents(GuiGraphicsExtractor g) {
         boolean chosen = selected.getAsBoolean(), hot = isHighlighted() || isFocused();
-        ClientUiTheme.surface(g, getX(), getY(), getWidth(), getHeight(), theme.panel,
-                chosen ? ClientUiTheme.ACCENT : hot ? ClientUiTheme.TEXT : ClientUiTheme.BORDER);
-        if (chosen) g.fill(getX() + 3, getBottom() - 2, getRight() - 3, getBottom() - 1, ClientUiTheme.ACCENT);
+        ClientUiTheme.surface(g, getX(), getY(), getWidth(), getHeight(), theme.panel | 0xFF000000,
+                chosen ? ClientUiTheme.MARKING : hot ? ClientUiTheme.HEADING : theme.panel | 0xFF000000);
+        if (chosen) g.fill(getX() + 1, getY() + 2, getX() + 3, getBottom() - 2, ClientUiTheme.MARKING);
         int middle = getY() + getHeight() / 2;
-        ClientUiTheme.star(g, getX() + 10, middle, 5, theme.accent);
-        ClientUiTheme.star(g, getX() + 10, middle, 2, theme.background);
+        ClientUiTheme.star(g, getX() + 10, middle, 4, theme.accent);
         var font = Minecraft.getInstance().font;
         g.text(font, ClientUiTheme.truncate(font, theme.name, getWidth() - 24), getX() + 20,
                 ClientUiTheme.textY(getY(), getHeight()),
