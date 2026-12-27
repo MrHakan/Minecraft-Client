@@ -69,6 +69,7 @@ public final class RouteSearch {
     private final Terrain terrain;
     private final Goal goal;
     private final Rules rules;
+    private final Lessons lessons;
     private Status status = Status.RUNNING;
     private Route route;
     private int expanded;
@@ -93,7 +94,11 @@ public final class RouteSearch {
     private boolean edge, hot;
 
     /** @param startRise how far above the bottom of its cell the player stands, in sixteenths */
-    public RouteSearch(Terrain terrain, Goal goal, Rules rules, int x, int y, int z, int startRise) {
+    public RouteSearch(Terrain terrain, Goal goal, Rules rules, int x, int y, int z, int startRise) { this(terrain, goal, rules, x, y, z, startRise, null); }
+
+    /** @param lessons what earlier stretches of the same journey found out, and where this one leaves what it does; null for a search that stands alone */
+    RouteSearch(Terrain terrain, Goal goal, Rules rules, int x, int y, int z, int startRise, Lessons lessons) {
+        this.lessons = lessons;
         this.terrain = terrain;
         this.goal = goal;
         this.rules = rules;
@@ -130,7 +135,7 @@ public final class RouteSearch {
         if (heaped == 0) { end(edge ? partial() : NONE, edge ? Status.PARTIAL : Status.UNREACHABLE); return; }
         int node = pop();
         if (goal.reached(nx[node], ny[node], nz[node])) { end(node, Status.FOUND); return; }
-        if (++expanded > MAX_EXPANDED) { end(partial(), Status.PARTIAL); return; }
+        if (++expanded > MAX_EXPANDED) { enqueue(node); end(lessons == null ? partial() : onward(), Status.PARTIAL); return; }
         from = node;
         boolean atEdge = expand(nx[node], ny[node], nz[node], rise[node]);
         edge |= atEdge;
@@ -146,6 +151,7 @@ public final class RouteSearch {
         }
         Collections.reverse(steps);
         route = new Route(steps, result == Status.FOUND, spent[node]);
+        if (result == Status.PARTIAL && lessons != null) teach(node);
         status = result;
     }
 
@@ -153,6 +159,32 @@ public final class RouteSearch {
     private int partial() {
         for (int i = 0; i < PATIENCE.length; i++) if (far(best[i])) return best[i];
         return NONE;
+    }
+
+    /**
+     * The best place to have got to, of those from where it goes on to what has not been looked at. Anywhere else the way on is
+     * known already, and leads back to one of these: the far end of a dead end is near the goal and still nowhere to go.
+     */
+    private int onward() {
+        for (double patience : PATIENCE) {
+            int chosen = NONE;
+            double least = Double.POSITIVE_INFINITY;
+            for (int i = 0; i < heaped; i++) {
+                double score = left[heap[i]] + patience * spent[heap[i]];
+                if (score < least) { least = score; chosen = heap[i]; }
+            }
+            if (chosen != NONE && far(chosen)) return chosen;
+        }
+        return partial();
+    }
+
+    /** From everywhere that was looked at the way on is by where this stretch ends, so it is at least as far as from there and the way to it. */
+    private void teach(int end) {
+        double all = spent[end] + left[end];
+        for (int node = 0; node < count; node++) {
+            if (slot[node] != NONE || node == end || all - spent[node] < left[node] + Lessons.WORTH) continue;
+            lessons.learn(nx[node], ny[node], nz[node], all - spent[node]);
+        }
     }
 
     private boolean far(int node) {
@@ -498,7 +530,13 @@ public final class RouteSearch {
             double score = left[node] + PATIENCE[i] * total;
             if (score < bestScore[i]) { bestScore[i] = score; best[i] = node; }
         }
-        if (slot[node] == NONE) { if (heaped == heap.length) heap = Arrays.copyOf(heap, heaped * 2); slot[node] = heaped; heap[heaped++] = node; }
+        if (slot[node] == NONE) enqueue(node); else rise(slot[node]);
+    }
+
+    private void enqueue(int node) {
+        if (heaped == heap.length) heap = Arrays.copyOf(heap, heaped * 2);
+        slot[node] = heaped;
+        heap[heaped++] = node;
         rise(slot[node]);
     }
 
@@ -515,7 +553,7 @@ public final class RouteSearch {
         int node = count++;
         nx[node] = x; ny[node] = y; nz[node] = z;
         slot[node] = NONE;
-        left[node] = goal.estimate(x, y, z);
+        left[node] = lessons == null ? goal.estimate(x, y, z) : Math.max(goal.estimate(x, y, z), lessons.at(x, y, z));
         insert(node);
         return node;
     }

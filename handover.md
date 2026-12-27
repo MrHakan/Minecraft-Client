@@ -1,6 +1,20 @@
 # Agalar Hack — AI agent handover
 
-## CURRENT STATE — 2.7.00 (2026-12-27)
+## CURRENT STATE — 2.8.00 (2026-12-27)
+
+The first four steps of `docs/PATHFINDING_PLAN.md`, on top of 2.7.00, which the next section describes:
+
+- **`Stride`** runs over whatever is not level. It lets `Body` run on along the route for 26 ticks, jumping in different ticks and aiming at different distances, thinks in jumps from landing to landing, and
+  returns the best run tick by tick; `Navigator.strides` follows it, thinks again at every landing and whenever the player is not where the plan has them. It is pure: try a change in `StrideTest`, which takes half a second, and only then in `PaceGameTest`.
+- It only gets steps that need nothing done to them (`Navigator.bare`). Everything else, and whatever it finds no run for, is made one step at a time as before. Both have to go on working.
+- **A run has to get somewhere.** Against a wall every run is as good as the next, and once the player ran at one for ever: runs that get less done than `SLOWEST` are none, and after `LONGEST_STEP` ticks on one step the old way takes over.
+- What holds a body up near an edge is not the block under its middle (`Body.footX`). Going by the middle, no way down any stairs was found.
+- **Prices go with the legs, all of them or none.** With steps down at their true price and steps up still too cheap, routes went over more hills and journeys got slower. `MoveTimes` prints both side by side; look there first.
+- `Remembered` keeps the blocks of chunks that unload while somebody travels, packed as the game has them. Only plans see it (`Navigator.map`, not `survey`). `Lessons` keeps how far it has turned out to be from cells that led nowhere, for one goal.
+- `Navigator.holdOn` holds the jump key on the way up, because people do. Let go before landing: held, the game jumps by itself, and only ten ticks after the last time.
+- A dirt path is as high as farmland. Ask `LiveTerrain.field`, not the height.
+
+## 2.7.00 (2026-12-27)
 
 A style can dress the world as well as the interface, and all four game styles do, each with a `WorldPaint` (`skin/*World.java`), a light and sounds of its own:
 

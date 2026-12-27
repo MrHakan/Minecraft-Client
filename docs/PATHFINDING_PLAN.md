@@ -1,29 +1,28 @@
 # Making the pathfinder a first-class one
 
-What others do, how ours compares, and what to change in which order. Nothing here is built yet; it is there to be argued about.
+What others do, how ours compares, and what to change in which order. The first four steps are built, the rest is there to be argued about.
 Every figure says where it comes from:
 
 - **[here]** measured in this repository, with the conditions next to it
 - **[source]** read in source code, **[docs]** in a project's own documentation, **[paper]** in a publication
-- **[relayed]** read in the source of Baritone or a fork of it by another working session and reported to this one, which has not seen the code
+- **[relayed]** read in the source of a fork of Baritone by another working session and reported to this one, which has not seen the code
 - **[hearsay]** said somewhere and not checked
 
-**What was read.** The session that measured all this could not attach Baritone's repository. What is said about Baritone in the table comes from its published
-[settings documentation](https://baritone.leijurv.com/baritone/api/Settings.html), of version 1.13.1 and old. [azalea](https://docs.rs/crate/azalea/latest/source/src/pathfinder/mod.rs) 0.17.0 for 26.4,
-a pathfinder in Rust that names Baritone as its basis, was read as source. Upstream of 2026-12-24 and the forks soprano (by far the most changed), dekrom and Meteor were read by another session; that is marked [relayed]. Nobody
-has read the issue trackers, soprano's networks, or how Meteor flies. Ideas are named by where they came from, and no code was copied.
+**What was read.** Baritone's search, its execution of a path, its moves and its memory of chunks, in the source of 2026-12-24 (`1119b73`); [azalea](https://docs.rs/crate/azalea/latest/source/src/pathfinder/mod.rs) 0.17.0 for 26.4, a pathfinder in Rust
+that names Baritone as its basis, in source as well. The forks soprano (by far the most changed), dekrom and Meteor were read by another session; that is marked [relayed]. Not read by anybody: the issue trackers, soprano's networks, how Meteor flies. Baritone
+is LGPL-3.0: ideas are named by where they came from, and no code was copied.
 
 ## How others do it
 
-| Question | Baritone [docs, 1.13.1] | azalea [source, 0.17.0+mc26.4] | Ours |
+| Question | Baritone [source] | azalea [source, 0.17.0+mc26.4] | Ours |
 | --- | --- | --- | --- |
-| Search | A* with an estimate of 3.563 ticks a block, which is never too high | A*, the same estimate | A* with the estimate times 1.4 |
-| No way all the way | Stops after 50 looks beyond the known world, or after 500 ms, and takes the best partial route | Seven weights of cost against ground gained, 1.5 to 15 | The same idea with four, and at the edge of the loaded world at once |
+| Search | A* with an estimate of 3.563 ticks a block, which is never too high, on a thread of its own | A*, the same estimate | A* with the estimate times 1.4 |
+| No way all the way | Stops after 50 looks beyond the known world, or after 500 ms, and takes the best partial route by seven weights of cost against ground gained, 1.5 to 10 | Seven weights of cost against ground gained, 1.5 to 15 | The same idea with four, and at the edge of the loaded world at once |
 | Next stretch | Planned from 150 ticks before the end, with 4 s for it, and joined on | From 50 steps before the end, 1 to 5 s, on another thread | From 24 blocks before the end, 3 ms a tick on the game's own thread |
 | Ground seen before | Remembered at two bits a block, on disk as well, about 300 KB for 512 by 512 blocks | Not remembered | Not remembered |
-| Going back the way one came | A coefficient of 0.5 for it, whose exact meaning is not documented | Nothing | Nothing |
-| Is the next step still possible | Looks five steps ahead; gives up a step that got more than 10 ticks dearer, or that takes 100 ticks longer than planned | Looks at the whole route again every tick, for at most 10 ms, and repairs 20 steps of it | Looks at the step being made, thinks the keys through with `Body`, and plans anew |
-| Short cuts | Not documented | Tries the body out in a straight line to the 20th, 15th, 10th ... step, running and hopping, and takes the fastest that works | Straight lines over up to twelve level steps; `Body` tries out single hops |
+| Going back the way one came | Cells of the route being walked cost half, whichever way one comes into them (`Favoring`); and it stands still while the best guess of the running search leads back | Nothing | Nothing |
+| Is the next step still possible | Looks whether one of the next four has become impossible. Gives up the present one when it takes 100 ticks longer than planned, or is over 10 dearer than thought and was priced from memory | Looks at the whole route again every tick, for at most 10 ms, and repairs 20 steps of it | Looks at the step being made, thinks the keys through with `Body`, and plans anew |
+| Short cuts | None over level ground. Runs on through a step down when the next one goes the same way. Since lately `SprintJump` tries single hops out in thought, up steps and down as well; off unless asked for | Tries the body out in a straight line to the 20th, 15th, 10th ... step, running and hopping, and takes the fastest that works | Straight lines over up to twelve level steps; `Body` tries out single hops |
 | Leaps | Off unless asked for; "very unreliable", in its own words | Gaps of one to three | Gaps of one to three, up one, down two, each tried out in a test |
 | Elytra | A separate native library, A* over an octree, with the terrain of the Nether worked out from the seed ([overview](https://deepwiki.com/babbaj/nether-pathfinder), not source) | None seen | `AirSearch` over cubes of four, and `Pilot` |
 
@@ -77,36 +76,57 @@ The "at most 3%" that `RouteSearch` and FOUNDATION_SERVICES.md gave held for the
 
 **Where it fails** [here]
 
-- **It can run to and fro for ever.** A bay of bedrock 160 deep and 120 wide, four chunks loaded, the goal behind it: after 7,000 ticks the client had turned round 20 times between the same two places and would have
+- **It could run to and fro for ever**, until number 1 below. A bay of bedrock 160 deep and 120 wide, four chunks loaded, the goal behind it: after 7,000 ticks the client had turned round 20 times between the same two places and would have
   gone on. From the end of the bay the way out is chosen; from outside, the end is no longer loaded and straight in looks best again. In a bay 130 deep and 50 wide it turned round four times and arrived after 1,995 ticks, where about 1,030 would do.
 - With digging allowed, 160,000 cells are not enough for 512 blocks of hills in 10 of 16 cases. That does no harm as long as the world ends sooner than that.
 
 ## What to change, in this order
 
-### 1. Get out of dead ends
+### 1. Get out of dead ends: done
 
-- **What.** Keep what was seen of chunks that are no longer loaded, for the length of a journey, and hold it against a place that a stretch turned back there: *depression avoidance* ([Hernández and Baier 2012](https://arxiv.org/abs/1401.5854) [paper]).
-  Two bits a block are enough, for air, water, solid and to be avoided, as Baritone does it [relayed], which is 24 KB a chunk of 384 blocks. Our full 32 bits would be about 390 KB.
-- **Gain.** The only outright failure found, and not arriving is worse than arriving late. In the model a bay 160 deep goes from never arriving to arriving in five stretches [here].
-- **Not enough.** Cutting out what the way does twice when the next stretch is joined on, as soprano does [relayed], was tried in the client alone: it still turned round ten times in 3,300 ticks [here]. The way in and the way out are not on the route at the same time.
-- **Risk.** What is remembered may have changed. So it is only planned over, read afresh as soon as it is loaded, and never stepped on before.
-- **Proof.** `DeadEndGameTest`, run by its own name with `SMOKE_GROUP=deadEnd tools/smoke-client.sh`. It fails today and is in no group of `build.gradle` until this is built.
+- **What.** `Remembered` keeps the blocks of chunks that go out of sight while somebody travels, packed as the game itself has them. That is about 25 KB a chunk, as much as Baritone's two bits a block, with every trait there and nothing to be packed when a row of
+  chunks goes at once. Only plans see it; the navigator waits when the server has not sent the ground again.
+- **That was not enough** [here]. It got out of bays 160 deep, and not out of deeper or wider ones: searching all of what is remembered runs into the limit of 160,000 cells, and then the end of the bay is the nearest place to the goal again. So `Lessons` keeps for each cell searched in vain how far it has turned out to be, which is
+  Real-Time Adaptive A* (Koenig and Likhachev 2006), named from memory and not looked up again, and a search that runs into the limit goes on from its rim and not from the inside.
+- **Gain** [here]. The bay in the client, 160 deep: 1,952 ticks and two turns, where it had not arrived after 7,000 and 20. In the model every bay tried up to 300 deep and 220 wide, seeing 64 to 128 blocks, and every maze of long walls that has a way through.
+- **Cutting loops** when the next stretch is joined on, as soprano does [relayed], was tried alone before: ten turns in 3,300 ticks.
+- **What is left.** Lessons hold what was dangerous at the time against a place for the rest of the journey. A remembered way that has changed is found out on getting there.
+- **Proof.** `LessonsTest` and `DeadEndGameTest`.
 
-### 2. Compare every move with its price, always
+### 2. Compare every move with its price, always: done (`MoveTimes`)
 
 - **What.** The navigator knows both what a step was priced at and how long it took, and never holds one against the other. Add them up by kind of move, as soprano does [relayed]. The table above was made by hand from a trace.
 - **Gain.** None by itself. It says where the time goes and settles arguments, two of them in this plan already. **Risk.** None.
 
-### 3. Steps up and down without losing the run
+### 3. Steps up and down without losing the run: done, together with number 4
+
+What came of it is `Stride`: runs thought through with `Body` for 26 ticks, from landing to landing, jumping in different ticks and cutting corners more or less. Lanes in the client, in ticks [here, `PaceGameTest`]:
+
+| Lane | Step by step | `Stride` |
+| --- | --- | --- |
+| Up every block, 24 of 40 | 277 | 270 |
+| Up every third block, 56 long | 276 | 170 |
+| Down every block, 24 of 40 | 278 | 154 |
+| Down every third block, 56 long | 276 | 190 |
+| Down two every fifth block, 56 long | 264 | 175 |
+| Hills, 80 long | 474 | 348 |
+| Up and down again every third block, 60 long | 308 | 205 |
+
+Stairs with a step to every block stay as slow as they were: nine ticks from jump to landing is what the game takes. The prices are now what the moves take, to about a tick: a step down 2 more than a block, two down 3.5, a jump 4. As was foreseen that makes no better routes, and putting right only the steps down made worse
+ones. The jump key is down for 28% of the walking, where it was 4 to 5%, and people's 38%.
+
+What had been planned:
 
 - **What.** Do not brake for the middle of the landing cell when the way goes on in much the same direction and what comes after is safe; let `Body` say so. Choose the tick of the jump up a step the same way. **The prices change with the legs and not before**: 5 ticks for a step down is what it takes today.
 - **Gain.** If a step down took the 4.3 ticks `Body` gives and one up the 6.5 it is priced at, those legs would be about 350 ticks of 2,435 shorter, 14%. That is the most there can be, and not a forecast.
 - **What it does not bring.** Better routes. With true prices for going down the search finds ways that are 0.1 to 0.3% quicker [here].
+- **Others.** Baritone runs on when the step after goes the same way, and stops running otherwise. Its price is in series as ours is, 3.7 + 5.6 [source], so there is no better one to take over.
 - **Risk.** Overshooting a ledge; farmland. **Proof.** Number 2, before and after, and `ForesightGameTest` without a scratch.
 
-### 4. Hop more, but not in the search
+### 4. Hop more, but not in the search: done, see number 3
 
 - **What.** Hop where `Body` says that it is quicker and safe, on slopes as well, instead of over six level blocks only. azalea tries its body out towards the 20th, 15th, 10th ... step and takes the fastest [source].
+  Baritone tries each hop with 85, 100 and 115% of the speed there is and jumps only if all three land well [source], which is worth doing here too: a server may see a little less or more speed than we do.
 - **Gain.** 2.81 ticks a block against 3.56, on the 57% of the ticks that are level steps: at most 12%. The jump key is down 4% of the time over generated taiga, against 38% for people [here].
 - **Why not a gait of its own in the search.** Tried [here, 128 blocks of made-up hills, 15 routes a row]: routes chosen with hopping in the price are 0.1 to 1.5% quicker, 2.2% if it always hopped, for 3.5 to 5 times the cells, because the estimate has to come down with it.
 - **Under a ceiling** two high it takes 3.07 with the key held, and 2.06 pressed anew at every landing [relayed, and confirmed here with `Body`]. The comment in `Navigator.hop` that it only makes one slower there is wrong. It looks hectic, so it would be a choice and not the default.
@@ -127,7 +147,7 @@ In the bay of number 1 no step ever failed, so this does not help there. Bariton
 ### 7. Search faster, then less greedily
 
 - **What.** The same search is 3 to 5 times slower in the client. A sampling profile of 25 seconds of it [here, no monsters about; samples taken from outside favour some places, so read them as rough]: 29% of the time goes into
-  finding the section of a cell in a hash map (`LiveTerrain.section`), 19% into `caution`, which reads the state of two blocks for every cell offered. An array of sections around the start, and a bit in the cell for what calls for caution, would take most of both.
+  finding the section of a cell in a hash map (`LiveTerrain.section`), 19% into `caution`, which reads the state of two blocks for every cell offered. Baritone met the same: its nodes lie in cells of 16 by 8 by 16 with the last one at hand, because the next node is nearly always in it [source]. Here it holds for the nodes and for the ground. An array of sections around the start, and a bit in the cell for what calls for caution, would take most of both.
   Keeping the scores of the heap beside it brought soprano 15% [relayed]. Then put what is won into an estimate of 1.2.
 - **Gain.** 1 to 2% shorter routes on average and none that are 10% longer.
 

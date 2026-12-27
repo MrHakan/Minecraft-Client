@@ -137,7 +137,10 @@ public final class Navigator {
     private int gaspAgain;
     private final Map<Long, Double> blamed = new HashMap<>();
     private final MoveTimes times = new MoveTimes();
+    /** The ground that was passed and is out of sight. */
     private final Remembered<net.minecraft.world.level.chunk.LevelChunkSection[]> passed = new Remembered<>();
+    /** What this journey has found out about how far it is, for its own goal. */
+    private final Lessons lessons = new Lessons();
     /** The world as it is this tick. */
     private LiveTerrain now;
 
@@ -182,6 +185,7 @@ public final class Navigator {
         halt();
         blamed.clear();
         times.clear();
+        lessons.forget();
         gasping = burning = false;
         burnAgain = doubts = 0;
         gaspAgain = 0;
@@ -742,7 +746,7 @@ public final class Navigator {
                 return;
             }
             LiveTerrain ground = map();
-            search = new RouteSearch(ground, gasping ? air(ground) : burning ? water(ground) : goal, rules(), start.getX(), start.getY(), start.getZ(), Math.max(0, RouteSearch.stand(now, start.getX(), start.getY(), start.getZ())));
+            search = new RouteSearch(ground, gasping ? air(ground) : burning ? water(ground) : goal, rules(), start.getX(), start.getY(), start.getZ(), Math.max(0, RouteSearch.stand(now, start.getX(), start.getY(), start.getZ())), gasping || burning ? null : lessons);
             if (mc.player.isUnderWater()) search.airFor(mc.player.getAirSupply() - SPARE_AIR);
         }
         switch (search.advance(STANDING_SLICE)) {
@@ -810,7 +814,7 @@ public final class Navigator {
         Step end = route.end();
         if (ahead == null) {
             if (mc.player.position().distanceTo(middle(end)) > LOOK_AHEAD) return;
-            ahead = new RouteSearch(map(), goal, rules(), end.x(), end.y(), end.z(), end.rise());
+            ahead = new RouteSearch(map(), goal, rules(), end.x(), end.y(), end.z(), end.rise(), lessons);
         }
         switch (ahead.advance(WALKING_SLICE)) {
             case RUNNING -> { }
@@ -842,6 +846,7 @@ public final class Navigator {
         if (lost(from, to)) { retry(null); return; }
         // Planned from memory, and not here again yet. Nobody walks into what has not been sent.
         if ((now.at(to.x(), to.y(), to.z()) & Terrain.UNKNOWN) != 0) {
+            hands.stopDigging();
             if (++waited > MAX_WAIT) end(State.FAILED, "the world around you has not loaded");
             return;
         }
@@ -1051,7 +1056,7 @@ public final class Navigator {
     /** Jumps along while there is nothing but flat ground ahead, as people do about half of the time they run. */
     private void hop(double clear, Step aim) {
         if (!hops() || !preferences.sprint() || !mc.player.onGround() || !mc.player.isSprinting() || clear < RUNWAY) return;
-        // On farmland it would leave nothing but dirt, and under a ceiling it only makes one slower.
+        // On farmland it would leave nothing but dirt. Under a ceiling it is quicker still, and looks like a flea.
         if (aim.rise() != 0 || Math.abs(hands.turn(Hands.yaw(aim.x() + 0.5 - mc.player.getX(), aim.z() + 0.5 - mc.player.getZ()))) > 12) return;
         double dx = (aim.x() + 0.5 - mc.player.getX()) / clear, dz = (aim.z() + 0.5 - mc.player.getZ()) / clear;
         for (int far = 0; far < RUNWAY; far++) if (!Terrain.open(now.at((int) Math.floor(mc.player.getX() + dx * far), aim.y() + 2, (int) Math.floor(mc.player.getZ() + dz * far)))) return;

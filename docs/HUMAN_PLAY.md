@@ -50,7 +50,7 @@ What `Gaze` adds from elsewhere is that a long stroke lands a little beside its 
 ## Walking
 
 - Jump is held for half of the time people run (median 51%, the middle half 30 to 64%). `Navigator.hop` does it on flat
-  ground with six blocks clear ahead and enough to eat, on about two stretches of three.
+  ground with six blocks clear ahead and enough to eat, on about two stretches of three, and `Stride` over steps up and down. The key is held on the way up, as people hold it.
 - The view points at the ground some five or six blocks ahead: 16° down in the middle. `Navigator.downTheRoad` looks there,
   uphill and downhill as well.
 - Those who set off have mostly turned already. More than 100° off, the navigator turns first and then goes.
@@ -117,7 +117,7 @@ recordings, for a unit test and for a client game test.
 - **Its strokes are too even.** `Gaze` gives every stroke the shape that the median of many has. Single ones of people are uneven, and fastest anywhere from a quarter to three quarters of the way; laid over each other that evens out.
   The hand alone is like that as well, whatever the size of the turn and however long it takes (`LikenessTest`).
   What is missing is the spread: the middle of STROKE_PEAK alone would be put right by making fewer strokes of exactly four ticks, and the hand would be no nearer to people for it.
-- **It hardly hops.** Allowed by the limit, because some people hardly do either, but it is slower for it: see number 4 in [PATHFINDING_PLAN.md](PATHFINDING_PLAN.md).
+- **It hardly hopped**, 4%. Since `Stride` the key is down for 28% of the walking: see number 3 in [PATHFINDING_PLAN.md](PATHFINDING_PLAN.md).
 - **It goes the same way twice.** The second time round it was 0.11 and 0.07 blocks beside the first, over 21 and 23 stretches; people are 0.42 to 0.85.
 
 A limit is never moved to let the navigator pass. With fourteen habits it is nothing unusual to miss one, for people as well. So `LikenessGameTest` fails when a habit is further off than that of anybody recorded, or when

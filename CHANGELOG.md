@@ -4,6 +4,22 @@ Releases are numbered **2.x.yy**: `x` is the major version and `yy` a two-digit 
 [Versioning](README.md#versioning)). Every version needs a section here before it can be merged; CI
 publishes the section as the GitHub release notes.
 
+## [2.8.00] - 2026-12-27
+
+### It keeps running
+- **Steps no longer stop it.** Up and down, over hills and down a slope, the pathfinder used to take every step by itself: run at it, jump, land, and brake in the air on the way
+  down. Now it thinks the next second through before it moves, with the game's own physics, and takes the run that gets furthest and ends well: one jump for three blocks and the step
+  behind them, and off a ledge at full speed. Hills take three quarters of the time they did, a step every third block about two thirds, and stairs down not much more than half.
+- **It never runs for the sake of it.** A run that would hurt, trample a field, tread on a pressure plate or end beside the way is not taken, and where there is none it goes step by step as before.
+- It jumps along more like a person does, and holds the key for it instead of tapping it.
+
+### It gets out of dead ends
+- **A bay longer than one can see is no trap any more.** It used to go in, find the end, come out, forget it and go in again, for ever. Now it remembers the ground it has passed and what led
+  nowhere, comes out once and goes round.
+
+### Under the hood
+- What every kind of move takes is held against what the search takes it for, and the prices have been put right: a step down was priced at nearly twice what it takes.
+
 ## [2.7.00] - 2026-12-27
 
 ### The four game themes dress the whole world
