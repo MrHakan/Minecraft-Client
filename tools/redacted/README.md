@@ -12,6 +12,9 @@ python3 backdrops.py ../../src/main/resources
 
 - `sprites.py` cuts the tape, paper, cards, signs and bars. The client's own pieces are white and get their
   colour in the game; those for Minecraft replace a picture of the same name, at four times its size.
+- `sounds.py`: every sound and the music, put together from the instruments in `../sound/synth.py`. Needs `ffmpeg` for Ogg Vorbis; with names after the
+  folder it makes only those, such as `python3 sounds.py ../../src/main/resources death music`.
+- The sun and the moon come from `../light/towns.py`. The planet is drawn by the shader itself (`redacted_scene.fsh`).
 - `backdrops.py` draws what is behind the menus, small worlds of blocks with inked edges, out of `scenes.py`. It takes
   about three minutes.
 

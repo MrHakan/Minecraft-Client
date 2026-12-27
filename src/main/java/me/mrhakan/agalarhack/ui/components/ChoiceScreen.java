@@ -24,15 +24,15 @@ public final class ChoiceScreen extends WindowScreen {
         this.selected = selected;
     }
 
-    @Override protected boolean feedbackLine() { return false; }
+    @Override protected String hint() { return null; }
 
     @Override
     protected void build() {
         for (String choice : choices) {
-            rows.fullRow(box -> List.of(UiButton.plain(label.apply(choice), () -> {
+            rows.fullRow(box -> List.of(new GoalRow(box.x(), 0, box.width(), box.height(), label.apply(choice), "", () -> false, () -> {
                 selected.accept(choice);
                 onClose();
-            }).bounds(box.x(), 0, box.width(), box.height())));
+            }, null)));
         }
         if (choices.isEmpty()) rows.note("Nothing to choose from", "");
     }

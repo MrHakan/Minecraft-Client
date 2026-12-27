@@ -109,4 +109,25 @@ class HudLayoutManagerTest {
         assertEquals(77, second.get("modules").offsetX);
         assertTrue(config.resolve("agalarhack-hud.json").toFile().isFile());
     }
+
+    /** A widget makes room for another only until somebody has decided where it goes. */
+    @Test
+    void aWidgetGivesWayUntilItIsMoved() {
+        var layout = layout();
+        layout.registerDefault("radar", new HudLayoutManager.WidgetState(HudLayoutManager.Anchor.TOP_RIGHT, 8, 120, true));
+        int[] list = { 0 };
+        layout.giveWay("radar", usual -> Math.max(usual, list[0] + 6));
+        assertEquals(120, layout.resolveY("radar", 400, 80));
+        list[0] = 190;
+        assertEquals(196, layout.resolveY("radar", 400, 80));
+        assertEquals(196, layout.offsetY("radar"));
+        // Never off the screen, however long the other gets.
+        list[0] = 900;
+        assertEquals(320, layout.resolveY("radar", 400, 80));
+        layout.get("radar").offsetY = 40;
+        assertEquals(40, layout.resolveY("radar", 400, 80));
+        layout.reset("radar");
+        list[0] = 190;
+        assertEquals(196, layout.resolveY("radar", 400, 80));
+    }
 }

@@ -41,6 +41,13 @@ class LookTest {
                 readable(where + ", card", ClientUiTheme.TEXT, ClientUiTheme.PANEL, 4.5);
                 readable(where + ", quiet", ClientUiTheme.MUTED, ClientUiTheme.PANEL, 4.4);
                 readable(where + ", pointed at", ClientUiTheme.HOT_TEXT, ClientUiTheme.PANEL_HOVER, 4.5);
+                readable(where + ", a line of a list", ClientUiTheme.rowText(false, false), ClientUiTheme.BACKGROUND, 4.5);
+                readable(where + ", one that is on", ClientUiTheme.rowText(false, true), ClientUiTheme.litFill(false), 4.5);
+                readable(where + ", the key beside it", ClientUiTheme.rowAside(false, true), ClientUiTheme.litFill(false), 4.4);
+                if (!ClientUiTheme.hoverWins()) {
+                    readable(where + ", one that is on and pointed at", ClientUiTheme.rowText(true, true), ClientUiTheme.litFill(true), 4.5);
+                    readable(where + ", the key beside that", ClientUiTheme.rowAside(true, true), ClientUiTheme.litFill(true), 4.4);
+                }
                 readable(where + ", quiet and pointed at", ClientUiTheme.HOT_MUTED, ClientUiTheme.PANEL_HOVER, 4.4);
             }
         }

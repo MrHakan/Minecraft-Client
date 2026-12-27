@@ -32,6 +32,11 @@ final class RedactedLook implements Look {
         RedactedStyle.strip(g, x, y, width, height, fill, mark);
     }
 
+    @Override public void row(GuiGraphicsExtractor g, int x, int y, int width, int height, int fill, int mark) {
+        RedactedStyle.strip(g, x, y, width, height, fill, 0);
+        if (mark != 0) g.fill(x + 2, y + 3, x + 4, y + height - 3, mark);
+    }
+
     @Override public void window(GuiGraphicsExtractor g, Box box) { RedactedStyle.stack(g, box, ClientUiTheme.BACKGROUND); }
 
     @Override
@@ -48,12 +53,6 @@ final class RedactedLook implements Look {
         surface(g, x - 2, middle - 9, font.width(words) + 28, 18, ClientUiTheme.PANEL | 0xFF000000, 0);
         sign(g, x + 6, middle, 4, emblem);
         g.text(font, words, x + 19, middle - 4, ClientUiTheme.TEXT, false);
-    }
-
-    @Override
-    public void section(GuiGraphicsExtractor g, Font font, String words, int x, int y, int right) {
-        surface(g, x - 1, y - 4, font.width(words) + 18, 15, ClientUiTheme.ACCENT, 0);
-        g.text(font, words, x + 8, y, ClientUiTheme.ON_ACCENT, false);
     }
 
     /** Every line is a strip of its own and as long as what is on it. */

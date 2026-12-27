@@ -38,26 +38,72 @@ public final class ModuleRows {
                 && module.settings.getSetting("blue") != null;
     }
 
+    /** Settings that many modules share and hardly anybody touches. They stand under a heading that is folded shut. */
+    private enum Group {
+        WHOM("Whom it goes for", "Players, monsters, animals and who is left alone. What Targets rules out stays ruled out", Set.of("players", "mobs", "hostile", "passive",
+                "animals", "ignoreFriends", "ignoreInvisible", "ignoreTeams", "ignoreCreative", "ignoreSleeping", "ignoreArmorStands", "ignoreNamedMobs", "ignoreNpcLike", "respectTargetPolicy")),
+        TURNING("How it turns", "Whether and how fast the view turns to what it does", Set.of("rotation", "rotationSpeed", "maxYawStep", "maxPitchStep", "returnRotation"));
+
+        final String title, help;
+        final Set<String> names;
+
+        Group(String title, String help, Set<String> names) {
+            this.title = title;
+            this.help = help;
+            this.names = names;
+        }
+    }
+
+    /** Fewer than these are not worth a heading. */
+    private static final int WORTH_FOLDING = 4;
+    /** What is folded out, by module and heading, for as long as the game runs. */
+    private static final Set<String> OPEN = new java.util.HashSet<>();
+
+    /** A part of a module's settings. @param title "" for what is about this module and nothing else, which comes first and has no heading */
+    public record Part(String title, String help, List<SettingSpec> specs) {
+        public boolean open(Module module) { return title.isEmpty() || OPEN.contains(module.getName() + '/' + title); }
+        public void turn(Module module) { if (!OPEN.remove(module.getName() + '/' + title)) OPEN.add(module.getName() + '/' + title); }
+
+        /** What is said about it while it is folded shut. */
+        public String summary(Module module) {
+            long changed = specs.stream().filter(spec -> SettingLabels.changed(module.settings, spec)).count();
+            return changed == 0 ? "as usual" : changed + " changed";
+        }
+    }
+
+    public static List<Part> parts(List<SettingSpec> own) {
+        List<SettingSpec> main = new ArrayList<>(own);
+        List<Part> parts = new ArrayList<>();
+        for (Group group : Group.values()) {
+            List<SettingSpec> shared = own.stream().filter(spec -> group.names.contains(spec.getName())).toList();
+            // When there is nothing else, there is nothing to make room for.
+            if (shared.size() < WORTH_FOLDING || shared.size() == own.size()) continue;
+            main.removeAll(shared);
+            parts.add(new Part(group.title, group.help, shared));
+        }
+        if (!main.isEmpty()) parts.addFirst(new Part("", "", main));
+        return parts;
+    }
+
     /**
      * @param screen the screen to come back to from the colour picker
      * @param changed runs after a setting changed; the caller decides when to write the file
+     * @param refill lays the settings out again, after a part of them was folded in or out
      */
-    public static void fill(RowPane rows, Module module, Screen screen, BiConsumer<String, Boolean> say, Runnable changed) {
-        rows.switchRow("Enabled", module.isExperimental() ? "Not yet verified in a running game" : "", module::isToggled, module::setToggled);
-        rows.row("Key", "", box -> List.of(new me.mrhakan.agalarhack.ui.components.KeyButton(box.x(), RowPane.CONTROL_Y, box.width(),
-                RowPane.CONTROL, module, message -> say.accept(message, true))));
-        rows.switchRow("Favorite", "Listed first", () -> module.getBooleanSetting("favorite", false),
-                on -> { module.settings.setSetting("favorite", on); changed.run(); });
-        rows.switchRow("Show in HUD", "Name it in the module list", () -> module.getBooleanSetting("showInHud", true),
-                on -> { module.settings.setSetting("showInHud", on); changed.run(); });
-        List<SettingSpec> own = own(module);
-        if (own.isEmpty() && !hasColor(module)) return;
-        rows.heading("Settings");
+    public static void fill(RowPane rows, Module module, Screen screen, Runnable changed, Runnable refill) {
         if (hasColor(module)) {
-            rows.row("Color", "", box -> List.of(new ColorSwatch(box.x(), RowPane.CONTROL_Y, box.width(), RowPane.CONTROL, "Color",
+            rows.row("Color", "What it is drawn in", box -> List.of(new ColorSwatch(box.x(), RowPane.CONTROL_Y, box.width(), RowPane.CONTROL, "Color",
                     () -> color(module), true, () -> pickColor(module, screen, changed))));
         }
-        for (SettingSpec spec : own) rows.settingRow(module.settings, spec, changed);
+        for (Part part : parts(own(module))) {
+            if (!part.title.isEmpty()) {
+                rows.fold(part.title, part.help, () -> part.summary(module), part.open(module), () -> {
+                    part.turn(module);
+                    refill.run();
+                });
+            }
+            if (part.open(module)) for (SettingSpec spec : part.specs) rows.settingRow(module.settings, spec, changed);
+        }
     }
 
     public static int color(Module module) {
@@ -80,13 +126,13 @@ public final class ModuleRows {
     public static List<UiButton> actions(Module module, BiConsumer<String, Boolean> say, Runnable reload) {
         var keyboard = Minecraft.getInstance().keyboardHandler;
         return List.of(
-                UiButton.plain("Copy", () -> attempt(say, "Settings copied", () -> keyboard.setClipboard(
+                UiButton.quiet("Copy", () -> attempt(say, "Settings copied", () -> keyboard.setClipboard(
                         ModuleSettingsClipboard.encode(module.getName(), module.settings)))).tooltip("Copy this module's settings"),
-                UiButton.plain("Paste", () -> attempt(say, "Settings pasted", () -> {
+                UiButton.quiet("Paste", () -> attempt(say, "Settings pasted", () -> {
                     apply(module, ModuleSettingsClipboard.parse(keyboard.getClipboard(), module.getName(), module.settings));
                     reload.run();
                 })).tooltip("Replace them with copied ones"),
-                UiButton.plain("Defaults", () -> attempt(say, "Back to defaults", () -> {
+                UiButton.quiet("Defaults", () -> attempt(say, "Back to defaults", () -> {
                     apply(module, defaults(module));
                     reload.run();
                 })).tooltip("Reset every setting; the key and favorite stay"));

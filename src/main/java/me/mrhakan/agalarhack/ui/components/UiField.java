@@ -7,6 +7,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.narration.NarratedElementType;
+import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
@@ -18,7 +20,7 @@ import net.minecraft.network.chat.Style;
  * and paints its own surface around the text, so the vanilla widget is the text line itself and the
  * padding around it is added back for the mouse.
  */
-public final class UiField extends EditBox {
+public final class UiField extends EditBox implements Hinted, Explained {
     public static final int PAD_X = 6;
     private static final int LINE = 9;
     private final int padTop, outerHeight;
@@ -56,6 +58,15 @@ public final class UiField extends EditBox {
         committed = getValue();
     }
 
+    private String help = "";
+    @Override public String help() { return help; }
+    @Override public void explain(String text) { help = text == null ? "" : text; }
+
+    @Override public void updateWidgetNarration(NarrationElementOutput output) {
+        super.updateWidgetNarration(output);
+        if (!help.isBlank()) output.add(NarratedElementType.HINT, Component.literal(help));
+    }
+
     private void commit() {
         if (commit == null || getValue().equals(committed)) return;
         committed = getValue();
@@ -87,8 +98,7 @@ public final class UiField extends EditBox {
 
     @Override
     public void extractWidgetRenderState(GuiGraphicsExtractor g) {
-        ClientUiTheme.surface(g, getX() - PAD_X, getY() - padTop, getWidth() + PAD_X * 2, outerHeight,
-                ClientUiTheme.FIELD, isFocused() || isHovered() ? ClientUiTheme.ACCENT : ClientUiTheme.BORDER);
+        ClientUiTheme.well(g, getX() - PAD_X, getY() - padTop, getWidth() + PAD_X * 2, outerHeight, isFocused() || isHovered());
         super.extractWidgetRenderState(g);
         // Vanilla drops the hint once the box has focus. The search has it from the start, and an
         // empty box with a cursor in it says nothing about what it searches.

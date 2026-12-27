@@ -9,6 +9,7 @@ import java.util.function.IntSupplier;
 import me.mrhakan.agalarhack.services.ClientServices;
 import me.mrhakan.agalarhack.services.HudScale;
 import me.mrhakan.agalarhack.services.ThemeService;
+import me.mrhakan.agalarhack.skin.GameSkin;
 import me.mrhakan.agalarhack.services.ThemeService.Theme;
 import me.mrhakan.agalarhack.ui.components.ColorSwatch;
 import me.mrhakan.agalarhack.ui.components.ThemeTile;
@@ -23,14 +24,27 @@ public final class ThemeScreen extends WindowScreen {
     private final ThemeService service = ClientServices.require(ThemeService.class);
     private final Theme original = service.copy();
     private Theme editing = service.copy();
-    private boolean saved;
+    private boolean saved, changed;
 
-    public ThemeScreen(Screen parent) { super(parent, "Theme", 460, 400); }
+    /** What there is besides the ready-made themes, folded away until somebody wants it. */
+    private enum Part {
+        SHAPE("Style and shape", "What the shapes are made of, how solid they are, and how much of Minecraft goes with them"),
+        COLORS("Colors", "The seven colors everything else is mixed from"),
+        READING("Motion and reading", "Animations, high contrast, and text that is raised until it can be read");
+
+        final String title, help;
+        Part(String title, String help) { this.title = title; this.help = help; }
+    }
+
+    private static final java.util.Set<Part> OPEN = java.util.EnumSet.noneOf(Part.class);
+
+    @Override protected String hint() { return "A theme is only tried on until it is saved"; }
+
+    public ThemeScreen(Screen parent) { super(parent, MenuTools.Place.THEME); }
 
     @Override
     protected void build() {
-        rows.heading("Presets");
-        int columns = rows.width() >= 330 ? 3 : 2;
+        int columns = rows.width() >= 300 ? 3 : 2;
         for (int start = 0; start < ThemeService.PRESETS.size(); start += columns) {
             List<String> names = ThemeService.PRESETS.subList(start, Math.min(ThemeService.PRESETS.size(), start + columns));
             rows.fullRow(box -> {
@@ -38,14 +52,37 @@ public final class ThemeScreen extends WindowScreen {
                 int width = (box.width() - (columns - 1) * 4) / columns;
                 for (int i = 0; i < names.size(); i++) {
                     String name = names.get(i);
-                    tiles.add(new ThemeTile(box.x() + i * (width + 4), 0, width, box.height(), service.preset(name),
+                    tiles.add(new ThemeTile(box.x() + i * (width + 4), 1, width, box.height() - 2, service.preset(name),
                             () -> name.equals(editing.name), () -> choosePreset(name)));
                 }
                 return tiles;
             });
         }
 
-        rows.heading("Colors");
+        for (Part part : Part.values()) {
+            boolean open = OPEN.contains(part);
+            rows.fold(part.title, part.help, () -> part == Part.COLORS && editing.name.equals("Custom") ? "your own" : "", open, () -> {
+                if (!OPEN.remove(part)) OPEN.add(part);
+                refresh();
+            });
+            if (open) switch (part) {
+                case SHAPE -> shape();
+                case COLORS -> colors();
+                case READING -> reading();
+            }
+        }
+
+        action(UiButton.quiet("Copy", () -> {
+            minecraft.keyboardHandler.setClipboard(service.export(editing));
+            say("Theme copied", true);
+        }).tooltip("Copy this theme to share it"));
+        action(UiButton.quiet("Paste", this::paste).tooltip("Use a copied theme"));
+        // Until then it is only being tried on, and leaving takes it off again.
+        action(UiButton.plain("Undo", () -> { editing = service.parse(service.export(original)); applied(); refresh(); }).activeWhen(() -> changed).tooltip("Back to what it was"));
+        action(UiButton.primary("Save", this::save).activeWhen(() -> changed).tooltip("Keep this theme, and dress Minecraft in it if it has the clothes"));
+    }
+
+    private void colors() {
         color("Accent", "Marks, tracks and what is selected", () -> editing.accent, value -> editing.accent = value);
         color("Background", "The window", () -> editing.background, value -> editing.background = value);
         color("Panel", "Cards, buttons and HUD panels", () -> editing.panel, value -> editing.panel = value);
@@ -53,8 +90,9 @@ public final class ThemeScreen extends WindowScreen {
         color("Quiet text", "Descriptions and labels", () -> editing.muted, value -> editing.muted = value);
         color("On", "Enabled modules", () -> editing.on, value -> editing.on = value);
         color("Off", "Disabled modules", () -> editing.off, value -> editing.off = value);
+    }
 
-        rows.heading("Shape");
+    private void shape() {
         List<ThemeService.Style> styles = List.of(ThemeService.Style.values());
         rows.row("Style", "What the shapes are made of", box -> List.of(new UiChoice(box.x(), RowPane.CONTROL_Y, box.width(), RowPane.CONTROL, "Style",
                 styles.stream().map(style -> style.title).toList(), () -> editing.style.title, chosen -> {
@@ -63,27 +101,25 @@ public final class ThemeScreen extends WindowScreen {
                     refresh();
                 })));
         if (editing.style != ThemeService.Style.TILE) {
-            switchRow("Minecraft too", "Its menus, HUD and font, once this is saved", editing.dressGame, value -> editing.dressGame = value);
+            switchRow("Minecraft too", "Its menus, HUD and font, once this is saved", editing.dressGame, value -> { editing.dressGame = value; refresh(); });
+            // What a style does not have yet is not offered.
+            if (editing.dressGame && GameSkin.has(editing.style, GameSkin.Part.WORLD)) switchRow("World", "Blocks, items and creatures", editing.dressWorld, value -> editing.dressWorld = value);
+            if (editing.dressGame && GameSkin.has(editing.style, GameSkin.Part.LIGHT)) switchRow("Light", "Mist, glow and colours. Off is faster", editing.dressLight, value -> editing.dressLight = value);
+            if (editing.dressGame && GameSkin.has(editing.style, GameSkin.Part.SOUNDS)) switchRow("Sounds", "Menus, fights, digging and music", editing.dressSounds, value -> editing.dressSounds = value);
         }
         slider("Panel opacity", "How much of the world shows through", 0.2, 1, editing.panelOpacity, value -> editing.panelOpacity = value);
         slider("Corner cut", "0 is square", 0, 12, editing.cornerRadius, value -> editing.cornerRadius = (int) Math.round(value));
         slider("HUD scale", "On top of Minecraft's own GUI scale", HudScale.MINIMUM, HudScale.MAXIMUM, editing.hudScale,
                 value -> editing.hudScale = value);
         switchRow("Shadows", "", editing.shadows, value -> editing.shadows = value);
+    }
 
-        rows.heading("Motion and reading");
+    private void reading() {
         switchRow("Animations", "", editing.uiAnimations, value -> editing.uiAnimations = value);
         slider("Animation speed", "", 0.25, 4, editing.animationSpeed, value -> editing.animationSpeed = value);
         switchRow("Reduced motion", "Nothing slides or fades, whatever else is set", editing.reducedMotion, value -> editing.reducedMotion = value);
         switchRow("High contrast", "Black, white and yellow only", editing.highContrast, value -> editing.highContrast = value);
         switchRow("Keep text readable", "Raise text a theme made too faint", editing.enforceContrast, value -> editing.enforceContrast = value);
-
-        action(UiButton.plain("Copy", () -> {
-            minecraft.keyboardHandler.setClipboard(service.export(editing));
-            say("Theme copied", true);
-        }).tooltip("Copy this theme to share it"));
-        action(UiButton.plain("Paste", this::paste).tooltip("Use a copied theme"));
-        action(UiButton.primary("Save", this::save));
     }
 
     private void choosePreset(String name) {
@@ -124,7 +160,10 @@ public final class ThemeScreen extends WindowScreen {
         });
     }
 
-    private void applied() { service.preview(editing); }
+    private void applied() {
+        service.preview(editing);
+        changed = !service.export(editing).equals(service.export(original));
+    }
 
     private void paste() {
         try {

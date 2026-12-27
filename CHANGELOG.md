@@ -4,6 +4,35 @@ Releases are numbered **2.x.yy**: `x` is the major version and `yy` a two-digit 
 [Versioning](README.md#versioning)). Every version needs a section here before it can be merged; CI
 publishes the section as the GitHub release notes.
 
+## [2.7.00] - 2026-12-27
+
+### The four game themes dress the whole world
+They used to stop at menus, HUD and font. Now each of them goes for everything you see and hear.
+
+- **ELDEN RING**: weathered stone, forged metal, olive grass and golden trees, under a golden mist with a tree of light on the horizon.
+- **FALLOUT**: stained concrete, rust that runs down whatever is made of iron, dead straw and bare trees, water nobody should drink, dust that blows over the
+  land, and all around it what is left of a city, with a mast whose lamp still blinks.
+- **CYBERPUNK 2077**: black concrete and steel in panels with light in the joints, trees in cyan and magenta, a wet ground that mirrors what stands on
+  it, and a skyline that goes all the way round and comes alive at night.
+- **REDACTED**: a comic. Few colours laid on flat, ink around every edge, dots for shadow, white ground, purple trees, and a striped planet in the sky.
+- **Every block, item and creature is repainted**, more than two and a half thousand pictures in each theme. Ores can still be told apart at a glance.
+- **Sounds and music of their own**: menus, blades, shields, falling, dying, levelling up, breaking stone, bells and caves. ELDEN RING has a choir and strings,
+  FALLOUT relays, a ticking counter and a small band on an old radio, CYBERPUNK 2077 synthesizers after dark, REDACTED typewriters, heavy doors and a trumpet after lights out.
+  Whatever walks at night, doors and armour sound different too.
+- **World**, **Light** and **Sounds** under **Theme** switch each of them off. High contrast leaves the game as it is.
+- It works with Sodium and Iris installed, also with a shader pack on, and every change is now tested with both.
+- All of it is drawn, painted and worked out for this client. Nothing is taken from the games the themes are named after, and the pictures are painted from your own copy of
+  Minecraft while it loads. That takes a few seconds longer than before.
+
+### A menu that gets out of the way
+- **One window for everything.** Tabs along the top lead to Modules, AutoGrind, Targets, HUD, Profiles and Theme, and are in the same place on every screen.
+- **Four times as many modules on a screen.** What is on is lit, what is off is a quiet word. What each one does is said in full at the foot of the window.
+- **Settings open beside the list.** Switch, key, favorite and HUD take two lines. Settings that many modules share are folded away, and an arrow puts a changed one back.
+- **The search looks everywhere**, and Enter switches the first thing it finds. **On**, **Favorites** and **With a key** are one click on the left.
+- **Two menus instead of three.** Window does what Split did, and whoever had chosen Split gets it. The columns are one click away, fill the screen evenly, and show when a list goes on.
+- **The HUD no longer writes over itself.** Radar, keys and coordinates make room for each other and for the hotbar until you move them. The list of modules leaves out what can be seen anyway;
+  **Widgets** in ModuleList brings it back.
+
 ## [2.6.01] - 2026-12-27
 
 ### It swims

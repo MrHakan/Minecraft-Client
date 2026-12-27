@@ -1,0 +1,256 @@
+{
+ "ui.button.click": [
+  "agalarhack:cyberpunk/click"
+ ],
+ "ui.toast.in": [
+  "agalarhack:cyberpunk/toast_in"
+ ],
+ "ui.toast.out": [
+  "agalarhack:cyberpunk/toast_out"
+ ],
+ "ui.toast.challenge_complete": [
+  "agalarhack:cyberpunk/triumph"
+ ],
+ "entity.player.levelup": [
+  "agalarhack:cyberpunk/grace"
+ ],
+ "entity.experience_orb.pickup": [
+  "agalarhack:cyberpunk/rune1",
+  "agalarhack:cyberpunk/rune2",
+  "agalarhack:cyberpunk/rune3"
+ ],
+ "entity.player.hurt": [
+  "agalarhack:cyberpunk/hurt1",
+  "agalarhack:cyberpunk/hurt2",
+  "agalarhack:cyberpunk/hurt3"
+ ],
+ "entity.player.death": [
+  "agalarhack:cyberpunk/death"
+ ],
+ "entity.player.attack.strong": [
+  "agalarhack:cyberpunk/slash1",
+  "agalarhack:cyberpunk/slash2",
+  "agalarhack:cyberpunk/slash3",
+  "agalarhack:cyberpunk/slash4"
+ ],
+ "entity.player.attack.knockback": [
+  "agalarhack:cyberpunk/slash1",
+  "agalarhack:cyberpunk/slash2",
+  "agalarhack:cyberpunk/slash3",
+  "agalarhack:cyberpunk/slash4"
+ ],
+ "entity.player.attack.sweep": [
+  "agalarhack:cyberpunk/sweep1",
+  "agalarhack:cyberpunk/sweep2",
+  "agalarhack:cyberpunk/sweep3"
+ ],
+ "entity.player.attack.crit": [
+  "agalarhack:cyberpunk/critical1",
+  "agalarhack:cyberpunk/critical2",
+  "agalarhack:cyberpunk/critical3"
+ ],
+ "entity.player.attack.nodamage": [
+  "agalarhack:cyberpunk/miss1",
+  "agalarhack:cyberpunk/miss2",
+  "agalarhack:cyberpunk/miss3"
+ ],
+ "entity.player.attack.weak": [
+  "agalarhack:cyberpunk/miss1",
+  "agalarhack:cyberpunk/miss2",
+  "agalarhack:cyberpunk/miss3"
+ ],
+ "item.shield.block": [
+  "agalarhack:cyberpunk/shield1",
+  "agalarhack:cyberpunk/shield2",
+  "agalarhack:cyberpunk/shield3",
+  "agalarhack:cyberpunk/shield4"
+ ],
+ "item.shield.break": [
+  "agalarhack:cyberpunk/shatter"
+ ],
+ "entity.item.break": [
+  {
+   "name": "agalarhack:cyberpunk/shatter",
+   "volume": 0.6
+  }
+ ],
+ "item.totem.use": [
+  "agalarhack:cyberpunk/rebirth"
+ ],
+ "block.stone.break": [
+  "agalarhack:cyberpunk/stone_break1",
+  "agalarhack:cyberpunk/stone_break2",
+  "agalarhack:cyberpunk/stone_break3",
+  "agalarhack:cyberpunk/stone_break4"
+ ],
+ "block.stone.hit": [
+  "agalarhack:cyberpunk/stone_hit1",
+  "agalarhack:cyberpunk/stone_hit2",
+  "agalarhack:cyberpunk/stone_hit3",
+  "agalarhack:cyberpunk/stone_hit4"
+ ],
+ "block.bell.use": [
+  "agalarhack:cyberpunk/bell1",
+  "agalarhack:cyberpunk/bell2"
+ ],
+ "ambient.cave": [
+  "agalarhack:cyberpunk/cave1",
+  "agalarhack:cyberpunk/cave2",
+  "agalarhack:cyberpunk/cave3",
+  "agalarhack:cyberpunk/cave4"
+ ],
+ "music.menu": [
+  {
+   "name": "agalarhack:cyberpunk/music_menu",
+   "stream": true,
+   "volume": 0.5
+  }
+ ],
+ "music.game": [
+  {
+   "name": "agalarhack:cyberpunk/music_world",
+   "stream": true,
+   "volume": 0.45
+  }
+ ],
+ "music.creative": [
+  {
+   "name": "agalarhack:cyberpunk/music_world",
+   "stream": true,
+   "volume": 0.45
+  }
+ ],
+ "music.overworld.forest": [
+  {
+   "name": "agalarhack:cyberpunk/music_world",
+   "stream": true,
+   "volume": 0.45
+  }
+ ],
+ "music.overworld.meadow": [
+  {
+   "name": "agalarhack:cyberpunk/music_world",
+   "stream": true,
+   "volume": 0.45
+  }
+ ],
+ "music.overworld.flower_forest": [
+  {
+   "name": "agalarhack:cyberpunk/music_world",
+   "stream": true,
+   "volume": 0.45
+  }
+ ],
+ "music.overworld.cherry_grove": [
+  {
+   "name": "agalarhack:cyberpunk/music_world",
+   "stream": true,
+   "volume": 0.45
+  }
+ ],
+ "music.overworld.jungle": [
+  {
+   "name": "agalarhack:cyberpunk/music_world",
+   "stream": true,
+   "volume": 0.45
+  }
+ ],
+ "music.overworld.old_growth_taiga": [
+  {
+   "name": "agalarhack:cyberpunk/music_world",
+   "stream": true,
+   "volume": 0.45
+  }
+ ],
+ "music.overworld.snowy_slopes": [
+  {
+   "name": "agalarhack:cyberpunk/music_world",
+   "stream": true,
+   "volume": 0.45
+  }
+ ],
+ "music.overworld.frozen_peaks": [
+  {
+   "name": "agalarhack:cyberpunk/music_world",
+   "stream": true,
+   "volume": 0.45
+  }
+ ],
+ "music.overworld.jagged_peaks": [
+  {
+   "name": "agalarhack:cyberpunk/music_world",
+   "stream": true,
+   "volume": 0.45
+  }
+ ],
+ "music.overworld.stony_peaks": [
+  {
+   "name": "agalarhack:cyberpunk/music_world",
+   "stream": true,
+   "volume": 0.45
+  }
+ ],
+ "music.overworld.grove": [
+  {
+   "name": "agalarhack:cyberpunk/music_world",
+   "stream": true,
+   "volume": 0.45
+  }
+ ],
+ "music.overworld.desert": [
+  {
+   "name": "agalarhack:cyberpunk/music_world",
+   "stream": true,
+   "volume": 0.45
+  }
+ ],
+ "music.overworld.badlands": [
+  {
+   "name": "agalarhack:cyberpunk/music_world",
+   "stream": true,
+   "volume": 0.45
+  }
+ ],
+ "music.overworld.swamp": [
+  {
+   "name": "agalarhack:cyberpunk/music_world",
+   "stream": true,
+   "volume": 0.45
+  }
+ ],
+ "music.overworld.lush_caves": [
+  {
+   "name": "agalarhack:cyberpunk/music_world",
+   "stream": true,
+   "volume": 0.45
+  }
+ ],
+ "music.overworld.dripstone_caves": [
+  {
+   "name": "agalarhack:cyberpunk/music_world",
+   "stream": true,
+   "volume": 0.45
+  }
+ ],
+ "music.overworld.deep_dark": [
+  {
+   "name": "agalarhack:cyberpunk/music_world",
+   "stream": true,
+   "volume": 0.45
+  }
+ ],
+ "music.overworld.bamboo_jungle": [
+  {
+   "name": "agalarhack:cyberpunk/music_world",
+   "stream": true,
+   "volume": 0.45
+  }
+ ],
+ "music.overworld.sparse_jungle": [
+  {
+   "name": "agalarhack:cyberpunk/music_world",
+   "stream": true,
+   "volume": 0.45
+  }
+ ]
+}

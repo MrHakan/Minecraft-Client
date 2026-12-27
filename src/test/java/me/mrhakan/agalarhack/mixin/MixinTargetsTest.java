@@ -80,6 +80,14 @@ class MixinTargetsTest {
             new Target("net.minecraft.client.renderer.GameRenderer", "bobHurt",
                     "net.minecraft.client.renderer.state.level.CameraRenderState",
                     "com.mojang.blaze3d.vertex.PoseStack"),
+            // The world in a theme: its light, and the colours of grass, leaves and water.
+            new Target("net.minecraft.client.renderer.GameRenderer", "applyPostEffects"),
+            new Target("net.minecraft.client.renderer.GameRenderer", "renderLevel"),
+            new Target("net.minecraft.client.renderer.ProjectionMatrixBuffer", "getBuffer", "org.joml.Matrix4f"),
+            new Target("net.minecraft.client.color.block.BlockColors", "createDefault"),
+            new Target("net.minecraft.world.level.biome.Biome", "getBaseGrassColor"),
+            new Target("net.minecraft.world.level.biome.Biome", "getFoliageColor"),
+            new Target("net.minecraft.world.level.biome.Biome", "getWaterColor"),
             new Target("net.minecraft.network.Connection", "channelRead0",
                     "io.netty.channel.ChannelHandlerContext",
                     "net.minecraft.network.protocol.Packet"),
@@ -104,6 +112,8 @@ class MixinTargetsTest {
             new Field("net.minecraft.client.multiplayer.MultiPlayerGameMode", "destroyDelay", int.class),
             new Field("net.minecraft.client.Minecraft", "rightClickDelay", int.class),
             new Field("net.minecraft.client.Minecraft", "lastActiveTime", long.class),
+            new Field("net.minecraft.client.renderer.PostChain", "passes", List.class),
+            new Field("net.minecraft.client.renderer.PostPass", "customUniforms", java.util.Map.class),
             new Field("net.minecraft.client.gui.Hud", "toolHighlightTimer", int.class),
             new Field("net.minecraft.client.gui.Hud", "lastToolHighlight", net.minecraft.world.item.ItemStack.class));
 

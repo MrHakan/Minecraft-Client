@@ -44,6 +44,12 @@ final class EldenLook implements Look {
     }
 
     @Override
+    public void row(GuiGraphicsExtractor g, int x, int y, int width, int height, int fill, int mark) {
+        EldenStyle.draw(g, Piece.BAND, x, y, width, height, EldenStyle.thin(fill, 0.8));
+        EldenStyle.draw(g, mark != 0 ? Piece.GLOW : Piece.HAIRLINE, x, mark != 0 ? y : y + height - 1, width, mark != 0 ? height : 2, ClientUiTheme.withAlpha(ClientUiTheme.ACCENT, mark != 0 ? 0x48 : 0x90));
+    }
+
+    @Override
     public void window(GuiGraphicsExtractor g, Box box) {
         EldenStyle.draw(g, Piece.PANE, box.x() - 9, box.y() - 9, box.width() + 18, box.height() + 18, ClientUiTheme.withAlpha(ClientUiTheme.BACKGROUND, 0xEE));
         EldenStyle.draw(g, Piece.HAIRLINE, box.x() - 6, box.y() - 2, box.width() + 12, 2, ClientUiTheme.ACCENT);
@@ -68,13 +74,6 @@ final class EldenLook implements Look {
         EldenStyle.draw(g, Piece.EMBLEM, x - 3, middle - 9, 18, 18, emblem);
         g.text(font, words, x + 20, middle - 4, ClientUiTheme.HEADING, false);
         EldenStyle.draw(g, Piece.HAIRLINE_LEFT, x - 2, middle + 8, Math.max(150, font.width(words) + 60), 2, ClientUiTheme.ACCENT);
-    }
-
-    @Override
-    public void section(GuiGraphicsExtractor g, Font font, String words, int x, int y, int right) {
-        sign(g, x + 3, y + 4, 3, ClientUiTheme.MARKING);
-        g.text(font, words, x + 11, y, ClientUiTheme.MARKING, false);
-        EldenStyle.draw(g, Piece.HAIRLINE_LEFT, x, y + 11, right - x, 2, EldenStyle.thin(ClientUiTheme.ACCENT, 0.7));
     }
 
     @Override

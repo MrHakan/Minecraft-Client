@@ -17,6 +17,7 @@ import me.mrhakan.agalarhack.ui.ClickGuiScreen;
 import me.mrhakan.agalarhack.ui.ClientUiTheme;
 import me.mrhakan.agalarhack.ui.Hud;
 import me.mrhakan.agalarhack.ui.components.RailItem;
+import me.mrhakan.agalarhack.ui.components.TabButton;
 import me.mrhakan.agalarhack.ui.components.UiField;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -164,12 +165,10 @@ public class VisualAcceptanceGameTest implements FabricClientGameTest {
      */
     private static void everyScreenAtEveryScale(ClientGameTestContext context, List<String> failures) {
         Map<String, java.util.function.Supplier<Screen>> screens = new LinkedHashMap<>();
-        screens.put("settings", () -> new me.mrhakan.agalarhack.ui.ModuleSettingsScreen(null, AgalarHackClient.moduleManager.getModule("Aura")));
-        screens.put("settings-colour", () -> new me.mrhakan.agalarhack.ui.ModuleSettingsScreen(null, AgalarHackClient.moduleManager.getModule("ESP")));
+        screens.put("settings", () -> new ClickGuiScreen(AgalarHackClient.moduleManager.getModule("Aura")));
+        screens.put("settings-colour", () -> new ClickGuiScreen(AgalarHackClient.moduleManager.getModule("ESP")));
         screens.put("panels", me.mrhakan.agalarhack.ui.PanelsGuiScreen::new);
-        screens.put("split", me.mrhakan.agalarhack.ui.SplitGuiScreen::new);
         screens.put("grind", () -> new me.mrhakan.agalarhack.ui.GrindScreen(null));
-        screens.put("layout", () -> new me.mrhakan.agalarhack.ui.LayoutScreen(null));
         screens.put("theme", () -> new me.mrhakan.agalarhack.ui.ThemeScreen(null));
         screens.put("colour", () -> new me.mrhakan.agalarhack.ui.ColorPickerScreen(null, 0xC03FD0C0, colour -> { }));
         screens.put("profiles", () -> new me.mrhakan.agalarhack.ui.ProfileScreen(null));
@@ -257,6 +256,7 @@ public class VisualAcceptanceGameTest implements FabricClientGameTest {
         List<String> cut = new ArrayList<>();
         for (var child : client.gui.screen().children()) {
             if (child instanceof RailItem item && !item.nameFits()) cut.add(item.getMessage().getString());
+            if (child instanceof TabButton tab && !tab.nameFits()) cut.add(tab.getMessage().getString());
             if (child instanceof UiField field && !field.hintFits()) cut.add("the hint of " + field.getMessage().getString());
         }
         return String.join("; ", cut);

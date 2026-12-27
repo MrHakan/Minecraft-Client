@@ -57,6 +57,22 @@ fabricApi {
     }
 }
 
+// Sodium and Iris beside the client, for a run of the client game tests: -PrenderMods=sodium or -PrenderMods=sodium,iris.
+// Most people play with them, and both exchange the part of the game that draws the world. They are there for that run
+// only: nothing here compiles against them, and none of it reaches the jar.
+def renderMods = (project.findProperty('renderMods') ?: '').toString().split(',').findAll { it }
+if (renderMods) {
+    repositories {
+        exclusiveContent {
+            forRepository { maven { name = 'Modrinth'; url = 'https://api.modrinth.com/maven' } }
+            filter { includeGroup 'maven.modrinth' }
+        }
+    }
+    dependencies {
+        renderMods.each { mod -> gametestRuntimeOnly "maven.modrinth:${mod}:${project.property("${mod}_version")}" }
+    }
+}
+
 processResources {
     inputs.property "version", project.version
     inputs.property "commit", buildCommit
@@ -258,10 +274,12 @@ tasks.matching { it.name == 'runClientGameTest' }.configureEach {
 def gameTestGroups = [
         client : ['ClientScreensGameTest', 'ModuleLifecycleGameTest', 'AutoGrindLifeGameTest', 'RemainingSafetyGameTest', 'InventoryRecoveryGameTest',
                   'WorldTransitionGameTest', 'InventoryContentionGameTest', 'ProfileBindingGameTest', 'ExternalAddonGameTest',
-                  'VisualAcceptanceGameTest', 'ModuleBrowserGameTest', 'SkinGameTest', 'DedicatedServerGameTest'],
+                  'VisualAcceptanceGameTest', 'ModuleBrowserGameTest', 'InterfaceTourGameTest', 'SkinGameTest', 'DedicatedServerGameTest'],
         // Swimming belongs with travel, which has no time left for it.
         modules: ['ModuleBehaviourGameTest', 'NewModulesGameTest', 'SwimGameTest'],
         travel : ['NavigatorGameTest', 'ForesightGameTest', 'JourneyGameTest', 'FlightGameTest', 'BuilderGameTest', 'TravelCampaignGameTest'],
+        // Once as it is and once with other people's renderers beside it: SMOKE_RENDER_MODS in tools/smoke-client.sh.
+        world  : ['SkinWorldGameTest'],
         grind  : ['SurvivalTasksGameTest', 'WildCampaignGameTest', 'NetherCampaignGameTest'],
 ]
 tasks.named('processGametestResources') {
@@ -278,8 +296,9 @@ tasks.named('processGametestResources') {
                     + "${all.dropRight(1).collect(simple) - grouped}, unknown: ${grouped - all.collect(simple)}")
         }
         if (!group) return
-        def chosen = gameTestGroups[group]
-        if (chosen == null) throw new GradleException("There is no game test group ${group}, only ${gameTestGroups.keySet()}")
+        // The name of a group, or of single tests while working on them: -PgameTests=ModuleBrowserGameTest,SkinGameTest.
+        def chosen = gameTestGroups[group] ?: group.toString().split(',').toList()
+        if (!grouped.containsAll(chosen)) throw new GradleException("There is no game test group ${group}, only ${gameTestGroups.keySet()} and the tests in them")
         json.entrypoints['fabric-client-gametest'] = all.findAll { chosen.contains(simple(it)) } + [last]
         metadata.text = groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(json))
     }

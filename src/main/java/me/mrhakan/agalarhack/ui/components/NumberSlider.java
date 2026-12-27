@@ -4,15 +4,17 @@ import java.util.function.DoubleConsumer;
 import me.mrhakan.agalarhack.ui.ClientUiTheme;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractSliderButton;
+import net.minecraft.client.gui.narration.NarratedElementType;
+import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.network.chat.Component;
 
 /**
  * A track with a star on it. Keyboard focus, narration and dragging are vanilla's; showing the number
  * and saving it belong to whoever owns the slider.
  */
-public final class NumberSlider extends AbstractSliderButton {
-    public static final int HEIGHT = 16;
-    private static final int KNOB = 5;
+public final class NumberSlider extends AbstractSliderButton implements Hinted {
+    public static final int HEIGHT = 15;
+    private static final int KNOB = 4;
     private final String label;
     private final double minimum, maximum;
     private final DoubleConsumer changed;
@@ -25,6 +27,14 @@ public final class NumberSlider extends AbstractSliderButton {
         this.maximum = maximum;
         this.changed = changed;
         updateMessage();
+    }
+
+    private String help = "";
+    @Override public void explain(String text) { help = text == null ? "" : text; }
+
+    @Override public void updateWidgetNarration(NarrationElementOutput output) {
+        super.updateWidgetNarration(output);
+        if (!help.isBlank()) output.add(NarratedElementType.HINT, Component.literal(help));
     }
 
     private static double fraction(double minimum, double maximum, double value) {
@@ -63,10 +73,10 @@ public final class NumberSlider extends AbstractSliderButton {
         int middle = getY() + getHeight() / 2;
         int left = getX() + 4, right = getRight() - 5;
         int knob = (int) Math.round(left + (right - left) * value);
-        g.fill(getX(), middle - 1, getRight(), middle + 2, ClientUiTheme.BORDER);
+        g.fill(getX(), middle, getRight(), middle + 1, ClientUiTheme.withAlpha(ClientUiTheme.ASIDE, 0x80));
         g.fill(getX(), middle - 1, knob, middle + 2, ClientUiTheme.ACCENT);
         ClientUiTheme.star(g, knob, middle, KNOB + 1, ClientUiTheme.BACKGROUND);
-        ClientUiTheme.star(g, knob, middle, KNOB, hot ? ClientUiTheme.TEXT : ClientUiTheme.ACCENT);
+        ClientUiTheme.star(g, knob, middle, KNOB, hot ? ClientUiTheme.HEADING : ClientUiTheme.ACCENT);
         handleCursor(g);
     }
 }

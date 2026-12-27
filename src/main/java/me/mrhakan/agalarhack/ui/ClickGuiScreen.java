@@ -1,18 +1,25 @@
 package me.mrhakan.agalarhack.ui;
 
 import com.mojang.blaze3d.platform.InputConstants;
-import java.util.ArrayList;
-import java.util.Comparator;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import me.mrhakan.agalarhack.AgalarHackClient;
+import me.mrhakan.agalarhack.config.MenuCodec.Layout;
 import me.mrhakan.agalarhack.module.Category;
 import me.mrhakan.agalarhack.module.Module;
+import me.mrhakan.agalarhack.services.ClientServices;
+import me.mrhakan.agalarhack.services.MenuService;
 import me.mrhakan.agalarhack.services.ScreenTransition;
 import me.mrhakan.agalarhack.services.Translations;
-import me.mrhakan.agalarhack.ui.components.ModuleCard;
+import me.mrhakan.agalarhack.ui.ModuleBrowse.Place;
+import me.mrhakan.agalarhack.ui.ModuleBrowse.Sort;
+import me.mrhakan.agalarhack.ui.components.Explained;
+import me.mrhakan.agalarhack.ui.components.IconButton;
+import me.mrhakan.agalarhack.ui.components.IconButton.Icon;
+import me.mrhakan.agalarhack.ui.components.ModuleGrid;
+import me.mrhakan.agalarhack.ui.components.ModuleRow;
 import me.mrhakan.agalarhack.ui.components.RailItem;
-import me.mrhakan.agalarhack.ui.components.ScrollModel;
 import me.mrhakan.agalarhack.ui.components.UiChoice;
 import me.mrhakan.agalarhack.ui.components.UiField;
 import me.mrhakan.agalarhack.ui.components.UiMotion;
@@ -23,39 +30,44 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 
 /**
- * The module browser: a rail of categories, a search that filters as you type, and a card per module.
+ * The module menu: where to look on the left, the modules beside it, and the settings of one of them once they are asked for.
  *
- * <p>A click on a card switches the module; a right click, or the dots on its edge, opens its
- * settings; the middle button binds its key. The search has the keyboard from the start, so opening the menu and typing "fly" is
- * enough, and Enter moves on to the first result.
+ * <p>A click on a module switches it; a right click, or the arrow at its end, opens its settings beside
+ * the list; the middle button binds its key. The search has the keyboard from the start, looks everywhere, and
+ * Enter switches the first thing it found: opening the menu and typing "fly", Enter is the whole way.
  */
 public final class ClickGuiScreen extends Screen implements ClientScreen {
-    private static final List<String> FILTERS = List.of("All", "Enabled", "Bound", "Favorites", "Recent");
-    private static final List<String> SORTS = List.of("Name", "Category", "Recent");
-    private static final int PAD = 8, BAR = 5, GAP = 3, PITCH = ModuleCard.HEIGHT + GAP, HEADER = 34;
+    /** With less than this between the edges the settings take the place of the list, and with less than the other that of the rail. */
+    private static final int BESIDE_LIST = 400, BESIDE_RAIL = 560;
+    private static final int TOP = 23, FIELD = 17;
+    private static final List<Place> CHOICES = List.of(Place.ALL, Place.ON, Place.FAVORITES, Place.KEYS);
 
     /* How the list is arranged is a preference, so it outlives the screen; what was searched is not. */
-    private static String filter = "All";
-    private static String sort = "Name";
+    private static Place place = Place.ALL;
+    private static Sort sort = Sort.NAME;
 
     private String query = "";
-    private int categoryIndex;
-    /** Where the stripe behind the selected category slides from, and since when. */
-    private int cameFrom;
+    private Module opened;
+    /** Where the stripe behind the chosen place slides from, and since when. */
+    private Place cameFrom = place;
     private long changedAt = UiMotion.now();
 
-    private Box window = new Box(0, 0, 1, 1), rail = window, view = window;
-    private int stripeTop, stripeStep = 1, stripeHeight = 1;
-    /** Rail position of each category, by category index + 1; "All" is 0 and empty ones are skipped. */
-    private final int[] railSlots = new int[Category.values().length + 1];
-
+    private final MenuFrame frame = new MenuFrame();
+    private Box rail = new Box(0, 0, 1, 1), pane = rail;
+    private int railStep = 1;
+    private int[] railTops = new int[CHOICES.size() + Category.values().length];
+    private boolean railShown, listShown;
     private UiField search;
-    private final List<ModuleCard> cards = new ArrayList<>();
-    private final ScrollModel scroll = new ScrollModel();
-    private int columns = 1;
-    private boolean draggingBar;
+    private final ModuleGrid grid = new ModuleGrid(font, this::addWidget, this::removeWidget);
+    private final SettingsPane settings = new SettingsPane(this, font, this::addRenderableWidget, this::addWidget, this::removeWidget, this::say);
 
-    public ClickGuiScreen() { super(Translations.text("gui.title", "Agalar Hack")); }
+    public ClickGuiScreen() { this(null); }
+
+    /** @param opened the module whose settings are open from the start, or null */
+    public ClickGuiScreen(Module opened) {
+        super(Translations.text("gui.title", "Agalar Hack"));
+        this.opened = opened;
+    }
 
     @Override public boolean isPauseScreen() { return false; }
 
@@ -64,181 +76,177 @@ public final class ClickGuiScreen extends Screen implements ClientScreen {
     @Override
     protected void init() {
         KeyCapture.cancel();
-        Box most = Box.centred(width, height, 640, 420);
-        int visible = Math.max(1, (most.height() - HEADER - PAD + GAP) / PITCH);
-        int fitted = Math.min(most.height(), HEADER + visible * PITCH - GAP + PAD);
-        window = new Box(most.x(), most.y() + (most.height() - fitted) / 2, most.width(), fitted);
-        boolean narrow = window.width() < 440;
-        rail = new Box(window.x(), window.y(), narrow ? narrowRail() : 106, window.height());
-        // On a small screen the margins give way first. "Recent" fills its chip and the hint of the search its field.
-        int side = narrow ? 6 : PAD, gap = narrow ? 3 : 4;
-        int left = rail.right() + side, right = window.right() - side;
+        frame.layout(font, width, height, MenuTools.Place.MODULES, this, this::addRenderableWidget);
+        Box inside = frame.inside();
+        boolean open = opened != null;
+        railShown = !open || inside.width() >= BESIDE_RAIL;
+        listShown = !open || inside.width() >= BESIDE_LIST;
+        int left = inside.x();
+        rail = new Box(left, inside.y(), railWidth(), inside.height());
+        if (railShown) {
+            layoutRail();
+            left = rail.right() + 9;
+        }
+        search = null;
+        if (listShown) {
+            int right = open ? left + Math.clamp((int) (inside.width() * 0.33), 146, 180) : inside.right();
+            layoutList(new Box(left, inside.y(), right - left, inside.height()), !open);
+            left = right + 10;
+        } else grid.fill(List.of(), module -> null);
+        if (open) {
+            pane = new Box(left, inside.y(), inside.right() - left, inside.height());
+            settings.show(opened, pane);
+            addRenderableWidget(new IconButton(pane.x(), pane.y() + 1, 16, Icon.BACK, "Close settings", "Back to the list. Esc does the same", this::closeSettings));
+        }
+    }
 
-        int chip = right - left >= 340 ? 88 : 54;
-        int fieldWidth = right - left - (chip + gap) * 2;
-        search = new UiField(font, left, window.y() + PAD, fieldWidth, 18, Translations.string("gui.search", "Search modules"));
-        search.hint(Translations.string("gui.search", "Search modules"));
+    /** @param tools whether there is room for more than the search over the list */
+    private void layoutList(Box box, boolean tools) {
+        int fieldRight = box.right();
+        if (tools) {
+            fieldRight -= IconButton.WIDTH;
+            addRenderableWidget(new IconButton(fieldRight, box.y(), FIELD, Icon.COLUMNS, "Columns", "Shows every category as a column of its own, to be dragged where you like",
+                    () -> minecraft.gui.setScreen(ClientServices.require(MenuService.class).choose(Layout.PANELS))));
+            int chip = box.width() >= 320 ? 92 : 58;
+            fieldRight -= chip + 3;
+            addRenderableWidget(new UiChoice(fieldRight, box.y(), chip, FIELD, Translations.string("gui.sort", "Sort"), Sort.titles(), () -> sort.title,
+                    choice -> { sort = Sort.of(choice); rearranged(); }).labelled());
+            fieldRight -= 4;
+        }
+        String hint = Translations.string("gui.search", "Search modules");
+        search = new UiField(font, box.x(), box.y(), fieldRight - box.x(), FIELD, hint).hint(hint);
         search.setMaxLength(64);
         search.setValue(query);
         search.setResponder(text -> {
             if (text.equals(query)) return;
             query = text;
-            scroll.reset();
-            layoutCards();
+            grid.toTop();
+            fillList();
         });
         addRenderableWidget(search);
-        // The stored choice is also what the switches below compare against, so it is not translated.
-        addRenderableWidget(new UiChoice(left + fieldWidth + gap, window.y() + PAD, chip, 18, Translations.string("gui.filter", "Show"),
-                FILTERS, () -> filter, choice -> { filter = choice; rearranged(); }).labelled());
-        addRenderableWidget(new UiChoice(right - chip, window.y() + PAD, chip, 18, Translations.string("gui.sort", "Sort"),
-                SORTS, () -> sort, choice -> { sort = choice; rearranged(); }).labelled());
-
-        layoutRail();
-        int top = window.y() + HEADER;
-        view = new Box(left, top, right - left - BAR - 2, visible * PITCH - GAP);
-        columns = Math.clamp((view.width() + GAP) / 190, 1, 3);
-        layoutCards();
+        grid.place(new Box(box.x(), box.y() + TOP, box.width(), box.height() - TOP));
+        fillList();
     }
 
-    @Override protected void setInitialFocus() { setInitialFocus(search); }
+    @Override protected void setInitialFocus() { if (search != null) setInitialFocus(search); }
+
+    /** As wide as its longest name with a number clear of it, which depends on the font. */
+    private int railWidth() {
+        int widest = 0;
+        for (Category category : Category.values()) widest = Math.max(widest, font.width(category.name));
+        return Math.clamp(widest + 20 + RailItem.SPACE + font.width("88"), 78, 104);
+    }
 
     private void layoutRail() {
-        List<Category> shown = new ArrayList<>();
-        for (Category category : Category.values()) {
-            if (AgalarHackClient.moduleManager.getModuleList().stream().anyMatch(module -> module.getCategory() == category)) shown.add(category);
-        }
-        List<MenuTools.Tool> others = MenuTools.from(this);
-        int entries = shown.size() + 1, tools = others.size();
-        stripeTop = window.y() + 36;
-        int room = window.bottom() - 7 - stripeTop - 6;
-        stripeStep = Math.clamp(room / (entries + tools), 11, 20);
-        stripeHeight = Math.max(10, stripeStep - 2);
-
-        java.util.Arrays.fill(railSlots, 0);
-        addRail(Translations.string("gui.all", "All"), 0, 0, null);
-        for (int slot = 1; slot <= shown.size(); slot++) {
-            Category category = shown.get(slot - 1);
-            railSlots[category.ordinal() + 1] = slot;
-            addRail(category.name, category.ordinal() + 1, slot, category);
-        }
-        for (int i = 0; i < tools; i++) {
-            int y = window.bottom() - 7 - (tools - i) * stripeStep;
-            addRenderableWidget(new RailItem(rail.x() + 5, y, rail.width() - 10, stripeHeight, others.get(i).title(), null,
-                    () -> false, () -> 0, others.get(i).open()));
+        List<Category> shown = Arrays.stream(Category.values())
+                .filter(category -> AgalarHackClient.moduleManager.getModuleList().stream().anyMatch(module -> module.getCategory() == category)).toList();
+        int gap = 7, entries = CHOICES.size() + shown.size();
+        railStep = Math.clamp((rail.height() - gap) / entries, 11, 17);
+        String[] names = { Translations.string("gui.all", "All"), Translations.string("gui.on", "On"), Translations.string("gui.favorites", "Favorites"), Translations.string("gui.keys", "With a key") };
+        int y = rail.y();
+        for (int i = 0; i < CHOICES.size(); i++, y += railStep) addRail(names[i], CHOICES.get(i), null, y);
+        y += gap;
+        for (Category category : shown) {
+            addRail(category.name, Place.of(category), category.name, y);
+            y += railStep;
         }
     }
 
-    private void addRail(String label, int index, int slot, Category category) {
-        addRenderableWidget(new RailItem(rail.x() + 5, stripeTop + slot * stripeStep, rail.width() - 10, stripeHeight, label,
-                category == null ? "" : category.name, () -> categoryIndex == index, () -> enabledIn(category), () -> choose(index)));
+    private void addRail(String label, Place where, String category, int y) {
+        railTops[slot(where)] = y;
+        addRenderableWidget(new RailItem(rail.x(), y, rail.width(), railStep, label, category, () -> query.isBlank() && place.equals(where), () -> count(where), () -> choose(where)));
     }
 
-    private static int enabledIn(Category category) {
+    private static int slot(Place where) { return where.kind() == Place.Kind.CATEGORY ? CHOICES.size() + where.category().ordinal() : CHOICES.indexOf(where); }
+
+    /** How many are on in a category, and how many there are of a choice. Everything needs no number. */
+    private static int count(Place where) {
+        if (where.equals(Place.ALL)) return 0;
         int count = 0;
         for (Module module : AgalarHackClient.moduleManager.getModuleList()) {
-            if (module.isToggled() && (category == null || module.getCategory() == category)) count++;
+            if (switch (where.kind()) {
+                case FAVORITES -> module.getBooleanSetting("favorite", false);
+                case KEYS -> !module.getChord().unbound();
+                case CATEGORY -> module.isToggled() && module.getCategory() == where.category();
+                default -> module.isToggled();
+            }) count++;
         }
         return count;
     }
 
-    private void open(Screen screen) { minecraft.gui.setScreen(screen); }
-
-    private void choose(int index) {
-        if (index == categoryIndex) return;
-        cameFrom = categoryIndex;
-        categoryIndex = index;
+    private void choose(Place where) {
+        // A search looks everywhere, so going somewhere ends it.
+        if (!query.isEmpty() && search != null) search.setValue("");
+        if (where.equals(place)) return;
+        cameFrom = place;
+        place = where;
         rearranged();
     }
 
     private void rearranged() {
         changedAt = UiMotion.now();
-        scroll.reset();
-        layoutCards();
+        grid.toTop();
+        fillList();
     }
 
-    /** The modules that pass the search, the category and the filter, in the chosen order. */
-    private List<Module> matches() {
-        List<Module> found = new ArrayList<>(query.isBlank() ? AgalarHackClient.moduleManager.getModuleList()
-                : AgalarHackClient.moduleManager.searchModules(query.trim()));
-        Category wanted = categoryIndex == 0 ? null : Category.values()[categoryIndex - 1];
-        found.removeIf(module -> wanted != null && module.getCategory() != wanted || switch (filter) {
-            case "Enabled" -> !module.isToggled();
-            case "Bound" -> module.getChord().unbound();
-            case "Favorites" -> !module.getBooleanSetting("favorite", false);
-            case "Recent" -> module.getNumberSetting("lastUsed", 0) == 0;
-            default -> false;
-        });
-        Comparator<Module> byName = Comparator.comparing(Module::getName, String.CASE_INSENSITIVE_ORDER);
-        Comparator<Module> order = switch (sort) {
-            case "Category" -> Comparator.comparing((Module module) -> module.getCategory()).thenComparing(byName);
-            case "Recent" -> Comparator.comparingDouble((Module module) -> module.getNumberSetting("lastUsed", 0)).reversed().thenComparing(byName);
-            default -> Comparator.comparing((Module module) -> !module.getBooleanSetting("favorite", false)).thenComparing(byName);
-        };
-        // A module whose name contains the search is what was meant; the rest matched on a description.
-        String wantedName = query.trim().toLowerCase(java.util.Locale.ROOT);
-        if (!wantedName.isEmpty()) {
-            order = Comparator.comparing((Module module) -> !module.getName().toLowerCase(java.util.Locale.ROOT).contains(wantedName)).thenComparing(order);
+    private void fillList() {
+        List<ModuleBrowse.Item<Module>> found = AgalarHackClient.moduleManager.searchModules(query.trim()).stream().map(ClickGuiScreen::item).toList();
+        boolean mixed = !query.isBlank() || place.kind() != Place.Kind.CATEGORY && place.kind() != Place.Kind.ALL && sort != Sort.CATEGORY;
+        grid.fill(ModuleBrowse.arrange(found, query, place, sort), module -> new ModuleRow(0, 0, 1, module, mixed ? module.getCategory().name : "",
+                () -> opened == module, module::toggle, () -> openSettings(module), message -> say(message, true)));
+        ModuleRow first = grid.first();
+        if (first != null && !query.isBlank()) first.offeredWhen(() -> getFocused() == search);
+    }
+
+    private static ModuleBrowse.Item<Module> item(Module module) {
+        return new ModuleBrowse.Item<>(module.getName(), module.getCategory(), module.isToggled(), module.getBooleanSetting("favorite", false), !module.getChord().unbound(),
+                module.getNumberSetting("lastUsed", 0), module);
+    }
+
+    private void openSettings(Module module) {
+        boolean beside = opened != null;
+        opened = module;
+        if (beside && listShown) {
+            settings.show(module, pane);
+            return;
         }
-        found.sort(order);
-        return found;
+        rebuildWidgets();
+        ModuleRow row = grid.rowOf(module);
+        if (row != null) grid.reveal(row);
     }
 
-    private void layoutCards() {
-        for (ModuleCard card : cards) removeWidget(card);
-        cards.clear();
-        List<Module> modules = matches();
-        int cardWidth = (view.width() - (columns - 1) * GAP) / columns;
-        for (int i = 0; i < modules.size(); i++) {
-            Module module = modules.get(i);
-            cards.add(addWidget(new ModuleCard(view.x() + i % columns * (cardWidth + GAP), view.y(), cardWidth, module,
-                    () -> toggle(module), () -> open(new ModuleSettingsScreen(this, module)))));
-        }
-        scroll.layout((modules.size() + columns - 1) / columns, (view.height() + GAP) / PITCH);
-        placeCards();
+    private void closeSettings() {
+        Module module = opened;
+        opened = null;
+        settings.close();
+        rebuildWidgets();
+        ModuleRow row = grid.rowOf(module);
+        if (row != null) grid.reveal(row);
     }
 
-    private void placeCards() {
-        double position = scroll.position(UiMotion.now());
-        for (int i = 0; i < cards.size(); i++) {
-            ModuleCard card = cards.get(i);
-            card.setY(view.y() + (int) Math.round((i / columns - position) * PITCH));
-            card.setVisible(card.getBottom() > view.y() && card.getY() < view.bottom());
-        }
-    }
-
-    /** Switches a module, and only lays the list out again when that moves it. */
-    private void toggle(Module module) {
-        module.toggle();
-        if (filter.equals("Enabled") || sort.equals("Recent")) layoutCards();
-    }
+    private void say(String message, boolean good) { frame.help.say(message, good); }
 
     // --------------------------------------------------------------------- what the tests look at
 
-    /** Where a category's row sits. Exposed for the game test that clicks one and watches the stripe. */
-    public int categoryRowY(int index) { return stripeTop + railSlots[Math.clamp(index, 0, railSlots.length - 1)] * stripeStep; }
-    public int categoryRowHeight() { return stripeHeight; }
+    /** Where the row of a category is: 0 for all of them, and from 1 on in their own order. */
+    public int categoryRowY(int index) { return railTops[index <= 0 ? 0 : Math.min(CHOICES.size() + index - 1, railTops.length - 1)]; }
+    public int categoryRowHeight() { return railStep; }
     public int categoryRowX() { return rail.x() + rail.width() / 2; }
 
     /** Where the stripe is drawn this instant, which is the whole of what the transition does. */
-    public int stripeY() {
-        return (int) Math.round(ScreenTransition.between(categoryRowY(cameFrom), categoryRowY(categoryIndex), progress()));
-    }
+    public int stripeY() { return (int) Math.round(ScreenTransition.between(railTops[slot(cameFrom)], railTops[slot(place)], progress())); }
 
     /**
-     * How strongly the cards are still veiled, 0 once settled. The veil is drawn over the top and moves
-     * nothing, so a card is always where it answers clicks.
+     * How strongly the list is still veiled, 0 once settled. The veil is drawn over the top and moves
+     * nothing, so a module is always where it answers clicks.
      */
     public double contentVeil() { return 1 - ScreenTransition.ease(progress()); }
 
     /** The modules currently listed, in order. */
-    public List<Module> listed() { return cards.stream().map(ModuleCard::module).toList(); }
+    public List<Module> listed() { return grid.modules(); }
 
-    /** On a small screen the rail is as wide as its longest name with a digit clear of it, which depends on the font. */
-    private int narrowRail() {
-        int widest = 0;
-        for (Category category : Category.values()) widest = Math.max(widest, font.width(category.name));
-        return Math.clamp(widest + 32 + RailItem.SPACE + font.width("8"), 80, 100);
-    }
+    /** The module whose settings are open, or null. */
+    public Module opened() { return opened; }
 
     private double progress() { return ScreenTransition.progress(UiMotion.now() - changedAt, UiMotion.duration()); }
 
@@ -252,124 +260,124 @@ public final class ClickGuiScreen extends Screen implements ClientScreen {
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor g) {
-        ClientUiTheme.window(g, window);
-        drawRail(g);
+        frame.draw(g);
+        if (railShown && query.isBlank()) ClientUiTheme.row(g, rail.x(), stripeY(), rail.width(), railStep, false, true);
         super.extractRenderState(g);
+        if (listShown) drawList(g);
+        if (opened != null) {
+            if (listShown) g.fill(pane.x() - 6, pane.y(), pane.x() - 5, pane.bottom(), ClientUiTheme.withAlpha(ClientUiTheme.ASIDE, 0x50));
+            settings.draw(g, IconButton.WIDTH - 5);
+        }
+        frame.drawFoot(g, font, explained(g.mouseX(), g.mouseY()), opened != null ? opened.getDescription()
+                : "Click a module to switch it. Right click opens its settings, the middle button gives it a key");
+    }
 
-        placeCards();
-        g.enableScissor(view.x(), view.y(), view.right(), view.bottom());
-        for (ModuleCard card : cards) if (card.isVisible()) card.extractRenderState(g);
+    private void drawList(GuiGraphicsExtractor g) {
+        grid.draw(g);
+        Box view = grid.view();
         double veil = contentVeil();
-        if (veil > 0.01) {
-            g.fill(view.x(), view.y(), view.right(), view.bottom(), ClientUiTheme.withAlpha(ClientUiTheme.BACKGROUND, (int) Math.round(veil * 255)));
-        }
-        g.disableScissor();
-        drawBar(g);
-        if (cards.isEmpty()) {
-            String reason = query.isBlank() ? "Nothing here with Show set to " + filter : "No module matches \u201C" + query.trim() + "\u201D";
-            String line = ClientUiTheme.truncate(font, reason, view.width());
-            int x = view.x() + (view.width() - font.width(line)) / 2;
-            ClientUiTheme.star(g, view.x() + view.width() / 2, view.y() + 24, 7, ClientUiTheme.FIELD);
-            g.text(font, line, x, view.y() + 40, ClientUiTheme.ASIDE, false);
+        if (veil > 0.01) g.fill(view.x(), view.y(), view.right(), view.bottom(), ClientUiTheme.withAlpha(ClientUiTheme.BACKGROUND, (int) Math.round(veil * 255)));
+        if (!grid.isEmpty()) return;
+        String reason = !query.isBlank() ? "No module matches \u201C" + query.trim() + "\u201D" : switch (place.kind()) {
+            case ON -> "Nothing is on";
+            case FAVORITES -> "No favorites yet. A module's settings make it one";
+            case KEYS -> "No module has a key yet";
+            default -> "Nothing here";
+        };
+        int y = view.y() + 12;
+        for (var line : font.split(net.minecraft.network.chat.Component.literal(reason), view.width() - 16)) {
+            g.text(font, line, view.x() + (view.width() - font.width(line)) / 2, y, ClientUiTheme.ASIDE, false);
+            y += 11;
         }
     }
 
-    private void drawRail(GuiGraphicsExtractor g) {
-        // Drawn as the window's own shape, cut off at the rail's edge, so the corners match exactly.
-        g.enableScissor(rail.x(), rail.y(), rail.right(), rail.bottom());
-        ClientUiTheme.surface(g, window.x(), window.y(), window.width(), window.height(), ClientUiTheme.SIDEBAR, ClientUiTheme.BORDER);
-        g.disableScissor();
-        g.fill(rail.right() - 1, rail.y() + 1, rail.right(), rail.bottom() - 1, ClientUiTheme.BORDER);
-
-        ClientUiTheme.mark(g, rail.x() + 17, rail.y() + 18, 8);
-        g.text(font, ClientUiTheme.label("Agalar"), rail.x() + 31, rail.y() + 9, ClientUiTheme.HEADING, false);
-        g.text(font, ClientUiTheme.truncate(font, AgalarHackClient.VERSION, rail.width() - 35), rail.x() + 31, rail.y() + 20, ClientUiTheme.ASIDE, false);
-
-        int y = stripeY();
-        ClientUiTheme.surface(g, rail.x() + 5, y, rail.width() - 10, stripeHeight, ClientUiTheme.PANEL, ClientUiTheme.BORDER);
-        g.fill(rail.x() + 1, y, rail.x() + 3, y + stripeHeight, ClientUiTheme.ACCENT);
-    }
-
-    private Box bar() { return new Box(view.right() + 3, view.y(), BAR, view.height()); }
-
-    private void drawBar(GuiGraphicsExtractor g) {
-        Box bar = bar();
-        int[] thumb = scroll.thumb(bar.height(), 16, UiMotion.now());
-        if (thumb == null) return;
-        g.fill(bar.x() + 2, bar.y(), bar.x() + 3, bar.bottom(), ClientUiTheme.BORDER);
-        g.fill(bar.x() + 1, bar.y() + thumb[0], bar.x() + 4, bar.y() + thumb[0] + thumb[1],
-                draggingBar || bar.contains(g.mouseX(), g.mouseY()) ? ClientUiTheme.MARKING : ClientUiTheme.ASIDE);
+    private Explained explained(double x, double y) {
+        if (settings.contains(x, y)) {
+            Explained own = settings.explained(x, y);
+            if (own != null) return own;
+        }
+        Explained pointed = Explained.current(children());
+        if (pointed != null) return pointed;
+        if (opened != null) return settings.explained(x, y);
+        return !query.isBlank() && getFocused() == search ? grid.first() : null;
     }
 
     // --------------------------------------------------------------------------------------- input
 
     @Override
     public Optional<GuiEventListener> getChildAt(double x, double y) {
-        boolean inView = view.contains(x, y);
         for (GuiEventListener child : children()) {
-            if (child.isMouseOver(x, y) && (inView || !(child instanceof ModuleCard))) return Optional.of(child);
+            if (child.isMouseOver(x, y) && !grid.hides(child, x, y) && !settings.rows().hides(child, x, y)) return Optional.of(child);
         }
         return Optional.empty();
     }
 
     @Override
     public boolean mouseScrolled(double x, double y, double scrollX, double scrollY) {
-        if (!scroll.scrollable() || !window.contains(x, y) || rail.contains(x, y)) return super.mouseScrolled(x, y, scrollX, scrollY);
-        scroll.scrollBy(scrollY > 0 ? -1 : scrollY < 0 ? 1 : 0, UiMotion.now(), UiMotion.duration());
+        int step = scrollY > 0 ? -1 : scrollY < 0 ? 1 : 0;
+        if (settings.contains(x, y)) settings.rows().scrollBy(step);
+        else if (listShown && frame.window().contains(x, y)) grid.scrollBy(step * 2);
+        else return super.mouseScrolled(x, y, scrollX, scrollY);
         return true;
     }
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        if (KeyCapture.mouse(event)) return true;
-        if (event.isLeftMouse() && scroll.scrollable() && bar().contains(event.x(), event.y())) {
-            draggingBar = true;
-            dragBar(event.y());
-            return true;
-        }
-        return super.mouseClicked(event, doubleClick);
+        if (KeyCapture.mouse(event) || listShown && grid.press(event) || opened != null && settings.rows().pressBar(event)) return true;
+        if (super.mouseClicked(event, doubleClick)) return true;
+        // Clicking away from a field leaves it, which is what commits what was typed.
+        if (getFocused() != search) setFocused(null);
+        return false;
     }
-
-    private void dragBar(double y) { scroll.scrollTo(scroll.rowAt(y - bar().y(), bar().height(), 16), UiMotion.now(), 0); }
 
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
-        if (!draggingBar) return super.mouseDragged(event, dx, dy);
-        dragBar(event.y());
-        return true;
+        return grid.drag(event) || settings.rows().dragBar(event) || super.mouseDragged(event, dx, dy);
     }
 
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
-        draggingBar = false;
+        grid.release();
+        settings.rows().releaseBar();
         return super.mouseReleased(event);
     }
 
     @Override
     public boolean keyPressed(KeyEvent event) {
         if (KeyCapture.key(event)) return true;
-        if (AgalarHackClient.closesMenu(event, getFocused() == search)) {
+        if (AgalarHackClient.closesMenu(event, getFocused() instanceof UiField)) {
             onClose();
+            return true;
+        }
+        if (event.isEscape() && opened != null) {
+            closeSettings();
             return true;
         }
         if (event.isEscape() && !query.isEmpty()) {
             search.setValue("");
             return true;
         }
-        if (getFocused() == search && !cards.isEmpty() && (event.isConfirmation() || event.isDown())) {
-            focusCard(scroll.top() * columns);
+        if (search != null && getFocused() == search && !grid.isEmpty()) {
+            boolean enter = event.key() == InputConstants.KEY_RETURN || event.key() == InputConstants.KEY_NUMPADENTER;
+            if (enter && !query.isBlank()) {
+                grid.first().onPress(event);
+                return true;
+            }
+            if (enter || event.isDown()) {
+                focus(grid.first());
+                return true;
+            }
+        }
+        if (getFocused() instanceof ModuleRow row && (event.isUp() || event.isDown() || event.isLeft() || event.isRight())) {
+            ModuleRow next = grid.next(row, event);
+            if (next == null) setFocused(search);
+            else focus(next);
             return true;
         }
-        if (getFocused() instanceof ModuleCard card && (event.isUp() || event.isDown() || event.isLeft() || event.isRight())) {
-            int index = cards.indexOf(card) + (event.isUp() ? -columns : event.isDown() ? columns : event.isLeft() ? -1 : 1);
-            if (index < 0) setFocused(search);
-            else focusCard(Math.min(index, cards.size() - 1));
-            return true;
-        }
-        int page = Math.max(1, scroll.visibleRows() - 1);
-        int step = event.key() == InputConstants.KEY_PAGEUP ? -page : event.key() == InputConstants.KEY_PAGEDOWN ? page : 0;
-        if (step != 0) {
-            scroll.scrollBy(step, UiMotion.now(), UiMotion.duration());
+        int page = event.key() == InputConstants.KEY_PAGEUP ? -1 : event.key() == InputConstants.KEY_PAGEDOWN ? 1 : 0;
+        if (page != 0) {
+            if (opened != null) settings.rows().page(page);
+            else grid.page(page);
             return true;
         }
         return super.keyPressed(event);
@@ -380,13 +388,14 @@ public final class ClickGuiScreen extends Screen implements ClientScreen {
     @Override
     public void removed() {
         KeyCapture.cancel();
+        if (opened != null) setFocused(null);
         super.removed();
+        settings.flush();
     }
 
     /** Arrow keys walk the whole list, including the part that is scrolled away. */
-    private void focusCard(int index) {
-        scroll.reveal(index / columns, UiMotion.now(), UiMotion.duration());
-        placeCards();
-        setFocused(cards.get(index));
+    private void focus(ModuleRow row) {
+        grid.reveal(row);
+        setFocused(row);
     }
 }

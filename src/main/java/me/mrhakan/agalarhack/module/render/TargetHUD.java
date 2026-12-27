@@ -8,6 +8,7 @@ public class TargetHUD extends Module {
     public TargetHUD() {
         super("TargetHUD", Category.RENDER, "Shows the active combat target with health, gear and status effects");
     }
+    @Override public boolean showsItself() { return true; }
 
     @Override
     public void selfSettings() {

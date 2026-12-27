@@ -20,7 +20,6 @@ import me.mrhakan.agalarhack.managers.UtilityActionManager;
 import me.mrhakan.agalarhack.ui.ClickGuiScreen;
 import me.mrhakan.agalarhack.ui.Hud;
 import me.mrhakan.agalarhack.ui.HudEditorScreen;
-import me.mrhakan.agalarhack.ui.ModuleSettingsScreen;
 import me.mrhakan.agalarhack.ui.ProfileScreen;
 import me.mrhakan.agalarhack.ui.TargetPolicyScreen;
 import me.mrhakan.agalarhack.ui.overlay.WorldOverlays;

@@ -9,7 +9,11 @@ import java.util.Set;
 import me.mrhakan.agalarhack.AgalarHackClient;
 import me.mrhakan.agalarhack.managers.HudLayoutManager.WidgetState;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import me.mrhakan.agalarhack.ui.components.Explained;
+import me.mrhakan.agalarhack.ui.components.HelpLine;
 import me.mrhakan.agalarhack.ui.components.UiButton;
+import me.mrhakan.agalarhack.ui.components.UiChip;
+import me.mrhakan.agalarhack.ui.components.UiChoice;
 import net.minecraft.client.gui.screens.Screen;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -23,13 +27,17 @@ public class HudEditorScreen extends Screen implements me.mrhakan.agalarhack.ui.
     private int gridSize(){return AgalarHackClient.HUD_LAYOUT.editorOptions().gridSize;}
     private int snapThreshold(){return AgalarHackClient.HUD_LAYOUT.editorOptions().snapStrength;}
     private int safeMargin(){return AgalarHackClient.HUD_LAYOUT.editorOptions().safeMargin;}
-    private static final int TITLE = 22;
-    /* Where the panel was left, for as long as the game runs. */
+    /** The panel: its tabs, the line with the name of a widget by which it is dragged, and the lines of controls under it. */
+    private static final int WIDTH = 312, NAME = 20, LINE = 19, PAD = 8;
+    private static final List<String> GRIDS = List.of("off", "5", "10", "15", "20"), PULLS = List.of("0", "2", "4", "6", "8", "10", "12"), MARGINS = List.of("0", "4", "8", "12", "16");
+    private static final String SHORTCUTS = "Drag widgets, Shift-click for several. Ctrl with an arrow nudges them, Ctrl+D lines them up, Ctrl+Z undoes";
+    /* Where the panel was left, and whether its lower part is open, for as long as the game runs. */
     private static int panelDx, panelDy;
+    private static boolean helpers;
     private Box panel = new Box(0, 0, 1, 1);
+    private final HelpLine help = new HelpLine();
     private boolean draggingPanel;
     private double panelGrabX, panelGrabY;
-    private List<net.minecraft.util.FormattedCharSequence> hints = List.of();
     private final Set<String> selection=new LinkedHashSet<>();
 
     private final Screen parent;
@@ -72,76 +80,82 @@ public class HudEditorScreen extends Screen implements me.mrhakan.agalarhack.ui.
         var layout = AgalarHackClient.HUD_LAYOUT;
         var options = layout.editorOptions();
         var state = layout.get(selected);
-        List<UiButton> tools = new java.util.ArrayList<>();
-        tools.add(tool("Choose\u2026", "Pick a widget by name, hidden ones included", false, () -> minecraft.gui.setScreen(
-                new me.mrhakan.agalarhack.ui.components.ChoiceScreen(this, "HUD widget", widgets(),
-                        id -> title(id) + (layout.get(id).visible ? "" : " (hidden)"), this::select))));
-        tools.add(tool(state.visible ? "Hide" : "Show", null, true, () -> layout.toggleVisible(selected)));
-        tools.add(tool(state.locked ? "Unlock" : "Lock", "A locked widget cannot be dragged", true, () -> {
-            state.locked = !state.locked;
-            layout.save();
+        int panelWidth = Math.min(WIDTH, width - 8), room = panelWidth - PAD * 2;
+        int foot = HelpLine.heightOf(Math.clamp(Explained.lines(font, List.of(SHORTCUTS), room), 2, 4));
+        int panelHeight = MenuTools.TABS + NAME + LINE * (helpers ? 3 : 2) + LINE + foot + 6;
+        panel = new Box(Math.clamp((width - panelWidth) / 2 + panelDx, 0, Math.max(0, width - panelWidth)),
+                Math.clamp((height - panelHeight) / 2 + panelDy, 0, Math.max(0, height - panelHeight)), panelWidth, panelHeight);
+        MenuTools.tabs(panel.x() + 4, panel.y() + 3, panel.width() - 8, MenuTools.Place.HUD, parent, this::addRenderableWidget);
+        help.place(new Box(panel.x() + PAD, panel.bottom() - foot - 2, room, foot));
+
+        int left = panel.x() + PAD, right = panel.right() - PAD, y = panel.y() + MenuTools.TABS + 3;
+        UiButton choose = UiButton.quiet("Choose\u2026", () -> minecraft.gui.setScreen(new me.mrhakan.agalarhack.ui.components.ChoiceScreen(this, "HUD widget", widgets(),
+                id -> title(id) + (layout.get(id).visible ? "" : " (hidden)"), this::select))).tooltip("Picks a widget by its name, hidden ones included");
+        addRenderableWidget(choose.bounds(right - choose.getWidth(), y, choose.getWidth(), 17));
+
+        y += NAME;
+        int x = left;
+        x = put(new UiChip(x, y, 17, "Shown", "Whether it is on the screen at all", () -> layout.get(selected).visible, on -> { layout.toggleVisible(selected); rebuildWidgets(); }));
+        x = put(new UiChip(x, y, 17, "Locked", "A locked widget cannot be dragged", () -> layout.get(selected).locked, on -> { layout.get(selected).locked = on; layout.save(); }));
+        List<String> corners = java.util.Arrays.stream(me.mrhakan.agalarhack.managers.HudLayoutManager.Anchor.values()).map(HudEditorScreen::corner).toList();
+        addRenderableWidget(new UiChoice(right - 88, y, 88, 17, "Held by the", corners, () -> corner(layout.get(selected).anchor), chosen -> {
+            // The corner it keeps its distance from when the window changes size.
+            for (int turn = 0; turn < corners.size() && !corner(layout.get(selected).anchor).equals(chosen); turn++) layout.cycleAnchor(selected);
         }));
-        tools.add(tool("To front", null, true, () -> {
+
+        y += LINE;
+        x = left;
+        x = put(quiet(x, y, "To front", "Draws it over the others", () -> {
             int index = 0;
             for (String id : widgets()) layout.get(id).zOrder = index++;
             layout.get(selected).zOrder = index;
             layout.save();
         }));
-        tools.add(tool("Reset", "Back to where it was before anything was moved", true, () -> {
+        x = put(quiet(x, y, "Reset", "Back to where it was before anything was moved", () -> {
             history.record(layout.snapshot());
             layout.reset(selected);
         }));
-        if (registry().failed(selected)) tools.add(tool("Retry", "This widget failed and was switched off", true, () -> registry().retry(selected)));
-        tools.add(tool("Corner: " + corner(state.anchor), "The corner it keeps its distance from when the window changes size", true,
-                () -> layout.cycleAnchor(selected)));
-        tools.add(tool("Grid: " + (options.gridVisible ? options.gridSize : "off"), null, true, () -> {
-            if (!options.gridVisible) {
-                options.gridVisible = true;
-                options.gridSize = 5;
-            } else if (options.gridSize >= 20) options.gridVisible = false;
-            else options.gridSize += 5;
-            layout.saveEditorOptions();
-        }));
-        tools.add(tool("Snap: " + (options.snapping ? "on" : "off"), "Line up with the grid and with other widgets", true, () -> {
-            options.snapping = !options.snapping;
-            layout.saveEditorOptions();
-        }));
-        tools.add(tool("Pull: " + options.snapStrength, "How close a widget must be to snap to another", true, () -> {
-            options.snapStrength = (options.snapStrength + 2) % 14;
-            layout.saveEditorOptions();
-        }));
-        tools.add(tool("Margin: " + options.safeMargin, "Kept free along the edges", true, () -> {
-            options.safeMargin = (options.safeMargin + 4) % 20;
-            layout.saveEditorOptions();
-        }));
+        if (registry().failed(selected)) put(quiet(x, y, "Retry", "This widget failed and was switched off", () -> registry().retry(selected)));
 
-        int panelWidth = Math.min(300, width - 12), room = panelWidth - 16;
-        // Shortcuts that exist but are invisible get used by nobody, so the editor says so.
-        hints = font.split(Component.literal("Drag widgets; Shift-click for several. Ctrl+arrows nudge, Ctrl+D matches placement, Ctrl+Z undoes."), room);
-        int[] left = new int[tools.size()], row = new int[tools.size()];
-        int x = 0, line = 0;
-        for (int i = 0; i < tools.size(); i++) {
-            int need = Math.min(room, tools.get(i).getWidth());
-            if (x > 0 && x + need > room) {
-                x = 0;
-                line++;
-            }
-            left[i] = x;
-            row[i] = line;
-            x += need + 3;
-        }
-        int toolsTop = TITLE + 14;
-        int panelHeight = toolsTop + (line + 1) * (UiButton.HEIGHT + 3) + 3 + hints.size() * 10 + 5;
-        panel = new Box(Math.clamp((width - panelWidth) / 2 + panelDx, 0, Math.max(0, width - panelWidth)),
-                Math.clamp((height - panelHeight) / 2 + panelDy, 0, Math.max(0, height - panelHeight)), panelWidth, panelHeight);
-        for (int i = 0; i < tools.size(); i++) {
-            UiButton button = tools.get(i);
-            addRenderableWidget(button.bounds(panel.x() + 8 + left[i], panel.y() + toolsTop + row[i] * (UiButton.HEIGHT + 3),
-                    Math.min(room, button.getWidth()), UiButton.HEIGHT));
-        }
-        UiButton done = UiButton.quiet("Done", this::onClose);
-        addRenderableWidget(done.bounds(panel.right() - done.getWidth() - 3, panel.y() + 2, done.getWidth(), UiButton.HEIGHT));
+        y += LINE;
+        addRenderableWidget(new me.mrhakan.agalarhack.ui.components.FoldRow(left, y, room, 17, "Grid and snapping", "What a widget lines up with while it is dragged",
+                () -> (options.gridVisible ? "grid " + options.gridSize : "no grid") + (options.snapping ? ", snapping" : ""), helpers, () -> { helpers = !helpers; rebuildWidgets(); }));
+        if (!helpers) return;
+        y += LINE;
+        int each = (room - 6) / 4;
+        x = left;
+        addRenderableWidget(new UiChoice(x, y, each, 17, "Grid", GRIDS, () -> options.gridVisible ? Integer.toString(options.gridSize) : "off", chosen -> {
+            options.gridVisible = !chosen.equals("off");
+            if (options.gridVisible) options.gridSize = Integer.parseInt(chosen);
+            layout.saveEditorOptions();
+        }).labelled());
+        addRenderableWidget(new UiChoice(x += each + 2, y, each, 17, "Snap", List.of("off", "on"), () -> options.snapping ? "on" : "off", chosen -> {
+            options.snapping = chosen.equals("on");
+            layout.saveEditorOptions();
+        }).labelled());
+        addRenderableWidget(new UiChoice(x += each + 2, y, each, 17, "Pull", PULLS, () -> Integer.toString(options.snapStrength), chosen -> {
+            options.snapStrength = Integer.parseInt(chosen);
+            layout.saveEditorOptions();
+        }).labelled());
+        addRenderableWidget(new UiChoice(x + each + 2, y, each, 17, "Edge", MARGINS, () -> Integer.toString(options.safeMargin), chosen -> {
+            options.safeMargin = Integer.parseInt(chosen);
+            layout.saveEditorOptions();
+        }).labelled());
     }
+
+    /** @return where the next one goes */
+    private int put(net.minecraft.client.gui.components.AbstractWidget widget) {
+        addRenderableWidget(widget);
+        return widget.getRight() + 2;
+    }
+
+    private UiButton quiet(int x, int y, String label, String tooltip, Runnable action) {
+        UiButton button = UiButton.quiet(label, () -> { action.run(); rebuildWidgets(); }).tooltip(tooltip);
+        return button.bounds(x, y, button.getWidth(), 17);
+    }
+
+    /** Whether a point is on the line with the name, which is what the panel is dragged by. */
+    private boolean onHandle(double y) { return y >= panel.y() + MenuTools.TABS && y < panel.y() + MenuTools.TABS + NAME; }
 
     private void select(String id) {
         selected = id;
@@ -151,11 +165,6 @@ public class HudEditorScreen extends Screen implements me.mrhakan.agalarhack.ui.
 
     /** A hidden widget is only in the way, until it is the one being worked on. */
     private boolean shown(String id) { return selection.contains(id) || AgalarHackClient.HUD_LAYOUT.get(id).visible; }
-
-    private UiButton tool(String label,String tooltip,boolean relabel,Runnable action){
-        UiButton button=UiButton.plain(label,()->{action.run();if(relabel)rebuildWidgets();});
-        return tooltip==null?button:button.tooltip(tooltip);
-    }
 
     private static String corner(me.mrhakan.agalarhack.managers.HudLayoutManager.Anchor anchor){
         return anchor.name().toLowerCase(java.util.Locale.ROOT).replace('_',' ');
@@ -191,7 +200,7 @@ public class HudEditorScreen extends Screen implements me.mrhakan.agalarhack.ui.
             return false;
         }
         if (panel.contains(event.x(), event.y())) {
-            draggingPanel = event.y() < panel.y() + TITLE;
+            draggingPanel = onHandle(event.y());
             panelGrabX = event.x() - panelDx;
             panelGrabY = event.y() - panelDy;
             return true;
@@ -315,22 +324,17 @@ public class HudEditorScreen extends Screen implements me.mrhakan.agalarhack.ui.
 
     private void drawPanel(GuiGraphicsExtractor graphics, Set<String> overlaps) {
         ClientUiTheme.window(graphics, panel);
-        ClientUiTheme.star(graphics, panel.x() + 14, panel.y() + 11, 6, ClientUiTheme.ACCENT);
+        Explained.rule(graphics, panel.x() + 1, panel.y() + MenuTools.TABS - 1, panel.right() - 1);
+        int x = panel.x() + PAD, y = panel.y() + MenuTools.TABS + 8;
         String name = title(selected) + (selection.size() > 1 ? " and " + (selection.size() - 1) + " more" : "");
-        graphics.text(font, ClientUiTheme.truncate(font, name, panel.width() - 70), panel.x() + 24, panel.y() + 7, ClientUiTheme.HEADING, false);
-        graphics.fill(panel.x() + 1, panel.y() + TITLE - 1, panel.right() - 1, panel.y() + TITLE, ClientUiTheme.BORDER);
-
+        name = ClientUiTheme.truncate(font, name, panel.width() - 90);
+        graphics.text(font, name, x, y, ClientUiTheme.MARKING, false);
         WidgetState state = AgalarHackClient.HUD_LAYOUT.get(selected);
-        boolean clash = !overlaps.isEmpty();
-        String status = clash ? "Overlapping: " + String.join(", ", overlaps.stream().map(this::title).toList())
-                : state.offsetX + " across, " + state.offsetY + " down from the " + corner(state.anchor);
-        graphics.text(font, ClientUiTheme.truncate(font, status, panel.width() - 16), panel.x() + 8, panel.y() + TITLE + 3,
-                clash ? ClientUiTheme.onGround(ClientUiTheme.DANGER) : ClientUiTheme.ASIDE, false);
-        int y = panel.bottom() - 4 - hints.size() * 10;
-        for (var line : hints) {
-            graphics.text(font, line, panel.x() + 8, y, ClientUiTheme.ASIDE, false);
-            y += 10;
-        }
+        String where = state.offsetX + " across, " + state.offsetY + (state.anchor.name().startsWith("BOTTOM") ? " up" : " down");
+        if (x + font.width(name) + 8 + font.width(where) < panel.right() - 64) graphics.text(font, where, x + font.width(name) + 8, y, ClientUiTheme.ASIDE, false);
+        // What overlaps is only worth a word while nothing else is being asked.
+        help.draw(graphics, font, Explained.current(children()), overlaps.isEmpty() ? SHORTCUTS
+                : "On top of each other: " + String.join(", ", overlaps.stream().map(this::title).toList()));
     }
 
     private void moveSelection(int dx,int dy,boolean anchor){

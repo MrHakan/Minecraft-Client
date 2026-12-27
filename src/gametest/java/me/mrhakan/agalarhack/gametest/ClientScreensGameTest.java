@@ -10,8 +10,6 @@ import me.mrhakan.agalarhack.module.Module;
 import me.mrhakan.agalarhack.ui.ClickGuiScreen;
 import me.mrhakan.agalarhack.ui.ColorPickerScreen;
 import me.mrhakan.agalarhack.ui.HudEditorScreen;
-import me.mrhakan.agalarhack.ui.LayoutScreen;
-import me.mrhakan.agalarhack.ui.ModuleSettingsScreen;
 import me.mrhakan.agalarhack.ui.ProfileScreen;
 import me.mrhakan.agalarhack.ui.TargetPolicyScreen;
 import me.mrhakan.agalarhack.ui.ThemeScreen;
@@ -40,8 +38,6 @@ public class ClientScreensGameTest implements FabricClientGameTest {
     public void runTest(ClientGameTestContext context) {
         show(context, "ClickGUI", ClickGuiScreen::new);
         show(context, "Panels menu", me.mrhakan.agalarhack.ui.PanelsGuiScreen::new);
-        show(context, "Split menu", me.mrhakan.agalarhack.ui.SplitGuiScreen::new);
-        show(context, "Menu layout", () -> new LayoutScreen(null));
         show(context, "AutoGrind", () -> new me.mrhakan.agalarhack.ui.GrindScreen(null));
         show(context, "HUD editor", () -> new HudEditorScreen(null));
         show(context, "Profiles", () -> new ProfileScreen(null));
@@ -53,7 +49,7 @@ public class ClientScreensGameTest implements FabricClientGameTest {
         // this is the only check that every setting in the mod can actually be drawn and paged.
         for (String name : moduleNames(context)) {
             Module module = context.computeOnClient(client -> AgalarHackClient.moduleManager.getModule(name));
-            show(context, name + " settings", () -> new ModuleSettingsScreen(null, module));
+            show(context, name + " settings", () -> new ClickGuiScreen(module));
         }
 
         // A screen left open would be inherited by whatever test runs next.
