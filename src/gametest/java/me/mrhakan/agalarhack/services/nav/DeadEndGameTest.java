@@ -12,17 +12,16 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * A bay nobody can dig through, longer than one can see, with the goal behind it. The navigator does <b>not</b> get out of it yet:
- * on 2026-12-27 it turned round 20 times in 7000 ticks.
+ * A bay nobody can dig through, longer than one can see, with the goal behind it.
  *
- * <p>This is the proof for the first step of docs/PATHFINDING_PLAN.md, and no part of what CI runs until that is built. Then it
- * belongs in a group of build.gradle. Until then: {@code SMOKE_GROUP=deadEnd tools/smoke-client.sh}.
+ * <p>From the end of it the way out is chosen, and from outside, with the end out of sight, straight in looks best again: before 2.8 the
+ * navigator turned round 20 times in 7000 ticks and would have gone on. {@link Remembered} is what gets it out.
  */
 public final class DeadEndGameTest implements FabricClientGameTest {
     private static final Logger LOGGER = LoggerFactory.getLogger("agalarhack-gametest");
     private static final int BEFORE = 90, DEEP = 160, HALF = 60, BEHIND = 40, HIGH = 6;
-    /** Three times what the way takes for somebody who knows it: in, out again along the side and round. */
-    private static final int BUDGET = 7000;
+    /** In, out again along the side and round takes about 2000. */
+    private static final int BUDGET = 3500;
 
     @Override public void runTest(ClientGameTestContext context) {
         int before = context.computeOnClient(client -> client.options.renderDistance().get());
@@ -58,7 +57,7 @@ public final class DeadEndGameTest implements FabricClientGameTest {
             Navigator.State state = context.computeOnClient(client -> navigator.state());
             context.runOnClient(client -> navigator.stop());
             LOGGER.info("A dead end {} deep: {} after {} ticks, turned round {} times", DEEP, state, tick, turns);
-            if (state != Navigator.State.ARRIVED) throw new AssertionError("Did not get out of a dead end: " + state + " after " + tick + " ticks, turned round " + turns + " times");
+            if (state != Navigator.State.ARRIVED || turns > 3) throw new AssertionError("Did not get out of a dead end: " + state + " after " + tick + " ticks, turned round " + turns + " times");
         } finally {
             context.runOnClient(client -> client.options.renderDistance().set(before));
         }

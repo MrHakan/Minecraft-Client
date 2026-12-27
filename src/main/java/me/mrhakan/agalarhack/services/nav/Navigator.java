@@ -136,6 +136,7 @@ public final class Navigator {
     private final java.util.SplittableRandom chance = new java.util.SplittableRandom();
     private int gaspAgain;
     private final Map<Long, Double> blamed = new HashMap<>();
+    private final Remembered<net.minecraft.world.level.chunk.LevelChunkSection[]> passed = new Remembered<>();
     /** The world as it is this tick. */
     private LiveTerrain now;
 
@@ -165,7 +166,7 @@ public final class Navigator {
 
     Toolbelt tools() { return tools; }
     Hands hands() { return hands; }
-    LiveTerrain look() { return new LiveTerrain(mc, tools, keep, preferences.breakBuilt(), false, false, Map.of()); }
+    LiveTerrain look() { return new LiveTerrain(mc, tools, keep, preferences.breakBuilt(), false, false, Map.of(), null); }
     Preferences wishes() { return wishes.get(); }
     /** What made it think better of its last step, or null. */
     public String feared() { return feared; }
@@ -597,7 +598,7 @@ public final class Navigator {
     /** Lets go of whatever was being dug, without giving up the journey. */
     public void hold() { hands.stopDigging(); }
 
-    public void worldChanged() { stop(); BlockTraits.forget(); }
+    public void worldChanged() { stop(); BlockTraits.forget(); passed.forget(); }
 
     private void halt() {
         if (active()) hands.letGo();
@@ -623,6 +624,7 @@ public final class Navigator {
     }
 
     public void tick() {
+        passed.tick(active());
         if (!active()) return;
         if (mc.player == null || mc.level != world || !mc.player.isAlive()) { end(State.FAILED, "the journey was cut short"); return; }
         // At an open chest or in a paused game. The route is still good afterwards.
@@ -708,7 +710,15 @@ public final class Navigator {
         return !active();
     }
 
-    private LiveTerrain survey() { return new LiveTerrain(mc, tools, keep, preferences.breakBuilt(), true, preferences.avoidMobs(), blamed); }
+    /** The world as it can be seen from here. */
+    private LiveTerrain survey() { return new LiveTerrain(mc, tools, keep, preferences.breakBuilt(), true, preferences.avoidMobs(), blamed, null); }
+    /** The same, and what was seen on the way here. For planning over, and nothing else. */
+    private LiveTerrain map() { return new LiveTerrain(mc, tools, keep, preferences.breakBuilt(), true, preferences.avoidMobs(), blamed, passed); }
+
+    /** A chunk is about to go out of sight. */
+    public void leaves(net.minecraft.world.level.chunk.LevelChunk chunk) {
+        if (passed.listens() && chunk.getLevel() == mc.level) passed.leaves(chunk.getPos().x(), chunk.getPos().z(), chunk.getSections());
+    }
 
     private void think() {
         // Thinking takes a few ticks, and beginning to swim again a second. So a swimmer goes on meanwhile.
@@ -722,7 +732,7 @@ public final class Navigator {
                 if (++waited > (start == null ? 200 : MAX_WAIT)) end(State.FAILED, start == null ? "there is nothing here to stand on" : "the world around you has not loaded");
                 return;
             }
-            LiveTerrain ground = survey();
+            LiveTerrain ground = map();
             search = new RouteSearch(ground, gasping ? air(ground) : burning ? water(ground) : goal, rules(), start.getX(), start.getY(), start.getZ(), Math.max(0, RouteSearch.stand(now, start.getX(), start.getY(), start.getZ())));
             if (mc.player.isUnderWater()) search.airFor(mc.player.getAirSupply() - SPARE_AIR);
         }
@@ -791,7 +801,7 @@ public final class Navigator {
         Step end = route.end();
         if (ahead == null) {
             if (mc.player.position().distanceTo(middle(end)) > LOOK_AHEAD) return;
-            ahead = new RouteSearch(survey(), goal, rules(), end.x(), end.y(), end.z(), end.rise());
+            ahead = new RouteSearch(map(), goal, rules(), end.x(), end.y(), end.z(), end.rise());
         }
         switch (ahead.advance(WALKING_SLICE)) {
             case RUNNING -> { }
@@ -818,6 +828,12 @@ public final class Navigator {
 
         Step from = steps.get(index - 1), to = steps.get(index);
         if (lost(from, to)) { retry(null); return; }
+        // Planned from memory, and not here again yet. Nobody walks into what has not been sent.
+        if ((now.at(to.x(), to.y(), to.z()) & Terrain.UNKNOWN) != 0) {
+            if (++waited > MAX_WAIT) end(State.FAILED, "the world around you has not loaded");
+            return;
+        }
+        waited = 0;
         // Digging is allowed the time it takes; everything else has a few seconds.
         if (++stepTicks > 80 + 4 * Math.min(to.cost(), 2000)) { retry(to); return; }
         if ((now.at(to.x(), to.y(), to.z()) & Terrain.UNSAFE) != 0) { retry(to); return; }

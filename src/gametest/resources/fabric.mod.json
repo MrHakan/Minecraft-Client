@@ -30,6 +30,7 @@
       "me.mrhakan.agalarhack.gametest.NavigatorGameTest",
       "me.mrhakan.agalarhack.services.nav.ForesightGameTest",
       "me.mrhakan.agalarhack.services.nav.SwimGameTest",
+      "me.mrhakan.agalarhack.services.nav.DeadEndGameTest",
       "me.mrhakan.agalarhack.gametest.JourneyGameTest",
       "me.mrhakan.agalarhack.gametest.FlightGameTest",
       "me.mrhakan.agalarhack.gametest.BuilderGameTest",

@@ -282,17 +282,14 @@ def gameTestGroups = [
         client : ['ClientScreensGameTest', 'ModuleLifecycleGameTest', 'AutoGrindLifeGameTest', 'RemainingSafetyGameTest', 'InventoryRecoveryGameTest',
                   'WorldTransitionGameTest', 'InventoryContentionGameTest', 'ProfileBindingGameTest', 'ExternalAddonGameTest',
                   'VisualAcceptanceGameTest', 'ModuleBrowserGameTest', 'InterfaceTourGameTest', 'SkinGameTest', 'DedicatedServerGameTest'],
-        // Swimming belongs with travel, which has no time left for it.
-        modules: ['ModuleBehaviourGameTest', 'NewModulesGameTest', 'SwimGameTest'],
+        // Swimming and dead ends belong with travel, which has no time left for them.
+        modules: ['ModuleBehaviourGameTest', 'NewModulesGameTest', 'SwimGameTest', 'DeadEndGameTest'],
         travel : ['NavigatorGameTest', 'ForesightGameTest', 'JourneyGameTest', 'FlightGameTest', 'BuilderGameTest', 'TravelCampaignGameTest'],
         // Once as it is and once with other people's renderers beside it: SMOKE_RENDER_MODS in tools/smoke-client.sh.
         world  : ['SkinWorldGameTest'],
         // Walking like a person belongs with travel as well, and there is time for it here.
         grind  : ['SurvivalTasksGameTest', 'WildCampaignGameTest', 'NetherCampaignGameTest', 'LikenessGameTest'],
 ]
-// Proofs for what docs/PATHFINDING_PLAN.md is still to bring. They fail today and are in no group for that reason: each is run by its
-// name, -PgameTests=deadEnd, and moves into a group along with what makes it pass.
-def gameTestProofs = [deadEnd: 'me.mrhakan.agalarhack.services.nav.DeadEndGameTest']
 tasks.named('processGametestResources') {
     def group = project.findProperty('gameTests')
     inputs.property 'gameTests', group ?: ''
@@ -307,11 +304,6 @@ tasks.named('processGametestResources') {
                     + "${all.dropRight(1).collect(simple) - grouped}, unknown: ${grouped - all.collect(simple)}")
         }
         if (!group) return
-        if (gameTestProofs.containsKey(group)) {
-            json.entrypoints['fabric-client-gametest'] = [gameTestProofs[group], last]
-            metadata.text = groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(json))
-            return
-        }
         // The name of a group, or of single tests while working on them: -PgameTests=ModuleBrowserGameTest,SkinGameTest.
         def chosen = gameTestGroups[group] ?: group.toString().split(',').toList()
         if (!grouped.containsAll(chosen)) throw new GradleException("There is no game test group ${group}, only ${gameTestGroups.keySet()} and the tests in them")

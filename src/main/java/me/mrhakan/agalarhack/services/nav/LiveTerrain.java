@@ -19,7 +19,8 @@ import net.minecraft.world.phys.shapes.CollisionContext;
  * The loaded world as a {@link Terrain}. Reads each cell once and keeps it, so one of these is good
  * for a single search or a single tick.
  *
- * <p>Never loads a chunk: what the client does not have is {@link Terrain#UNKNOWN}.
+ * <p>Never loads a chunk: what the client does not have is what it is {@link Remembered} as, for whoever plans a way, and otherwise
+ * {@link Terrain#UNKNOWN}.
  */
 final class LiveTerrain implements Terrain {
     private static final int READ = 1 << 31;
@@ -32,7 +33,8 @@ final class LiveTerrain implements Terrain {
     private final boolean breakBuilt;
     private final int bottom, top;
     private final Map<Long, int[]> sections = new HashMap<>();
-    private final Map<Long, LevelChunk> chunks = new HashMap<>();
+    private final Map<Long, LevelChunkSection[]> chunks = new HashMap<>();
+    private final Remembered<LevelChunkSection[]> remembered;
     private final Map<Long, Double> blamed;
     private final List<Threats.Threat> threats;
     private final List<BlockPos> geysers = new ArrayList<>();
@@ -45,8 +47,10 @@ final class LiveTerrain implements Terrain {
      * @param plans      whether a way is going to be planned over it, for which it matters what moves about there
      * @param avoidMobs  whether monsters are among what matters
      * @param blamed     cells that did not work out before, and how much to hold it against them
+     * @param remembered what was seen of the ground that is not loaded any more, or null to go only by what is
      */
-    LiveTerrain(Minecraft mc, Toolbelt tools, Predicate<BlockPos> keep, boolean breakBuilt, boolean plans, boolean avoidMobs, Map<Long, Double> blamed) {
+    LiveTerrain(Minecraft mc, Toolbelt tools, Predicate<BlockPos> keep, boolean breakBuilt, boolean plans, boolean avoidMobs, Map<Long, Double> blamed, Remembered<LevelChunkSection[]> remembered) {
+        this.remembered = remembered;
         this.level = mc.level;
         this.tools = tools;
         this.keep = keep;
@@ -101,9 +105,11 @@ final class LiveTerrain implements Terrain {
         if (state.is(Blocks.OBSIDIAN) && framesPortal(x, y, z)) traits |= KEEP;
         if ((traits & WATER) != 0) {
             if (besideField(x, y, z)) traits |= BlockTraits.WATERS_FIELD;
-            BlockPos pos = new BlockPos(x, y, z);
-            var flow = state.getFluidState().getFlow(level, pos);
-            traits |= Terrain.flowing(flow.x, flow.z);
+            // Which way it runs takes the blocks beside it, and the game has those only of what is loaded.
+            if (level.getChunkSource().hasChunk(x >> 4, z >> 4)) {
+                var flow = state.getFluidState().getFlow(level, new BlockPos(x, y, z));
+                traits |= Terrain.flowing(flow.x, flow.z);
+            }
         }
         if ((traits & KEEP) == 0 && Terrain.top(traits) > 0 && keep.test(new BlockPos(x, y, z))) traits |= KEEP;
         return traits;
@@ -111,15 +117,17 @@ final class LiveTerrain implements Terrain {
 
     private BlockState state(int x, int y, int z) {
         long key = (long) (x >> 4) << 32 ^ z >> 4 & 0xffffffffL;
-        LevelChunk chunk = chunks.get(key);
-        if (chunk == null) {
-            chunk = level.getChunkSource().getChunkNow(x >> 4, z >> 4);
-            if (chunk == null) return null;
-            chunks.put(key, chunk);
-            chunk.getBlockEntities().forEach((pos, entity) -> { if (entity instanceof PotentSulfurBlockEntity) geysers.add(pos.immutable()); });
+        LevelChunkSection[] ground = chunks.get(key);
+        if (ground == null) {
+            LevelChunk chunk = level.getChunkSource().getChunkNow(x >> 4, z >> 4);
+            if (chunk != null) {
+                ground = chunk.getSections();
+                chunk.getBlockEntities().forEach((pos, entity) -> { if (entity instanceof PotentSulfurBlockEntity) geysers.add(pos.immutable()); });
+            } else if (remembered != null) ground = remembered.at(x >> 4, z >> 4);
+            if (ground == null) return null;
+            chunks.put(key, ground);
         }
-        LevelChunkSection section = chunk.getSection(chunk.getSectionIndex(y));
-        return section.getBlockState(x & 15, y & 15, z & 15);
+        return ground[level.getSectionIndex(y)].getBlockState(x & 15, y & 15, z & 15);
     }
 
     @Override public double digTicks(int x, int y, int z) {
