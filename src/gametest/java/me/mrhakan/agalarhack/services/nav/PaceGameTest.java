@@ -29,15 +29,15 @@ public final class PaceGameTest implements FabricClientGameTest {
     private record Lane(String name, int length, IntUnaryOperator height, int roof, int most) { }
 
     private static final List<Lane> LANES = List.of(
-            new Lane("level", 64, x -> 0, 0, 260),
-            new Lane("up every block", 40, x -> Math.clamp(x - 8, 0, 24), 0, 400),
-            new Lane("up every third block", 56, x -> Math.clamp((x - 5) / 3, 0, 14), 0, 400),
-            new Lane("down every block", 40, x -> 24 - Math.clamp(x - 8, 0, 24), 0, 400),
-            new Lane("down every third block", 56, x -> 14 - Math.clamp((x - 5) / 3, 0, 14), 0, 400),
-            new Lane("down two every fifth block", 56, x -> 18 - Math.clamp((x - 5) / 5 * 2, 0, 18), 0, 400),
-            new Lane("hills", 80, x -> 4 + (int) Math.round(3 * Math.sin(x / 4.5) + Math.sin(x / 1.9)), 0, 500),
-            new Lane("steps up and down", 60, x -> x / 3 % 2, 0, 400),
-            new Lane("a tunnel two high", 48, x -> 0, 2, 260));
+            new Lane("level", 64, x -> 0, 0, 250),
+            new Lane("up every block", 40, x -> Math.clamp(x - 8, 0, 24), 0, 300),
+            new Lane("up every third block", 56, x -> Math.clamp((x - 5) / 3, 0, 14), 0, 220),
+            new Lane("down every block", 40, x -> 24 - Math.clamp(x - 8, 0, 24), 0, 215),
+            new Lane("down every third block", 56, x -> 14 - Math.clamp((x - 5) / 3, 0, 14), 0, 245),
+            new Lane("down two every fifth block", 56, x -> 18 - Math.clamp((x - 5) / 5 * 2, 0, 18), 0, 235),
+            new Lane("hills", 80, x -> 4 + (int) Math.round(3 * Math.sin(x / 4.5) + Math.sin(x / 1.9)), 0, 410),
+            new Lane("steps up and down", 60, x -> x / 3 % 2, 0, 250),
+            new Lane("a tunnel two high", 48, x -> 0, 2, 210));
 
     @Override public void runTest(ClientGameTestContext context) {
         List<String> failures = new ArrayList<>();
