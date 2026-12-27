@@ -61,6 +61,11 @@ public final class RouteSearch {
     private static final double GREED = 1.4;
     /** The same for whoever has the time, because the way before it is still being walked: 0.2 to 0.8% longer than the best, for three times the cells. */
     private static final double PATIENT = 1.2;
+    /**
+     * So many ticks have to be saved to look at a cell once more. A search as greedy as this one finds most cells a little cheaper later on. Following every tenth of a tick up
+     * took three times the cells in a dead end, up to the most there may be, and found nothing better.
+     */
+    private static final double AGAIN = 2;
     /** A route shorter than this, squared, is not worth starting on when it does not reach the goal. */
     private static final int WORTHWHILE = 25;
     /** How much a detour may cost against the ground it gains, tried in this order for a partial route. */
@@ -561,7 +566,8 @@ public final class RouteSearch {
         double blame = from == NONE ? 0 : terrain.blame(nx[from], ny[from], nz[from], x, y, z);
         int node = find(x, y, z);
         // Most cells are offered from all sides, and nearly always for more than they have been reached for already.
-        if (node != NONE && spent[from] + cost + blame + extra[node] >= spent[node] - 1e-9) return;
+        // One that is done with is looked at again only when that is worth it, for then everything behind it is as well.
+        if (node != NONE && spent[from] + cost + blame + extra[node] >= spent[node] - (slot[node] == NONE ? AGAIN : 1e-9)) return;
         double more = from == NONE ? 0 : node != NONE ? extra[node] : terrain.blame(x, y, z) + terrain.danger(x, y, z) + whim.toll(x, z);
         double total = from == NONE ? cost : spent[from] + cost + blame + more, breath = 0;
         if (from != NONE && (terrain.at(x, y + 1, z) & WATER) != 0) {

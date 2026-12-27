@@ -29,15 +29,20 @@ class LessonsTest {
     }
 
     /** Goes a stretch at a time, as the navigator does. Returns how many it took, or -1 when it was still at it after so many. */
-    private static int stretches(Terrain world, int view, Remembered<Boolean> passed, Goal goal, int x, int y, int z, int most) {
+    private static int stretches(Terrain world, int view, Remembered<Boolean> passed, Goal goal, int x, int y, int z, int most) { return stretches(world, view, passed, goal, x, y, z, most, Whim.NONE, new double[2]); }
+
+    /** @param took is given what all of it cost, and how many cells were looked at */
+    private static int stretches(Terrain world, int view, Remembered<Boolean> passed, Goal goal, int x, int y, int z, int most, Whim whim, double[] took) {
         Lessons lessons = passed == null ? null : new Lessons();
         for (int stretch = 1; stretch <= most; stretch++) {
             Seen seen = new Seen(world, view, passed);
             seen.cx = x >> 4;
             seen.cz = z >> 4;
-            RouteSearch search = new RouteSearch(seen, goal, DIG, x, y, z, 0, lessons);
+            RouteSearch search = new RouteSearch(seen, goal, DIG, x, y, z, 0, lessons).feeling(whim);
             search.finish();
             if (search.route() == null) return fail("gave up in stretch " + stretch + " at " + x + " " + z);
+            took[0] += search.route().steps().stream().mapToDouble(Route.Step::cost).sum();
+            took[1] += search.expanded();
             if (passed != null) seen.leave();
             if (search.status() == Status.FOUND) return stretch;
             Route.Step end = search.route().end();
@@ -66,6 +71,20 @@ class LessonsTest {
         for (int[] bay : new int[][] { { 80, 25 }, { 130, 25 }, { 160, 60 }, { 240, 60 }, { 160, 110 }, { 300, 40 } }) for (int view : new int[] { 4, 8 }) {
             int took = stretches(bay(90, bay[0], bay[1]), view, new Remembered<>(), Goal.column(130 + bay[0], 0), 0, 1, 0, 40);
             assertTrue(took > 0 && took <= 20, bay[0] + " deep, " + bay[1] * 2 + " wide, seeing " + view + ": " + took);
+        }
+    }
+
+    /** Having a way of one's own is for open country. In a dead end it must not make for more looking about, or for a longer way out. */
+    @Test void whimsCostNothingInABay() {
+        for (int[] bay : new int[][] { { 80, 25 }, { 160, 60 } }) {
+            Goal goal = Goal.column(130 + bay[0], 0);
+            double[] plain = new double[2];
+            stretches(bay(90, bay[0], bay[1]), 5, new Remembered<>(), goal, 0, 1, 0, 40, Whim.NONE, plain);
+            for (int journey = 1; journey <= 4; journey++) {
+                double[] own = new double[2];
+                assertTrue(stretches(bay(90, bay[0], bay[1]), 5, new Remembered<>(), goal, 0, 1, 0, 40, new Whim(journey * 7919L), own) > 0);
+                assertTrue(own[0] < plain[0] * 1.05 && own[1] < plain[1] * 1.2, own[0] + " ticks and " + own[1] + " cells against " + plain[0] + " and " + plain[1]);
+            }
         }
     }
 
