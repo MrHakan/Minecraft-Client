@@ -370,6 +370,8 @@ public final class Harvester {
             fumbled = 0;
             dug++;
             breather = Math.min(40, refused * 6);
+            // Going straight on to the next one, nobody would ever look at what is lying there already.
+            if (lying() + 1 >= needed.getAsInt()) return true;
         }
         // What comes next with a tree is for fell() to say, and it has not been asked since the last log went.
         if (target == null && tree != null && preferred == null) return true;
@@ -518,17 +520,22 @@ public final class Harvester {
      * rolled away.
      */
     private boolean enoughLying() {
-        int lying = 0, away = 0;
+        int away = 0;
         Vec3 at = mc.player.position();
-        for (var entity : mc.level.entitiesForRendering()) {
-            if (!(entity instanceof ItemEntity item) || !item.isAlive() || !drops.test(item.getItem()) || lootGivenUp.contains(item.getId())) continue;
-            double far = item.position().distanceTo(at);
-            if (far > LOOT_RANGE) continue;
-            lying += item.getItem().getCount();
-            if (far > 2) away++;
-        }
+        for (ItemEntity item : loose()) if (item.position().distanceTo(at) > 2) away++;
         // The last block dug has not dropped anything yet for as long as this is settling.
-        return lying + (settle > 0 ? 1 : 0) >= needed.getAsInt() || away >= 5;
+        return lying() + (settle > 0 ? 1 : 0) >= needed.getAsInt() || away >= 5;
+    }
+
+    private int lying() { return loose().stream().mapToInt(item -> item.getItem().getCount()).sum(); }
+
+    /** What there is to be picked up around here. */
+    private List<ItemEntity> loose() {
+        List<ItemEntity> loose = new ArrayList<>();
+        Vec3 at = mc.player.position();
+        for (var entity : mc.level.entitiesForRendering())
+            if (entity instanceof ItemEntity item && item.isAlive() && drops.test(item.getItem()) && !lootGivenUp.contains(item.getId()) && item.position().distanceTo(at) <= LOOT_RANGE) loose.add(item);
+        return loose;
     }
 
     private ItemEntity nearestLoot() {

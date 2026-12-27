@@ -5,6 +5,7 @@
 On top of 2.8.00, which the next section describes:
 
 - **Stations**: ask `GrindStations.near`, `atHand` and `known`, never `stationPosition` alone. That remembers the last table wherever it is, and a task that was to put one down took it for its own (`GrindPlaceStationTask.placed`).
+- `Harvester.dig` goes from one block to the next within a tick, so `tick()` hardly ever sees `target == null` where there is much to dig. Whatever has to be asked between two blocks belongs where a block is finished.
 - **Speed**: `Navigator.takePace` lets a `Body` run and hop on level ground, and the search counts in that (`Rules.run`). Anything new that makes the player faster belongs into `Body.Build`, or runs come down beside where they were thought to.
 - **`Whim`**: how far apart two journeys are, and what that costs, is measured with `-Dagalarhack.likeness=twice` on `LikenessGameTest`: four rounds against each other, 13 minutes. Two rounds, or the ticks of one leg, say nothing; three times that led to a wrong conclusion. The table is in the plan. The less greedy the search the more the toll does, and the more cells it looks at; `RECKONED` is that balance. Prices that differ a little from cell to cell also make a greedy search find finished cells cheaper again and again: `RouteSearch.AGAIN` stops that. Without it a dead end took three times the cells and a third longer (`LessonsTest.whimsCostNothingInABay`).
 

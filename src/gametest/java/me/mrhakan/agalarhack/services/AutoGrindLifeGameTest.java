@@ -81,6 +81,7 @@ public final class AutoGrindLifeGameTest implements FabricClientGameTest {
             check("clears the plot and nothing somebody built", this::clears);
             check("builds where grass grows", this::buildsInGrass);
             check("takes ore that is at hand", this::takesOre);
+            check("digs no more than it needs", this::digsEnough);
             check("makes a new table and furnace when both go in the middle of smelting", this::stationsGone);
             check("goes on by itself when a screen closes", this::triesAgain);
             check("copies a template where there is no room for a table", this::noRoomForATable);
@@ -446,6 +447,26 @@ public final class AutoGrindLifeGameTest implements FabricClientGameTest {
         LOGGER.info("    the old table {} away with {} logs: {}", away, logs, happened);
         onServer(player -> { for (BlockPos pos : BlockPos.betweenClosed(base.offset(-24, -2, -8), base.offset(8, 3, 8))) if (level().getBlockState(pos).is(Blocks.CRAFTING_TABLE)) level().setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState()); });
         return picks == 1 && put == made && carried == 0 && (made == 0 || furthest < 8) ? null : happened;
+    }
+
+    /** Stone wherever it looks, and six pieces to get. What lies about counts, or it goes on for as long as there is a block in reach. */
+    private String digsEnough() {
+        StringBuilder all = new StringBuilder();
+        int most = 0;
+        for (int time = 0; time < 4; time++) {
+            reset();
+            onServer(player -> { for (BlockPos pos : BlockPos.betweenClosed(base.offset(-3, -3, -3), base.offset(3, -1, 3))) put(pos, Blocks.STONE); });
+            give(new ItemStack(Items.STONE_PICKAXE));
+            int[] ticks = new int[1];
+            run("cobblestone", 6);
+            String end = finish(1200, () -> { ticks[0]++; return true; });
+            if (end != null) return end;
+            int dug = context.computeOnClient(client -> ClientServices.require(Harvester.class).dug());
+            most = Math.max(most, dug);
+            all.append(' ').append(dug).append(" in ").append(ticks[0]).append(" ticks,");
+        }
+        LOGGER.info("    for six pieces it dug{}", all);
+        return most <= 9 ? null : "for six pieces it dug" + all;
     }
 
     private String fullPack() {

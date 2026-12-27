@@ -8,6 +8,7 @@ publishes the section as the GitHub release notes.
 
 - **AutoGrind uses the crafting table it makes.** Some way from its first table it used to make a second one, never put it down, carry it about and walk back to the first. Now it puts the new one down where it is.
   When there is not enough wood for another it goes back to the old one, up to 24 blocks, instead of looking for a tree. The same goes for furnaces.
+- **AutoGrind digs no more than it needs.** With one block after the other in reach it never looked at what was lying there already: half of the time it dug 11 to 22 blocks of stone for six pieces. Now it is six, in 150 ticks on average where it took 240.
 - **It knows how fast you are.** With **Speed** on, a potion, or too hungry to run, the pathfinder now plans for that: what a slow player digs through, a fast one walks round. Its runs over steps are thought out for that speed too,
   and it stops hopping along where running is faster.
 - **It no longer takes the very same way twice.** Every journey has a line of its own: round the other side of a tree, a little to the left over a meadow. About one stretch in five now leads somewhere else altogether, and the others
