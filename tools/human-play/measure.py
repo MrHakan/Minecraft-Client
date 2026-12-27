@@ -7,8 +7,13 @@ game's own statistics counted. Nothing of it is kept in this repository; docs/HU
 
     python3 tools/human-play/measure.py fetch  <folder> [clips]   # 115 clips are 3.5 GB; only the .jsonl, never the video
     python3 tools/human-play/measure.py report <folder>
+    python3 tools/human-play/measure.py people <folder> [sessions]  # 14 sessions of each person, for how far people are from each other
 
 Needs numpy. `fetch` takes the first clip of a session, where people start from nothing and go for wood.
+
+The names of the files begin with who played, as three words (paper, appendix B.2), and go on with the session. `fetch` spreads its
+clips over sessions and not over people, so 42 of the 115 are by one of them. `people` takes the same number of sessions of each
+of the 24 there are, and keeps of a recording only what CrowdMaker reads: a line a tick, and nothing that was not asked for.
 """
 import collections
 import concurrent.futures
@@ -53,6 +58,58 @@ def fetch(folder, clips):
 
     with concurrent.futures.ThreadPoolExecutor(8) as pool:
         print(sum(pool.map(one, chosen[:clips])), 'of', clips, 'clips')
+
+
+SNAPSHOTS = ['all_6xx_Jun_29', 'all_7xx_Apr_6', 'all_8xx_Jun_29', 'all_9xx_Jun_29', 'all_10xx_Jun_29']
+
+
+def walk(job):
+    """One recording, as place, view, whether nothing but walking went on, and the keys for forward and for jumping."""
+    path, to = job
+    if os.path.exists(to):
+        return True
+    lines, before = [], None
+    try:
+        with urllib.request.urlopen(HOME + path, timeout=60) as recording:
+            for line in recording:
+                try:
+                    tick = json.loads(line)
+                except ValueError:
+                    continue
+                stats, keys = tick.get('stats', {}), tick['keyboard']['keys']
+                wet = sum(stats.get(f'minecraft.custom:minecraft.{way}_one_cm', 0) for way in ('swim', 'walk_under_water', 'walk_on_water'))
+                free = not tick['isGuiOpen'] and not {0, 1} & set(tick['mouse']['buttons']) and (before is None or wet <= before)
+                before = wet
+                lines.append(f"{tick['xpos']:.4f},{tick['ypos']:.4f},{tick['zpos']:.4f},{tick['yaw']:.3f},{tick['pitch']:.3f},"
+                             f"{free:d},{'key.keyboard.w' in keys:d},{'key.keyboard.space' in keys:d}\n")
+    except OSError:
+        return False  # Some that are listed are not there.
+    if len(lines) < 200:
+        return False
+    with open(to + '.part', 'w') as out:
+        out.writelines(lines)
+    os.replace(to + '.part', to)
+    return True
+
+
+def people(folder, sessions):
+    os.makedirs(folder, exist_ok=True)
+    clips = collections.defaultdict(lambda: collections.defaultdict(set))
+    for snapshot in SNAPSHOTS:
+        for path in json.load(urllib.request.urlopen(f'{HOME}snapshots/{snapshot}.json'))['relpaths']:
+            found = re.match(r'data/[\d.]+/([a-z]+-[a-z]+-[a-z]+)-([0-9a-f]{12})-\d{8}-\d{6}\.mp4', path)
+            if found:
+                clips[found[1]][found[2]].add(path)
+    chance, jobs = random.Random(7), []
+    for person in sorted(clips):
+        order = sorted(clips[person])
+        chance.shuffle(order)
+        # Whoever played few sessions gives more than the first clip of each.
+        each = 1 if len(order) >= 10 else -(-10 // len(order))
+        chosen = [path for session in order for path in sorted(clips[person][session])[:each]][:sessions]
+        jobs += [(path[:-4] + '.jsonl', os.path.join(folder, f'{person}__{os.path.basename(path)[:-4]}.csv')) for path in chosen]
+    with concurrent.futures.ProcessPoolExecutor(8) as pool:
+        print(sum(pool.map(walk, jobs)), 'of', len(jobs), 'clips by', len(clips), 'people')
 
 
 def read(file):
@@ -153,6 +210,11 @@ def report(folder):
 
 
 if __name__ == '__main__':
-    if len(sys.argv) < 3 or sys.argv[1] not in ('fetch', 'report'):
+    if len(sys.argv) < 3 or sys.argv[1] not in ('fetch', 'report', 'people'):
         sys.exit(__doc__)
-    fetch(sys.argv[2], int(sys.argv[3]) if len(sys.argv) > 3 else 150) if sys.argv[1] == 'fetch' else report(sys.argv[2])
+    if sys.argv[1] == 'fetch':
+        fetch(sys.argv[2], int(sys.argv[3]) if len(sys.argv) > 3 else 150)
+    elif sys.argv[1] == 'people':
+        people(sys.argv[2], int(sys.argv[3]) if len(sys.argv) > 3 else 14)
+    else:
+        report(sys.argv[2])
