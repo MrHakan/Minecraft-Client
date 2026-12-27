@@ -50,6 +50,9 @@ against worlds drawn as text.
   estimate 1.4 to 1, which measured 1 to 2% longer than the best route over 256 blocks of hills, and 10% in the worst case,
   while looking at an eighth to a twentieth of the cells. It is advanced in slices: 12 ms a tick
   standing still, 3 ms while walking. A search that meets the edge of the loaded world ends there.
+- A stretch that is planned while the one before it is being walked has time, and is weighed 1.2 to 1 until twelve blocks before it is needed (`RouteSearch.takeTime`, `hurry`).
+- `Faults` holds what failed against the step from one cell to the next, and against the cell only once it has failed from two sides. `Straight` lays level stretches of a finished route
+  along the straight line, for the same price.
 - `Remembered` keeps the ground that goes out of sight while somebody travels, packed as the game has it, about 25 KB a chunk. Only plans see it: nobody sets
   foot on what is remembered before it is loaded again. `Lessons` keeps how far it has turned out to be from cells that led nowhere, for the
   goal of the journey, so that the next stretch is not drawn there (Real-Time Adaptive A*). Together they got out of every dead end tried (`LessonsTest`, `DeadEndGameTest`).
@@ -71,7 +74,7 @@ against worlds drawn as text.
 - `HarmAuditTest` reads the game's classes for every block that hurts, holds on to somebody or changes a fall, and
   fails when there is one that `BlockTraits` has not been taught.
 - `Navigator` walks a route. Every move is checked against the world as it is now, what is in the way is
-  dug, and what no longer works leads to a new plan with the place that failed held against it. It has
+  dug, and what no longer works leads to a new plan with the step that failed held against it. It has
   one owner at a time; `go`, `cancel(owner)` and `owns(owner)` keep callers out of each other's way.
 - `Hands` looks, digs, places and opens only what can be seen from the eyes, once the view has turned.
   It goes through `RotationService`, `InventoryService` and `PlayerInputOverrides` like any module.

@@ -136,16 +136,17 @@ What had been planned:
 
 ### 5. Strokes that differ from each other as people's do: done
 
-- **What.** When a stroke begins, `Gaze` draws when it is in the greatest hurry and how great that is, and how long it takes. Within that it is as smooth as before; there is no noise on it. The figures were fitted to people's strokes [here], four sizes of turn each by itself and with a mark that
-  does not keep still, because the first fit, to a mark that did, came out fastest at the very end in the client.
+- **What.** When a stroke begins, `Gaze` draws when it is in the greatest hurry and how great that is, and how long it takes. Within that it is as smooth as before; there is no noise on it. The figures were fitted to people's strokes [here], to marks that keep still and
+  to those of a recorded walk of the navigator, played back. Either alone comes out wrong for the other: a fit to the first was like nobody in 33 of 40 playbacks of the second.
 - **And.** A stroke no longer does all that is left in its last tick when the mark has moved meanwhile. Over open ground the navigator makes for a point up to a block and a half beside the way.
-- **Gain** [here, `LikenessGameTest`]. No habit is like nobody's any more. @LIKE@
+- **Gain** [here, `LikenessGameTest`]. In ten rounds of the client no habit was like nobody's, and in nine of them none was over its limit. STROKE_PEAK is 0.03 to 0.16 off where it was 0.31 and 0.32 (limit 0.14), STROKE_MIDDLE 0.02 to 0.05 where it was 0.07 and 0.10 (limit 0.05).
+  Going the same way twice is still far from people: 0.13 to 0.18 blocks apart, and people 0.42 to 0.85.
 - **What it brought to light.** With turns that take as long as people's, three places failed now and then that had relied on the view being quick or dead straight: the leaf of an open door, a jump beside a drop before the view had turned, and a block of which less could be seen than the hand is exact. All three are put right.
 
 ### 6. Hold failures against the step: done
 
 `Faults` makes the way from one cell to the next 120 ticks dearer when it fails, and the cell itself only 15, until it fails from somewhere else as well. Forgetting after a while, as soprano does [relayed], was left out: a journey gives up after eight failures in one place, and what is forgotten could be run into for ever.
-Proof: `RouteSearchTest`. How often it matters on a journey is not known.
+Proof: `RouteSearchTest`. How often it matters on a journey is not known. What is held against a step takes no time, so it must not go into the breath: at first it did, and a dive that had failed once was forbidden.
 
 ### 7. Search faster, then less greedily: done
 
