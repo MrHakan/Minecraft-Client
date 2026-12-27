@@ -74,6 +74,16 @@ public final class Navigator {
     /** Ticks to give a slow server to send the ground the player is about to walk on. */
     private static final int MAX_WAIT = 1200;
     private static final int LONGEST_SHORTCUT = 12;
+    /** Blocks of water ahead that make it worth going under for a moment to begin swimming, and the air that takes. */
+    private static final int WORTH_SWIMMING = 3, AIR_TO_BEGIN = 60;
+    /** How many steps ahead to look for somewhere to swim straight to. All of the near ones are looked at, of the far ones only these. */
+    private static final int[] FAR_AHEAD = { 48, 32, 20 };
+    /** How much room a swimmer wants on either side of the middle, and how much there has to be. Whoever brushes along a bank is lifted out by it. */
+    private static final double ROOM = 0.48, LEAST_ROOM = 0.33;
+    /** How far the feet of a swimmer are below the surface with the eyes just out of the water. */
+    private static final double EYES_OUT = 0.3;
+    /** Air to have left on coming up. */
+    private static final int SPARE_AIR = 60;
     /** Ticks for which keys may be thought better of before the way is taken to be a bad one. */
     private static final int LONGEST_DOUBT = 12;
     /** Flat ground ahead that a hop needs, in blocks, how often one is felt like, and the food it takes to be worth it. */
@@ -104,8 +114,6 @@ public final class Navigator {
     private int index;
     private int stepTicks, waited, retries, farthest;
     private boolean linedUp;
-    /** Out of breath, and staying at the surface until it is back. */
-    private boolean winded;
     /** Nearly out of breath under water, and leaving the route to come up for it. */
     private boolean gasping;
     /** On fire, and leaving the route for the water next to it. */
@@ -120,6 +128,11 @@ public final class Navigator {
     /** Whether the last tick was for getting out of the way of something. */
     private boolean reacted;
     private double nerves;
+    /** Swimming straight to a step further on, which may lead well away from the ones in between. */
+    private boolean cutsAcross;
+    /** For how many ticks it has swum on with no route to follow, and for how many it may. */
+    private int drifted;
+    private static final int LONGEST_DRIFT = 12;
     private final java.util.SplittableRandom chance = new java.util.SplittableRandom();
     private int gaspAgain;
     private final Map<Long, Double> blamed = new HashMap<>();
@@ -698,7 +711,11 @@ public final class Navigator {
     private LiveTerrain survey() { return new LiveTerrain(mc, tools, keep, preferences.breakBuilt(), true, preferences.avoidMobs(), blamed); }
 
     private void think() {
-        if (mc.player.isInWater()) PlayerInputOverrides.hold(Key.JUMP);
+        // Thinking takes a few ticks, and beginning to swim again a second. So a swimmer goes on meanwhile.
+        if (mc.player.isInWater() && mc.player.isSwimming() && !gasping && ++drifted <= LONGEST_DRIFT) {
+            PlayerInputOverrides.hold(Key.FORWARD);
+            trim(mc.player.getY());
+        } else if (mc.player.isInWater()) PlayerInputOverrides.hold(Key.JUMP);
         if (search == null) {
             BlockPos start = footing();
             if (start == null || !surroundingsLoaded()) {
@@ -707,11 +724,14 @@ public final class Navigator {
             }
             LiveTerrain ground = survey();
             search = new RouteSearch(ground, gasping ? air(ground) : burning ? water(ground) : goal, rules(), start.getX(), start.getY(), start.getZ(), Math.max(0, RouteSearch.stand(now, start.getX(), start.getY(), start.getZ())));
+            if (mc.player.isUnderWater()) search.airFor(mc.player.getAirSupply() - SPARE_AIR);
         }
         switch (search.advance(STANDING_SLICE)) {
             case RUNNING -> { if (burning && search.expanded() > LOOK_FOR_WATER) letBurn(); }
             case UNREACHABLE -> {
                 if (burning) { letBurn(); return; }
+                // From down here, with this much air. From the top it may look different.
+                if (!gasping && gaspAgain == 0 && mc.player.isUnderWater() && !needsNoAir()) { gasping = true; replan(); return; }
                 if (!gasping) { end(State.FAILED, retries == 0 ? "there is no way there" : "every way there turned out to be blocked"); return; }
                 // Nothing to breathe anywhere near. Then the goal is as good a direction as any.
                 gasping = false;
@@ -721,6 +741,7 @@ public final class Navigator {
             case FOUND, PARTIAL -> {
                 route = search.route();
                 search = null;
+                drifted = 0;
                 if (burning && (!route.complete() || route.cost() > TO_WATER)) { letBurn(); return; }
                 index = 1;
                 farthest = 0;
@@ -790,7 +811,7 @@ public final class Navigator {
 
     private void follow() {
         List<Step> steps = route.steps();
-        for (int i = Math.min(index + 4, steps.size() - 1); i >= index; i--) if (isAt(steps.get(i))) { reached(i); break; }
+        for (int i = Math.min(index + 4, steps.size() - 1); i >= index; i--) if (isAt(steps.get(i), i > 0 ? steps.get(i - 1) : null)) { reached(i); break; }
         lookAhead();
         steps = route.steps();
         if (index >= steps.size()) { finish(steps.getLast()); return; }
@@ -803,11 +824,14 @@ public final class Navigator {
         if (closerThanPlanned()) { replan(); return; }
         // Over what burns, crouching all the way: from the step before it to the one after.
         if (onCoals(from) || onCoals(to)) PlayerInputOverrides.hold(Key.SNEAK);
-        switch (to.move()) {
+        boolean swum = swum(to) && (to.move() == Move.SWIM || mc.player.isInWater());
+        if (!swum) cutsAcross = false;
+        if (swum) swim(from, to);
+        else switch (to.move()) {
             case START, WALK -> walk(from, to);
             case JUMP -> jump(from, to);
             case DROP -> drop(from, to);
-            case SWIM -> swim(from, to);
+            case SWIM -> { }
             case CLIMB -> climb(to);
             case BRIDGE -> bridge(from, to);
             case LEDGE -> ledge(from, to);
@@ -858,12 +882,14 @@ public final class Navigator {
         replan();
     }
 
-    private boolean isAt(Step step) {
+    private boolean isAt(Step step, Step before) {
         Vec3 at = mc.player.position();
         if ((int) Math.floor(at.x) != step.x() || (int) Math.floor(at.z) != step.z()) return false;
         double up = at.y - step.floorY();
         int cell = now.at(step.x(), step.y(), step.z());
-        if ((cell & Terrain.WATER) != 0) return up > -0.4 && up < 1 && mc.player.isInWater();
+        // Jumping in and beginning to swim both take one well below the surface, and on the way all the same. Not so at the top of a shaft.
+        boolean on = before != null && (before.y() == step.y() || step.move() == Move.DROP) && (now.at(step.x(), step.y() + 1, step.z()) & Terrain.WATER) == 0;
+        if ((cell & Terrain.WATER) != 0) return up > (on ? -1.8 : -0.4) && up < 1 && mc.player.isInWater();
         if ((cell & Terrain.CLIMB) != 0) return up > -0.1 && up < 0.9;
         // Leaning over an edge to build puts the player's middle over the next cell while their feet are not in it yet.
         return mc.player.onGround() && Math.abs(up) < 0.15 && stands(step.x(), step.y(), step.z());
@@ -875,8 +901,9 @@ public final class Navigator {
         double x0 = from.x() + 0.5, z0 = from.z() + 0.5, dx = to.x() - from.x(), dz = to.z() - from.z(), length = dx * dx + dz * dz;
         double along = length == 0 ? 0 : Math.clamp(((at.x - x0) * dx + (at.z - z0) * dz) / length, 0, 1);
         double off = Math.hypot(at.x - x0 - dx * along, at.z - z0 - dz * along);
-        if (off > 2.6) return true;
-        return (mc.player.onGround() || mc.player.isInWater()) && at.y < Math.min(from.floorY(), to.floorY()) - 0.9;
+        if (off > 2.6 && !(cutsAcross && mc.player.isInWater())) return true;
+        boolean sinks = mc.player.isInWater() && (now.at(to.x(), to.y(), to.z()) & Terrain.WATER) != 0;
+        return (mc.player.onGround() || mc.player.isInWater()) && at.y < Math.min(from.floorY(), to.floorY()) - (sinks ? 2.6 : 0.9);
     }
 
     private void walk(Step from, Step to) {
@@ -962,6 +989,11 @@ public final class Navigator {
         if (!clear(from.x(), from.y() + 2, from.z()) || !clear(to.x(), to.y(), to.z(), to.rise()) || !doors(from, to)) return;
         if (to.rise() == 0 && !Terrain.floor(now.at(to.x(), to.y() - 1, to.z())) && (now.at(to.x(), to.y(), to.z()) & Terrain.CLIMB) == 0) { retry(to); return; }
         double x = to.x() + 0.5, z = to.z() + 0.5;
+        if (mc.player.isInWater() && mc.player.isSwimming() && stepTicks < 30) {
+            // Right up to the bank and against it: that is what lifts a swimmer out. Jumping before it only loses the speed.
+            ply(x, level(from) + 0.2, z);
+            return;
+        }
         if (mc.player.isInWater() || mc.player.onClimbable()) {
             steer(x, z, false);
             PlayerInputOverrides.hold(Key.JUMP);
@@ -1022,18 +1054,141 @@ public final class Navigator {
     private Step after() { return route.steps().get(Math.min(index + 1, route.steps().size() - 1)); }
 
     private void swim(Step from, Step to) {
-        if (!clear(to.x(), to.y(), to.z(), to.rise()) || !doors(from, to)) return;
+        if (!clear(to.x(), to.y(), to.z(), to.rise()) || !doors(from, to) || flatOut(from, to)) return;
         double y = mc.player.getY();
         boolean along = to.x() != from.x() || to.z() != from.z(), under = (now.at(to.x(), to.y() + 1, to.z()) & Terrain.WATER) != 0;
-        if (!along || !shoulders(from, to)) {
-            if (along && under && dash(to) || crawl()) return;
-            if (along) steer(to.x() + 0.5, to.z() + 0.5, false);
-            else approach(to.x() + 0.5, to.z() + 0.5, 0.2);
-        }
+        if (!along) approach(to.x() + 0.5, to.z() + 0.5, 0.2);
+        else if (!shoulders(from, to)) steer(to.x() + 0.5, to.z() + 0.5, false);
         if (!mc.player.isInWater()) return;
         if (!under || y < to.y() + 0.1) PlayerInputOverrides.hold(Key.JUMP);
         // Sneaking slows down whoever swims, and against running water that is backwards. Sinking does it too.
         else if (y > to.y() + 0.6 && push() == Vec3.ZERO) PlayerInputOverrides.hold(Key.SNEAK);
+    }
+
+    /**
+     * Swims the way people in a hurry do: lying in the water, twice as fast as treading it. The game lets one begin only with
+     * the eyes under water, so that takes some depth and somewhere to go; but it goes on in any water, however shallow, and with
+     * the eyes out of it. That is where it swims, so there is never a stop for air. False when it is not the thing to do here.
+     */
+    private boolean flatOut(Step from, Step to) {
+        if (!preferences.sprint() || !mc.player.isInWater() || mc.player.getFoodData().getFoodLevel() <= 6) return false;
+        boolean swims = mc.player.isSwimming();
+        if (!swims && !mc.player.isUnderWater() && (!deep() || !farToSwim() || mc.player.getAirSupply() < AIR_TO_BEGIN)) return false;
+        Step aim = farthestSwum(to, ROOM);
+        if (aim == null) aim = farthestSwum(to, LEAST_ROOM);
+        cutsAcross = aim != null;
+        // Straight up or down there is nothing to lie down for.
+        if (aim == null && to.x() == from.x() && to.z() == from.z()) return false;
+        if (aim != null) ply(aim.x() + 0.5, level(aim), aim.z() + 0.5);
+        else if (!shoulders(from, to)) ply(to.x() + 0.5, level(to), to.z() + 0.5);
+        else if (swims) trim(level(to));
+        return true;
+    }
+
+    /** Whether the water here is deep enough to get the eyes under it, wherever in it the feet are just now. */
+    private boolean deep() {
+        BlockPos at = mc.player.blockPosition();
+        int y = at.getY();
+        while ((now.at(at.getX(), y + 1, at.getZ()) & Terrain.WATER) != 0) y++;
+        return (now.at(at.getX(), y, at.getZ()) & now.at(at.getX(), y - 1, at.getZ()) & Terrain.WATER) != 0;
+    }
+
+    /** A step that is swum: into the next cell of water, or down into a lower one. */
+    private boolean swum(Step step) { return step.move() == Move.SWIM || step.move() == Move.DROP && (now.at(step.x(), step.y(), step.z()) & Terrain.WATER) != 0; }
+
+    private boolean farToSwim() {
+        List<Step> steps = route.steps();
+        for (int i = index; i < index + WORTH_SWIMMING; i++) if (i >= steps.size() || !swum(steps.get(i))) return false;
+        return true;
+    }
+
+    /** Where the feet belong when swimming in the cell of a step: with the eyes out of the water if there is air above it. */
+    private double level(Step step) {
+        if ((now.at(step.x(), step.y() + 1, step.z()) & Terrain.WATER) != 0) return step.y() + 0.25;
+        BlockPos pos = new BlockPos(step.x(), step.y(), step.z());
+        return step.y() + Math.max(0, mc.level.getFluidState(pos).getHeight(mc.level, pos) - EYES_OUT);
+    }
+
+    /** The furthest step of the route that can be swum to in a straight line. The ones on the way are done with as they are passed. Null when there is none. */
+    private Step farthestSwum(Step to, double room) {
+        List<Step> steps = route.steps();
+        Vec3 at = mc.player.position();
+        double worst = now.danger(to.x(), to.y(), to.z());
+        int wet = index;
+        while (wet < steps.size() && wet - index <= FAR_AHEAD[0] && swum(steps.get(wet))) {
+            Step next = steps.get(wet);
+            // No going down any sooner than it has to. There is no air there.
+            if (next.y() < to.y() && wet - index > 3) break;
+            worst = Math.max(worst, now.danger(next.x(), next.y(), next.z()));
+            wet++;
+        }
+        int far = -1;
+        for (int ahead : FAR_AHEAD) if (far < 0 && index + ahead < wet && waterway(at, steps.get(index + ahead), room, worst + 2)) far = index + ahead;
+        for (int i = Math.min(wet - 1, index + LONGEST_SHORTCUT); far < 0 && i >= index; i--) if (waterway(at, steps.get(i), room, worst + 2)) far = i;
+        if (far < 0) return null;
+        while (index < far && nearer(steps.get(index + 1), steps.get(index))) reached(index);
+        return steps.get(far);
+    }
+
+    private boolean waterway(Vec3 at, Step to, double room, double risk) { return waterway(at, to.x() + 0.5, level(to), to.z() + 0.5, room, risk); }
+
+    /** Whether somebody lying in the water can go straight to a point, and is in water all the way. */
+    private boolean waterway(Vec3 at, double x, double y, double z, double room, double risk) {
+        double dx = x - at.x, dy = y - at.y, dz = z - at.z, flat = Math.hypot(dx, dz);
+        // Nobody gets up or down any steeper than this while getting on.
+        if (Math.abs(dy) > flat * 0.6 + 0.1) return false;
+        int points = (int) Math.ceil(flat * 4);
+        for (int i = 1; i <= points; i++) {
+            double px = at.x + dx * i / points, py = at.y + dy * i / points, pz = at.z + dz * i / points;
+            int low = (int) Math.floor(py + 0.02), high = (int) Math.floor(py + 0.6);
+            // Whoever is close to a bank already gets away from it first.
+            double side = Math.min(room, LEAST_ROOM + 0.1 * flat * i / points);
+            for (int corner = 0; corner < 4; corner++) {
+                int cx = (int) Math.floor(px + ((corner & 1) == 0 ? -side : side)), cz = (int) Math.floor(pz + ((corner & 2) == 0 ? -side : side));
+                if ((now.at(cx, low, cz) & Terrain.WATER) == 0 || now.danger(cx, low, cz) > risk) return false;
+                for (int cy = low; cy <= high; cy++) {
+                    int cell = now.at(cx, cy, cz);
+                    if (!Terrain.open(cell) || (cell & (Terrain.SHUT_X | Terrain.SHUT_Z)) != 0) return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    /** Swims towards a point, flat out: up or down first when there is room for it, and otherwise along the straight line. */
+    private void ply(double x, double y, double z) {
+        Vec3 at = mc.player.position(), motion = mc.player.getDeltaMovement();
+        double dx = x - at.x, dz = z - at.z, flat = Math.hypot(dx, dz);
+        if (flat < 1e-3) return;
+        double height = y, soon = Math.max(2.5, Math.abs(y - at.y) * 1.8);
+        if (flat > soon && Math.abs(y - at.y) > 0.3 && !waterway(at, at.x + dx * soon / flat, y, at.z + dz * soon / flat, LEAST_ROOM, Double.MAX_VALUE)) height = at.y + (y - at.y) * 1.5 / flat;
+        // Water lets go of a swimmer slowly. What speed there is to the side is turned against, or every corner ends at the far bank.
+        double aside = Math.clamp((motion.x * dz - motion.z * dx) / flat * 6, -0.7, 0.7);
+        float yaw = push() == Vec3.ZERO ? Hands.yaw(dx - aside * dz, dz + aside * dx) : heading(dx, dz);
+        hands.look(yaw, (float) Math.clamp(-Math.toDegrees(Math.atan2(height - at.y, 1.5)), -40, 40), 4, Math.abs(hands.turn(yaw)) > 40 ? Gaze.Pace.BRISK : Gaze.Pace.CALM);
+        if (!mc.player.isSwimming()) {
+            // Down until the eyes are under and it has begun.
+            press(yaw, true);
+            PlayerInputOverrides.hold(Key.SNEAK);
+            return;
+        }
+        kick(yaw);
+        trim(height);
+    }
+
+    /** Presses the keys for a direction. Without the one for forward, a swimmer stops swimming, unless the one for sneaking is down. */
+    private void kick(float yaw) {
+        float turn = Mth.wrapDegrees(yaw - hands.facing());
+        PlayerInputOverrides.hold(Math.abs(turn) < 112 ? Key.FORWARD : Key.SNEAK);
+        PlayerInputOverrides.hold(Key.SPRINT);
+        if (Math.abs(turn) > 22 && Math.abs(turn) < 158) PlayerInputOverrides.hold(turn > 0 ? Key.RIGHT : Key.LEFT);
+    }
+
+    /** Keeps a swimmer's feet at a height. What speed there is up or down carries on for four times as far as it goes in a tick. */
+    private void trim(double height) {
+        double off = height - mc.player.getY() - 4 * mc.player.getDeltaMovement().y;
+        if (off > 0.05) PlayerInputOverrides.hold(Key.JUMP);
+        else if (off < -0.25) PlayerInputOverrides.hold(Key.SNEAK);
     }
 
     /**
@@ -1049,22 +1204,6 @@ public final class Navigator {
         int side = across > 0 ? 1 : -1, x = to.x() + (alongX ? 0 : side), z = to.z() + (alongX ? side : 0);
         if (Terrain.open(now.at(x, to.y(), z)) && Terrain.open(now.at(x, to.y() + 1, z))) return false;
         steer(alongX ? mc.player.getX() : to.x() + 0.5, alongX ? to.z() + 0.5 : mc.player.getZ(), false);
-        return true;
-    }
-
-    /**
-     * Flat out against running water, which wants the eyes under it: that way of swimming keeps more of
-     * its speed, and gets on two to three times as fast. False when it is not the thing to do here.
-     */
-    private boolean dash(Step to) {
-        if (!preferences.sprint() || mc.player.getFoodData().getFoodLevel() <= 6 || mc.player.getAirSupply() < 80) return false;
-        if (!mc.player.isSwimming() && !mc.player.isUnderWater()) return false;
-        double dx = to.x() + 0.5 - mc.player.getX(), dz = to.z() + 0.5 - mc.player.getZ(), far = Math.hypot(dx, dz);
-        Vec3 push = push();
-        if (far < 0.05 || (push.x * dx + push.z * dz) / far > -0.004) return false;
-        float yaw = heading(dx, dz);
-        hands.look(yaw, (float) Math.clamp((mc.player.getY() - to.y() - 0.25) * 45, -35, 35), 4, Gaze.Pace.BRISK);
-        press(yaw, true);
         return true;
     }
 
@@ -1105,32 +1244,6 @@ public final class Navigator {
     private double stroke() {
         double wade = mc.player.getAttributeValue(Attributes.WATER_MOVEMENT_EFFICIENCY) * (mc.player.onGround() ? 1 : 0.5);
         return 0.98 * (0.02 + (mc.player.getSpeed() - 0.02) * wade);
-    }
-
-    /**
-     * Swims the way a player in a hurry does: under the surface, flat out. It needs a stretch of deep
-     * water to be worth going under for, and air. False when it is not the thing to do here.
-     */
-    private boolean crawl() {
-        if (!preferences.sprint() || !mc.player.isInWater() || mc.player.getFoodData().getFoodLevel() <= 6) { winded = false; return false; }
-        if (mc.player.getAirSupply() < 80) winded = true;
-        else if (mc.player.getAirSupply() >= mc.player.getMaxAirSupply() - 20) winded = false;
-        List<Step> steps = route.steps();
-        Step to = steps.get(index);
-        int far = index;
-        while (far < steps.size() && far - index < LONGEST_SHORTCUT && deep(steps.get(far)) && steps.get(far).y() == to.y()) far++;
-        if (winded || far - index < (mc.player.isSwimming() ? 3 : 6)) return false;
-        Step aim = steps.get(index + 2);
-        double depth = mc.player.getY() - to.y() - 0.25;
-        float yaw = heading(aim.x() + 0.5 - mc.player.getX(), aim.z() + 0.5 - mc.player.getZ());
-        hands.look(yaw, (float) Math.clamp(depth * 45, -35, 35), 4, Gaze.Pace.BRISK);
-        press(yaw, true);
-        if (!mc.player.isUnderWater() && !mc.player.isSwimming()) PlayerInputOverrides.hold(Key.SNEAK);
-        return true;
-    }
-
-    private boolean deep(Step step) {
-        return step.move() == Move.SWIM && (now.at(step.x(), step.y(), step.z()) & now.at(step.x(), step.y() - 1, step.z()) & Terrain.WATER) != 0;
     }
 
     private void climb(Step to) {

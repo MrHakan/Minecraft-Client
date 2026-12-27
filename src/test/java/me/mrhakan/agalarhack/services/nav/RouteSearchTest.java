@@ -162,6 +162,16 @@ class RouteSearchTest {
         }
     }
 
+    @Test void whoeverIsUnderWaterAlreadyGetsAsFarAsTheirAirLasts() {
+        // Sixteen down in the sea, with a shore to get out on. In one breath from the top that would be too far.
+        Sketch world = plain().box(5, -16, -20, 30, 0, 20, '~').box(5, -17, -20, 30, -17, 20, '#');
+        for (int air : new int[] { 60, 240 }) {
+            RouteSearch search = new RouteSearch(world, Goal.at(0, 1, 0), WALK, 10, -16, 0, 0);
+            search.airFor(air);
+            assertEquals(air > 200 ? Status.FOUND : Status.UNREACHABLE, search.finish(), "with air for " + air);
+        }
+    }
+
     @Test void goingDownIntoWaterIsSwimmingNotFalling() {
         // Three deep all the way: along the top is quickest, whatever a step down looks like it costs.
         Sketch world = plain().box(5, -2, -20, 25, 0, 20, '~').box(5, -3, -20, 25, -3, 20, '#');

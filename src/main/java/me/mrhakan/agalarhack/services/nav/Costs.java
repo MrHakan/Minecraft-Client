@@ -27,6 +27,10 @@ final class Costs {
     static final double BOUNCE = 40;
     static final double NEAR_LAVA = 8;
     static final double UNDERWATER = 14;
+    /** Straight up and down in water, with the key for jumping or sneaking held: 0.14 and 0.18 blocks a tick. */
+    static final double SWIM_UP = 7.2, SWIM_DOWN = 5.6;
+    /** Stopping to dig while swimming, and beginning to swim again. With no ground under one's feet, digging takes five times as long. */
+    static final double STOP_SWIMMING = 22, AFLOAT = 5;
     /**
      * How much of a swimmer's own push running water takes back: 0.014 blocks a tick of 0.0196. With the head
      * out it is a quarter, because bobbing up and down on top of the water keeps the player out of most of it.
