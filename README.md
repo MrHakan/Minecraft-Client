@@ -30,8 +30,12 @@ its own in place of hearts and hotbar. The same place at the same hour, four tim
 
 ![The module menu in the four themes](docs/showcase/themes-menu.jpg)
 
-**ELDEN RING** dresses the world as well: every block, item and creature is repainted, trees turn to gold, mist lies over the land, and a tree of
-light stands on the horizon. It has sounds and music of its own. The game as it is on the left, the theme on the right:
+And the world: every block, item and creature is repainted, with a light, sounds and music of its own in every theme. The same
+places in ELDEN RING, FALLOUT, CYBERPUNK 2077 and REDACTED, by day, by night and in a ruin:
+
+![The world in the four themes](docs/showcase/themes-world.jpg)
+
+The game as it is on the left, ELDEN RING on the right:
 
 ![The world in the ELDEN RING theme](docs/showcase/elden-world.jpg)
 
@@ -118,7 +122,7 @@ beside an emblem in the corner, a compass along the top, and a land under a tree
 quickens when health is low. **CYBERPUNK 2077** is red lines and cyan on maroon and navy, with cut corners and a city at night.
 **Minecraft too** under **Theme** leaves the game as it is.
 
-ELDEN RING goes further than the interface, and **World**, **Light** and **Sounds** switch each part of that off. The pictures are worked out from your own copy of the
+All four go further than the interface, and **World**, **Light** and **Sounds** switch each part of that off. The pictures are worked out from your own copy of the
 game while it loads, which takes a few seconds longer. The light is a screen effect and runs with Sodium and Iris installed as well;
 on a weak graphics card switch it off first.
 

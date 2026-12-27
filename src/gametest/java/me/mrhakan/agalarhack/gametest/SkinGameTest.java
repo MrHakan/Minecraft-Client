@@ -105,7 +105,8 @@ public class SkinGameTest implements FabricClientGameTest {
     private void wear(String name, Path plain) {
         theme = name.toLowerCase(java.util.Locale.ROOT).replace(' ', '-');
         String before = context.computeOnClient(client -> GameSkin.pack());
-        context.runOnClient(client -> themes.preview(themes.preset(name)));
+        // Without its light, which SkinWorldGameTest looks at, with this HUD in front of it: drawn by a processor, it takes longer than all the rest.
+        context.runOnClient(client -> { ThemeService.Theme theme = themes.preset(name); theme.dressLight = false; themes.preview(theme); });
         check(context.computeOnClient(client -> GameSkin.pack()).equals(before), "a theme that is only being looked at dressed the game");
         check(context.computeOnClient(client -> themes.save()), "the theme could not be saved");
         settle();

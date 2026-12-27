@@ -80,6 +80,8 @@ void main() {
         // would be left of a blade of grass but ink.
         float behind_it = max(2.0 * far - left - right, 2.0 * far - down - up), before_it = max(left + right - 2.0 * far, down + up - 2.0 * far);
         float line = max(smoothstep(0.030, 0.080, behind_it / far), 0.40 * smoothstep(0.10, 0.30, before_it / far)) * smoothstep(150.0, 60.0, far);
+        // There is no sun in the Nether, and a page of nothing but black says little.
+        if (Place.x < 0.5) colour *= 1.45;
         float bright = grey(colour);
         // Light comes in steps too, and between them in dots.
         float lit = clamp(bright * 1.35, 0.0, 1.0), steps = floor(lit * 4.0) / 4.0, over = (lit - steps) * 4.0;

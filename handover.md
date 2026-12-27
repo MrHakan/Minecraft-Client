@@ -2,16 +2,20 @@
 
 ## CURRENT STATE — 2.7.00 (2026-12-27)
 
-A style can dress the world as well as the interface; ELDEN RING is the first to. The other three are to follow, each with a `WorldPaint`, a light and sounds of its own:
+A style can dress the world as well as the interface, and all four game styles do, each with a `WorldPaint` (`skin/*World.java`), a light and sounds of its own:
 
-- **Pictures** (`Part.WORLD`): `SkinPack.paintWorld` hands every picture under `textures/` of the player's own game to `Skin.world()`. `WorldPaint` finds the first rule that fits the
-  name; `Tone` changes colours and `Relief` redraws at up to four times the size, with light and grain. Rules are looked through in order, so ores come before stone.
+- **Pictures** (`Part.WORLD`): `SkinPack.paintWorld` hands every picture under `textures/` of the player's own game to `Skin.world()`. `Matter` says by the name what a thing is made of, for
+  all styles alike; the first that fits counts, so ores come before stone. A `WorldPaint` says for each matter in what colours it comes: `Tone` changes them and `Relief` redraws at up to four
+  times the size, with light and grain. Its `Finish` goes over the result last, one frame at a time: rust, lit joints, ink. It must leave alpha alone and has to go on over the edge of a block.
   Never paint `trims/` and `palettes/`: the game looks their colours up by the exact number. ImageIO brightens grey PNGs, `NativeImage` does not, so previews made outside the game mislead.
 - **Colours without a picture** (`WorldTint`): biomes with a colour of their own, water, and birch and spruce leaves, whose green is a constant. Sodium takes both of these up.
 - **Light** (`Part.LIGHT`): the game asks for the post effect `minecraft:end_of_frame` in every frame and has none, so a skin's pack brings one. While any effect runs, the game keeps the depth of world and hand
   for it. `SceneLight` swaps the uniform block `Scene` for the numbers of the frame and puts the old one back right after, because the game closes it on a reload. Block and include have to agree; a test checks.
   Depth is 0 far away, and black in `environment/celestial` has to stay black, or the quad of the sun shows.
+  Which passes a style has is written by `tools/light/chains.py`; change them there. The skylines are data, not pictures: `towns.py` says what their channels mean. Land at the edge of what is loaded
+  has to fade into the very same thing that the sky shows behind it (`town(way, above(...))`), or hills stand there as bright cut-outs. Ink goes on what lies behind an edge, never on the thing itself: grass is one pixel wide.
 - **Sounds** (`Part.SOUNDS`): `skins/<folder>/sounds.json` says which event plays what, `SoundMood` lowers the pitch of others by a line in the game's own list. Positional sounds have to be mono.
+  `tools/sound/synth.py` has the instruments, `tools/<style>/sounds.py` what is played on them.
 - `-PrenderMods=sodium,iris` puts both beside the client for a test run. CI does so for the group `world`. All modules of `ModuleBehaviourGameTest` and `NewModulesGameTest` work
   there but one: **Xray does nothing with Sodium installed**, because Sodium builds its meshes without `SectionCompiler`. That was so before.
 

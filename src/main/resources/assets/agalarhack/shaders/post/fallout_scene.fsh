@@ -74,7 +74,7 @@ void main() {
         }
     } else {
         float far = length(there);
-        colour *= mix(1.0, soft.r, 0.85) * mix(2.1, 1.16, Sun.w);
+        colour *= mix(1.0, soft.r, 0.85) * mix(1.16, 2.1, (1.0 - Sun.w) * outside);
         colour = mix(vec3(grey(colour)), colour, 0.78);
         if (outside > 0.0) {
             float thick = 1.0 - exp(-pow(max(0.0, far - 6.0) / 105.0, 1.1));

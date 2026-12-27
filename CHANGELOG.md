@@ -6,18 +6,22 @@ publishes the section as the GitHub release notes.
 
 ## [2.7.00] - 2026-12-27
 
-### ELDEN RING dresses the whole world
-The theme used to stop at menus, HUD and font. Now it goes for everything you see and hear.
+### The four game themes dress the whole world
+They used to stop at menus, HUD and font. Now each of them goes for everything you see and hear.
 
-- **Every block, item and creature is repainted**, more than two and a half thousand pictures: stone turns to weathered walls with light on every edge, metal
-  looks forged, wood has a grain, grass goes olive and the trees turn gold. Ores can still be told apart at a glance.
-- **A light of its own**: golden mist over the land, soft shadows in corners, glow around whatever shines, rays from the sun, and a tree of
-  light on the horizon, always in the same direction, by day in the haze and at night the brightest thing there is. The sun and the moon are new too.
-- **Sounds and music of its own**: menus, blades, shields, falling, dying, levelling up, breaking stone, bells and caves, one piece for the menu and two for the
-  world. Whatever walks at night, doors and armour sound a little deeper.
+- **ELDEN RING**: weathered stone, forged metal, olive grass and golden trees, under a golden mist with a tree of light on the horizon.
+- **FALLOUT**: stained concrete, rust that runs down whatever is made of iron, dead straw and bare trees, water nobody should drink, dust that blows over the
+  land, and all around it what is left of a city, with a mast whose lamp still blinks.
+- **CYBERPUNK 2077**: black concrete and steel in panels with light in the joints, trees in cyan and magenta, a wet ground that mirrors what stands on
+  it, and a skyline that goes all the way round and comes alive at night.
+- **REDACTED**: a comic. Few colours laid on flat, ink around every edge, dots for shadow, white ground, purple trees, and a striped planet in the sky.
+- **Every block, item and creature is repainted**, more than two and a half thousand pictures in each theme. Ores can still be told apart at a glance.
+- **Sounds and music of their own**: menus, blades, shields, falling, dying, levelling up, breaking stone, bells and caves. ELDEN RING has a choir and strings,
+  FALLOUT relays, a ticking counter and a small band on an old radio, CYBERPUNK 2077 synthesizers after dark, REDACTED typewriters, heavy doors and a trumpet after lights out.
+  Whatever walks at night, doors and armour sound different too.
 - **World**, **Light** and **Sounds** under **Theme** switch each of them off. High contrast leaves the game as it is.
 - It works with Sodium and Iris installed, also with a shader pack on, and every change is now tested with both.
-- All of it is drawn, painted and worked out for this client. Nothing is taken from the game ELDEN RING, and the pictures are painted from your own copy of
+- All of it is drawn, painted and worked out for this client. Nothing is taken from the games the themes are named after, and the pictures are painted from your own copy of
   Minecraft while it loads. That takes a few seconds longer than before.
 
 ## [2.6.01] - 2026-12-27

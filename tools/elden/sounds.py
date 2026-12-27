@@ -51,7 +51,7 @@ def effects():
     yield 'toast_in', 0.35, lambda r: hall(together(0.9, (0, 0.5, whoosh(0.7, 900, r, 0.5)), (0.25, 0.25, sparkle(0.6, r, 4, gold, 0.2))), 1.2, 3000, 0.35, 4)
     yield 'toast_out', 0.25, lambda r: hall(whoosh(0.6, 620, r, 0.4), 0.9, 2400, 0.3, 5)
     yield 'triumph', 0.80, lambda r: hall(together(4.2, (0, 0.9, drum(48, 2.4, r)), (0, 0.5, chord(r, ('d3', 'a3', 'd4', 'f#4', 'a4'), 4.0, 'ah', 0.5)), (0, 0.35, bell(hz('d4'), 4, r)), (0.15, 0.22, sparkle(1.8, r, 16, ('d5', 'f#5', 'a5', 'd6'), 1.1))), 3.2, 3000, 0.45, 6)
-    yield 'grace', 0.70, lambda r: hall(together(3.0, (0, 0.42, chord(r, ('d4', 'a4', 'd5'), 2.8, 'ah', 0.35)), (0, 0.30, sparkle(1.7, r, 18, gold, 1.0)), (0.02, 0.35, bell(hz('d5'), 2.6, r)), (0, 0.4, whoosh(1.0, 1500, r, 0.35))), 2.4, 3600, 0.42, 7)
+    yield 'grace', 0.62, lambda r: hall(together(3.0, (0, 0.42, chord(r, ('d4', 'a4', 'd5'), 2.8, 'ah', 0.35)), (0, 0.30, sparkle(1.7, r, 18, gold, 1.0)), (0.02, 0.35, bell(hz('d5'), 2.6, r)), (0, 0.4, whoosh(1.0, 1500, r, 0.35))), 2.4, 3600, 0.42, 7)
     for i in range(3): yield f'rune{i + 1}', 0.30, lambda r, i=i: hall(sparkle(0.45, r, 3, (gold[i], gold[i + 2]), 0.09), 0.7, 4200, 0.3, 8 + i, False)
     for i in range(3): yield f'hurt{i + 1}', 0.72, lambda r, i=i: hall(together(0.5, (0, 1.0, thud(0.4, 82 - 7 * i, r, 0.8)), (0.008, 0.20, steel(0.4, 420 + 70 * i, r, 0.8))), 0.6, 1800, 0.2, 11 + i, False)
     yield 'death', 0.85, lambda r: hall(together(6.0, (0, 1.1, drum(38, 3.5, r)), (0, 0.55, bell(hz('d2'), 6, r)), (0.1, 0.55, chord(r, ('d2', 'a2', 'eb3', 'g3'), 5.6, 'oh', 1.1)), (0, 0.35, bowed(hz('d2'), 5.6, r, 4, 0.8, 3.5, 600))), 4.0, 1800, 0.5, 15, False)
