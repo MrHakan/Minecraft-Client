@@ -112,6 +112,8 @@ What came of it is `Stride`: runs thought through with `Body` for 26 ticks, from
 | Hills, 80 long | 474 | 348 |
 | Up and down again every third block, 60 long | 308 | 205 |
 
+Over generated country, the four walks of `JourneyGameTest` added up [here]: 3,987 ticks on average before, over seven runs from 3,837 to 4,137, and 3,492 and 3,648 after. That is about a tenth, less than the lanes make one hope: much of the way there is level, or through trees that have to be cut.
+
 Stairs with a step to every block stay as slow as they were: nine ticks from jump to landing is what the game takes. The prices are now what the moves take, to about a tick: a step down 2 more than a block, two down 3.5, a jump 4. As was foreseen that makes no better routes, and putting right only the steps down made worse
 ones. The jump key is down for 28% of the walking, where it was 4 to 5%, and people's 38%.
 
