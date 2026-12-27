@@ -19,7 +19,8 @@ import net.minecraft.world.phys.shapes.CollisionContext;
  * The loaded world as a {@link Terrain}. Reads each cell once and keeps it, so one of these is good
  * for a single search or a single tick.
  *
- * <p>Never loads a chunk: what the client does not have is {@link Terrain#UNKNOWN}.
+ * <p>Never loads a chunk: what the client does not have is what it is {@link Remembered} as, for whoever plans a way, and otherwise
+ * {@link Terrain#UNKNOWN}.
  */
 final class LiveTerrain implements Terrain {
     private static final int READ = 1 << 31;
@@ -32,12 +33,17 @@ final class LiveTerrain implements Terrain {
     private final boolean breakBuilt;
     private final int bottom, top;
     private final Map<Long, int[]> sections = new HashMap<>();
-    private final Map<Long, LevelChunk> chunks = new HashMap<>();
-    private final Map<Long, Double> blamed;
+    private final Map<Long, LevelChunkSection[]> chunks = new HashMap<>();
+    private final Remembered<LevelChunkSection[]> remembered;
+    private final Faults blamed;
     private final List<Threats.Threat> threats;
     private final List<BlockPos> geysers = new ArrayList<>();
     private long lastKey = Long.MIN_VALUE;
     private int[] last;
+    /** Those sections and chunks looked at lately, each at a place of its own: a search goes back and forth between a few dozen. */
+    private final long[] nearKeys = new long[512], groundKeys = new long[256];
+    private final int[][] near = new int[512][];
+    private final LevelChunkSection[][] grounds = new LevelChunkSection[256][];
 
     /**
      * @param keep       blocks that must stay whatever they are made of
@@ -45,8 +51,10 @@ final class LiveTerrain implements Terrain {
      * @param plans      whether a way is going to be planned over it, for which it matters what moves about there
      * @param avoidMobs  whether monsters are among what matters
      * @param blamed     cells that did not work out before, and how much to hold it against them
+     * @param remembered what was seen of the ground that is not loaded any more, or null to go only by what is
      */
-    LiveTerrain(Minecraft mc, Toolbelt tools, Predicate<BlockPos> keep, boolean breakBuilt, boolean plans, boolean avoidMobs, Map<Long, Double> blamed) {
+    LiveTerrain(Minecraft mc, Toolbelt tools, Predicate<BlockPos> keep, boolean breakBuilt, boolean plans, boolean avoidMobs, Faults blamed, Remembered<LevelChunkSection[]> remembered) {
+        this.remembered = remembered;
         this.level = mc.level;
         this.tools = tools;
         this.keep = keep;
@@ -69,9 +77,13 @@ final class LiveTerrain implements Terrain {
     }
 
     private int[] section(long key) {
-        last = sections.computeIfAbsent(key, missing -> new int[4096]);
+        int place = (int) (key * 0x9E3779B97F4A7C15L >>> 55);
+        if (nearKeys[place] != key || near[place] == null) {
+            near[place] = sections.computeIfAbsent(key, missing -> new int[4096]);
+            nearKeys[place] = key;
+        }
         lastKey = key;
-        return last;
+        return last = near[place];
     }
 
     /** One block out of its frame and the whole portal is gone, and with it the way home. */
@@ -81,6 +93,12 @@ final class LiveTerrain implements Terrain {
             if (beside != null && beside.is(Blocks.NETHER_PORTAL)) return true;
         }
         return false;
+    }
+
+    /** Whether this is farmland, which whoever comes down on it from above turns back into dirt. */
+    boolean field(int x, int y, int z) {
+        BlockState state = y < bottom || y > top ? null : state(x, y, z);
+        return state != null && state.is(Blocks.FARMLAND);
     }
 
     private boolean besideField(int x, int y, int z) {
@@ -101,9 +119,11 @@ final class LiveTerrain implements Terrain {
         if (state.is(Blocks.OBSIDIAN) && framesPortal(x, y, z)) traits |= KEEP;
         if ((traits & WATER) != 0) {
             if (besideField(x, y, z)) traits |= BlockTraits.WATERS_FIELD;
-            BlockPos pos = new BlockPos(x, y, z);
-            var flow = state.getFluidState().getFlow(level, pos);
-            traits |= Terrain.flowing(flow.x, flow.z);
+            // Which way it runs takes the blocks beside it, and the game has those only of what is loaded.
+            if (level.getChunkSource().hasChunk(x >> 4, z >> 4)) {
+                var flow = state.getFluidState().getFlow(level, new BlockPos(x, y, z));
+                traits |= Terrain.flowing(flow.x, flow.z);
+            }
         }
         if ((traits & KEEP) == 0 && Terrain.top(traits) > 0 && keep.test(new BlockPos(x, y, z))) traits |= KEEP;
         return traits;
@@ -111,15 +131,21 @@ final class LiveTerrain implements Terrain {
 
     private BlockState state(int x, int y, int z) {
         long key = (long) (x >> 4) << 32 ^ z >> 4 & 0xffffffffL;
-        LevelChunk chunk = chunks.get(key);
-        if (chunk == null) {
-            chunk = level.getChunkSource().getChunkNow(x >> 4, z >> 4);
-            if (chunk == null) return null;
-            chunks.put(key, chunk);
-            chunk.getBlockEntities().forEach((pos, entity) -> { if (entity instanceof PotentSulfurBlockEntity) geysers.add(pos.immutable()); });
+        int place = z >> 4 & 15 | (x >> 4 & 15) << 4;
+        LevelChunkSection[] ground = groundKeys[place] == key ? grounds[place] : null;
+        if (ground == null) ground = chunks.get(key);
+        if (ground == null) {
+            LevelChunk chunk = level.getChunkSource().getChunkNow(x >> 4, z >> 4);
+            if (chunk != null) {
+                ground = chunk.getSections();
+                chunk.getBlockEntities().forEach((pos, entity) -> { if (entity instanceof PotentSulfurBlockEntity) geysers.add(pos.immutable()); });
+            } else if (remembered != null) ground = remembered.at(x >> 4, z >> 4);
+            if (ground == null) return null;
+            chunks.put(key, ground);
         }
-        LevelChunkSection section = chunk.getSection(chunk.getSectionIndex(y));
-        return section.getBlockState(x & 15, y & 15, z & 15);
+        grounds[place] = ground;
+        groundKeys[place] = key;
+        return ground[level.getSectionIndex(y)].getBlockState(x & 15, y & 15, z & 15);
     }
 
     @Override public double digTicks(int x, int y, int z) {
@@ -151,7 +177,8 @@ final class LiveTerrain implements Terrain {
         };
     }
 
-    @Override public double blame(int x, int y, int z) { return blamed.isEmpty() ? 0 : blamed.getOrDefault(BlockPos.asLong(x, y, z), 0.0); }
+    @Override public double blame(int x, int y, int z) { return blamed.cell(x, y, z); }
+    @Override public double blame(int fromX, int fromY, int fromZ, int x, int y, int z) { return blamed.way(fromX, fromY, fromZ, x, y, z); }
 
     /** What gives way, sets something off or wakes somebody, at the feet or under them. */
     @Override public double caution(int x, int y, int z) {

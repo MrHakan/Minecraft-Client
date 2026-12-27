@@ -96,6 +96,13 @@ tasks.withType(Test).configureEach {
     useJUnitPlatform()
 }
 
+// How like a person the navigator walks is measured by the same code in a unit test, in a client game test and when the
+// reference is made out of recordings of people. It is test code: nothing of it reaches the published jar.
+[sourceSets.test, sourceSets.gametest].each { tests ->
+    tests.java.srcDir 'src/likeness/java'
+    tests.resources.srcDir 'src/likeness/resources'
+}
+
 // Addon fixtures: real, separately packaged addons used by the client game tests.
 //
 // The in-tree game-test addon proves the `agalarhack` entrypoint is read. It proves nothing about
@@ -275,12 +282,13 @@ def gameTestGroups = [
         client : ['ClientScreensGameTest', 'ModuleLifecycleGameTest', 'AutoGrindLifeGameTest', 'RemainingSafetyGameTest', 'InventoryRecoveryGameTest',
                   'WorldTransitionGameTest', 'InventoryContentionGameTest', 'ProfileBindingGameTest', 'ExternalAddonGameTest',
                   'VisualAcceptanceGameTest', 'ModuleBrowserGameTest', 'InterfaceTourGameTest', 'SkinGameTest', 'DedicatedServerGameTest'],
-        // Swimming belongs with travel, which has no time left for it.
-        modules: ['ModuleBehaviourGameTest', 'NewModulesGameTest', 'SwimGameTest'],
+        // Swimming, dead ends and pace belong with travel, which has no time left for them.
+        modules: ['ModuleBehaviourGameTest', 'NewModulesGameTest', 'SwimGameTest', 'DeadEndGameTest', 'PaceGameTest', 'CompanyGameTest'],
         travel : ['NavigatorGameTest', 'ForesightGameTest', 'JourneyGameTest', 'FlightGameTest', 'BuilderGameTest', 'TravelCampaignGameTest'],
         // Once as it is and once with other people's renderers beside it: SMOKE_RENDER_MODS in tools/smoke-client.sh.
         world  : ['SkinWorldGameTest'],
-        grind  : ['SurvivalTasksGameTest', 'WildCampaignGameTest', 'NetherCampaignGameTest'],
+        // Walking like a person belongs with travel as well, and there is time for it here.
+        grind  : ['SurvivalTasksGameTest', 'WildCampaignGameTest', 'NetherCampaignGameTest', 'LikenessGameTest'],
 ]
 tasks.named('processGametestResources') {
     def group = project.findProperty('gameTests')

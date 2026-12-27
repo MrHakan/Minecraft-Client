@@ -145,7 +145,7 @@ public final class ModuleListHud {
         for (Module module : modules) {
             if (module.isToggled() && module.getBooleanSetting("showInHud", true) && (widgets || !module.showsItself())) {
                 entryBuffer.add(new ModuleListModel.Entry(
-                        module.getName(), module.getDisplayName(), module.getCategory().name));
+                        module.getName(), module.getDisplayName() + (module.waits() ? " (waits)" : ""), module.getCategory().name));
             }
         }
 

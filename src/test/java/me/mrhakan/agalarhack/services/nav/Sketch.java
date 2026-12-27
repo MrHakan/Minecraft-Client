@@ -45,7 +45,12 @@ final class Sketch implements Terrain {
     /** A cell that did not work out before. */
     Sketch blame(int x, int y, int z, double cost) { blamed.put(key(x, y, z), cost); return this; }
 
-    @Override public double blame(int x, int y, int z) { return blamed.getOrDefault(key(x, y, z), 0.0); }
+    private Faults faults = new Faults();
+    /** What went wrong before, step by step. */
+    Sketch after(Faults faults) { this.faults = faults; return this; }
+    @Override public double blame(int fromX, int fromY, int fromZ, int x, int y, int z) { return faults.way(fromX, fromY, fromZ, x, y, z); }
+
+    @Override public double blame(int x, int y, int z) { return blamed.getOrDefault(key(x, y, z), 0.0) + faults.cell(x, y, z); }
 
     char block(int x, int y, int z) { return blocks.getOrDefault(key(x, y, z), outside); }
 

@@ -35,7 +35,8 @@ public abstract class KeyboardInputMixin extends ClientInput {
 
     @Inject(method = "tick", at = @At("TAIL"))
     private void agalarhack$applyRequestedKeys(CallbackInfo info) {
-        Input requested = PlayerInputOverrides.consume(keyPresses);
+        // With the camera away the keyboard is for flying it, and the body only does what it is asked to.
+        Input requested = PlayerInputOverrides.consume(me.mrhakan.agalarhack.services.Company.walksWithoutCamera() ? Input.EMPTY : keyPresses);
         if (requested == null || requested.equals(keyPresses)) {
             return;
         }

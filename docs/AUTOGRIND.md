@@ -133,6 +133,11 @@ the wheel back. What a journey may do on the way, such as digging or bridging, i
 **Pathfinder** module, and a journey that cannot be finished pauses with the reason.
 Lost portable crafting/furnace stations can be recreated near the player after a mining journey.
 
+Other modules may be on. Those that would work against it wait while it runs and carry on afterwards (see `Company`), and
+those that help are planned with: across water on foot with Jesus, up blocks without a jump with Step. Forty-three modules
+at once were tried on sixteen scenes of `AutoGrindLifeGameTest`, and all sixteen passed. Modules that eat, wear armour,
+swap tools or fight share the pack and the hands with it as they always did.
+
 Campaign inventory pressure interrupts work when fewer than two slots remain. After base storage is
 built, its chest locations are reused when restarting in the same loaded world. Overworld trips
 sort surplus into those chests and resume the same milestone from live stock.

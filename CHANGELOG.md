@@ -4,6 +4,41 @@ Releases are numbered **2.x.yy**: `x` is the major version and `yy` a two-digit 
 [Versioning](README.md#versioning)). Every version needs a section here before it can be merged; CI
 publishes the section as the GitHub release notes.
 
+## [2.8.00] - 2026-12-27
+
+### It keeps running
+- **Steps no longer stop it.** Up and down, over hills and down a slope, the pathfinder used to take every step by itself: run at it, jump, land, and brake in the air on the way
+  down. Now it thinks the next second through before it moves, with the game's own physics, and takes the run that gets furthest and ends well: one jump for three blocks and the step
+  behind them, and off a ledge at full speed. Hills take three quarters of the time they did, a step every third block about two thirds, and stairs down not much more than half.
+- **It never runs for the sake of it.** A run that would hurt, trample a field, tread on a pressure plate or end beside the way is not taken, and where there is none it goes step by step as before.
+- It jumps along more like a person does, and holds the key for it instead of tapping it.
+
+### It gets out of dead ends
+- **A bay longer than one can see is no trap any more.** It used to go in, find the end, come out, forget it and go in again, for ever. Now it remembers the ground it has passed and what led
+  nowhere, comes out once and goes round.
+
+### It gets along with your other modules
+AutoGrind, `.goto`, `.mine` and the like know what else is on.
+
+- **Jesus on? Then it walks on the water** and does not try to swim. It goes under only for something that is down there, and Jesus lets go of it for that long.
+- **Step on? Then it walks up blocks** without jumping, and up walls two to four high when Step is set to that.
+- **What would only get in the way waits and then carries on by itself**: AutoWalk, AutoSneak, AutoSwim, SafeWalk, Parkour, BunnyHop, LongJump, HighJump, Glide, Scaffold, Flight and AntiAfk while it walks, and Nuker, AutoMine,
+  Surround, ChestStealer and InventoryCleaner too while it works. They stay switched on, and the module list says *(waits)* behind them. With Flight on it comes down to the ground first. **Pathfinder → othersWait** turns this off.
+- **Freecam**: the camera is yours and AutoGrind goes on with the body. It used to stand still.
+- Jesus no longer keeps you in the water when you swim against a bank.
+
+### It looks about like a person
+- **No two turns of the view are the same.** Some are quickest at the start, some near the end, some slow and some sharp, in the same measure as those of the people it was measured from. They used to
+  have one shape. Over open ground it no longer takes the very same line twice either.
+- It walks straight across a meadow instead of first aslant and then along.
+- It no longer slips off a narrow wall because the view came round a moment later than it had thought. That was once in thirteen times over one wall in the tests, and none in 75 since.
+- It no longer catches on the leaf of an open door, waits for ever to put a block of which hardly anything can be seen, or slips off a pillar while it is still turning round.
+
+### Under the hood
+- The search is up to half as fast again, and plans the next stretch more carefully while the one before it is being walked.
+- A step that failed is held against the way it was tried from, and not against the place.
+- What every kind of move takes is held against what the search takes it for, and the prices have been put right: a step down was priced at nearly twice what it takes.
+
 ## [2.7.00] - 2026-12-27
 
 ### The four game themes dress the whole world

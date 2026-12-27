@@ -14,8 +14,10 @@ class GazeTest {
     private static List<View> turn(Gaze gaze, float yaw, float pitch, Want want) {
         List<View> way = new ArrayList<>(List.of(new View(yaw, pitch)));
         for (int i = 0; i < 100; i++) {
+            // A stroke may have hardly anything left for its last tick. It is at rest when it was so before as well.
+            boolean rested = gaze.resting() && i > 0;
             View now = way.getLast(), next = gaze.step(now.yaw(), now.pitch(), want);
-            if (gaze.resting() && next.equals(now)) return way;
+            if (rested && gaze.resting() && next.equals(now)) return way;
             way.add(next);
         }
         throw new AssertionError("never came to rest");
@@ -27,24 +29,36 @@ class GazeTest {
         int[][] measured = { { 9, 2, 6 }, { 18, 3, 8 }, { 37, 4, 11 }, { 70, 5, 15 }, { 130, 5, 19 } };
         for (int[] one : measured) {
             double sum = 0;
+            int usual = 0;
             for (int seed = 0; seed < 200; seed++) {
                 int ticks = turn(new Gaze(seed), 0, 0, new Want(one[0], 0, 3, Pace.CALM)).size() - 1;
                 sum += ticks;
-                assertTrue(ticks >= one[1] && ticks <= one[2] + 4, one[0] + " degrees took " + ticks);
+                if (ticks >= one[1] && ticks <= one[2]) usual++;
+                // A stroke and its correction, both of them slow.
+                assertTrue(ticks >= 2 && ticks <= one[2] * 2 + 3, one[0] + " degrees took " + ticks);
             }
+            // Eight in ten of people's strokes do, each by itself. Counted as here, a stroke and its correction as one, it is 72 to 82 in 100 of theirs, and 1 in 200 is longer than the limit above.
+            assertTrue(usual >= 140, one[0] + " degrees took as long as usual only " + usual + " times of 200");
             assertTrue(sum / 200 >= one[1] + 0.5 && sum / 200 <= one[2], one[0] + " degrees took " + sum / 200 + " on average");
         }
     }
 
-    /** Hardly anything in the first tenth, half the way at half time, fastest in the middle, and never a jump at either end. */
+    /** Never a jump at either end. Fastest in the middle on the whole, but any one stroke may be fastest early or late, and no two are the same. */
     @Test void gathersSpeedAndSlowsDownAgain() {
-        List<View> way = turn(new Gaze(3), 0, 0, new Want(120, 0, 5, Pace.CALM));
-        double fastest = 0, first = way.get(1).yaw(), last = way.getLast().yaw() - way.get(way.size() - 2).yaw();
-        int when = 0;
-        for (int i = 1; i < way.size(); i++) if (way.get(i).yaw() - way.get(i - 1).yaw() > fastest) { fastest = way.get(i).yaw() - way.get(i - 1).yaw(); when = i; }
-        assertTrue(first < fastest / 3 && Math.abs(last) < fastest / 3, "first " + first + ", fastest " + fastest + ", last " + last);
-        assertTrue(when > way.size() * 0.3 && when < way.size() * 0.7, "fastest in tick " + when + " of " + way.size());
-        assertTrue(fastest < 52, "nobody turned " + fastest + " degrees in a tick");
+        List<Double> middles = new ArrayList<>();
+        for (int seed = 0; seed < 300; seed++) {
+            List<View> way = turn(new Gaze(seed), 0, 0, new Want(120, 0, 5, Pace.CALM));
+            double fastest = 0, first = way.get(1).yaw();
+            int when = 0;
+            for (int i = 1; i < way.size(); i++) if (way.get(i).yaw() - way.get(i - 1).yaw() > fastest) { fastest = way.get(i).yaw() - way.get(i - 1).yaw(); when = i; }
+            // A correction may follow, and then the last tick of the big one is not the last of all.
+            assertTrue(first < fastest / 2, "seed " + seed + " began with " + first + " of " + fastest);
+            assertTrue(fastest <= 50.01, "nobody turned " + fastest + " degrees in a tick");
+            middles.add((when - 0.5) / (way.size() - 1));
+        }
+        middles.sort(null);
+        assertEquals(0.45, middles.get(150), 0.12);
+        assertTrue(middles.get(30) < 0.35 && middles.get(270) > 0.55, "from " + middles.get(30) + " to " + middles.get(270));
     }
 
     @Test void endsUpWhereItWasMeantTo() {
@@ -119,19 +133,23 @@ class GazeTest {
         for (View view : turn(new Gaze(5), 170, 0, new Want(-170, 0, 1, Pace.CALM))) assertTrue(view.yaw() > 165 && view.yaw() < 195, "went by " + view.yaw());
     }
 
+    /** While turning, one tick in twenty of those people make changes by more than 13.8 degrees from the one before. Here no more do. */
     @Test void keepsUpWithAMarkThatMoves() {
-        Gaze gaze = new Gaze(9);
-        View view = new View(0, 0);
-        double before = 0, jerk = 0;
-        for (int i = 0; i < 80; i++) {
-            View next = gaze.step(view.yaw(), view.pitch(), new Want(40 + i * 2, 10, 2, Pace.CALM));
-            double speed = next.yaw() - view.yaw();
-            jerk = Math.max(jerk, Math.abs(speed - before));
-            before = speed;
-            view = next;
+        int moving = 0, jerks = 0;
+        for (int seed = 0; seed < 50; seed++) {
+            Gaze gaze = new Gaze(seed);
+            View view = new View(0, 0);
+            double before = 0;
+            for (int i = 0; i < 80; i++) {
+                View next = gaze.step(view.yaw(), view.pitch(), new Want(40 + i * 2, 10, 2, Pace.CALM));
+                double speed = next.yaw() - view.yaw();
+                if (speed > 0.6) { moving++; if (Math.abs(speed - before) > 13.8) jerks++; }
+                before = speed;
+                view = next;
+            }
+            assertTrue(Math.abs(view.yaw() - 198) < 20, "seed " + seed + " was at " + view.yaw());
         }
-        assertTrue(Math.abs(view.yaw() - 198) < 14, "was at " + view.yaw());
-        assertTrue(jerk < 9, "jerked by " + jerk);
+        assertTrue(jerks <= moving * 0.05, jerks + " jerks in " + moving + " ticks");
     }
 
     @Test void hurriesWhenItHasTo() {

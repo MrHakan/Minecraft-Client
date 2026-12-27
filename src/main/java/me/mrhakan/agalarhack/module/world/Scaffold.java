@@ -56,6 +56,6 @@ public final class Scaffold extends Module {
     /** Asked by the edge mixin, the same way SafeWalk is. */
     public static boolean holdsEdge() {
         return AgalarHackClient.moduleManager != null && AgalarHackClient.moduleManager.getModule("Scaffold") instanceof Scaffold module
-                && module.isToggled() && module.getBooleanSetting("safeWalk", true);
+                && module.acts() && module.getBooleanSetting("safeWalk", true);
     }
 }

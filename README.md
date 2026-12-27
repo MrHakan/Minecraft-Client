@@ -208,6 +208,8 @@ plans anew when something has changed.
   for the lowest log and then looking up from where the trunk was. **Pathfinder → natural** turns that off.
 - It sees only what your client has loaded. A long journey is planned in stretches, the next one while
   you are still walking this one.
+- It gets along with your other modules. With **Jesus** on it walks on water and with **Step** it walks up blocks; with **Freecam** on you can look around while it works. What would only get in
+  the way, such as Scaffold, SafeWalk or Nuker, waits until it is done and then carries on. **Pathfinder → othersWait** turns that off.
 - Switch the **Pathfinder** module on to see the way drawn. Its settings count either way.
 
 It cannot use boats, minecarts, trapdoors or pistons, and it does not fight.

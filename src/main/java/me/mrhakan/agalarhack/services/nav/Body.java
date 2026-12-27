@@ -59,7 +59,7 @@ final class Body {
     double fallen;
     private int breath;
     /** The block that holds it up: near an edge not the one under the middle, but the nearest that reaches as high. */
-    private int footX, footZ;
+    int footX, footZ;
     private boolean footed;
     /** The damage taken since the start, and what did it first. */
     double hurt;

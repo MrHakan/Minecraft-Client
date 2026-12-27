@@ -11,12 +11,15 @@ import java.util.SplittableRandom;
  * little beside what it was meant for, and a short second one puts that right. Between strokes the hand
  * rests, and small errors are left as they are.
  *
+ * <p>That smooth stroke is what the middle of many strokes looks like. Single ones are uneven: one is fastest at the start, the next near
+ * its end, and some are much sharper than others. So every stroke gets a shape of its own when it begins, and is smooth in that.
+ *
  * <p>Free of Minecraft types. Everything left to chance comes from the seed.
  */
 public final class Gaze {
     /** How much of a hurry the hand is in, as a share of the time it would usually take. */
     public enum Pace {
-        CALM(1, 50), BRISK(0.75, 50), URGENT(0.5, 70);
+        CALM(1, 40), BRISK(0.75, 40), URGENT(0.5, 70);
         final double share;
         /** The furthest the hand gets in a tick, in degrees. */
         final double most;
@@ -44,12 +47,33 @@ public final class Gaze {
     /** How much faster the middle of a smooth stroke is than all of it on average. */
     private static final double PEAK = 1.875;
 
+    /**
+     * When a stroke is in the greatest hurry, how far that varies, how great it is on average and at the most, and for how much of the stroke.
+     * Then how much longer strokes are than the law says, because it was measured on ticks fast enough to be seen and leaves out both ends, and
+     * how far that varies. Fitted to the strokes of the people measured (STROKE_TIME, STROKE_PEAK and STROKE_MIDDLE in
+     * {@code src/likeness}), both with marks that keep still and with
+     * those of a walk of the navigator, played back. Fitted to one of the two alone, they are wrong for the other.
+     */
+    private static final double WHEN = 0.434, WHEN_SPREAD = 1.39, HURRY = 1.1, HURRY_MOST = 5, WIDE = 0.2035, LONGER = 1.3, MOOD = 0.158;
+    /** That hurry is hardly ever nearer to either end than this, and the first tick does no more than this of the time: a hand is not at full speed at once. */
+    private static final double SOONEST = 0.2275, MOST_AT_ONCE = 0.25;
+
     private final SplittableRandom chance;
     /** Speed and its change, in degrees a tick, for yaw and pitch. */
     private double yawSpeed, pitchSpeed, yawPush, pitchPush;
     /** Ticks left of the stroke, 0 while at rest, and how far from the mark it is going to land. */
     private int left;
     private double missYaw, missPitch;
+    /** The shape of the stroke: for how many ticks it was meant, when the hand is in the greatest hurry, 0 to 1, and how great that is. */
+    private int whole;
+    private double when = 0.5, hurry;
+    /** How far it was still to go after the last tick. More than that now means that the mark has moved away. */
+    private double toGo;
+    /** How far it turned in the last tick, and how much of that at the most the very last one does. */
+    private double turned;
+    /** Whether this stroke has taken its moment longer already. It gets one. */
+    private boolean eased;
+    private static final double SLOWING = 0.396;
     /** Where the hand left the view. Somewhere else now means that somebody else has moved it. */
     private float lastYaw = Float.NaN, lastPitch = Float.NaN;
 
@@ -58,7 +82,7 @@ public final class Gaze {
     private Gaze(Gaze other) {
         chance = null;
         yawSpeed = other.yawSpeed; pitchSpeed = other.pitchSpeed; yawPush = other.yawPush; pitchPush = other.pitchPush;
-        left = other.left; missYaw = other.missYaw; missPitch = other.missPitch;
+        left = other.left; whole = other.whole; when = other.when; hurry = other.hurry; toGo = other.toGo; turned = other.turned; eased = other.eased; missYaw = other.missYaw; missPitch = other.missPitch;
         lastYaw = other.lastYaw; lastPitch = other.lastPitch;
     }
 
@@ -93,42 +117,58 @@ public final class Gaze {
         else {
             // A mark that keeps running away takes longer to catch than was thought when setting out. What counts is the way
             // to where the stroke lands: measured to the mark itself, one that lands beside it would never come to an end.
-            double ahead = ticks(Math.hypot(toYaw + missYaw, toPitch + missPitch)) * want.pace().share;
-            if (ahead > left * 2 + 2) left = (int) Math.round(ahead);
+            double away = Math.hypot(toYaw + missYaw, toPitch + missPitch), ahead = ticks(away) * want.pace().share;
+            // One that begins slowly has as far to go late in its time, and is not late for that.
+            if (away > toGo + 1 && ahead > left * 2 + 2) left = (int) Math.round(ahead);
         }
 
         double nextYaw, nextPitch, way = Math.hypot(toYaw + missYaw, toPitch + missPitch);
         // The end of a stroke is no time to do all of another one in, when the mark has jumped somewhere else meanwhile.
         if (left <= 1 && way > want.pace().most / PEAK) left = (int) Math.ceil(way * PEAK / want.pace().most);
+        // Nor is it where a hand is fastest. When the mark has moved a little, it takes a moment longer to come to rest there.
+        else if (left <= 1 && !eased && want.pace() != Pace.URGENT && way > 1 && way > turned * SLOWING) { left = way > turned ? 3 : 2; eased = true; }
         if (left <= 1) {
             nextYaw = toYaw + missYaw;
             nextPitch = toPitch + missPitch;
             left = 0;
             yawSpeed = pitchSpeed = yawPush = pitchPush = 0;
         } else {
-            double[] sideways = stroke(toYaw + missYaw, yawSpeed, yawPush, left), upright = stroke(toPitch + missPitch, pitchSpeed, pitchPush, left);
+            // The hand's own time goes faster where it hurries. In that the stroke is as smooth as ever.
+            if (whole < left) whole = left;
+            double now = haste(left), rest = 0;
+            for (int i = left; i > 0; i--) rest += haste(i);
+            // Nobody is under way at full speed in the first tick.
+            if (left == whole) now = Math.min(now, rest * Math.max(MOST_AT_ONCE, 1.0 / left));
+            double[] sideways = stroke(toYaw + missYaw, yawSpeed, yawPush, rest, now), upright = stroke(toPitch + missPitch, pitchSpeed, pitchPush, rest, now);
             nextYaw = sideways[0]; yawSpeed = sideways[1]; yawPush = sideways[2];
             nextPitch = upright[0]; pitchSpeed = upright[1]; pitchPush = upright[2];
             left--;
-            double turned = Math.hypot(nextYaw, nextPitch);
-            if (turned > want.pace().most) {
+            double far = Math.hypot(nextYaw, nextPitch);
+            if (far > want.pace().most) {
                 // As fast as it goes, and for as long as it takes.
-                double less = want.pace().most / turned;
+                double less = want.pace().most / far;
                 nextYaw *= less; nextPitch *= less;
-                yawSpeed = nextYaw; pitchSpeed = nextPitch;
+                yawSpeed = nextYaw / now; pitchSpeed = nextPitch / now;
                 yawPush = pitchPush = 0;
                 left = Math.max(left, (int) Math.ceil((way - want.pace().most) * PEAK / want.pace().most));
             }
         }
+        turned = Math.hypot(nextYaw, nextPitch);
+        toGo = Math.hypot(toYaw + missYaw - nextYaw, toPitch + missPitch - nextPitch);
         lastYaw = yaw + (float) nextYaw;
         lastPitch = Math.clamp(pitch + (float) nextPitch, -90, 90);
         return new View(lastYaw, lastPitch);
     }
 
     private void begin(double hand, Want want) {
-        // The middle half of the people measured took between four fifths and one and a third of the usual time.
-        double mood = chance == null ? 1 : Math.exp(gauss() * 0.2);
-        left = Math.max((int) Math.ceil(hand * PEAK / want.pace().most), Math.max(2, (int) Math.round(ticks(hand) * want.pace().share * Math.clamp(mood, 0.7, 1.5))));
+        double mood = chance == null ? 1 : LONGER * Math.exp(gauss() * MOOD);
+        left = Math.max((int) Math.ceil(hand * PEAK / want.pace().most), Math.max(2, (int) Math.round(ticks(hand) * want.pace().share * Math.clamp(mood, 0.6, 1.9))));
+        whole = left;
+        turned = Double.MAX_VALUE;
+        eased = false;
+        when = chance == null ? 0.5 : Math.clamp(WHEN + chance.nextGaussian() * WHEN_SPREAD, SOONEST, 1 - SOONEST);
+        hurry = chance == null ? 0 : HURRY * -Math.log(1 - chance.nextDouble());
+        hurry = Math.min(hurry, HURRY_MOST);
         double miss = Math.min(hand * MISS, FURTHEST_MISS);
         // Not so far that a small correction needs correcting.
         boolean aims = chance != null && hand > Math.max(4, want.slack() * 4);
@@ -136,18 +176,24 @@ public final class Gaze {
         missPitch = aims ? gauss() * miss * 0.6 : 0;
     }
 
+    /** How much of its own time the hand gets through in the tick that has so many left after and with it. */
+    private double haste(int left) {
+        double off = ((whole - left + 0.5) / whole - when) / WIDE;
+        return Math.exp(hurry * Math.exp(-off * off));
+    }
+
     private double gauss() { return Math.clamp(chance.nextGaussian(), -2.5, 2.5); }
 
     /**
-     * The next tick of the smoothest way to be at rest a distance away after so many ticks, given the speed there
-     * is and how it is changing. Asked again every tick, it follows a mark that moves without ever jerking.
+     * The next bit of the smoothest way to be at rest a distance away after so much time, given the speed there is and how it is
+     * changing. Asked again every tick, it follows a mark that moves without ever jerking.
      */
-    private static double[] stroke(double way, double speed, double push, int ticks) {
-        double t = ticks, a = push / 2;
-        double rest = way - speed * t - a * t * t, slow = -speed - push * t, still = -push;
+    private static double[] stroke(double way, double speed, double push, double t, double now) {
+        double a = push / 2, rest = way - speed * t - a * t * t, slow = -speed - push * t, still = -push;
         double c3 = (10 * rest - 4 * slow * t + still * t * t / 2) / (t * t * t);
         double c4 = (-15 * rest + 7 * slow * t - still * t * t) / (t * t * t * t);
         double c5 = (6 * rest - 3 * slow * t + still * t * t / 2) / (t * t * t * t * t);
-        return new double[] { speed + a + c3 + c4 + c5, speed + push + 3 * c3 + 4 * c4 + 5 * c5, push + 6 * c3 + 12 * c4 + 20 * c5 };
+        double n2 = now * now, n3 = n2 * now, n4 = n3 * now;
+        return new double[] { speed * now + a * n2 + c3 * n3 + c4 * n4 + c5 * n4 * now, speed + push * now + 3 * c3 * n2 + 4 * c4 * n3 + 5 * c5 * n4, push + 6 * c3 * now + 12 * c4 * n2 + 20 * c5 * n3 };
     }
 }

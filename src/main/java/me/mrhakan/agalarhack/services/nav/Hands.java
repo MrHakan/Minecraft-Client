@@ -223,6 +223,11 @@ final class Hands {
 
     enum Place { DONE, WORKING, CANNOT_SEE }
 
+    /** For how long the hand has been at rest with the crosshair beside the only bit of a surface there is to see, and for which cell. */
+    private int beside;
+    private BlockPos besideWhat;
+    private static final int LONG_ENOUGH = 5;
+
     /** One tick of putting a spare block in a cell. */
     Place place(BlockPos cell) {
         BlockHitResult aim = placement(cell);
@@ -230,7 +235,14 @@ final class Hands {
         BlockHitResult hit = crosshair();
         lookAt(aim.getLocation(), puts(hit, cell));
         if (!tools.readyToBuild()) return Place.WORKING;
-        if (!puts(hit, cell)) return Place.WORKING;
+        if (!cell.equals(besideWhat)) { besideWhat = cell; beside = 0; }
+        if (!puts(hit, cell)) {
+            // Of a side seen at a slant there may be less to see than the hand is exact. It would wait here for ever; from a little further on there is more.
+            // On its way to another bit of it the hand gets the same time again.
+            beside = rotations.resting() ? beside + 1 : 0;
+            return beside > LONG_ENOUGH ? Place.CANNOT_SEE : Place.WORKING;
+        }
+        beside = 0;
         // Using a block on a furnace or a door works the furnace or the door, unless one is sneaking.
         if (!Navigator.isNatural(mc.level.getBlockState(hit.getBlockPos()))) {
             PlayerInputOverrides.hold(PlayerInputOverrides.Key.SNEAK);

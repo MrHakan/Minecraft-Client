@@ -6,9 +6,11 @@ final class Costs {
     /** 20 ticks a second over 5.612, 4.317, 1.31 and about 2.2 blocks a second. */
     static final double SPRINT = 20 / 5.612, WALK = 20 / 4.317, SNEAK = 20 / 1.31, SWIM = 20 / 2.2;
     static final double DIAGONAL = Math.sqrt(2);
+    /** Along the top of water for somebody whom Jesus holds up: 0.1425 blocks a tick, measured. */
+    static final double ON_WATER = 7;
     static final double SWIM_DEEP = 5.5, CLIMB_UP = 20 / 2.35, CLIMB_DOWN = 20 / 3.0;
     /** What a step up costs over walking the same block: the jump, and the speed lost to it. */
-    static final double JUMP = 2.5;
+    static final double JUMP = 4;
     /** Turning to look back, waiting for the block, and creeping over the edge. */
     static final double BRIDGE = SNEAK + 8;
     /** Creeping over the edge, looking down the wall and putting a block there. The drop onto it comes on top. */
@@ -53,6 +55,10 @@ final class Costs {
     private Costs() { }
 
     static double fall(int blocks) { return FALL[Math.clamp(blocks, 0, FALL.length - 1)]; }
+
+    /** What going down this far adds to a block of the way for somebody who runs over the edge and on. Falling, one gets forward all the same: see {@link Stride}. */
+    static double down(int blocks) { return DOWN[blocks]; }
+    private static final double[] DOWN = { 0, 2, 3.5 };
 
     /**
      * What running water adds to the ticks of a stretch swum in it.

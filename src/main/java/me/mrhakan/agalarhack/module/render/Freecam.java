@@ -68,12 +68,17 @@ public class Freecam extends Module {
         // interpolate from, which is how a ticked entity behaves.
         camera.setOldPosAndRot();
 
-        camera.setYRot(mc.player.getYRot());
-        camera.setXRot(mc.player.getXRot());
+        if (me.mrhakan.agalarhack.services.Company.walksWithoutCamera()) {
+            // Somebody is walking the body. It goes its way, and the camera looks where the mouse says and not where the body does.
+            playerAnchor = mc.player.position();
+        } else {
+            camera.setYRot(mc.player.getYRot());
+            camera.setXRot(mc.player.getXRot());
 
-        if (getBooleanSetting("freezePlayer", true) && playerAnchor != null) {
-            mc.player.setDeltaMovement(Vec3.ZERO);
-            mc.player.setPos(playerAnchor.x, playerAnchor.y, playerAnchor.z);
+            if (getBooleanSetting("freezePlayer", true) && playerAnchor != null) {
+                mc.player.setDeltaMovement(Vec3.ZERO);
+                mc.player.setPos(playerAnchor.x, playerAnchor.y, playerAnchor.z);
+            }
         }
 
         double forward = (mc.options.keyUp.isDown() ? 1.0 : 0.0) - (mc.options.keyDown.isDown() ? 1.0 : 0.0);
@@ -136,6 +141,12 @@ public class Freecam extends Module {
                 getNumberSetting("maxDistance", me.mrhakan.agalarhack.services.CameraLeash.DEFAULT_DISTANCE));
         return new Vec3(clamped.x(), clamped.y(), clamped.z());
     }
+
+    /** Whether the camera is out of the body. */
+    public boolean away() { return acts() && camera != null && mc.getCameraEntity() == camera; }
+
+    /** The mouse, while it is the camera's and not the body's. */
+    public void turn(double x, double y) { if (camera != null) camera.turn(x, y); }
 
     /** How far the camera has travelled from the body, for the HUD and the game test. */
     public double distanceFromBody() {

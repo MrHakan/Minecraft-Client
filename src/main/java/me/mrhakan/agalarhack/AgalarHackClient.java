@@ -155,9 +155,18 @@ public class AgalarHackClient implements ClientModInitializer {
                 new me.mrhakan.agalarhack.services.GrindExecutor(Minecraft.getInstance(), inventory,
                         scanners, rotations, navigator, harvester));
         EVENTS.subscribe(ClientEvents.ClientTick.class, "autogrind", 45, event -> grind.tick());
+        // Once everybody who walks the player has decided, and before the modules have their turn at 40.
+        var company = services.register(me.mrhakan.agalarhack.services.Company.class, new me.mrhakan.agalarhack.services.Company(Minecraft.getInstance(), moduleManager,
+                () -> !(moduleManager.getModule("Pathfinder") instanceof me.mrhakan.agalarhack.module.movement.Pathfinder pathfinder) || pathfinder.getBooleanSetting("othersWait", true),
+                () -> navigator.active() || flyer.active(),
+                () -> harvester.active() || grind.running() || builder.running() || errands.doing() != null,
+                message -> services.find(me.mrhakan.agalarhack.services.NotificationService.class).ifPresent(notes -> notes.publish(me.mrhakan.agalarhack.services.NotificationService.Type.INFO, message))));
+        EVENTS.subscribe(ClientEvents.ClientTick.class, "company", 41, event -> company.tick());
+        navigator.company(company);
         // After AutoGrind has said what it wants, and ahead of the aim being settled for the tick.
         EVENTS.subscribe(ClientEvents.ClientTick.class, "harvester", 44, event -> harvester.tick());
         EVENTS.subscribe(ClientEvents.ClientTick.class, "navigator", 43, event -> navigator.tick());
+        EVENTS.subscribe(ClientEvents.ChunkUnloaded.class, "navigator-passed", 0, event -> navigator.leaves(event.chunk()));
         EVENTS.subscribe(ClientEvents.WorldChanged.class, "navigator-world", 90, event -> { harvester.stop(); flyer.stop(); navigator.worldChanged(); });
         EVENTS.subscribe(ClientEvents.Disconnected.class, "navigator-disconnect", 90, event -> { harvester.stop(); flyer.stop(); navigator.worldChanged(); });
         EVENTS.subscribe(ClientEvents.WorldChanged.class, "autogrind-world", 100, event -> grind.worldChanged());

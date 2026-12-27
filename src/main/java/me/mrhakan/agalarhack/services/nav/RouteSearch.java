@@ -27,13 +27,16 @@ public final class RouteSearch {
      * @param maxDrop furthest fall onto solid ground, in blocks
      * @param breath  how long the head may be under water at a stretch, in ticks
      * @param harm    what falls and hot floors do to whoever is going, and how much of that there is to spare
+     * @param afloat  whether water holds the player up, as it does with Jesus on. They keep to the top of it then, and do not swim
+     * @param step    the highest rise that is walked up without a jump, in sixteenths of a block. More than a block of it takes them up walls, as Step does
      */
-    public record Rules(boolean dig, int blocks, int maxDrop, boolean leap, int breath, Harm harm) {
+    public record Rules(boolean dig, int blocks, int maxDrop, boolean leap, int breath, Harm harm, boolean afloat, int step) {
         /** A third of what there is: as much again to come back the same way, and the rest for whatever holds one up. */
         static final int BREATH = 110;
-        public Rules(boolean dig, int blocks, int maxDrop, boolean leap) { this(dig, blocks, maxDrop, leap, BREATH, Harm.BARE); }
-        Rules holding(int breath) { return new Rules(dig, blocks, maxDrop, leap, breath, harm); }
-        Rules with(Harm harm) { return new Rules(dig, blocks, maxDrop, leap, breath, harm); }
+        public Rules(boolean dig, int blocks, int maxDrop, boolean leap) { this(dig, blocks, maxDrop, leap, BREATH, Harm.BARE, false, STEP); }
+        Rules holding(int breath) { return new Rules(dig, blocks, maxDrop, leap, breath, harm, afloat, step); }
+        Rules with(Harm harm) { return new Rules(dig, blocks, maxDrop, leap, breath, harm, afloat, step); }
+        Rules carried(boolean afloat, int step) { return new Rules(dig, blocks, maxDrop, leap, breath, harm, afloat, Math.clamp(step, STEP, HIGHEST_STEP)); }
         public static final Rules WALK_ONLY = new Rules(false, 0, 3, false);
     }
 
@@ -50,10 +53,12 @@ public final class RouteSearch {
     private static final int MAX_EXPANDED = 160_000;
     /**
      * How much more a tick still to come counts than one already spent. At 1 the route is the very best
-     * one and the search fills everything around it. Measured over hills, 1.4 costs at most 3% in route
-     * length for 256 blocks and looks at an eighth to a twentieth of the cells.
+     * one and the search fills everything around it. Measured over hills, 1.4 costs 1 to 2% in route
+     * length for 256 blocks, 10% in the worst case, and looks at a seventh of the cells; see docs/PATHFINDING_PLAN.md.
      */
     private static final double GREED = 1.4;
+    /** The same for whoever has the time, because the way before it is still being walked: 0.2 to 0.8% longer than the best, for three times the cells. */
+    private static final double PATIENT = 1.2;
     /** A route shorter than this, squared, is not worth starting on when it does not reach the goal. */
     private static final int WORTHWHILE = 25;
     /** How much a detour may cost against the ground it gains, tried in this order for a partial route. */
@@ -61,6 +66,8 @@ public final class RouteSearch {
     private static final int HALF = FULL / 2;
     /** Highest rise walked up without a jump, and with one: 0.6 and 1.25 blocks. */
     private static final int STEP = 9, JUMP = 20;
+    /** As high as anything lets one walk up. */
+    private static final int HIGHEST_STEP = 4 * FULL;
     private static final int[][] SIDES = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } };
     private static final int[][] CORNERS = { { 1, 1 }, { 1, -1 }, { -1, 1 }, { -1, -1 } };
     private static final int NONE = -1;
@@ -69,6 +76,8 @@ public final class RouteSearch {
     private final Terrain terrain;
     private final Goal goal;
     private final Rules rules;
+    private final Lessons lessons;
+    private double greed = GREED;
     private Status status = Status.RUNNING;
     private Route route;
     private int expanded;
@@ -79,10 +88,14 @@ public final class RouteSearch {
     private byte[] move = new byte[4096], rise = new byte[4096];
     private short[] placed = new short[4096];
     private double[] spent = new double[4096], left = new double[4096];
+    /** What it costs to be in a cell, whatever move leads there. It takes some looking about, so it is worked out once. */
+    private double[] extra = new double[4096];
     /** Ticks since the last breath. */
     private float[] held = new float[4096];
     private int[] table = new int[16384];
     private int[] heap = new int[4096];
+    /** The scores of what is in the heap, in the same order. Looked up by way of the node, each comparison is two misses of the cache. */
+    private double[] scores = new double[4096];
     private int heaped;
 
     private final int[] best = new int[PATIENCE.length];
@@ -93,7 +106,11 @@ public final class RouteSearch {
     private boolean edge, hot;
 
     /** @param startRise how far above the bottom of its cell the player stands, in sixteenths */
-    public RouteSearch(Terrain terrain, Goal goal, Rules rules, int x, int y, int z, int startRise) {
+    public RouteSearch(Terrain terrain, Goal goal, Rules rules, int x, int y, int z, int startRise) { this(terrain, goal, rules, x, y, z, startRise, null); }
+
+    /** @param lessons what earlier stretches of the same journey found out, and where this one leaves what it does; null for a search that stands alone */
+    RouteSearch(Terrain terrain, Goal goal, Rules rules, int x, int y, int z, int startRise, Lessons lessons) {
+        this.lessons = lessons;
         this.terrain = terrain;
         this.goal = goal;
         this.rules = rules;
@@ -105,6 +122,17 @@ public final class RouteSearch {
 
     /** For whoever sets out under water: for how many ticks what air is left lasts until the first breath. Before the search begins. */
     void airFor(double ticks) { if (rules.breath() != Integer.MAX_VALUE) held[0] = (float) (rules.breath() - ticks); }
+
+    /** Looks for a better way, which takes longer. Before the search begins. */
+    void takeTime() { greed = PATIENT; }
+
+    /** No more time after all: goes on from what there is as greedily as usual. */
+    void hurry() {
+        if (greed == GREED) return;
+        greed = GREED;
+        for (int at = 0; at < heaped; at++) scores[at] = score(heap[at]);
+        for (int at = heaped / 2 - 1; at >= 0; at--) sink(at);
+    }
 
     public Status status() { return status; }
     /** The route once there is one, or null. */
@@ -130,7 +158,7 @@ public final class RouteSearch {
         if (heaped == 0) { end(edge ? partial() : NONE, edge ? Status.PARTIAL : Status.UNREACHABLE); return; }
         int node = pop();
         if (goal.reached(nx[node], ny[node], nz[node])) { end(node, Status.FOUND); return; }
-        if (++expanded > MAX_EXPANDED) { end(partial(), Status.PARTIAL); return; }
+        if (++expanded > MAX_EXPANDED) { enqueue(node); end(lessons == null ? partial() : onward(), Status.PARTIAL); return; }
         from = node;
         boolean atEdge = expand(nx[node], ny[node], nz[node], rise[node]);
         edge |= atEdge;
@@ -145,7 +173,8 @@ public final class RouteSearch {
                     parent[at] == NONE ? 0 : spent[at] - spent[parent[at]]));
         }
         Collections.reverse(steps);
-        route = new Route(steps, result == Status.FOUND, spent[node]);
+        route = new Route(Straight.of(terrain, steps), result == Status.FOUND, spent[node]);
+        if (result == Status.PARTIAL && lessons != null) teach(node);
         status = result;
     }
 
@@ -153,6 +182,32 @@ public final class RouteSearch {
     private int partial() {
         for (int i = 0; i < PATIENCE.length; i++) if (far(best[i])) return best[i];
         return NONE;
+    }
+
+    /**
+     * The best place to have got to, of those from where it goes on to what has not been looked at. Anywhere else the way on is
+     * known already, and leads back to one of these: the far end of a dead end is near the goal and still nowhere to go.
+     */
+    private int onward() {
+        for (double patience : PATIENCE) {
+            int chosen = NONE;
+            double least = Double.POSITIVE_INFINITY;
+            for (int i = 0; i < heaped; i++) {
+                double score = left[heap[i]] + patience * spent[heap[i]];
+                if (score < least) { least = score; chosen = heap[i]; }
+            }
+            if (chosen != NONE && far(chosen)) return chosen;
+        }
+        return partial();
+    }
+
+    /** From everywhere that was looked at the way on is by where this stretch ends, so it is at least as far as from there and the way to it. */
+    private void teach(int end) {
+        double all = spent[end] + left[end];
+        for (int node = 0; node < count; node++) {
+            if (slot[node] != NONE || node == end || all - spent[node] < left[node] + Lessons.WORTH) continue;
+            lessons.learn(nx[node], ny[node], nz[node], all - spent[node]);
+        }
     }
 
     private boolean far(int node) {
@@ -210,7 +265,7 @@ public final class RouteSearch {
                 if (water && open > 0) open = open * Costs.AFLOAT + Costs.STOP_SWIMMING;
                 int up = stand - h;
                 if (loose || up <= STEP) offer(water || (feet & WATER) != 0 ? Move.SWIM : Move.WALK, tx, y, tz, stand, pace(tx, y, tz, feet) + upstream(x, y, z, tx, tz) + open + doors, 0);
-                else if (up <= JUMP) offer(Move.JUMP, tx, y, tz, stand, pace(tx, y, tz, feet) + Costs.JUMP + open + headroom + doors, 0);
+                else if (up <= JUMP) offer(Move.JUMP, tx, y, tz, stand, pace(tx, y, tz, feet) + jump(up) + open + headroom + doors, 0);
             } else if (h == 0 && !loose && open(feet) && searing(terrain.at(tx, y - 1, tz))) {
                 // Crouching, magma does nothing. It takes four times as long, so there has to be a reason to.
                 offer(Move.WALK, tx, y, tz, 0, pace(tx, y, tz, feet) + (rules.harm().fireproof() ? 0 : Costs.SNEAK + Costs.ON_COALS) + clear(tx, y + 1, tz) + doors, 0);
@@ -221,6 +276,7 @@ public final class RouteSearch {
 
         // Up one, off the floor or out of the water.
         if (!water || (above & WATER) == 0) up(tx, y + 1, tz, h, headroom);
+        if (!loose && headroom == 0 && rules.step() > FULL) stepUp(x, y, z, h, tx, tz);
 
         if (doors == Costs.INFINITE || !(open(feet) || (feet & (KEEP | UNSAFE)) == 0)) return;
         double through = clear(tx, y, tz) + clear(tx, y + 1, tz);
@@ -265,7 +321,22 @@ public final class RouteSearch {
         } else return;
         if (FULL + stand - h > JUMP) return;
         open += clear(tx, ty + 1, tz) + (stand > 3 ? clear(tx, ty + 2, tz) : 0);
-        offer(Move.JUMP, tx, ty, tz, stand, pace(tx, ty, tz, 0) + Costs.JUMP + open + headroom, 0);
+        offer(Move.JUMP, tx, ty, tz, stand, pace(tx, ty, tz, 0) + jump(FULL + stand - h) + open + headroom, 0);
+    }
+
+    /** What going up so many sixteenths costs besides the way. */
+    private double jump(int up) { return up <= rules.step() ? 0 : Costs.JUMP; }
+
+    /** Straight up the side of something higher than a jump, for whoever can. Nothing is dug for it, and there has to be room for them over where they stand. */
+    private void stepUp(int x, int y, int z, int h, int tx, int tz) {
+        for (int up = 2; up * FULL - h <= rules.step(); up++) {
+            if (!Terrain.open(terrain.at(x, y + up + 1, z))) return;
+            int stand = stand(tx, y + up, tz);
+            if (stand == NONE || (terrain.at(tx, y + up, tz) & (WATER | CLIMB)) != 0 || up * FULL + stand - h > rules.step()) continue;
+            if (!Terrain.open(terrain.at(tx, y + up + 1, tz)) || stand > 3 && !Terrain.open(terrain.at(tx, y + up + 2, tz))) continue;
+            offer(Move.JUMP, tx, y + up, tz, stand, pace(tx, y + up, tz, 0) + Costs.JUMP / 2, 0);
+            return;
+        }
     }
 
     /** Over the edge: the first cell down may have to be dug, everything under that has to be open already. */
@@ -274,7 +345,7 @@ public final class RouteSearch {
         if (dig == Costs.INFINITE) return;
         int stand = dig > 0 ? floor(terrain.at(tx, y - 2, tz)) ? 0 : NONE : stand(tx, y - 1, tz);
         if (stand != NONE) {
-            offer(Move.DROP, tx, y - 1, tz, stand, pace(tx, y - 1, tz, terrain.at(tx, y - 1, tz) & WATER) + Costs.fall(1) + through + dig, 0);
+            offer(Move.DROP, tx, y - 1, tz, stand, pace(tx, y - 1, tz, terrain.at(tx, y - 1, tz) & WATER) + (through + dig == 0 ? Costs.down(1) : Costs.fall(1)) + through + dig, 0);
             return;
         }
         if (dig == 0) fall(Move.DROP, x, y, z, h, tx, tz, y - 2, Costs.WALK + through);
@@ -293,7 +364,9 @@ public final class RouteSearch {
                     if (cushion(landing) == 0 && (int) (far + 1e-6) > rules.maxDrop()) return;
                     hurt = rules.harm().price(rules.harm().fall(far, landing)) + (cushion(landing) == BOUNCY ? Costs.BOUNCE : 0);
                 }
-                offer(how, tx, ty, tz, stand, cost + Costs.fall(fallen) + 2 + hurt, 0);
+                // Two blocks are run off like one. From higher up one goes to the edge and looks.
+                boolean runs = how == Move.DROP && cost == Costs.WALK && fallen <= 2 && hurt == 0 && (cell & (WATER | CLIMB)) == 0;
+                offer(how, tx, ty, tz, stand, runs ? pace(tx, ty, tz, cell) + Costs.down(fallen) : cost + Costs.fall(fallen) + 2 + hurt, 0);
                 return;
             }
             if (!open(cell)) return;
@@ -378,7 +451,7 @@ public final class RouteSearch {
         if (upper == NONE || (terrain.at(tx, y + 1, tz) & WATER) != 0 || FULL + upper - h > JUMP || headroom != 0) return;
         if (!open(terrain.at(tx, y + 2, tz)) || !clean2(tx, y + 2, z) || !clean2(x, y + 2, tz)) return;
         if (upper > 3 && !open(terrain.at(tx, y + 3, tz))) return;
-        offer(Move.JUMP, tx, y + 1, tz, upper, pace(tx, y + 1, tz, 0) * Costs.DIAGONAL + Costs.JUMP, 0);
+        offer(Move.JUMP, tx, y + 1, tz, upper, pace(tx, y + 1, tz, 0) * Costs.DIAGONAL + jump(FULL + upper - h), 0);
     }
 
     /** Open to squeeze past, and not something that hurts to brush against. */
@@ -447,7 +520,8 @@ public final class RouteSearch {
         double ticks;
         if ((cell & WATER) != 0) {
             boolean deep = (terrain.at(x, y - 1, z) & WATER) != 0;
-            ticks = (deep ? Costs.SWIM_DEEP : Costs.SWIM) + ((terrain.at(x, y + 1, z) & WATER) != 0 ? Costs.UNDERWATER : 0);
+            boolean under = (terrain.at(x, y + 1, z) & WATER) != 0;
+            ticks = rules.afloat() && !under ? Costs.ON_WATER : (deep ? Costs.SWIM_DEEP : Costs.SWIM) + (under ? Costs.UNDERWATER : 0);
         } else {
             ticks = Costs.SPRINT * (((cell | terrain.at(x, y - 1, z)) & SLOW) != 0 ? 2.5 : 1);
         }
@@ -477,15 +551,19 @@ public final class RouteSearch {
 
     private void offer(Move how, int x, int y, int z, int height, double cost, int blocks) {
         if (cost == Costs.INFINITE || Double.isNaN(cost)) return;
-        double total = from == NONE ? cost : spent[from] + cost + terrain.blame(x, y, z) + terrain.danger(x, y, z), breath = 0;
+        // Kept apart from what the step costs, for it takes no time: under water it would count as holding one's breath.
+        double blame = from == NONE ? 0 : terrain.blame(nx[from], ny[from], nz[from], x, y, z);
+        int node = find(x, y, z);
+        // Most cells are offered from all sides, and nearly always for more than they have been reached for already.
+        if (node != NONE && spent[from] + cost + blame + extra[node] >= spent[node] - 1e-9) return;
+        double more = from == NONE ? 0 : node != NONE ? extra[node] : terrain.blame(x, y, z) + terrain.danger(x, y, z);
+        double total = from == NONE ? cost : spent[from] + cost + blame + more, breath = 0;
         if (from != NONE && (terrain.at(x, y + 1, z) & WATER) != 0) {
             // The time it takes, without what was put on top to make a dive unattractive.
             breath = held[from] + (cost > Costs.UNDERWATER ? Math.max(Costs.SWIM_DEEP, cost - Costs.UNDERWATER) : cost);
             if (breath > rules.breath()) return;
         }
-        int node = find(x, y, z);
-        if (node == NONE) node = add(x, y, z);
-        else if (total >= spent[node] - 1e-9) return;
+        if (node == NONE) { node = add(x, y, z); extra[node] = more; }
         spent[node] = total;
         held[node] = (float) breath;
         parent[node] = from;
@@ -496,7 +574,13 @@ public final class RouteSearch {
             double score = left[node] + PATIENCE[i] * total;
             if (score < bestScore[i]) { bestScore[i] = score; best[i] = node; }
         }
-        if (slot[node] == NONE) { if (heaped == heap.length) heap = Arrays.copyOf(heap, heaped * 2); slot[node] = heaped; heap[heaped++] = node; }
+        if (slot[node] == NONE) enqueue(node); else rise(slot[node]);
+    }
+
+    private void enqueue(int node) {
+        if (heaped == heap.length) { heap = Arrays.copyOf(heap, heaped * 2); scores = Arrays.copyOf(scores, heaped * 2); }
+        slot[node] = heaped;
+        heap[heaped++] = node;
         rise(slot[node]);
     }
 
@@ -513,7 +597,7 @@ public final class RouteSearch {
         int node = count++;
         nx[node] = x; ny[node] = y; nz[node] = z;
         slot[node] = NONE;
-        left[node] = goal.estimate(x, y, z);
+        left[node] = lessons == null ? goal.estimate(x, y, z) : Math.max(goal.estimate(x, y, z), lessons.at(x, y, z));
         insert(node);
         return node;
     }
@@ -529,7 +613,7 @@ public final class RouteSearch {
         nx = Arrays.copyOf(nx, size); ny = Arrays.copyOf(ny, size); nz = Arrays.copyOf(nz, size);
         parent = Arrays.copyOf(parent, size); slot = Arrays.copyOf(slot, size);
         move = Arrays.copyOf(move, size); rise = Arrays.copyOf(rise, size); placed = Arrays.copyOf(placed, size);
-        spent = Arrays.copyOf(spent, size); left = Arrays.copyOf(left, size); held = Arrays.copyOf(held, size);
+        spent = Arrays.copyOf(spent, size); left = Arrays.copyOf(left, size); extra = Arrays.copyOf(extra, size); held = Arrays.copyOf(held, size);
         table = new int[size * 4];
         Arrays.fill(table, NONE);
         for (int node = 0; node < count; node++) insert(node);
@@ -540,7 +624,7 @@ public final class RouteSearch {
         return mixed ^ mixed >>> 15;
     }
 
-    private double score(int node) { return spent[node] + GREED * left[node]; }
+    private double score(int node) { return spent[node] + greed * left[node]; }
 
     private int pop() {
         int first = heap[0], last = heap[--heaped];
@@ -554,21 +638,21 @@ public final class RouteSearch {
         double score = score(node);
         while (at > 0) {
             int up = at - 1 >> 1;
-            if (score(heap[up]) <= score) break;
-            heap[at] = heap[up]; slot[heap[at]] = at;
+            if (scores[up] <= score) break;
+            heap[at] = heap[up]; scores[at] = scores[up]; slot[heap[at]] = at;
             at = up;
         }
-        heap[at] = node; slot[node] = at;
+        heap[at] = node; scores[at] = score; slot[node] = at;
     }
 
     private void sink(int at) {
         int node = heap[at];
         double score = score(node);
         for (int down; (down = 2 * at + 1) < heaped; at = down) {
-            if (down + 1 < heaped && score(heap[down + 1]) < score(heap[down])) down++;
-            if (score(heap[down]) >= score) break;
-            heap[at] = heap[down]; slot[heap[at]] = at;
+            if (down + 1 < heaped && scores[down + 1] < scores[down]) down++;
+            if (scores[down] >= score) break;
+            heap[at] = heap[down]; scores[at] = scores[down]; slot[heap[at]] = at;
         }
-        heap[at] = node; slot[node] = at;
+        heap[at] = node; scores[at] = score; slot[node] = at;
     }
 }

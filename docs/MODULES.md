@@ -593,6 +593,7 @@ Draws the way .goto, .mine and AutoGrind are taking, and sets what they may do o
 | `natural` | `true` | `true/false or on/off` | Turn the view and work the way a person does. Off is quicker and looks like a machine |
 | `hop` | `true` | `true/false or on/off` | Jump along while running straight on. Faster, and makes hungry sooner |
 | `crouch` | `true` | `true/false or on/off` | Crouch for the bottom of a tree, then stand up and work upwards |
+| `othersWait` | `true` | `true/false or on/off` | Let modules that would get in the way, such as Scaffold, SafeWalk or Nuker, wait until it is done |
 
 ### ReverseStep
 

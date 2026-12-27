@@ -103,6 +103,8 @@ public class Module {
 		if (toggled == enabled) {
 			return;
 		}
+		// Switched off or on by hand, it begins afresh. Whoever wants it out of the way says so again.
+		waiting = false;
 
         if (persist) settings.setSetting("lastUsed", (double)System.currentTimeMillis());
 		toggled = enabled;
@@ -259,6 +261,22 @@ public class Module {
 
 	public boolean isToggled() {
 		return toggled;
+	}
+
+	private boolean waiting;
+
+	/** Whether it does what it is there for just now: switched on, and not standing back for whoever is walking the player. */
+	public final boolean acts() { return toggled && !waiting; }
+
+	/** Whether it is switched on and stands back for the moment; see {@link me.mrhakan.agalarhack.services.Company}. */
+	public final boolean waits() { return toggled && waiting; }
+
+	/** Stands back, undoing whatever it does to the player, or carries on. It stays switched on all the while, and nothing is saved. */
+	public final void standBack(boolean back) {
+		if (waiting == back) return;
+		waiting = back;
+		if (!toggled) return;
+		if (back) onDisable(); else onEnable();
 	}
 
 	public String getDisplayName() {
