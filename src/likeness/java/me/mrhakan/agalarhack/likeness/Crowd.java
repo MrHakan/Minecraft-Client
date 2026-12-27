@@ -28,10 +28,13 @@ public final class Crowd {
 
     /** How one habit compares: how far off it is, the limit, and how many in 100 people are nearer to the rest than this. */
     public record Score(Habit habit, int count, double middle, double usual, double distance, double limit, double nearer) {
+        /** Within what 95 in 100 people stay within. With so many habits it is nothing unusual for somebody to miss one; see {@link Crowd#most()}. */
         public boolean human() { return distance <= limit; }
+        /** Further from people than any of those recorded was from the others. That is no matter of chance. */
+        public boolean nobody() { return nearer >= 100; }
         @Override public String toString() {
             return String.format(Locale.ROOT, "%-13s %s  middle %7.2f, people %7.2f   off by %6.3f of %6.3f allowed, further than %3.0f%% of people (n=%d)",
-                    habit, human() ? "ok " : "OFF", middle, usual, distance, limit, nearer, count);
+                    habit, nobody() ? "OFF " : human() ? "ok  " : "over", middle, usual, distance, limit, nearer, count);
         }
     }
 

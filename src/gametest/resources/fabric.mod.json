@@ -32,6 +32,7 @@
       "me.mrhakan.agalarhack.gametest.FlightGameTest",
       "me.mrhakan.agalarhack.gametest.BuilderGameTest",
       "me.mrhakan.agalarhack.gametest.DedicatedServerGameTest",
+      "me.mrhakan.agalarhack.services.nav.LikenessGameTest",
       "me.mrhakan.agalarhack.gametest.SwallowedFailureGameTest"
     ],
     "agalarhack": [

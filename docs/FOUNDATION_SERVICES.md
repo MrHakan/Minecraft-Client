@@ -47,7 +47,7 @@ against worlds drawn as text.
   works that out once per block state; `LiveTerrain` reads loaded chunks and adds what depends on
   position. What was built by somebody is guessed from block tags: anything not natural is.
 - `RouteSearch` is A* over the moves in `Route.Move`, each priced in ticks (`Costs`). It weighs the
-  estimate 1.4 to 1, which measured at most 3% longer than the best route over 256 blocks of hills
+  estimate 1.4 to 1, which measured 1 to 2% longer than the best route over 256 blocks of hills, and 10% in the worst case,
   while looking at an eighth to a twentieth of the cells. It is advanced in slices: 12 ms a tick
   standing still, 3 ms while walking. A search that meets the edge of the loaded world ends there.
 - `Harm` is what a fall, lava, fire and hot ground do to this player with what they wear and drank. The search
@@ -69,6 +69,8 @@ against worlds drawn as text.
   one owner at a time; `go`, `cancel(owner)` and `owns(owner)` keep callers out of each other's way.
 - `Hands` looks, digs, places and opens only what can be seen from the eyes, once the view has turned.
   It goes through `RotationService`, `InventoryService` and `PlayerInputOverrides` like any module.
+- How like a person all of this looks is measured by `src/likeness`, against recordings of people; see
+  [HUMAN_PLAY.md](HUMAN_PLAY.md#how-like-a-person). What is planned for the pathfinder is in [PATHFINDING_PLAN.md](PATHFINDING_PLAN.md).
 - `Gaze` turns a view the way a hand does; `RotationService.turnTo` is how everything that works by itself asks
   for it. It takes several ticks, so whoever clicks has to look first whether the view has arrived, by
   `RotationMath.apart` and not by comparing yaws. [HUMAN_PLAY.md](HUMAN_PLAY.md) has the measurements.
