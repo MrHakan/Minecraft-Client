@@ -73,7 +73,14 @@ public class Hud implements HudElement {
             boolean above = place.visible && place.anchor == me.mrhakan.agalarhack.managers.HudLayoutManager.Anchor.TOP_RIGHT && list != null && list.isToggled();
             return above ? Math.max(usual, place.offsetY + moduleList.height() + 6) : usual;
         });
-        AgalarHackClient.HUD_LAYOUT.giveWay("info", usual -> Math.max(usual, me.mrhakan.agalarhack.skin.GameHud.lowerLeft()));
+        // And the lines under the keys are as many as there is to say.
+        AgalarHackClient.HUD_LAYOUT.giveWay("keystrokes", usual -> {
+            var place = AgalarHackClient.HUD_LAYOUT.get("info");
+            boolean below = !infoLines.isEmpty() && place.visible && place.anchor == me.mrhakan.agalarhack.managers.HudLayoutManager.Anchor.BOTTOM_LEFT;
+            return below ? Math.max(usual, AgalarHackClient.HUD_LAYOUT.offsetY("info") + infoHeight + 6) : usual;
+        });
+        AgalarHackClient.HUD_LAYOUT.giveWay("info", usual -> Math.max(usual,
+                Math.max(me.mrhakan.agalarhack.skin.GameHud.lowerLeft(), besideHotbar() < NARROW ? OVER_HEARTS : 0)));
         registry.register(new me.mrhakan.agalarhack.ui.hud.HudRegistry.Component("keystrokes","Keystrokes",()->KEYS_WIDTH,()->KEYS_HEIGHT,event->renderKeystrokes(event.graphics())),
                 new me.mrhakan.agalarhack.managers.HudLayoutManager.WidgetState(me.mrhakan.agalarhack.managers.HudLayoutManager.Anchor.BOTTOM_LEFT,8,60,true));
         textComponent("direction","Direction","Facing",()->Minecraft.getInstance().player==null?"Facing --":"Facing "+Minecraft.getInstance().player.getDirection());
@@ -93,6 +100,10 @@ public class Hud implements HudElement {
             MOVEMENT_WIDTH = 132, MOVEMENT_HEIGHT = 48;
     /** Half the hotbar and a little air. */
     private static final int HOTBAR = 97;
+    /** With less than this beside the hotbar the lines go over it, clear of hearts and armour. */
+    private static final int NARROW = 110, OVER_HEARTS = 62;
+
+    private static int besideHotbar() { return AgalarHackClient.HUD_LAYOUT.logicalWidth(Minecraft.getInstance().getWindow().getGuiScaledWidth()) / 2 - HOTBAR; }
     private int infoWidth = INFO_WIDTH, infoHeight = INFO_HEIGHT;
     private int targetWidth = TARGET_WIDTH, targetHeight = TARGET_HEIGHT;
     private int movementWidth = MOVEMENT_WIDTH, movementHeight = MOVEMENT_HEIGHT;
@@ -416,7 +427,7 @@ public class Hud implements HudElement {
         // Beside the hotbar and not over it, for as long as it is down there.
         var place = AgalarHackClient.HUD_LAYOUT.get("info");
         boolean low = place.anchor == me.mrhakan.agalarhack.managers.HudLayoutManager.Anchor.BOTTOM_LEFT || place.anchor == me.mrhakan.agalarhack.managers.HudLayoutManager.Anchor.BOTTOM_RIGHT;
-        int limit = low ? Math.max(90, AgalarHackClient.HUD_LAYOUT.logicalWidth(graphics.guiWidth()) / 2 - HOTBAR - place.offsetX) : Integer.MAX_VALUE;
+        int limit = !low ? Integer.MAX_VALUE : besideHotbar() < NARROW ? AgalarHackClient.HUD_LAYOUT.logicalWidth(graphics.guiWidth()) / 2 : besideHotbar() - place.offsetX;
         for (int i = infoLines.size() - 1; i >= 0; i--) {
             HudLine line = infoLines.get(i);
             List<String> parts = me.mrhakan.agalarhack.ui.hud.HudText.parts(line.text(), limit, font::width);

@@ -34,6 +34,8 @@ public final class MenuCodec {
          */
         public static Layout parse(String name) {
             if (name != null && name.trim().equalsIgnoreCase("split")) return WINDOW;
+            // What the menu calls them. The file keeps the older word.
+            if (name != null && name.trim().equalsIgnoreCase("columns")) return PANELS;
             for (Layout layout : values()) if (layout.name().equalsIgnoreCase(name == null ? "" : name.trim())) return layout;
             return null;
         }

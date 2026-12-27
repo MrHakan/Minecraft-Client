@@ -16,20 +16,36 @@ public final class HudText {
 
     /** What the parts of a long line are separated by. */
     private static final String PART = " | ";
+    /** Stands in for a space at which a line must not be broken. */
+    private static final String TIED = "\u0001";
 
     /**
-     * Breaks a line where one of its parts ends, so that no line is wider than it may be. A part that is wider by itself
-     * stays whole: half a coordinate is worse than one that reaches too far.
+     * Breaks a line so that none is wider than it may be: between two of its parts if it has any, and between two words of
+     * a part that is too wide by itself. A single word stays whole, and so do numbers with slashes between them.
      */
     public static java.util.List<String> parts(String text, int maximumWidth, ToIntFunction<String> measure) {
-        if (text.indexOf(PART) < 0 || measure.applyAsInt(text) <= maximumWidth) return java.util.List.of(text);
+        if (measure.applyAsInt(text) <= maximumWidth) return java.util.List.of(text);
+        java.util.List<String> lines = new java.util.ArrayList<>();
+        for (String line : joined(text, PART, maximumWidth, measure)) {
+            if (measure.applyAsInt(line) <= maximumWidth) lines.add(line);
+            else {
+                // Coordinates belong together, whatever they take, and so does a label with what follows it.
+                String bound = line.replace(" / ", TIED + "/" + TIED).replace(": ", ":" + TIED);
+                for (String words : joined(bound, " ", maximumWidth, value -> measure.applyAsInt(value.replace(TIED, " ")))) lines.add(words.replace(TIED, " "));
+            }
+        }
+        return lines;
+    }
+
+    /** As many of the pieces between separators to a line as fit on it. */
+    private static java.util.List<String> joined(String text, String separator, int maximumWidth, ToIntFunction<String> measure) {
         java.util.List<String> lines = new java.util.ArrayList<>();
         String line = "";
-        for (String part : text.split(java.util.regex.Pattern.quote(PART))) {
-            String longer = line.isEmpty() ? part : line + PART + part;
+        for (String piece : text.split(java.util.regex.Pattern.quote(separator))) {
+            String longer = line.isEmpty() ? piece : line + separator + piece;
             if (!line.isEmpty() && measure.applyAsInt(longer) > maximumWidth) {
                 lines.add(line);
-                line = part;
+                line = piece;
             } else line = longer;
         }
         lines.add(line);

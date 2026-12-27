@@ -55,7 +55,7 @@ public final class ModuleGrid {
         int width = (view.width() - (columns - 1) * GAP) / columns;
         for (Section<Module> section : sections) {
             if (!section.title().isEmpty()) {
-                lines.add(new Line(section.title(), section.category() == null ? ClientUiTheme.MARKING : ClientUiTheme.category(section.category()), List.of()));
+                lines.add(new Line(section.title(), section.category() == null ? 0 : ClientUiTheme.category(section.category()), List.of()));
             }
             for (int i = 0; i < section.items().size(); i += columns) {
                 List<ModuleRow> line = new ArrayList<>();
@@ -96,8 +96,9 @@ public final class ModuleGrid {
             int y = top(i, position);
             if (y + ModuleRow.HEIGHT <= view.y() || y >= view.bottom()) continue;
             if (!line.heading.isEmpty()) {
-                ClientUiTheme.star(g, view.x() + 4, y + 10, 3, line.glaze);
-                g.text(font, ClientUiTheme.label(font, line.heading, view.width() - 14), view.x() + 12, y + 6, ClientUiTheme.HEADING, false);
+                // Only a category has a sign. On any other heading it would look like a module that is on.
+                if (line.glaze != 0) ClientUiTheme.star(g, view.x() + 4, y + 10, 3, line.glaze);
+                g.text(font, ClientUiTheme.label(font, line.heading, view.width() - 14), view.x() + (line.glaze != 0 ? 12 : 1), y + 6, ClientUiTheme.HEADING, false);
             }
             for (ModuleRow row : line.rows) row.extractRenderState(g);
         }

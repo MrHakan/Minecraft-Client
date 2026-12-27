@@ -22,7 +22,7 @@ public final class TabButton extends AbstractButton implements Explained {
     }
 
     /** What the label takes, without anything around it. */
-    public static int labelWidth(String title) { return Minecraft.getInstance().font.width(ClientUiTheme.label(title)); }
+    public static int labelWidth(String title) { return Minecraft.getInstance().font.width(ClientUiTheme.translated(title)); }
 
     public boolean here() { return here; }
     /** Whether the name is written out in full. Exposed for the game tests. */
@@ -35,7 +35,7 @@ public final class TabButton extends AbstractButton implements Explained {
     protected void extractContents(GuiGraphicsExtractor g) {
         var font = Minecraft.getInstance().font;
         boolean hot = isHighlighted() || isFocused();
-        String label = ClientUiTheme.label(font, getMessage().getString(), getWidth());
+        String label = ClientUiTheme.translated(font, getMessage().getString(), getWidth());
         int width = font.width(label), x = getX() + (getWidth() - width + 1) / 2;
         g.text(font, label, x, ClientUiTheme.textY(getY(), getHeight()), here || hot ? ClientUiTheme.HEADING : ClientUiTheme.ASIDE, false);
         if (here) g.fill(x - 1, getBottom() - 2, x + width, getBottom(), ClientUiTheme.MARKING);

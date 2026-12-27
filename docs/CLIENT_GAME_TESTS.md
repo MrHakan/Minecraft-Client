@@ -9,6 +9,9 @@ The tests live in `src/gametest/java` and are registered through the `fabric-cli
 entry point in `src/gametest/resources/fabric.mod.json`. They never ship: the source set is separate
 and nothing in it ends up in the mod jar.
 
+A single test, or several: `SMOKE_GROUP=ModuleBrowserGameTest,SkinGameTest tools/smoke-client.sh`. The names of groups are in
+`build.gradle`.
+
 ## Why this exists
 
 `./gradlew build` passes whether or not the client can start. Three whole classes of bug are
@@ -24,11 +27,12 @@ invisible to it:
 
 | Test | What it does |
 | --- | --- |
-| `ClientScreensGameTest` | Opens every screen the mod can show — the ClickGUI, the HUD editor, profiles, themes, the target policy, the colour picker, and each module's settings, actions and keybind screens — against the title screen, where there is no player and no level. |
+| `ClientScreensGameTest` | Opens every screen the mod can show — the ClickGUI, the HUD editor, profiles, themes, the target policy, the colour picker, and each module's settings — against the title screen, where there is no player and no level. |
 | `ModuleLifecycleGameTest` | Creates a flat, fixed-seed world, builds a scene around the player, then enables each module in turn, ticks it, and disables it. |
 | `ModuleBehaviourGameTest` | One scenario per module, asserting the effect a player would actually notice — a totem moved into the offhand, a player who walked, a death screen that closed, pixels that changed where an overlay should be. Every scenario first asserts that effect is *absent* with the module off. Commands and the addon entrypoint are covered the same way: `.look` turns the real view, `.goto` refuses without Baritone and puts nothing in chat, `.grind` plans around held wood, mines nearby logs/stone/coal/iron through vanilla interaction, waits for real drops, crafts 2×2 and 3×3 recipes, places stations, smelts iron, and proves stop/restart recounts carried items. The game test mod declares its own `agalarhack` entrypoint so a **real addon, loaded by the real Fabric loader**, is asserted to have registered a real module and command. |
 | `NewModulesGameTest` | The modules added in 2.1.00 and 2.2.00, each measured twice in the same place: how high, how far, how many hits, how many blocks, with the module off and then on. Also trading, farming and kits. `-Dagalarhack.modules=supply` runs one part. |
-| `ModuleBrowserGameTest` | Works the menu with a real mouse and keyboard in all three layouts: switching, binding a key in the settings, searching, sliders and dragging panels. |
+| `ModuleBrowserGameTest` | Works the menu with a real mouse and keyboard, as a window and as columns: switching, searching, binding a key, sliders, dragging columns, settings beside the list. `whatAPlayerDoes` goes through the errands a menu is opened for and holds each of them to its number of steps: a module on by typing and Enter, what is on in one click, a setting put back in one, from any tab to any other in one. |
+| `InterfaceTourGameTest` | Every screen and the HUD with twenty modules on, in the usual style and in the four of the games, at up to four window sizes. No text of the menu may be cut off, no part of the HUD may lie over another, and every description has to fit at the foot of the window. Keeps `tour-*` pictures. `-Dagalarhack.tour=FALLOUT,ELDEN_RING` runs some of the themes. |
 | `SkinGameTest` | The themes with a style of their own (REDACTED, ELDEN RING, FALLOUT, CYBERPUNK 2077) on Minecraft itself: the skin goes on when the theme is saved and not while it is only looked at, comes off again without a trace in the player's list of packs, leaves buttons where the mouse finds them, cuts nothing off in the smallest menu, and shows how much health is left, and none in creative. Keeps `skin-*` pictures of every kind of screen. `"-Dagalarhack.skins=ELDEN RING"` runs one of them. |
 | `SkinWorldGameTest` | The world in a theme that dresses it: an open plain by day, dusk and night, a ruin with ores and creatures, trees and the Nether, first as the game has them and then in the theme. That pictures, light and sounds are the theme's, that nothing fails to load, and that it comes off again. A group of its own, which CI runs twice: as it is, and with `-PrenderMods=sodium,iris`. `-Dagalarhack.view=12` looks further |
 | `NavigatorGameTest` | Obstacle courses in the air, one for each thing the pathfinder can do, and the things that go wrong: knocked away, a wall that was not there, a screen open in front of it, no way at all. `-Dagalarhack.courses=water` runs one part. |

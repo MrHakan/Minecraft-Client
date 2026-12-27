@@ -66,6 +66,7 @@ final class RedactedSkin implements Skin {
 
     @Override
     public void stamp(GuiGraphicsExtractor g, Screen screen, String name, List<Box> taken) {
-        if (!(screen instanceof TitleScreen)) RedactedStyle.label(g, screen.getFont(), screen.width, screen.height, Translations.capitals(name), taken);
+        // The client says where one is on its tabs, and what is under the label is meant to be read.
+        if (!(screen instanceof TitleScreen || screen instanceof ClientScreen)) RedactedStyle.label(g, screen.getFont(), screen.width, screen.height, Translations.capitals(name), taken);
     }
 }

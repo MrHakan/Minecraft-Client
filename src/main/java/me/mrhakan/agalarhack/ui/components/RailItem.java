@@ -39,13 +39,15 @@ public final class RailItem extends AbstractButton implements Explained {
         boolean chosen = selected.getAsBoolean(), hot = isHighlighted() || isFocused();
         int middle = getY() + getHeight() / 2, y = ClientUiTheme.textY(getY(), getHeight());
         // The chosen one lies on a card of its own; the others are written on the window.
-        int ink = chosen ? ClientUiTheme.TEXT : hot ? ClientUiTheme.HEADING : ClientUiTheme.ASIDE;
+        int ink = chosen ? ClientUiTheme.rowText(false, true) : hot ? ClientUiTheme.HEADING : ClientUiTheme.ASIDE;
         if (category != null) ClientUiTheme.star(g, getX() + 8, middle, 2, ClientUiTheme.category(category));
         Font font = Minecraft.getInstance().font;
         String number = number();
-        g.text(font, ClientUiTheme.label(font, getMessage().getString(), nameRoom(font, number)), nameX(), y, ink, false);
+        String name = getMessage().getString();
+        // The names of categories are English, and the others are in the language of the game.
+        g.text(font, category != null ? ClientUiTheme.label(font, name, nameRoom(font, number)) : ClientUiTheme.translated(font, name, nameRoom(font, number)), nameX(), y, ink, false);
         if (!number.isEmpty()) {
-            g.text(font, number, getRight() - NUMBER_EDGE - font.width(number), y, chosen ? ClientUiTheme.MUTED : ClientUiTheme.ASIDE, false);
+            g.text(font, number, getRight() - NUMBER_EDGE - font.width(number), y, ClientUiTheme.rowAside(false, chosen), false);
         }
         if (hot && !chosen) g.fill(getX() + 7, getBottom() - 1, getRight() - 5, getBottom(), ClientUiTheme.withAlpha(ClientUiTheme.ASIDE, 0x80));
     }

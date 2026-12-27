@@ -15,6 +15,24 @@ A style can dress the world as well as the interface; ELDEN RING is the first to
 - `-PrenderMods=sodium,iris` puts both beside the client for a test run. CI does so for the group `world`. All modules of `ModuleBehaviourGameTest` and `NewModulesGameTest` work
   there but one: **Xray does nothing with Sodium installed**, because Sodium builds its meshes without `SectionCompiler`. That was so before.
 
+### The interface, rebuilt in the same release
+
+The menu was crowded: five modules to a screen, boxes in boxes, everything as loud as everything else. What it is now, and what to keep to:
+
+- **`MenuFrame`** is the window of every place of the menu: the tabs of `MenuTools.Place` along the top, always the same size, and a foot. A `WindowScreen` made with a
+  `Place` gets it; one made with a title is a dialog, as small as what is in it. A new place is a constant of `MenuTools.Place`, and nothing else has to know.
+- **The foot explains** (`HelpLine`, `Explained`). A widget that has more to say than fits on it implements `Explained`; whatever the mouse or the keyboard is on is said there in full, and read out.
+  So a list is a list of names, and nothing is cut off with dots to fit beside one. No screen of ours has tooltips any more. The foot has as many lines as the longest description takes.
+- **A line has no box.** `ClientUiTheme.row` draws only what is pointed at, on or chosen, through `Look.row`. Ink comes from `rowText`/`rowAside`, for a line, and `HEADING`/`ASIDE` on the window.
+  Off is quiet, on is lit in the accent, and that is the only thing that is. The colours of the categories are signs beside a name and nothing larger.
+- **`ClickGuiScreen`** has three widths: rail, list and settings side by side from 560 pixels of room, list and settings from 400, one at a time below. `ModuleBrowse` decides what is listed, without Minecraft, and
+  a search ignores the rail. Split is gone as a menu of its own; `Layout.parse("split")` is the window, so older files go on working.
+- **`SettingsPane`** and `ModuleRows.parts`: what many modules share and nobody touches is folded shut under a heading. Another such group is a constant of `ModuleRows.Group`.
+- **`ColumnPlan`** stacks the panels nobody has moved. `PANELS` keeps its name in the file; the menu says columns.
+- **HUD**: `Module.showsItself()` keeps widgets out of the list of modules. `HudLayoutManager.giveWay` lets a widget move out of another's way until a player has placed it; a skin that
+  has something in the lower left corner says so with `HudParts.lowerLeft()`.
+- `-PgameTests=` and `SMOKE_GROUP` take names of single tests as well as groups.
+
 ## 2.6.01 (2026-12-27)
 
 Swimming, rewritten (`Navigator.flatOut` and what follows it; `SwimGameTest` measures it in basins and over a real sea):
@@ -210,8 +228,8 @@ request. Sections below this one describe 26.2 and Baritone where they mention t
 **Interface** (`ui/`)
 - `ClientUiTheme` derives every colour from a theme's seven. `PixelShapes`, `Box` and
   `ui/components` draw everything; no screen uses a vanilla widget texture.
-- Three menus over the same `ModuleRows`: `ClickGuiScreen` (window), `PanelsGuiScreen`,
-  `SplitGuiScreen`. `MenuService` remembers which, in `agalarhack-menu.json`.
+- Two menus over the same `ModuleRows`: `ClickGuiScreen` (window) and `PanelsGuiScreen` (columns). A third, Split, went in
+  2.7.00. `MenuService` remembers which, in `agalarhack-menu.json`.
 - `KeyCapture` is the one place a key is captured, inline; every screen offers it input first.
 
 **Travelling** (`services/nav`, described in docs/FOUNDATION_SERVICES.md)

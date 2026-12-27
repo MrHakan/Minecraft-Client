@@ -304,6 +304,10 @@ public final class ModuleBrowserGameTest implements FabricClientGameTest {
             require(context.computeOnClient(client -> client.gui.screen().children().stream().anyMatch(child -> child instanceof TabButton tab && tab.here() && tab.getMessage().getString().equals(place))),
                     "the tab " + place + " did not lead there");
         }
+        // It was left with the settings of a module open, and comes back so.
+        require(context.computeOnClient(client -> browser(client).opened() == module("Aura")), "the menu did not come back the way it was left");
+        context.getInput().pressKey(InputConstants.KEY_ESCAPE);
+        context.waitTicks(1);
         clickLabel(context, "Columns");
         context.waitForScreen(PanelsGuiScreen.class);
         clickLabel(context, "Window");
@@ -339,6 +343,7 @@ public final class ModuleBrowserGameTest implements FabricClientGameTest {
     }
 
     private static void clickLabel(ClientGameTestContext context, String label) {
+        require(context.computeOnClient(client -> widgets(client).stream().anyMatch(widget -> widget.getMessage().getString().equals(label))), "nothing called " + label + " is on the screen");
         pointAt(context, client -> widgets(client).stream().filter(widget -> widget.getMessage().getString().equals(label)).findFirst().orElse(null), 0.5);
         context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
         context.waitTicks(3);

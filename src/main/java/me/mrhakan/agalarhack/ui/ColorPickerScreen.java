@@ -32,6 +32,7 @@ public final class ColorPickerScreen extends WindowScreen {
     }
 
     @Override protected int emblem() { return color | 0xFF000000; }
+    @Override protected String hint() { return "On the left what it was, on the right what it will be"; }
     @Override protected int bannerHeight() { return 25; }
 
     @Override

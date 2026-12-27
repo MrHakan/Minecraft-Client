@@ -27,6 +27,9 @@ public final class ClientUiTheme {
     /** The same three as {@link #TEXT}, {@link #MUTED} and {@link #ACCENT}, on something that is pointed at. */
     public static int HOT_TEXT, HOT_MUTED, HOT_ACCENT;
 
+    /** The ground of a line that is on, and what is written on it: as it lies there, and pointed at. */
+    private static final int[] LIT = new int[2], LIT_TEXT = new int[2], LIT_MUTED = new int[2];
+
     private static int radius;
     private static boolean shadows;
     private static boolean highContrast;
@@ -58,6 +61,11 @@ public final class ClientUiTheme {
             // With a palette it was not made for, a look may come to colours nobody can read.
             HOT_TEXT = readable(HOT_TEXT, PANEL_HOVER, ContrastRules.MINIMUM_RATIO);
             HOT_MUTED = readable(HOT_MUTED, PANEL_HOVER, ContrastRules.MINIMUM_RATIO);
+        }
+        for (int hot = 0; hot < 2; hot++) {
+            LIT[hot] = highContrast ? PANEL : mix(PANEL | 0xFF000000, ACCENT, hot == 1 ? 0.24 : 0.14);
+            LIT_TEXT[hot] = readable(TEXT, LIT[hot], ContrastRules.MINIMUM_RATIO);
+            LIT_MUTED[hot] = readable(MUTED, LIT[hot], ContrastRules.MINIMUM_RATIO);
         }
         HEADING = onGround(TEXT);
         ASIDE = onGround(MUTED);
@@ -248,15 +256,13 @@ public final class ClientUiTheme {
         if (used && look == null) g.fill(x + 1, y + height - 1, x + width - 1, y + height, ACCENT);
     }
 
-    private static int litFill(boolean hot) {
-        return highContrast ? PANEL : mix(PANEL | 0xFF000000, ACCENT, hot ? 0.24 : 0.14);
-    }
+    static int litFill(boolean hot) { return LIT[hot ? 1 : 0]; }
 
     /** What is written on a {@link #row}: loud when it is on, chosen or pointed at, and quiet otherwise. */
-    public static int rowText(boolean hot, boolean lit) { return hot && (!lit || hoverWins()) ? HOT_TEXT : lit ? TEXT : ASIDE; }
+    public static int rowText(boolean hot, boolean lit) { return hot && (!lit || hoverWins()) ? HOT_TEXT : lit ? LIT_TEXT[hot ? 1 : 0] : ASIDE; }
 
     /** What stands beside it, such as a key. */
-    public static int rowAside(boolean hot, boolean lit) { return hot && (!lit || hoverWins()) ? HOT_MUTED : lit ? MUTED : ASIDE; }
+    public static int rowAside(boolean hot, boolean lit) { return hot && (!lit || hoverWins()) ? HOT_MUTED : lit ? LIT_MUTED[hot ? 1 : 0] : ASIDE; }
 
     /** The faint light under a line of settings while the mouse is on it. What is written on it does not change. */
     public static void glimmer(GuiGraphicsExtractor g, int x, int y, int width, int height) {
@@ -334,6 +340,14 @@ public final class ClientUiTheme {
 
     /** A label as the style writes it. @param text English, or already in capitals */
     public static String label(String text) { return look != null ? look.label(text) : text; }
+
+    /** The same for a text in the language of the game, whose capitals have rules of their own. */
+    public static String translated(String text) { return look != null ? look.translated(text) : text; }
+
+    public static String translated(Font font, String text, int room) {
+        String loud = translated(text);
+        return truncate(font, font.width(loud) <= room ? loud : text, room);
+    }
 
     /** The same where there is only so much room: capitals are wide, and a whole word is worth more than a loud one. */
     public static String label(Font font, String text, int room) {

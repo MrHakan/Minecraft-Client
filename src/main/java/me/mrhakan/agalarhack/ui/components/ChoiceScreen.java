@@ -29,10 +29,10 @@ public final class ChoiceScreen extends WindowScreen {
     @Override
     protected void build() {
         for (String choice : choices) {
-            rows.fullRow(box -> List.of(UiButton.quiet(label.apply(choice), () -> {
+            rows.fullRow(box -> List.of(new GoalRow(box.x(), 0, box.width(), box.height(), label.apply(choice), "", () -> false, () -> {
                 selected.accept(choice);
                 onClose();
-            }).bounds(box.x(), 0, box.width(), box.height())));
+            }, null)));
         }
         if (choices.isEmpty()) rows.note("Nothing to choose from", "");
     }

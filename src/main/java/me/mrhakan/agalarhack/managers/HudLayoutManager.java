@@ -275,6 +275,9 @@ public class HudLayoutManager {
      */
     public void giveWay(String id, java.util.function.IntUnaryOperator offsetY) { givingWay.put(id, offsetY); }
 
+    /** How far a widget is from the top or the bottom, whichever it is held by, after it has made room. */
+    public int offsetY(String id) { return offsetY(id, get(id)); }
+
     private int offsetY(String id, WidgetState state) {
         var other = givingWay.get(id);
         WidgetState declared = defaults.get(id);
