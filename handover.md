@@ -2,7 +2,7 @@
 
 ## CURRENT STATE — 2.8.00 (2026-12-27)
 
-The first four steps of `docs/PATHFINDING_PLAN.md`, on top of 2.7.00, which the next section describes:
+All of `docs/PATHFINDING_PLAN.md`, on top of 2.7.00, which the next section describes:
 
 - **`Stride`** runs over whatever is not level. It lets `Body` run on along the route for 26 ticks, jumping in different ticks and aiming at different distances, thinks in jumps from landing to landing, and
   returns the best run tick by tick; `Navigator.strides` follows it, thinks again at every landing and whenever the player is not where the plan has them. It is pure: try a change in `StrideTest`, which takes half a second, and only then in `PaceGameTest`.
@@ -13,6 +13,13 @@ The first four steps of `docs/PATHFINDING_PLAN.md`, on top of 2.7.00, which the 
 - `Remembered` keeps the blocks of chunks that unload while somebody travels, packed as the game has them. Only plans see it (`Navigator.map`, not `survey`). `Lessons` keeps how far it has turned out to be from cells that led nowhere, for one goal.
 - `Navigator.holdOn` holds the jump key on the way up, because people do. Let go before landing: held, the game jumps by itself, and only ten ticks after the last time.
 - A dirt path is as high as farmland. Ask `LiveTerrain.field`, not the height.
+- **`Gaze` gives every stroke a shape of its own.** The hand's own time runs faster where it hurries (`haste`), and in that the stroke is as smooth as ever. The figures are fitted to `measure.py people`, small and wide turns apart and with a mark that
+  moves. A fit against a mark that stands still looked perfect in a unit test and came out fastest in the last tick in the client: judge strokes by `LikenessGameTest`.
+- **Turns take as long as people's now, so nothing may count on the view being there.** Keys go by eighths of a turn. Whoever sets off beside a drop faces the way first (`Navigator.brink`), before `Stride` as well: it thinks with an even turn. A place that relies on a quick
+  view fails one time in thirty; run the course sixty times before believing it (a loop in a scratch checkout).
+- An open door leaves 0.81 of a block, and somebody in the middle has 0.0125 to spare. `squeezesPast` goes by what is free, from the shapes. `Hands.place` leans further out when the hand rests and the crosshair is still beside it.
+- `RouteSearch.extra` holds `danger` and `blame` of a cell for the whole search. What depends on where one comes from has to go through `Terrain.blame(from, to)` (`Faults`), not in there.
+- `takeTime`/`hurry`: the next stretch is planned at 1.2 while walking, and at 1.4 from twelve blocks before the end. `Straight` lays level stretches along the line after a search and must never change what they cost.
 
 ## 2.7.00 (2026-12-27)
 
