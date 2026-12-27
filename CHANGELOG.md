@@ -12,7 +12,6 @@ publishes the section as the GitHub release notes.
   and it stops hopping along where running is faster.
 - **It no longer takes the very same way twice.** Every journey has a line of its own: round the other side of a tree, a little to the left over a meadow. About one stretch in five now leads somewhere else altogether, and the others
   are 0.2 blocks apart where they were 0.13. People are 0.42 to 0.85 apart; going that far cost 7 to 11% of the speed, and this costs about 3%. **Pathfinder → natural** off goes without.
-- It plans up to four times as quickly over hills: finished places are no longer looked at again for a tenth of a tick.
 
 ## [2.8.00] - 2026-12-27
 
