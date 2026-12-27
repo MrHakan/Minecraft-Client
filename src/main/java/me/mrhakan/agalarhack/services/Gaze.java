@@ -19,7 +19,7 @@ import java.util.SplittableRandom;
 public final class Gaze {
     /** How much of a hurry the hand is in, as a share of the time it would usually take. */
     public enum Pace {
-        CALM(1, 50), BRISK(0.75, 50), URGENT(0.5, 70);
+        CALM(1, 40), BRISK(0.75, 40), URGENT(0.5, 70);
         final double share;
         /** The furthest the hand gets in a tick, in degrees. */
         final double most;

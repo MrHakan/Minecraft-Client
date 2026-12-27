@@ -40,7 +40,7 @@ python3 tools/human-play/measure.py report vpt
   strokes, not all the time.
 
 In a single tick the view hardly ever moves far. Of the 207,767 ticks in which it moved at all, with no menu open, half moved it by less
-than 3.0 degrees, 90% by less than 12.5 and 99% by less than 34.1. 0.24% went beyond 50 degrees and 0.03% beyond 70. So 50 degrees is the
+than 3.0 degrees, 90% by less than 12.5 and 99% by less than 34.1. 0.24% went beyond 50 degrees and 0.03% beyond 70. So 40 degrees, which one tick in 250 goes beyond, is the
 most `Gaze` turns in a tick, and 70 in an emergency.
 
 `Gaze` is this and nothing else. The navigator, the harvester, AutoGrind and the errands ask for it through
