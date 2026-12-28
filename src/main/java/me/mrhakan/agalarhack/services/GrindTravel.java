@@ -99,6 +99,17 @@ final class GrindTravel {
 
     String movementProblem(String fallback) { return problem == null ? fallback : problem; }
 
+    /**
+     * Stops here, because what one was going to is in reach. Not in the middle of a jump: from up there one sees what is out of sight again once the feet are down, and
+     * whoever stopped for it would set off once more, jump, and stop, for ever. True once it has stopped.
+     */
+    boolean stopHere() {
+        var player = g.client.player;
+        if (g.navigator.active() && g.navigator.owns(GrindExecutor.OWNER) && !player.onGround() && !player.isInWater() && !player.onClimbable()) return false;
+        cancelMovement();
+        return true;
+    }
+
     void cancelMovement() {
         if (target != null) g.navigator.cancel(GrindExecutor.OWNER);
         target = null;

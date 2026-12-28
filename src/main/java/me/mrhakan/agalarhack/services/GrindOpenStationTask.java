@@ -78,7 +78,7 @@ final class GrindOpenStationTask implements TaskRunner.Task {
                     + " is out of reach or out of sight; switch on .grind travel or move closer.");
             return true;
         }
-        g.travel.cancelMovement();
+        if (!g.travel.stopHere()) return true;
         g.reach.aimAt(pos);
         if (!g.reach.aimedAt(pos)) return true;
         BlockHitResult hit = g.reach.hitTarget(pos);

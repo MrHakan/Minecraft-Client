@@ -767,7 +767,7 @@ final class SurvivalTasks {
             }
             BlockHitResult hit = placementHit();
             if (hit == null) { if (!g.travel.moveNear(pos)) blocked = g.travel.movementProblem("Move to a visible solid support beside " + GrindExecutor.coordinates(pos) + "."); return true; }
-            g.travel.cancelMovement();
+            if (!g.travel.stopHere()) return true;
             int hotbar = g.items.prepareHotbarItem(item);
             if (hotbar == -2) return true;
             if (hotbar < 0) { failure = "missing " + item; return false; }
@@ -860,7 +860,7 @@ final class SurvivalTasks {
             BlockHitResult hit = g.reach.hitTarget(pos);
             if (g.guard.swims() && g.travel.moveToUse(pos)) return true;
             if (!g.reach.withinReach(pos) || hit == null) { if (!g.travel.moveNear(pos)) blocked = g.travel.movementProblem("Move within sight of station at " + GrindExecutor.coordinates(pos) + "."); return true; }
-            g.travel.cancelMovement();
+            if (!g.travel.stopHere()) return true;
             int slot = -1;
             for (int i = 0; i < 9; i++) if (g.inventory.stackAt(i).isEmpty() || !(g.inventory.stackAt(i).getItem() instanceof net.minecraft.world.item.BlockItem)) { slot = i; break; }
             if (slot < 0) { blocked = "Free a hotbar slot to interact with the station."; return true; }
@@ -1066,7 +1066,7 @@ final class SurvivalTasks {
         final GrindExecutor g; final BlockPos origin; final BuildTask build;
         int wait, rounds; String blocked; boolean clearing;
         PortalTask(GrindExecutor g, BlockPos origin) { this.g = g; this.origin = origin; build = new BuildTask(g, origin, SurvivalBlueprint.portal(), "Nether portal"); }
-        public String name() { return "build and light Nether portal"; }
+        public String name() { return build.satisfied() ? "light Nether portal" : "build Nether portal " + build.index + "/" + build.blueprint.size(); }
         public boolean satisfied() { return g.client.level.getBlockState(origin.offset(1, 1, 0)).is(Blocks.NETHER_PORTAL); }
         public int budgetTicks() { return 60_000; }
         public boolean tick() {
@@ -1088,7 +1088,7 @@ final class SurvivalTasks {
             }
             BlockPos bottom = origin.offset(1, 0, 0);
             if (!g.reach.withinReach(bottom) || g.reach.hitTarget(bottom) == null) { if (!g.travel.moveNear(bottom)) blocked = g.travel.movementProblem("Move near the portal frame to light it."); return true; }
-            g.travel.cancelMovement();
+            if (!g.travel.stopHere()) return true;
             int slot = g.items.prepareHotbarItem("flint_and_steel"); if (slot < 0) return true;
             if (!g.inventory.select(OWNER, PRIORITY, slot, false, true)) return true;
             g.reach.aimAt(bottom); if (!g.reach.aimedAt(bottom)) return true;
