@@ -678,7 +678,7 @@ Equips the best available armour using the shared inventory transfer channel
 
 ### AutoEat
 
-Automatically eats food from the hotbar when hunger is low
+Automatically eats food from the hotbar when hunger is low, except what does harm
 
 | Setting | Default | Values | Description |
 | --- | --- | --- | --- |

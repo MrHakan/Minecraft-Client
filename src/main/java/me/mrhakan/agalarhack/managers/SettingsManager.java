@@ -31,7 +31,7 @@ public class SettingsManager {
     private byte[] known;
     /** The modules of this game as they were then. What is different from it now is what the player has changed since. */
     private JsonObject written;
-    private boolean failing;
+    private boolean failing, toldOfAnother;
 
     private Map<String, Settings> readSettings() {
         writable = true;
@@ -51,7 +51,7 @@ public class SettingsManager {
         } catch (com.google.gson.JsonParseException | IllegalArgumentException e) {
             AgalarHackClient.LOGGER.error("Malformed config", e);
             inFile = new JsonObject();
-            writable = backupBrokenConfig();
+            writable = putBrokenAside("Your settings were broken and begin anew.");
         } catch (IOException e) {
             writable = false;
             AgalarHackClient.LOGGER.error("Cannot read config; writes are disabled to preserve it", e);
@@ -83,12 +83,13 @@ public class SettingsManager {
             JsonObject next = inFile.deepCopy();
             ConfigMerge.lay(next, written, now);
             byte[] bytes = gson.toJson(ConfigCodec.encode(next)).getBytes(StandardCharsets.UTF_8);
-            if (!Arrays.equals(bytes, known)) SafeFile.write(configPath, bytes);
+            if (!Arrays.equals(bytes, known) || Files.notExists(configPath)) SafeFile.write(configPath, bytes);
             inFile = next;
             known = bytes;
             written = now;
             failing = false;
-            if (another) FileNotices.tell("Another game from the same folder saves its settings as well. What you change is saved in both, and for the same setting the last one counts.");
+            if (another && !toldOfAnother) FileNotices.tell("Another game from the same folder saves its settings as well. What you change is saved in both, and for the same setting the last one counts.");
+            toldOfAnother |= another;
         } catch (IOException | RuntimeException e) {
             AgalarHackClient.LOGGER.warn("[Agalar Hack] Failed to write config", e);
             if (!failing) FileNotices.tell("Your settings cannot be saved: " + e.getMessage() + ". What you change now is gone after this game.");
@@ -96,7 +97,7 @@ public class SettingsManager {
         }
     }
 
-    /** Reads the file again if somebody else has written it since. Whoever deleted it gets all of it anew. */
+    /** Reads the file again if somebody else has written it since. */
     private boolean takeUpAnother() throws IOException {
         if (known == null || !Files.isRegularFile(configPath)) return false;
         byte[] there = read();
@@ -107,15 +108,16 @@ public class SettingsManager {
             writable = false;
             throw new IOException("a newer version of this mod uses the same folder", e);
         } catch (com.google.gson.JsonParseException | IllegalArgumentException e) {
-            if (!backupBrokenConfig()) throw new IOException("the file is broken and cannot be moved away", e);
+            if (!putBrokenAside("The file with your settings was broken by something else and is written anew.")) throw new IOException("the file is broken and cannot be moved away", e);
+            return false;
         }
         return true;
     }
 
-    private boolean backupBrokenConfig() {
+    private boolean putBrokenAside(String what) {
         try {
             Path backup = SafeFile.putAside(configPath);
-            FileNotices.tell("Your settings were broken and begin anew. The broken file is kept as " + backup.getFileName() + ".");
+            FileNotices.tell(what + " The broken one is kept as " + backup.getFileName() + ".");
             return true;
         } catch (IOException backupError) {
             AgalarHackClient.LOGGER.error("Could not back up broken config", backupError);

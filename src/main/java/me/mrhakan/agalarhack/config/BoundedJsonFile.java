@@ -17,7 +17,7 @@ public final class BoundedJsonFile<T> {
     private final int limit;
     private final Function<String, T> decode;
     private final Function<T, String> encode;
-    private boolean writable;
+    private boolean writable, toldOfAnother;
     /** The file as it was read or written here last, or null while there is none. */
     private byte[] known;
     private static volatile Consumer<String> notices = message -> { };
@@ -82,7 +82,8 @@ public final class BoundedJsonFile<T> {
         if (Files.exists(path) && stale()) {
             Path other = path.resolveSibling(path.getFileName() + ".other");
             SafeFile.write(other, Files.readAllBytes(path));
-            notices.accept("Another game has written " + path.getFileName() + " as well. What it wrote is kept as " + other.getFileName() + ".");
+            if (!toldOfAnother) notices.accept("Another game has written " + path.getFileName() + " as well. What it wrote is kept as " + other.getFileName() + ".");
+            toldOfAnother = true;
         }
         SafeFile.write(path, bytes);
         known = bytes;

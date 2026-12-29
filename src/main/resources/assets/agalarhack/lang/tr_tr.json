@@ -44,7 +44,7 @@
   "agalarhack.module.sprint.description": "Vanilya koşma koşullarına uyarak otomatik olarak öne koşar",
   "agalarhack.module.step.description": "Daha yüksek bloklara çıkmanı sağlar; kapatıldığında orijinal adım yüksekliğini geri yükler",
   "agalarhack.module.autoarmor.description": "Paylaşılan envanter aktarım kanalını kullanarak mevcut en iyi zırhı kuşanır",
-  "agalarhack.module.autoeat.description": "Açlık düştüğünde hotbardaki yiyeceği otomatik olarak yer",
+  "agalarhack.module.autoeat.description": "Açlık düştüğünde hotbardaki yiyeceği otomatik olarak yer, zararlı olanlar dışında",
   "agalarhack.module.autorefill.description": "Azalan hotbar yığınlarını tükenmeden önce envanterden tamamlar",
   "agalarhack.module.autorespawn.description": "Yapılandırılabilir bir gecikmeden sonra otomatik olarak yeniden doğar",
   "agalarhack.module.autototem.description": "Ölümsüzlük totemini yan elde tutar ve kaç tane kaldığını bildirir",
