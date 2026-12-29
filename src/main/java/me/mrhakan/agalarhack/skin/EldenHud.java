@@ -1,6 +1,6 @@
 package me.mrhakan.agalarhack.skin;
 
-import me.mrhakan.agalarhack.AgalarHackClient;
+import me.mrhakan.agalarhack.ui.Box;
 import me.mrhakan.agalarhack.ui.ClientUiTheme;
 import me.mrhakan.agalarhack.ui.EldenStyle;
 import me.mrhakan.agalarhack.ui.EldenStyle.Piece;
@@ -35,13 +35,7 @@ final class EldenHud extends HudDrawing {
 
     // ---------------------------------------------------------------------------------------- bars
 
-    /** Under the client's own name, where that is in the same corner. */
-    private static int top(GuiGraphicsExtractor g) {
-        var name = AgalarHackClient.HUD_LAYOUT.get("branding");
-        if (name == null || !name.visible) return 7;
-        int x = AgalarHackClient.HUD_LAYOUT.resolveX("branding", g.guiWidth(), 100), y = AgalarHackClient.HUD_LAYOUT.resolveY("branding", g.guiHeight(), 12);
-        return x < 150 && y < 30 ? y + 17 : 7;
-    }
+    private static int top(GuiGraphicsExtractor g) { return underName(g, 7); }
 
     /** One bar and its reading. Longer for whoever has more, up to a point. */
     private static void bar(GuiGraphicsExtractor g, int row, double now, double behind, double most, int length, int colour, String text) {
@@ -52,6 +46,7 @@ final class EldenHud extends HudDrawing {
         g.pose().translate(x + length + 4, y + 1.2f).scale(0.72f, 0.72f);
         g.text(font, text, 0, 0, 0xFFD9CFAF, true);
         g.pose().popMatrix();
+        occupy(x, y, length + 5 + Mth.ceil(font.width(text) * 0.72f), BAR);
     }
 
     static int length(double most) { return (int) Math.clamp(60 + most * 2, 70, 170); }
@@ -70,6 +65,7 @@ final class EldenHud extends HudDrawing {
         int colour = switch (condition(player)) { case WITHERED -> ASHES; case POISONED -> SICK; case FROZEN -> BREATH; case WELL -> BLOOD; };
         EldenStyle.draw(g, Piece.DISC, LEFT, top(g), EMBLEM, EMBLEM, ClientUiTheme.withAlpha(EldenStyle.NIGHT, 0xB8));
         EldenStyle.draw(g, Piece.EMBLEM, LEFT, top(g), EMBLEM, EMBLEM, EldenStyle.GOLD);
+        occupy(LEFT, top(g), EMBLEM, EMBLEM);
         bar(g, 0, left, trail, most, length(most), colour, HudFigures.of(left, most, extra));
         // What takes the blow first lies over the end of the bar like a sheen of gold.
         if (extra > 0) EldenStyle.draw(g, Piece.HAIRLINE, LEFT + EMBLEM + 2, top(g) + 1, Math.min(length(most), extra * 6), 2, EldenStyle.PALE);
@@ -127,6 +123,7 @@ final class EldenHud extends HudDrawing {
         EldenStyle.draw(g, Piece.DIAMOND_HOLLOW, x + 5, y + 4, 8, 8, EldenStyle.GOLD);
         EldenStyle.draw(g, Piece.DIAMOND, x + 7, y + 6, 4, 4, EldenStyle.PALE);
         g.text(font, text, x + width - 6 - font.width(text), y + 4, EldenStyle.CREAM, false);
+        occupy(x, y, width, 16);
     }
 
     @Override
@@ -170,8 +167,6 @@ final class EldenHud extends HudDrawing {
     private static final int WIDE = 170;
     private static final String[] WINDS = { "S", "W", "N", "E" };
 
-    @Override public int bossesDown() { return 16; }
-
     /** The half of the horizon that is ahead, on a line that fades out to both sides. */
     @Override
     public void more(GuiGraphicsExtractor g) {
@@ -180,12 +175,17 @@ final class EldenHud extends HudDrawing {
         var font = client.font;
         float yaw = client.getCameraEntity().getViewYRot(g.deltaTracker().getGameTimeDeltaPartialTick(true));
         int middle = middle(g), y = 14;
-        EldenStyle.draw(g, Piece.HAIRLINE, middle - WIDE / 2, y - 1, WIDE, 2, 0xFFD9CFAF);
+        // In a narrow window the client's name reaches further than to where it would begin.
+        Box name = name(g.guiWidth(), g.guiHeight());
+        int wide = name == null ? WIDE : Math.min(WIDE, 2 * (middle - name.right() - 4));
+        if (wide < 40) return;
+        occupy(middle - wide / 2, 2, wide, 15);
+        EldenStyle.draw(g, Piece.HAIRLINE, middle - wide / 2, y - 1, wide, 2, 0xFFD9CFAF);
         EldenStyle.draw(g, Piece.DIAMOND, middle - 2, y - 2, 5, 5, EldenStyle.CREAM);
         for (int tick = 0; tick < 24; tick++) {
             double away = Mth.wrapDegrees(tick * 15 - yaw), share = away / 90;
             if (Math.abs(share) >= 1) continue;
-            int x = middle + (int) Math.round(share * WIDE / 2), alpha = (int) (230 * Math.min(1, (1 - Math.abs(share)) * 2.2));
+            int x = middle + (int) Math.round(share * wide / 2), alpha = (int) (230 * Math.min(1, (1 - Math.abs(share)) * 2.2));
             boolean wind = tick % 6 == 0;
             g.fill(x, y - (wind ? 3 : 2), x + 1, y + (wind ? 3 : 1), ClientUiTheme.withAlpha(0xD9CFAF, alpha * (wind ? 10 : 5) / 10));
             if (wind && alpha > 16) g.text(font, WINDS[tick / 6], x - font.width(WINDS[tick / 6]) / 2, y - 12, ClientUiTheme.withAlpha(0xE6DFC8, alpha), true);

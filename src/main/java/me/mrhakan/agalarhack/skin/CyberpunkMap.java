@@ -4,15 +4,14 @@ import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.GpuFormat;
 import com.mojang.renderpearl.api.textures.FilterMode;
+import java.lang.ref.WeakReference;
 import me.mrhakan.agalarhack.AgalarHackClient;
-import me.mrhakan.agalarhack.managers.HudLayoutManager.Anchor;
-import me.mrhakan.agalarhack.services.ClientServices;
 import me.mrhakan.agalarhack.services.Translations;
 import me.mrhakan.agalarhack.services.WorldClock;
+import me.mrhakan.agalarhack.ui.Box;
 import me.mrhakan.agalarhack.ui.ClientUiTheme;
 import me.mrhakan.agalarhack.ui.CyberpunkStyle;
 import me.mrhakan.agalarhack.ui.CyberpunkStyle.Piece;
-import me.mrhakan.agalarhack.ui.hud.HudRegistry;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -22,7 +21,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
-import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.state.BlockState;
@@ -48,7 +46,8 @@ final class CyberpunkMap {
     private final BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
     private NativeImage pixels;
     private TextureResources texture;
-    private ClientLevel seen;
+    /** Not kept from going when the player leaves it. */
+    private WeakReference<ClientLevel> seen = new WeakReference<>(null);
     private int row, fromX, fromZ, shownX, shownZ;
     private boolean ready;
     private long lookedAt;
@@ -66,18 +65,10 @@ final class CyberpunkMap {
         if (client.level == null || g.guiWidth() < 360 || g.guiHeight() < 200) return;
         look(client.level, player);
         if (!ready) return;
-        int x = g.guiWidth() - SIZE - 8, y = 6;
-        for (MobEffectInstance effect : player.getActiveEffects()) if (effect.showIcon()) y = Math.max(y, effect.getEffect().value().isBeneficial() ? 30 : 56);
-        // The list of modules starts in the same corner. A short one goes on top, and beside a long one there is room.
-        var list = ClientServices.registry().find(HudRegistry.class).map(registry -> registry.get("modules")).orElse(null);
-        var place = AgalarHackClient.HUD_LAYOUT.get("modules");
-        var options = AgalarHackClient.moduleManager.getModule("ModuleList");
-        if (list != null && place.visible && place.anchor == Anchor.TOP_RIGHT && options != null && options.isToggled()) {
-            int width = list.width().getAsInt(), height = list.height().getAsInt(), listY = AgalarHackClient.HUD_LAYOUT.resolveY("modules", g.guiHeight(), height);
-            if (listY + height + 6 <= g.guiHeight() / 4) y = Math.max(y, listY + height + 6);
-            else if (listY < y + SIZE + 14) x = Math.min(x, AgalarHackClient.HUD_LAYOUT.resolveX("modules", g.guiWidth(), width) - SIZE - 12);
-        }
-        if (y + SIZE + 22 < scores) draw(g, client.level, player, x, y);
+        // With its frame, and two lines of text under it. The list of modules starts in the same corner: a short one goes on top, and
+        // beside a long one there is room.
+        Box at = AgalarHackClient.HUD_LAYOUT.placeOnScreen("map", new Box(g.guiWidth() - SIZE - 9, 5, SIZE + 2, SIZE + 21));
+        if (at != null && at.bottom() < scores) draw(g, client.level, player, at.x() + 1, at.y() + 1);
     }
 
     private void draw(GuiGraphicsExtractor g, ClientLevel level, Player player, int x, int y) {
@@ -133,8 +124,8 @@ final class CyberpunkMap {
     // ------------------------------------------------------------------------------------- looking
 
     private void look(ClientLevel level, Player player) {
-        if (level != seen) {
-            seen = level;
+        if (level != seen.get()) {
+            seen = new WeakReference<>(level);
             ready = false;
             row = 0;
         }

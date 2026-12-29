@@ -27,6 +27,8 @@ final class RedactedHud extends HudDrawing {
 
     private RedactedHud() { }
 
+    @Override public int chatUp(int width) { return mortal() ? STRIPS - 38 : 0; }
+
     // -------------------------------------------------------------------------------------- strips
 
     /** A strip with a sign on its left end. @return how wide it is */
@@ -62,10 +64,13 @@ final class RedactedHud extends HudDrawing {
                 -1.6 + (shaking ? (time / 70 % 3 - 1) * 1.4 : 0));
     }
 
+    /** The armour begins where the health ends. */
+    private static int armorAt(GuiGraphicsExtractor g, Player player) { return middle(g) - HALF + widthOf(healthOf(player)) + GAP; }
+
     @Override public void armor(GuiGraphicsExtractor g) {
         Player player = player();
         if (player == null || player.getArmorValue() <= 0) return;
-        strip(g, middle(g) - HALF + widthOf(healthOf(player)) + GAP, g.guiHeight() - STRIPS, Sign.VEST, Integer.toString(player.getArmorValue()), HudFigures.PALE, false, 1.4);
+        strip(g, armorAt(g, player), g.guiHeight() - STRIPS, Sign.VEST, Integer.toString(player.getArmorValue()), HudFigures.PALE, false, 1.4);
     }
 
     @Override public void food(GuiGraphicsExtractor g) {
@@ -102,8 +107,10 @@ final class RedactedHud extends HudDrawing {
         var font = Minecraft.getInstance().font;
         String text = Integer.toString(player.experienceLevel);
         int width = font.width(text) + 12, x = middle(g) - width / 2, top = g.guiHeight() - STRIPS + 1;
+        // Health and armour together can reach beyond the middle.
+        if (player() != null && player().getArmorValue() > 0) x = Math.max(x, armorAt(g, player()) + widthOf(Integer.toString(player().getArmorValue())) + GAP);
         g.pose().pushMatrix();
-        g.pose().rotateAbout((float) Math.toRadians(-2), middle(g), top + 6);
+        g.pose().rotateAbout((float) Math.toRadians(-2), x + width / 2f, top + 6);
         RedactedStyle.tape(g, x, top, width, 12, HudFigures.YELLOW);
         g.text(font, text, x + 6, top + 2, RedactedStyle.INK, false);
         g.pose().popMatrix();

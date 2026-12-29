@@ -119,6 +119,9 @@ class MixinTargetsTest {
             new Field("net.minecraft.client.Minecraft", "lastActiveTime", long.class),
             new Field("net.minecraft.client.renderer.PostChain", "passes", List.class),
             new Field("net.minecraft.client.renderer.PostPass", "customUniforms", java.util.Map.class),
+            new Field("net.minecraft.client.gui.components.ChatComponent", "trimmedMessages", List.class),
+            new Field("net.minecraft.client.gui.components.ChatComponent", "chatScrollbarPos", int.class),
+            new Field("net.minecraft.client.gui.components.BossHealthOverlay", "events", java.util.Map.class),
             new Field("net.minecraft.client.gui.Hud", "toolHighlightTimer", int.class),
             new Field("net.minecraft.client.gui.Hud", "lastToolHighlight", net.minecraft.world.item.ItemStack.class));
 

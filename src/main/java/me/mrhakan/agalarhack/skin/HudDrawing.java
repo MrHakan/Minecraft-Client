@@ -1,7 +1,12 @@
 package me.mrhakan.agalarhack.skin;
 
+import java.util.ArrayList;
+import java.util.List;
+import me.mrhakan.agalarhack.AgalarHackClient;
 import me.mrhakan.agalarhack.mixin.HudAccessor;
 import me.mrhakan.agalarhack.skin.HudFigures.Condition;
+import me.mrhakan.agalarhack.ui.Box;
+import me.mrhakan.agalarhack.ui.Hud;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -14,6 +19,34 @@ import net.minecraft.world.item.ItemStack;
 
 /** What any HUD has to know about the player, and how the game shows an item in a slot. */
 abstract class HudDrawing implements Skin.HudParts {
+    /** What the parts have drawn in this frame, in the corners and along the upper edge. */
+    private static final List<Box> OCCUPIED = new ArrayList<>();
+
+    static void begin() { OCCUPIED.clear(); }
+    static List<Box> occupied() { return OCCUPIED; }
+    /** Says that there is something now where the game's own HUD has nothing. */
+    static void occupy(int x, int y, int width, int height) { if (width > 0 && height > 0) OCCUPIED.add(new Box(x, y, width, height)); }
+
+    /** Whether the game shows health at all, and with it everything else that is put on the glass. */
+    static boolean mortal() {
+        var mode = Minecraft.getInstance().gameMode;
+        return mode != null && mode.canHurtPlayer() && player() != null;
+    }
+
+    /** The client's own name in pixels of the screen, or null while it is not in the upper left corner. */
+    static Box name(int screenWidth, int screenHeight) {
+        var layout = AgalarHackClient.HUD_LAYOUT;
+        if (!layout.get("branding").visible) return null;
+        Box at = layout.onScreen(layout.usual("branding", screenWidth, screenHeight, Hud.brandingWidth(), Hud.BRANDING_HEIGHT));
+        return at.x() < 150 && at.y() < 30 ? at : null;
+    }
+
+    /** Where bars in the upper left corner begin: under that name. @param edge or else so far from the edge of the screen */
+    static int underName(GuiGraphicsExtractor g, int edge) {
+        Box name = name(g.guiWidth(), g.guiHeight());
+        return name == null ? edge : name.bottom() + 5;
+    }
+
     static int middle(GuiGraphicsExtractor g) { return g.guiWidth() / 2; }
 
     /** Whoever the camera is on, if that is a player. */

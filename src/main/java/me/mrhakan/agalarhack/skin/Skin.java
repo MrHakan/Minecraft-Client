@@ -68,7 +68,10 @@ interface Skin {
     /** What becomes of the sounds of the game, or null when they stay as they are. What it brings itself is listed in {@code sounds.json} in its folder. */
     default SoundMood sounds() { return null; }
 
-    /** The parts of the HUD a skin draws itself. Each is called when the game would have drawn its own. */
+    /**
+     * The parts of the HUD a skin draws itself. Each is called when the game would have drawn its own. Whatever it has where the game
+     * has nothing, it says to {@link HudDrawing#occupy}, and the bars of bosses and the client's widgets keep clear of that.
+     */
     interface HudParts {
         void hotbar(GuiGraphicsExtractor g);
         void health(GuiGraphicsExtractor g);
@@ -80,9 +83,7 @@ interface Skin {
         void heldItem(GuiGraphicsExtractor g);
         /** Whatever this HUD has that the game's has not. */
         default void more(GuiGraphicsExtractor g) { }
-        /** How much lower the bars of bosses have to be, to make room for that. */
-        default int bossesDown() { return 0; }
-        /** How much of the lower left corner this HUD has something in, counted from the bottom. */
-        default int lowerLeft() { return 0; }
+        /** How much higher the chat has to be than in the game, where it ends just over the hearts. @param width of the screen */
+        default int chatUp(int width) { return 0; }
     }
 }

@@ -66,21 +66,6 @@ public class Hud implements HudElement {
                 new me.mrhakan.agalarhack.managers.HudLayoutManager.WidgetState(me.mrhakan.agalarhack.managers.HudLayoutManager.Anchor.TOP_LEFT,8,150,false));
         registry.register(new me.mrhakan.agalarhack.ui.hud.HudRegistry.Component("radar","Radar",()->RADAR,()->RADAR,event->renderRadar(event.graphics())),
                 new me.mrhakan.agalarhack.managers.HudLayoutManager.WidgetState(me.mrhakan.agalarhack.managers.HudLayoutManager.Anchor.TOP_RIGHT,8,120,true));
-        // The list of modules hangs down in the same corner, and is as long as what is on.
-        AgalarHackClient.HUD_LAYOUT.giveWay("radar", usual -> {
-            var place = AgalarHackClient.HUD_LAYOUT.get("modules");
-            var list = AgalarHackClient.moduleManager.getModule("ModuleList");
-            boolean above = place.visible && place.anchor == me.mrhakan.agalarhack.managers.HudLayoutManager.Anchor.TOP_RIGHT && list != null && list.isToggled();
-            return above ? Math.max(usual, place.offsetY + moduleList.height() + 6) : usual;
-        });
-        // And the lines under the keys are as many as there is to say.
-        AgalarHackClient.HUD_LAYOUT.giveWay("keystrokes", usual -> {
-            var place = AgalarHackClient.HUD_LAYOUT.get("info");
-            boolean below = !infoLines.isEmpty() && place.visible && place.anchor == me.mrhakan.agalarhack.managers.HudLayoutManager.Anchor.BOTTOM_LEFT;
-            return below ? Math.max(usual, AgalarHackClient.HUD_LAYOUT.offsetY("info") + infoHeight + 6) : usual;
-        });
-        AgalarHackClient.HUD_LAYOUT.giveWay("info", usual -> Math.max(usual,
-                Math.max(me.mrhakan.agalarhack.skin.GameHud.lowerLeft(), besideHotbar() < NARROW ? OVER_HEARTS : 0)));
         registry.register(new me.mrhakan.agalarhack.ui.hud.HudRegistry.Component("keystrokes","Keystrokes",()->KEYS_WIDTH,()->KEYS_HEIGHT,event->renderKeystrokes(event.graphics())),
                 new me.mrhakan.agalarhack.managers.HudLayoutManager.WidgetState(me.mrhakan.agalarhack.managers.HudLayoutManager.Anchor.BOTTOM_LEFT,8,60,true));
         textComponent("direction","Direction","Facing",()->Minecraft.getInstance().player==null?"Facing --":"Facing "+Minecraft.getInstance().player.getDirection());
@@ -98,12 +83,11 @@ public class Hud implements HudElement {
      */
     private static final int INFO_WIDTH = 150, INFO_HEIGHT = 48, TARGET_WIDTH = 155, TARGET_HEIGHT = 120,
             MOVEMENT_WIDTH = 132, MOVEMENT_HEIGHT = 48;
-    /** Half the hotbar and a little air. */
-    private static final int HOTBAR = 97;
-    /** With less than this beside the hotbar the lines go over it, clear of hearts and armour. */
-    private static final int NARROW = 110, OVER_HEARTS = 62, OVER_HOTBAR = 50;
+    /** With less than this beside the hotbar the lines go over it. */
+    private static final int NARROW = 110, OVER_HOTBAR = 50;
+    /** Air between two that stand beside each other. */
+    private static final int AIR = 6;
 
-    private static int besideHotbar() { return AgalarHackClient.HUD_LAYOUT.logicalWidth(Minecraft.getInstance().getWindow().getGuiScaledWidth()) / 2 - HOTBAR; }
     private int infoWidth = INFO_WIDTH, infoHeight = INFO_HEIGHT;
     private int targetWidth = TARGET_WIDTH, targetHeight = TARGET_HEIGHT;
     private int movementWidth = MOVEMENT_WIDTH, movementHeight = MOVEMENT_HEIGHT;
@@ -257,7 +241,9 @@ public class Hud implements HudElement {
         var mc = Minecraft.getInstance();
         if (!(AgalarHackClient.moduleManager.getModule("Radar") instanceof me.mrhakan.agalarhack.module.render.Radar radar)
                 || !radar.isToggled() || mc.player == null) return;
-        int x = AgalarHackClient.HUD_LAYOUT.resolveX("radar", g.guiWidth(), RADAR), y = AgalarHackClient.HUD_LAYOUT.resolveY("radar", g.guiHeight(), RADAR);
+        var at = AgalarHackClient.HUD_LAYOUT.place("radar", g.guiWidth(), g.guiHeight(), RADAR, RADAR);
+        if (at == null) return;
+        int x = at.x(), y = at.y();
         int cx = x + RADAR / 2, cy = y + RADAR / 2, reach = RADAR / 2 - 4;
         ClientUiTheme.surface(g, x, y, RADAR, RADAR, ClientUiTheme.PANEL, ClientUiTheme.BORDER);
         g.fill(cx, y + 4, cx + 1, y + RADAR - 4, ClientUiTheme.withAlpha(ClientUiTheme.TEXT, 0x20));
@@ -275,8 +261,9 @@ public class Hud implements HudElement {
         var mc = Minecraft.getInstance();
         if (!(AgalarHackClient.moduleManager.getModule("Keystrokes") instanceof me.mrhakan.agalarhack.module.render.Keystrokes keys)
                 || !keys.isToggled() || mc.player == null) return;
-        int x = AgalarHackClient.HUD_LAYOUT.resolveX("keystrokes", g.guiWidth(), KEYS_WIDTH);
-        int y = AgalarHackClient.HUD_LAYOUT.resolveY("keystrokes", g.guiHeight(), KEYS_HEIGHT);
+        var at = AgalarHackClient.HUD_LAYOUT.place("keystrokes", g.guiWidth(), g.guiHeight(), KEYS_WIDTH, KEYS_HEIGHT);
+        if (at == null) return;
+        int x = at.x(), y = at.y();
         key(g, x + KEY + 2, y, KEY, KEY, mc.options.keyUp, null);
         key(g, x, y + KEY + 2, KEY, KEY, mc.options.keyLeft, null);
         key(g, x + KEY + 2, y + KEY + 2, KEY, KEY, mc.options.keyDown, null);
@@ -378,22 +365,22 @@ public class Hud implements HudElement {
         }),new me.mrhakan.agalarhack.managers.HudLayoutManager.WidgetState(me.mrhakan.agalarhack.managers.HudLayoutManager.Anchor.TOP_LEFT,8,90+registry.ids().size()*12,false));
     }
 
-    private final List<HudLine> infoLines = new ArrayList<>();
-
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || AgalarHackClient.moduleManager == null) {
             return;
         }
+        int width = graphics.guiWidth(), height = graphics.guiHeight();
+        AgalarHackClient.HUD_LAYOUT.begin(me.mrhakan.agalarhack.skin.GameHud.taken(width, height), width, height);
         registry.render(new me.mrhakan.agalarhack.events.ClientEvents.HudRender(graphics));
     }
 
     private void renderBranding(GuiGraphicsExtractor graphics, Minecraft mc) {
         if (!AgalarHackClient.HUD_LAYOUT.get("branding").visible) return;
         Font font = mc.font;
-        int x = AgalarHackClient.HUD_LAYOUT.resolveX("branding", graphics.guiWidth(), brandingWidth());
-        int y = AgalarHackClient.HUD_LAYOUT.resolveY("branding", graphics.guiHeight(), BRANDING_HEIGHT);
+        var at = AgalarHackClient.HUD_LAYOUT.placeAnyway("branding", graphics.guiWidth(), graphics.guiHeight(), brandingWidth(), BRANDING_HEIGHT);
+        int x = at.x(), y = at.y();
         if (ClientUiTheme.look() != null) {
             ClientUiTheme.look().brand(graphics, font, AgalarHackClient.NAME, AgalarHackClient.VERSION, x, y, BRANDING_HEIGHT);
             return;
@@ -405,9 +392,9 @@ public class Hud implements HudElement {
         graphics.text(font, AgalarHackClient.VERSION, x + 20 + font.width(AgalarHackClient.NAME), y + 2, ClientUiTheme.MUTED, true);
     }
 
-    private static final int BRANDING_HEIGHT = 12;
+    public static final int BRANDING_HEIGHT = 12;
 
-    private static int brandingWidth() {
+    public static int brandingWidth() {
         Font font = Minecraft.getInstance().font;
         return 20 + font.width(AgalarHackClient.NAME) + font.width(AgalarHackClient.VERSION);
     }
@@ -416,39 +403,58 @@ public class Hud implements HudElement {
     private void renderInfo(GuiGraphicsExtractor graphics, Minecraft mc) {
         if (!AgalarHackClient.HUD_LAYOUT.get("info").visible) return;
         Font font = mc.font;
-        infoLines.clear();
+        List<HudLine> all = new ArrayList<>();
         for (Module mod : AgalarHackClient.moduleManager.getModuleList()) {
-            if (mod.isToggled() && mod instanceof HudInfoProvider provider) infoLines.addAll(provider.getHudLines());
+            if (mod.isToggled() && mod instanceof HudInfoProvider provider) all.addAll(provider.getHudLines());
         }
-        if (infoLines.isEmpty()) {
+        if (all.isEmpty()) {
             infoWidth = INFO_WIDTH; infoHeight = INFO_HEIGHT;
             return;
         }
-        // Beside the hotbar and not over it, for as long as it is down there.
-        var place = AgalarHackClient.HUD_LAYOUT.get("info");
+        var layout = AgalarHackClient.HUD_LAYOUT;
+        var place = layout.get("info");
         boolean low = place.anchor == me.mrhakan.agalarhack.managers.HudLayoutManager.Anchor.BOTTOM_LEFT || place.anchor == me.mrhakan.agalarhack.managers.HudLayoutManager.Anchor.BOTTOM_RIGHT;
-        boolean over = AgalarHackClient.HUD_LAYOUT.offsetY("info") >= OVER_HOTBAR;
-        int limit = !low ? Integer.MAX_VALUE : over ? AgalarHackClient.HUD_LAYOUT.logicalWidth(graphics.guiWidth()) / 2 : besideHotbar() - place.offsetX;
-        for (int i = infoLines.size() - 1; i >= 0; i--) {
-            HudLine line = infoLines.get(i);
-            List<String> parts = me.mrhakan.agalarhack.ui.hud.HudText.parts(line.text(), limit, font::width);
-            if (parts.size() == 1) continue;
-            infoLines.remove(i);
-            for (int part = parts.size() - 1; part >= 0; part--) infoLines.add(i, new HudLine(parts.get(part), line.color()));
+        int half = layout.logicalWidth(graphics.guiWidth()) / 2, beside = half - (int) Math.ceil(me.mrhakan.agalarhack.skin.GameHud.hotbarReach(!right(place)) / layout.scale()) - AIR;
+        List<HudLine> lines;
+        Box at;
+        if (layout.moved("info")) {
+            // Wherever somebody has put them: beside the hotbar and not over it, for as long as it is down there.
+            lines = broken(all, !low ? Integer.MAX_VALUE : place.offsetY >= OVER_HOTBAR ? half : beside - place.offsetX, font);
+            at = placed(lines, graphics, font);
+        } else {
+            lines = broken(all, beside - place.offsetX, font);
+            at = beside < NARROW ? null : placed(lines, graphics, font);
+            // Where they would have to move or to lose lines down there, they are over the hotbar, and may be as wide as up to the middle.
+            if (at == null || at.height() < lines.size() * font.lineHeight || at.bottom() != layout.logicalHeight(graphics.guiHeight()) - place.offsetY) {
+                lines = broken(all, half - (int) Math.ceil(me.mrhakan.agalarhack.skin.GameHud.middle(graphics.guiWidth()) / layout.scale()) - AIR - place.offsetX, font);
+                at = placed(lines, graphics, font);
+            }
+            if (at == null) return;
         }
-        int width = 0;
-        for (HudLine line : infoLines) width = Math.max(width, font.width(line.text()));
-        int height = infoLines.size() * font.lineHeight;
-        infoWidth = Math.max(1, width); infoHeight = height;
-        int x = AgalarHackClient.HUD_LAYOUT.resolveX("info", graphics.guiWidth(), width);
-        int y = AgalarHackClient.HUD_LAYOUT.resolveY("info", graphics.guiHeight(), height);
-        boolean right = place.anchor == me.mrhakan.agalarhack.managers.HudLayoutManager.Anchor.BOTTOM_RIGHT || place.anchor == me.mrhakan.agalarhack.managers.HudLayoutManager.Anchor.TOP_RIGHT;
-        for (HudLine line : infoLines) {
-            int own = font.width(line.text()), at = right ? x + width - own : x;
-            ClientUiTheme.hudLine(graphics, at, y, own, font.lineHeight);
-            graphics.text(font, line.text(), at, y, line.color(), true);
+        infoWidth = at.width(); infoHeight = at.height();
+        int y = at.y();
+        for (HudLine line : lines.subList(0, at.height() / font.lineHeight)) {
+            int own = font.width(line.text()), x = right(place) ? at.right() - own : at.x();
+            ClientUiTheme.hudLine(graphics, x, y, own, font.lineHeight);
+            graphics.text(font, line.text(), x, y, line.color(), true);
             y += font.lineHeight;
         }
+    }
+
+    private static boolean right(me.mrhakan.agalarhack.managers.HudLayoutManager.WidgetState place) {
+        return place.anchor == me.mrhakan.agalarhack.managers.HudLayoutManager.Anchor.BOTTOM_RIGHT || place.anchor == me.mrhakan.agalarhack.managers.HudLayoutManager.Anchor.TOP_RIGHT;
+    }
+
+    private static List<HudLine> broken(List<HudLine> lines, int limit, Font font) {
+        List<HudLine> parts = new ArrayList<>();
+        for (HudLine line : lines) for (String part : me.mrhakan.agalarhack.ui.hud.HudText.parts(line.text(), limit, font::width)) parts.add(new HudLine(part, line.color()));
+        return parts;
+    }
+
+    private static Box placed(List<HudLine> lines, GuiGraphicsExtractor graphics, Font font) {
+        int width = 1;
+        for (HudLine line : lines) width = Math.max(width, font.width(line.text()));
+        return AgalarHackClient.HUD_LAYOUT.placeList("info", graphics.guiWidth(), graphics.guiHeight(), width, 0, font.lineHeight, lines.size());
     }
 
     /** Eased bar state; reset when the target changes so the bar never slides between players. */
@@ -575,8 +581,8 @@ public class Hud implements HudElement {
         }
 
         targetWidth = boxWidth; targetHeight = boxHeight;
-        int x = AgalarHackClient.HUD_LAYOUT.resolveX("target", graphics.guiWidth(), boxWidth);
-        int y = AgalarHackClient.HUD_LAYOUT.resolveY("target", graphics.guiHeight(), boxHeight);
+        var at = AgalarHackClient.HUD_LAYOUT.placeAnyway("target", graphics.guiWidth(), graphics.guiHeight(), boxWidth, boxHeight);
+        int x = at.x(), y = at.y();
         int state = friend ? ClientUiTheme.SUCCESS : ClientUiTheme.category("combat");
         ClientUiTheme.surface(graphics, x, y, boxWidth, boxHeight, ClientUiTheme.PANEL, ClientUiTheme.BORDER);
         graphics.fill(x + 1, y + 4, x + 3, y + boxHeight - 4, state);
