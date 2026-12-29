@@ -520,7 +520,7 @@ public final class GrindExecutor {
         // Six seconds without getting one down: something else has the hand. Let go and start over.
         if (bites > 120) { inventory.release(OWNER); bites = 1; return true; }
         int hotbar = items.prepareHotbarItem(SurvivalTasks.id(inventory.stackAt(source)));
-        // Between one bite and the next the button stays down, and would open the furnace one has just cooked at.
+        // Between one bite and the next the button stays down, and works whatever one is looking at, such as the furnace this was cooked in.
         if (client.hitResult instanceof net.minecraft.world.phys.BlockHitResult hit && hit.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK
                 && !Navigator.isNatural(client.level.getBlockState(hit.getBlockPos()))) PlayerInputOverrides.hold(PlayerInputOverrides.Key.SNEAK);
         if (hotbar >= 0) inventory.select(OWNER, 60, hotbar, true, true);

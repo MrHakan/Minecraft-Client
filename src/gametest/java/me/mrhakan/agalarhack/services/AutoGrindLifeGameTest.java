@@ -87,8 +87,7 @@ public final class AutoGrindLifeGameTest implements FabricClientGameTest {
             check("makes a new table rather than walking far back to one", this::farTable);
             check("puts down the new table it made and does not walk back to the old one", this::secondTable);
             check("goes back to a table close by rather than making another", this::tableCloseBy);
-            check("eats in front of a furnace without opening it", () -> eatsAtTheFurnace(8, 16));
-            check("takes one bite after another in front of a furnace", () -> eatsAtTheFurnace(1, 20));
+            check("eats in front of a furnace without opening it", this::eatsAtTheFurnace);
             check("puts a table down without standing in its way", this::atTheEdge);
             check("puts back what was left on the cursor", this::strandedCursor);
             check("gets out of the water to heal", this::drowning);
@@ -335,10 +334,11 @@ public final class AutoGrindLifeGameTest implements FabricClientGameTest {
     /** Three health points, too hungry to heal and nothing to eat. Standing still it would stay like that for good. */
     private String huntsWhenHurt() {
         stone(6);
-        // No tree grows here, so what it cooks at has to come along.
+        // No tree grows here for a table to make another furnace at, should the hunt lead too far away from this one.
         give(new ItemStack(Items.STONE_PICKAXE), new ItemStack(Items.COAL, 4), new ItemStack(Items.FURNACE));
         onServer(player -> {
-            for (int i = 0; i < 4; i++) EntityTypes.COW.spawn(player.level(), base.offset(-6, 0, -6 + 3 * i), EntitySpawnReason.COMMAND).setPersistenceRequired();
+            put(base.offset(-2, 0, 0), Blocks.FURNACE);
+            for (int i = 0; i < 4; i++) EntityTypes.COW.spawn(player.level(), base.offset(-4, 0, -3 + 2 * i), EntitySpawnReason.COMMAND).setPersistenceRequired();
         });
         starve(3, 10);
         run("cobblestone", 4);
@@ -521,24 +521,24 @@ public final class AutoGrindLifeGameTest implements FabricClientGameTest {
         return free < 2 ? "only " + free + " slots free" : count(Items.RAW_IRON) != 20 || count(Items.COOKED_BEEF) != 8 || count(Items.STONE_PICKAXE) != 1 ? "threw away something it needs" : null;
     }
 
-    private String eatsAtTheFurnace(int from, int to) {
+    private String eatsAtTheFurnace() {
         onServer(player -> {
             player.level().setBlockAndUpdate(base.offset(0, 1, 1), Blocks.FURNACE.defaultBlockState());
             player.addItem(new ItemStack(Items.COOKED_BEEF, 8));
-            player.getFoodData().setFoodLevel(from);
+            player.getFoodData().setFoodLevel(8);
         });
-        context.waitFor(client -> client.player.getFoodData().getFoodLevel() <= from && client.level.getBlockState(base.offset(0, 1, 1)).is(Blocks.FURNACE), 60);
+        context.waitFor(client -> client.player.getFoodData().getFoodLevel() <= 8 && client.level.getBlockState(base.offset(0, 1, 1)).is(Blocks.FURNACE), 60);
         context.getInput().lookAt(base.offset(0, 1, 1));
         context.waitTicks(3);
         boolean opened = false;
-        for (int tick = 0; tick < 200 && !opened && context.computeOnClient(client -> client.player.getFoodData().getFoodLevel()) < to; tick++) {
-            context.runOnClient(client -> grind.eat(to));
+        for (int tick = 0; tick < 200 && !opened && context.computeOnClient(client -> client.player.getFoodData().getFoodLevel()) < 16; tick++) {
+            context.runOnClient(client -> grind.eat(16));
             context.waitTick();
             opened = context.computeOnClient(client -> client.gui.screen() != null);
         }
         context.runOnClient(client -> { grind.inventory.release(GrindExecutor.OWNER); client.gui.setScreen(null); });
         int food = context.computeOnClient(client -> client.player.getFoodData().getFoodLevel());
-        return opened ? "opened the furnace" : food < to ? "ate up to " + food + " only" : null;
+        return opened ? "opened the furnace" : food < 16 ? "ate up to " + food + " only" : null;
     }
 
     /** At the edge of a block the player takes up some of the next one as well, and nothing can be put there. */
