@@ -152,8 +152,9 @@ final class GrindPlaceStationTask implements TaskRunner.Task {
         BlockPos place = pendingPlace;
         BlockPos support = place.below();
         if (!g.reach.withinReach(support)) {
-            movementReason = "Move within reach of the surface at " + GrindExecutor.coordinates(support)
-                    + " to place " + station.item + ".";
+            // It was beside the player when it was chosen, and a fight has led them away. Beside them now will do as well.
+            pendingPlace = null;
+            aimPrimed = false;
             return true;
         }
         if (!g.inventory.select(GrindExecutor.OWNER, GrindExecutor.PRIORITY, hotbar, false, true)) {
