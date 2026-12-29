@@ -1305,7 +1305,7 @@ Shows saved waypoints for the current dimension with optional beams and labels
 
 ### Xray
 
-Draws only ores and other blocks on a list, and nothing in front of them
+Draws only ores and other blocks on a list, and nothing in front of them. Does nothing with Sodium installed
 
 | Setting | Default | Values | Description |
 | --- | --- | --- | --- |
