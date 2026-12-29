@@ -6,6 +6,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import me.mrhakan.agalarhack.commands.Command;
 import me.mrhakan.agalarhack.managers.MessageManager;
 import me.mrhakan.agalarhack.services.ClientServices;
@@ -72,20 +73,29 @@ public final class Build extends Command {
         if (needed.size() > 24) say(ChatFormatting.GRAY, "and " + (needed.size() - 24) + " kinds more");
     }
 
+    /** The file of that name, with or without what it ends in, or null. */
+    private static String named(String wanted) {
+        return files().stream().filter(file -> Stream.of(file, file.replaceFirst("\\.[^.]+$", "")).anyMatch(name -> name.trim().replaceAll("\\s+", " ").equalsIgnoreCase(wanted))).findFirst().orElse(null);
+    }
+
     private void load(Builder builder, String[] args) {
         var player = Minecraft.getInstance().player;
         if (player == null) { say(ChatFormatting.RED, "You need to be in a world."); return; }
-        String wanted = args[1], file = files().stream().filter(name -> name.equalsIgnoreCase(wanted) || name.replaceFirst("\\.[^.]+$", "").equalsIgnoreCase(wanted)).findFirst().orElse(null);
-        if (file == null) { say(ChatFormatting.RED, "No schematic called " + ChatFormatting.WHITE + wanted + ChatFormatting.RED + " in " + folder() + "."); return; }
+        // The name may have spaces in it, and so the longest that there is a file of is meant. What comes after it are numbers.
+        int end = args.length;
+        String file = named(words(args, 1, end));
+        while (file == null && --end > 1) file = named(words(args, 1, end));
+        if (file == null) { say(ChatFormatting.RED, "No schematic called " + ChatFormatting.WHITE + words(args, 1, args.length) + ChatFormatting.RED + " in " + folder() + "."); return; }
+        int numbers = args.length - end;
         BlockPos origin = player.blockPosition();
         Rotation turn = Rotation.NONE;
         try {
-            if (args.length >= 5) origin = new BlockPos(Integer.parseInt(args[2]), Integer.parseInt(args[3]), Integer.parseInt(args[4]));
-            if (args.length == 3 || args.length == 6) turn = switch (Integer.parseInt(args[args.length - 1])) {
+            if (numbers >= 3) origin = new BlockPos(Integer.parseInt(args[end]), Integer.parseInt(args[end + 1]), Integer.parseInt(args[end + 2]));
+            if (numbers == 1 || numbers == 4) turn = switch (Integer.parseInt(args[args.length - 1])) {
                 case 0 -> Rotation.NONE; case 90 -> Rotation.CLOCKWISE_90; case 180 -> Rotation.CLOCKWISE_180; case 270 -> Rotation.COUNTERCLOCKWISE_90;
                 default -> throw new NumberFormatException();
             };
-            else if (args.length != 2 && args.length != 5) throw new NumberFormatException();
+            else if (numbers != 0 && numbers != 3) throw new NumberFormatException();
         } catch (NumberFormatException wrong) { sendUsage(); return; }
         try {
             Site site = Site.of(file.replaceFirst("\\.[^.]+$", ""), BlueprintReader.read(folder().resolve(file)), origin, turn);

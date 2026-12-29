@@ -52,17 +52,10 @@ public class Goto extends Command {
             MessageManager.sendMessagePrefix(ChatFormatting.RED + "You need to be in a world.");
             return;
         }
-        if (args.length == 3) {
-            Integer x = whole(args[1]), z = whole(args[2]);
-            if (x == null || z == null) sendUsage();
-            else set(navigator, Goal.column(x, z), x, z, x + ", " + z);
-        } else if (args.length == 4) {
-            Integer x = whole(args[1]), y = whole(args[2]), z = whole(args[3]);
-            if (x == null || y == null || z == null) sendUsage();
-            else set(navigator, Goal.at(x, y, z), x, z, x + ", " + y + ", " + z);
-        } else if (args.length == 2) {
-            waypoint(navigator, args[1]);
-        } else sendUsage();
+        Integer x = whole(args[1]), last = whole(args[args.length - 1]), y = args.length == 4 ? whole(args[2]) : null;
+        if (args.length == 3 && x != null && last != null) set(navigator, Goal.column(x, last), x, last, x + ", " + last);
+        else if (y != null && x != null && last != null) set(navigator, Goal.at(x, y, last), x, last, x + ", " + y + ", " + last);
+        else waypoint(navigator, words(args, 1, args.length));
     }
 
     private void waypoint(Navigator navigator, String name) {

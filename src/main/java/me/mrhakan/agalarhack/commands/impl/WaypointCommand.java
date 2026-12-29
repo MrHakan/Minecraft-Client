@@ -84,9 +84,10 @@ public class WaypointCommand extends Command {
     }
 
     private void remove(Minecraft client, WaypointService service, String[] args) {
-        if (args.length != 3) { sendUsage(); return; }
-        if (service.remove(args[2], Waypoints.currentDimension(client))) changed(service, "Removed " + args[2]);
-        else error("No waypoint named " + args[2]);
+        if (args.length < 3) { sendUsage(); return; }
+        String name = words(args, 2, args.length);
+        if (service.remove(name, Waypoints.currentDimension(client))) changed(service, "Removed " + name);
+        else error("No waypoint named " + name);
     }
 
     private void list(Minecraft client, WaypointService service) {
@@ -134,9 +135,10 @@ public class WaypointCommand extends Command {
     }
 
     private void toggle(Minecraft client, WaypointService service, String[] args, String action) {
-        if (args.length != 3) { sendUsage(); return; }
-        var found = service.find(args[2], Waypoints.currentDimension(client));
-        if (found.isEmpty()) { error("No waypoint named " + args[2]); return; }
+        if (args.length < 3) { sendUsage(); return; }
+        String name = words(args, 2, args.length);
+        var found = service.find(name, Waypoints.currentDimension(client));
+        if (found.isEmpty()) { error("No waypoint named " + name); return; }
         Waypoint point = found.get();
         Waypoint updated = switch (action) {
             case "beam" -> point.withBeam(!point.beam());
@@ -149,10 +151,11 @@ public class WaypointCommand extends Command {
     }
 
     private void color(Minecraft client, WaypointService service, String[] args) {
-        if (args.length != 4) { sendUsage(); return; }
-        var found = service.find(args[2], Waypoints.currentDimension(client));
-        if (found.isEmpty()) { error("No waypoint named " + args[2]); return; }
-        String hex = args[3].startsWith("#") ? args[3].substring(1) : args[3];
+        if (args.length < 4) { sendUsage(); return; }
+        String name = words(args, 2, args.length - 1), color = args[args.length - 1];
+        var found = service.find(name, Waypoints.currentDimension(client));
+        if (found.isEmpty()) { error("No waypoint named " + name); return; }
+        String hex = color.startsWith("#") ? color.substring(1) : color;
         if (hex.length() != 6) { error("Colour must be six hex digits, for example ff8800."); return; }
         int rgb;
         try {
