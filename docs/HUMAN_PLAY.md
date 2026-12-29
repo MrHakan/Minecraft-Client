@@ -115,7 +115,7 @@ recordings, for a unit test and for a client game test.
 
 - **Its strokes were too even**, each with the shape that the median of many has. Now every one has a shape of its own.
 - **WINDING is the nearest to its limit.** The navigator goes straighter than people, who explore and gather. It will be over it now and then, as one person in twenty is.
-- **It still keeps closer to its own way than people do.** The second time round it is 0.2 blocks beside the first, where it was 0.13 and people are 0.42 to 0.85, and one stretch in five leads somewhere else altogether. `Whim` does that. More of it is dearer than it is worth; see [the plan](PATHFINDING_PLAN.md).
+- **It still keeps closer to its own way than people do.** The second time round it is 0.38 and 0.40 blocks beside the first, where it was 0.13 and people are 0.42 to 0.85, and one stretch in five leads somewhere else altogether. `Whim` does that. More of it is dearer than it is worth; see [the plan](PATHFINDING_PLAN.md).
 
 A limit is never moved to let the navigator pass. With fourteen habits it is nothing unusual to miss one, for people as well. So `LikenessGameTest` fails when a habit is further off than that of anybody recorded, or when
 more than three besides the known ones are over their limits at once. What is known to be unlike anybody would be named in `FOUND` there and in `LikenessTest` (both are empty), and the latter also fails once it is put right. Those lists may only ever get shorter. Three machine-like hands, one that snaps, one at a steady speed and one that slows down evenly, are told from people, which is tested as well.

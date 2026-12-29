@@ -14,7 +14,7 @@ class WhimTest {
         double sum = 0;
         for (int i = 0; i < 4000; i++) {
             double x = i * 0.25 - 500, z = i * 0.1, east = whim.x(x, z), south = whim.z(x, z);
-            assertTrue(Math.hypot(east, south) <= 2.001);
+            assertTrue(Math.hypot(east, south) <= 1.201);
             assertTrue(Math.hypot(whim.x(x + 0.25, z) - east, whim.z(x + 0.25, z) - south) < 0.45, "at " + x);
             assertEquals(east, whim.x(x, z));
             sum += Math.hypot(east - other.x(x, z), south - other.z(x, z));
@@ -48,6 +48,40 @@ class WhimTest {
         }
         assertTrue(apart / pairs > 0.4, apart / pairs + " blocks apart");
         assertTrue(own < plain * 1.02, own + " ticks against " + plain);
+    }
+
+    /** Along a hillside there is a step up beside the way everywhere. The line may lie on it, and whoever runs along that is neither hurt nor held up, and does not come down the hill. */
+    @Test void straysUpAHillside() {
+        Sketch hill = Sketch.inTheAir();
+        for (int x = -4; x <= 70; x++) for (int z = -5; z <= 5; z++) hill.box(x, 0, z, x, 10 + Math.floorDiv(z, 2), z, '#');
+        // The way keeps to the upper of two cells, with the next step up right beside it.
+        List<Route.Step> steps = new ArrayList<>();
+        for (int x = 0; x <= 60; x++) steps.add(new Route.Step(Route.Move.WALK, x, 11, 1, 0, 4));
+        Stride.Ground ground = (x, y, z) -> RouteSearch.stand(hill, x, y, z) >= 0;
+        double laid = 0, plain = 0, own = 0;
+        for (int journey = 0; journey <= 8; journey++) {
+            Whim whim = journey == 0 ? Whim.NONE : new Whim(journey * 7919L);
+            Body body = new Body(Body.of(hill), Body.Build.PLAIN, Harm.BARE).at(0.5, 11, 1.5).moving(0, -0.0784, 0).standing(true, false, 0);
+            float facing = -90;
+            Stride stride = new Stride(steps, ground, whim);
+            int ticks = 0;
+            for (; ticks < 600 && stride.passed(body.x, body.z) < 57; ticks++) {
+                List<Stride.Tick> plan = stride.best(body, facing, false);
+                assertFalse(plan.isEmpty(), "no way on from " + body.x + " " + body.y + " " + body.z);
+                double[] to = { plan.getFirst().aimX(), plan.getFirst().aimZ() };
+                double wanted = Math.toDegrees(Math.atan2(-(to[0] - body.x), to[1] - body.z)) - facing;
+                facing += (float) ((wanted - 360 * Math.round(wanted / 360)) * Stride.TURN);
+                body.tick(Stride.keys(body, facing, to, plan.getFirst().jump(), plan.getFirst().ease()));
+                assertTrue(body.y > 10.9, "came down the hill at " + body.x);
+            }
+            assertEquals(0, body.hurt);
+            if (journey == 0) plain = ticks;
+            else own += ticks / 8.0;
+            laid = Math.max(laid, stride.length());
+            if (journey == 0) assertEquals(60, laid);
+        }
+        assertTrue(laid > 60.5, "straight on in all of them, " + laid);
+        assertTrue(own < plain * 1.08, own + " ticks against " + plain);
     }
 
     private static int ground(int x, int z, double a, double b, double high) { return 10 + (int) Math.round(high * Math.sin(x / 9.0 + a) + high * Math.sin(z / 7.0 + b) + 1.2 * Math.sin((x + z) / 3.5)); }

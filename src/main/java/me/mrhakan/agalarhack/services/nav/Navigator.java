@@ -1098,7 +1098,8 @@ public final class Navigator {
             if (far <= RUN_UP && Math.abs(to.floorY() - from.floorY()) > 0.1) uneven = true;
             stretch.add(to);
         }
-        if (!uneven) return List.of();
+        // On the level there is nothing to think out for whoever goes straight on. Whoever has a line of their own is held to it by this.
+        if (!uneven && whim == Whim.NONE) return List.of();
         // Whatever comes after it is done with care, and nobody does that at full speed.
         for (int spare = i == steps.size() && route.complete() || i < steps.size() && precise(steps.get(i).move()) ? 2 : i < steps.size() && far < STRETCH ? 1 : 0; spare > 0 && stretch.size() > 1; spare--) stretch.removeLast();
         return stretch.size() < 2 ? List.of() : stretch;
@@ -1173,8 +1174,8 @@ public final class Navigator {
     }
     private boolean leapt;
 
-    /** Whether this is a stretch to hop along. */
-    private boolean hops() { return preferences.hop() && lively && hopping < running && mc.player.getFoodData().getFoodLevel() >= HUNGRY; }
+    /** Whether this is a stretch to hop along. Not for whoever is shot at: there is no stepping aside in the air. */
+    private boolean hops() { return preferences.hop() && lively && hopping < running && mc.player.getFoodData().getFoodLevel() >= HUNGRY && !underFire() && !Threats.aimed(mc); }
 
     /** In the air there is no stopping, so a hop is tried out in thought first: down on the same level, near the line, and unhurt when it has come to rest. */
     private boolean landsWell(double dx, double dz) {

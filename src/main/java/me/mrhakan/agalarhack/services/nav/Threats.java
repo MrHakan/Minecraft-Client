@@ -119,6 +119,13 @@ final class Threats {
         return nearest;
     }
 
+    /** Whether something that shoots has its eye on the player, or on somebody. */
+    static boolean aimed(Minecraft mc) {
+        for (Entity entity : mc.level.entitiesForRendering())
+            if (shoots(entity) && entity instanceof Mob mob && mob.isAlive() && mob.isAggressive() && mob.distanceToSqr(mc.player) < RANGE * RANGE && mc.player.hasLineOfSight(mob)) return true;
+        return false;
+    }
+
     /** A projectile on its way to the player: where it is, how it flies, and in how many ticks it hits. */
     record Shot(ProjectileSimulator.State state, ProjectilePhysics physics, int ticks) { }
 

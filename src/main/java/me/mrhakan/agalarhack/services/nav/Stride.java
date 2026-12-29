@@ -100,13 +100,15 @@ final class Stride {
         }
     }
     /** By how much of a whim one more or less is given in to from one step to the next. */
-    static final double EASE = 0.2;
+    static final double EASE = 0.34;
 
     /** Whether the whole of the body has as good a place there as on the way itself. */
     private boolean roomy(Step step, double x, double z) {
         for (int corner = 0; corner < 4; corner++) {
             int cx = (int) Math.floor(x + ((corner & 1) == 0 ? -0.3 : 0.3)), cz = (int) Math.floor(z + ((corner & 2) == 0 ? -0.3 : 0.3));
-            if ((cx != step.x() || cz != step.z()) && !bears(cx, step.y(), cz)) return false;
+            if (cx == step.x() && cz == step.z() || bears(cx, step.y(), cz)) continue;
+            // On a hillside the ground beside the way is a step higher, and nobody keeps clear of that.
+            if (!bears(cx, step.y() + 1, cz)) return false;
         }
         return true;
     }

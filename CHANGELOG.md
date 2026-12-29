@@ -12,8 +12,9 @@ publishes the section as the GitHub release notes.
 - AutoGrind no longer stops for a place to build at or a chest to open that it only sees from the top of a jump, and the status says how far the Nether portal is.
 - **It knows how fast you are.** With **Speed** on, a potion, or too hungry to run, the pathfinder now plans for that: what a slow player digs through, a fast one walks round. Its runs over steps are thought out for that speed too,
   and it stops hopping along where running is faster.
+- **It does not hop while it is shot at**, or while a skeleton takes aim. In the air it cannot step out of the way of an arrow.
 - **It no longer takes the very same way twice.** Every journey has a line of its own: round the other side of a tree, a little to the left over a meadow. About one stretch in five now leads somewhere else altogether, and the others
-  are 0.2 blocks apart where they were 0.13. People are 0.42 to 0.85 apart; going that far cost 7 to 11% of the speed, and this costs about 3%. **Pathfinder → natural** off goes without.
+  are 0.4 blocks apart where they were 0.13. The five people it was measured against are 0.42 to 0.85 apart. It costs about 2% of the speed. **Pathfinder → natural** off goes without.
 
 ## [2.8.00] - 2026-12-27
 

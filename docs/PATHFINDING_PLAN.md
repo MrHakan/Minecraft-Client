@@ -140,19 +140,25 @@ What had been planned:
   to those of a recorded walk of the navigator, played back. Either alone comes out wrong for the other: a fit to the first was like nobody in 33 of 40 playbacks of the second.
 - **And.** A stroke no longer does all that is left in its last tick when the mark has moved meanwhile. Over open ground the navigator makes for a point up to a block and a half beside the way.
 - **Gain** [here, `LikenessGameTest`]. In ten rounds of the client no habit was like nobody's, and in nine of them none was over its limit. STROKE_PEAK is 0.03 to 0.16 off where it was 0.31 and 0.32 (limit 0.14), STROKE_MIDDLE 0.02 to 0.05 where it was 0.07 and 0.10 (limit 0.05).
-  Going the same way twice was still far from people then: 0.13 to 0.18 blocks apart, and people 0.42 to 0.85. Since 2.8.01 each journey pays a toll of its own, up to 1.4 ticks a cell, and strays up to two blocks from the way where the ground is level (`Whim`).
+  Going the same way twice was still far from people then: 0.13 to 0.18 blocks apart, and people 0.42 to 0.85. Since 2.8.01 each journey pays a toll of its own, up to 1.4 ticks a cell, and strays up to 1.2 blocks from the way, over level ground and up the hillside beside it (`Whim`).
   Four rounds each, 330 blocks a round, the stretches with both ends in common of about 165 [here, `-Dagalarhack.likeness=twice`]:
 
   | | In common | Blocks apart | Ticks a round |
   | --- | --- | --- | --- |
   | Without, twice | 153 and 157 | 0.13 and 0.13 | 1,731 and 1,671 |
-  | Toll 1.4, straying little by little: **what there is** | 128 | 0.21 | 1,752 |
+  | Toll 1.4, straying up to 1.2 blocks, a third of it more a step, every stretch run by `Stride`, up a step beside the way as well: **what there is**, twice | 134 and 126 | 0.40 and 0.38 | 1,740 and 1,715 |
+  | The same, down a step beside the way as well | 109 | 0.43 | 1,796 |
+  | The same as what there is, half of it more a step and wider bends | 114 | 0.42 | 1,800 |
+  | The same as what there is, half of it more a step, up to 1.4 blocks | 122 | 0.40 | 1,852 |
+  | The same as what there is, on the level only | 139 | 0.32 | 1,707 |
+  | Level stretches left to `onward`, straying up to two blocks, a fifth of it more a step | 128 | 0.21 | 1,752 |
   | The same without a toll | 159 | 0.20 | 1,722 |
   | Toll 1.4, straying wherever there is room at once | 111 | 0.32 | 1,789 |
   | Toll 2, the same | 86 | 0.43 | 1,916 |
   | Less far and for longer: up to 1.2, turning every 18 blocks | 149 | 0.19 | 1,741 |
 
-  Half a block the way people do it costs a tenth of the speed. Straying down slopes as well was tried and left out: a block lower beside the way it took itself for lost.
+  In that row and those below it level stretches were left to `onward`, which walks straight at a point up to twelve blocks ahead and so cuts the bends off again: that is where the whims were lost, and giving level ground to `Stride` as well brought more than any of the figures.
+  Straying down a step as well gets into people's range and was left out: it is 4% slower and comes off the way three times as often in the simulation. The ticks of one measurement are good to about 50.
 - **What it brought to light.** With turns that take as long as people's, three places failed now and then that had relied on the view being quick or dead straight: the leaf of an open door, a jump beside a drop before the view had turned, and a block of which less could be seen than the hand is exact. All three are put right.
 
 ### 6. Hold failures against the step: done

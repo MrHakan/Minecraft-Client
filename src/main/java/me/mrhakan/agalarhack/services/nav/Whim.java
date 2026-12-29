@@ -28,7 +28,7 @@ final class Whim {
 
     /** Any further aside, and the navigator takes it for having been knocked off the way. */
     private double within(double x, double z) { return Math.min(1, MOST / Math.max(Math.hypot(at(x, z, 0), at(x, z, 1)), 1e-6)); }
-    private static final double MOST = 2;
+    private static final double MOST = 1.2;
 
     /** What a cell costs on top, 0 to {@link #TOLL}. */
     double toll(int x, int z) { return far == 0 ? 0 : (1 + at(x, z, 2) / far) / 2 * TOLL; }
