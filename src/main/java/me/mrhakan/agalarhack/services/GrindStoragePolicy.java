@@ -48,6 +48,17 @@ public final class GrindStoragePolicy {
             default -> 8;
         };
     }
+    /** How many blocks these are worth walking back for rather than getting new ones. A diamond takes longer to find than a piece of iron. */
+    static int worthWalking(Map<String, Integer> items) {
+        int blocks = 0;
+        for (var entry : items.entrySet()) blocks += entry.getValue() * switch (entry.getKey()) {
+            case "netherite_ingot" -> 256;
+            case "ancient_debris", "netherite_scrap", "diamond", "obsidian", "gold_ingot", "raw_gold" -> 32;
+            case "bookshelf", "book", "leather", "lapis_lazuli", "iron_ingot", "raw_iron" -> 8;
+            default -> 0;
+        };
+        return Math.min(blocks, 1000);
+    }
     /** Retain the current goal's recipe chain during an inventory-pressure trip. */
     public static Map<String, Integer> reservesFor(String item, int count) {
         Map<String, Integer> result = new LinkedHashMap<>();

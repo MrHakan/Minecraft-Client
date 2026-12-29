@@ -39,7 +39,9 @@ public final class GrindExecutor {
     static final double PICKUP_VERTICAL_REACH = 2.5;
     static final int HOTBAR_PENDING = -2;
 
-    public enum StartResult { STARTED, ALREADY_SATISFIED, BUSY, NO_WORLD, INVALID }
+    public enum StartResult { STARTED, ALREADY_SATISFIED, BUSY, NO_WORLD, INVALID,
+        /** Part of it is only found in another dimension; {@link #problem()} says which. */
+        ELSEWHERE }
 
     enum Station {
         TABLE(Blocks.CRAFTING_TABLE, GrindBook.CRAFTING_TABLE),
@@ -67,6 +69,8 @@ public final class GrindExecutor {
     /** True while the base is the unsearched default because no plot fit; a restart searches again. */
     private boolean provisionalBase;
     private ClientLevel homeWorld;
+    /** What has been done at this base so far, so that a plan made anew does not begin at the beginning. */
+    final Set<SurvivalProgression.Goal> reached = new java.util.HashSet<>();
     private final Map<net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level>, Set<BlockPos>> protectedBlocks = new LinkedHashMap<>();
     private final TaskRunner runner = new TaskRunner();
     private LocalPlayer ownerPlayer;
@@ -142,6 +146,9 @@ public final class GrindExecutor {
                 return StartResult.ALREADY_SATISFIED;
             }
             List<GrindExecutionPlan.Step> execution = GrindExecutionPlan.plan(target, wanted, have, stations.near(Station.TABLE), stations.near(Station.FURNACE));
+            problem = execution.stream().filter(step -> step.action() == GrindExecutionPlan.Action.GATHER && whereFor(step.item()) != null)
+                    .map(step -> noneHere(step.item())).findFirst().orElse(null);
+            if (problem != null) return StartResult.ELSEWHERE;
             List<TaskRunner.Task> tasks = createTasks(execution, have);
             ownerPlayer = client.player;
             ownerLevel = client.level;
@@ -155,6 +162,28 @@ public final class GrindExecutor {
             return StartResult.INVALID;
         }
     }
+
+    /** Why the last request could not be started, when it was for {@link StartResult#ELSEWHERE}. */
+    public String problem() { return problem; }
+    private String problem;
+
+    /** Where to go for something raw, or null when it can be had in this dimension. */
+    GrindBook.Realm whereFor(String raw) {
+        var here = client.level.dimension();
+        return GrindBook.whereFor(raw, here == net.minecraft.world.level.Level.OVERWORLD ? GrindBook.Realm.OVERWORLD : here == net.minecraft.world.level.Level.NETHER ? GrindBook.Realm.NETHER
+                : here == net.minecraft.world.level.Level.END ? GrindBook.Realm.END : GrindBook.Realm.OTHER, survival || raw.equals(GrindBook.COBBLESTONE) && raw.equals(runTarget));
+    }
+
+    /** Sets off through the campaign's portal. False when there is no campaign, and so no portal to count on. */
+    boolean sendTo(GrindBook.Realm realm) { return survival && survivalTasks != null && survivalTasks.cross(realm == GrindBook.Realm.NETHER); }
+
+    String noneHere(String raw) {
+        String there = whereFor(raw) == GrindBook.Realm.NETHER ? "the Nether" : "the Overworld";
+        return "There is no " + GrindBook.title(raw).toLowerCase(java.util.Locale.ROOT) + " in this dimension. Go to " + there + " for it first.";
+    }
+
+    /** What a building of the campaign is still made of. */
+    Map<String, Integer> lacking(SurvivalProgression.Goal building) { return survivalTasks == null ? SurvivalBlueprint.materials(building.count() > 1) : survivalTasks.lacking(building); }
 
     public StartResult startSurvival(SurvivalProgression.Tier tier) { return startSurvival(tier, SurvivalProgression.goals(tier)); }
 
@@ -177,6 +206,7 @@ public final class GrindExecutor {
             survivalBase = plot != null ? plot : fallback; homeWorld = client.level;
             provisionalBase = plot == null;
             if (newWorld) storage.clear();
+            reached.clear();
             if (plot == null) {
                 plotProblem = "No clear, level spot within " + GrindPlot.SEARCH_RADIUS + " blocks for the "
                         + tier.name().toLowerCase(java.util.Locale.ROOT) + " campaign's buildings; move to open, level ground and start again, or .grind resume to build at "
@@ -325,7 +355,10 @@ public final class GrindExecutor {
         String previousTask = runner.currentTask();
         int done = runner.completed();
         runner.tick();
-        if (runner.completed() > done) patience.anew();
+        if (runner.completed() > done) {
+            patience.anew();
+            if (survival) survivalTasks.passed(runner.completed());
+        }
         if (runner.completed() > furthest) { furthest = runner.completed(); startedOver = 0; }
         String nextTask = runner.currentTask();
         TaskRunner.State state = runner.state();
@@ -416,7 +449,8 @@ public final class GrindExecutor {
         if (foraging == null) {
             travel.cancelAutomation();
             foraging = new TaskRunner();
-            foraging.start(List.of(new SurvivalTasks.FoodTask(this, 4)));
+            // The way home from the Nether is not made for one meal.
+            foraging.start(List.of(new SurvivalTasks.FoodTask(this, client.level.dimension() == net.minecraft.world.level.Level.NETHER ? 12 : 4)));
         }
         if (foraging.state() == TaskRunner.State.NEEDS_MOVEMENT) foraging.resume();
         foraging.tick();
@@ -491,7 +525,7 @@ public final class GrindExecutor {
             String target = runTarget;
             int wanted = runWanted;
             runner.cancel();
-            plan(target, wanted);
+            if (plan(target, wanted) == StartResult.ELSEWHERE) tell(NotificationService.Type.ERROR, "AutoGrind gave up: " + problem);
         }
     }
 
@@ -557,8 +591,7 @@ public final class GrindExecutor {
     Set<String> wantedLater() {
         if (!survival || survivalTasks == null) return Set.of();
         Set<String> later = new java.util.HashSet<>();
-        var goals = survivalTasks.taskGoals;
-        for (var goal : goals.subList(Math.min(runner.completed(), goals.size()), goals.size())) {
+        for (var goal : survivalTasks.ahead()) {
             if (goal.kind() == SurvivalProgression.Kind.ITEM) later.addAll(GrindStoragePolicy.reservesFor(goal.item(), 1).keySet());
         }
         later.retainAll(Set.of(GrindBook.COAL, GrindBook.RAW_IRON, "raw_gold", "diamond", "lapis_lazuli"));
@@ -592,7 +625,7 @@ public final class GrindExecutor {
         return wasActive;
     }
 
-    public void reset() { stop(); survivalBase = null; provisionalBase = false; homeWorld = null; storage.clear(); protectedBlocks.clear(); stations.outOfReach.clear(); }
+    public void reset() { stop(); survivalBase = null; provisionalBase = false; homeWorld = null; reached.clear(); storage.clear(); protectedBlocks.clear(); stations.outOfReach.clear(); }
     public boolean running() { return runner.running() || revival.active(); }
     boolean runnerActive() { return runner.running() || runner.state() == TaskRunner.State.NEEDS_MOVEMENT; }
     ClientLevel ownerLevel() { return ownerLevel; }
@@ -613,6 +646,7 @@ public final class GrindExecutor {
     public String currentTask() {
         if (revival.active()) return revival.doing();
         if ((runner.running() || guarding) && guard.doing() != null) return guard.doing();
+        if (runner.running() && survival && survivalTasks != null && survivalTasks.crossing() != null) return survivalTasks.crossing() + " for " + (foraging != null ? "food" : runner.currentTask());
         if (runner.running() && foraging != null) return "find food: " + foraging.currentTask();
         return runner.running() && survival && survivalTasks != null && survivalTasks.storageWork != null
                 ? "inventory recovery: " + survivalTasks.storageWork.currentTask() : runner.currentTask();
@@ -630,7 +664,7 @@ public final class GrindExecutor {
                 int to = from + 1;
                 // A goal may be several tasks, such as making something and then putting it on.
                 while (to < goals.size() && goals.get(to) == goals.get(from)) to++;
-                lines.add(new PlanLine(SurvivalProgression.title(goals.get(from)), now >= to, now >= from && now < to));
+                lines.add(new PlanLine(SurvivalProgression.title(goals.get(from)), now >= to || survivalTasks.needless.get(from), now >= from && now < to));
                 from = to;
             }
             return lines;
@@ -751,7 +785,7 @@ public final class GrindExecutor {
         String path = BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath();
         return switch (generic) {
             case GrindBook.COBBLESTONE -> path.equals("stone") || path.equals("cobblestone")
-                    || path.equals("deepslate") || path.equals("cobbled_deepslate");
+                    || path.equals("deepslate") || path.equals("cobbled_deepslate") || path.equals("blackstone");
             case GrindBook.COAL -> path.equals("coal_ore") || path.endsWith("_coal_ore");
             case GrindBook.RAW_IRON -> path.equals("iron_ore") || path.endsWith("_iron_ore");
             case "diamond" -> path.equals("diamond_ore") || path.equals("deepslate_diamond_ore");
@@ -768,7 +802,7 @@ public final class GrindExecutor {
     static boolean isSource(String generic, BlockState state) {
         return switch (generic) {
             case GrindBook.LOG -> state.is(BlockTags.OVERWORLD_NATURAL_LOGS) || state.is(Blocks.CRIMSON_STEM) || state.is(Blocks.WARPED_STEM);
-            case GrindBook.COBBLESTONE -> state.is(Blocks.STONE) || state.is(Blocks.DEEPSLATE);
+            case GrindBook.COBBLESTONE -> state.is(Blocks.STONE) || state.is(Blocks.DEEPSLATE) || state.is(Blocks.BLACKSTONE);
             default -> isTarget(generic, state);
         };
     }

@@ -7,15 +7,17 @@ that fits every building the chosen tier will put up (the iron house, the diamon
 the max portal and enchanting area). A plot fits when nothing but grass-like blocks stands in the
 build volume, the ground is solid rather than water, at most two blocks low anywhere, and level under
 at least 80% of the floor. Ground is what the world is made of, two blocks thick at least: a roof, a paved
-yard or a field is somebody's and no plot, however level it is. When nowhere is level it takes the plot
+yard or a field is somebody's and no plot, however level it is, and so are cobblestone, mossy cobblestone and
+dirt path with nothing on top of them. When nowhere is level it takes the plot
 that needs the least digging, and cuts the hill, the trees and the grass out of it before building; it
 never digs up anything that looks built. Only when everything around is water, cliffs or somebody's
 house does it pause and say so: move and start again, or `.grind resume` to build at the default corner
 anyway. It never does that by itself.
 `.grind status` reports the current milestone or actionable pause, `.grind stop` cancels it, and
 `.grind resume` continues the same task after a pause. A new campaign in the same loaded world
-reuses its base location and checks live inventory again; a base chosen for a lower tier is not
-re-checked for a higher one. Disconnecting or loading an unrelated world clears the base.
+reuses its base location and works out from what is worn, carried, stored and built
+[what is still to be done](#what-is-still-to-be-done); a base chosen for a lower tier is not re-checked for a higher
+one. Disconnecting or loading an unrelated world clears the base.
 
 The quickest way in is its screen: **AutoGrind** in the menu, or `.gui` and then AutoGrind. It lists the
 campaigns and every item it can get, says what each would take on top of what you carry, and shows the
@@ -27,7 +29,7 @@ plan with the step it is on while it works.
 | `.grind survival diamond` | Iron campaign, then diamond tools/full armor, a larger food reserve, and a 7×7 storage annex with three categorized chests and a connecting walkway. |
 | `.grind survival max` | Diamond campaign, then a Nether portal, ancient debris, upgrade-template duplication, full Netherite tools/armor, an enchanting area with 15 bookshelves, and level-30 vanilla enchanting offers. |
 | `.grind survival` | Same as `max`. |
-| `.grind run <item> [count]` | Execute one supported item goal, including its tools, stations, crafting, smelting or smithing prerequisites. |
+| `.grind run <item> [count]` | Execute one supported item goal, including its tools, stations, crafting, smelting or smithing prerequisites. It says so at once when part of that is only found in another dimension. |
 | `.grind pause` / `.grind resume` / `.grind stop` / `.grind status` | Wait where it is, go on, give up, or say what it is doing. |
 | `.grind <item> [count]` / `.grind plan <item> [count]` | Read-only inventory plan. |
 | `.grind travel on` / `.grind travel off` | Let it walk, dig and gather by itself (the default), or stay put and say where to go. Campaigns switch it on. |
@@ -43,7 +45,9 @@ A run is meant to be left alone. What used to stop it is now dealt with:
   same floor. As soon as it sees one coming it puts three blocks under its feet, which none of them can
   reach up to, and fights from there. That takes three spare blocks and room overhead.
 - **Hurt.** At seven health points or fewer it gets away from what is near, eats, and waits until it has
-  fifteen again. Without food it goes to find some first, since nothing heals without, however little health is
+  fifteen again. It gets away only from what it can see: one behind a wall, or one that is after nobody, does not
+  keep it from eating. It eats whatever feeds and does no harm, golden carrots, stews and pies included; golden apples
+  it keeps. Without food it goes to find some first, since nothing heals without, however little health is
   left; `.grind run` does so as well, but looks no further than the first ring of lookouts.
   That badly hurt it hunts only by day, out in the open and where no monster looks on. When there is none to be found it says so, goes on with the work, and looks
   again after five minutes. A client is not told when a world has natural healing switched off. After twenty
@@ -67,8 +71,9 @@ A run is meant to be left alone. What used to stop it is now dealt with:
   chest open it goes on until it needs the pack, and waits for you there. A singleplayer world stands still behind
   its pause menu, so there everything waits.
 - **Killed.** `GrindRevival` respawns, walks back, picks up what was dropped, and plans the rest again from
-  what it then carries. After a death in the Nether it goes back through its own portal: what is dropped
-  keeps while nobody is near. It leaves drops alone that are further than 900 blocks, and gives up after
+  what has been achieved by then. After a death in the Nether it goes back through its own portal: what is dropped
+  keeps while nobody is near, and once that is picked up it goes on there. For what only the Overworld has, such as a
+  new pickaxe, it goes home and then comes back. It leaves drops alone that are further than 900 blocks, and gives up after
   dying more than four times.
 - **Hungry.** It eats before it gets slow, and hunts when the food is gone, whichever animal is nearest.
 - **Full.** With a chest at home it takes the surplus there. Before there is one it throws away what a
@@ -77,18 +82,37 @@ A run is meant to be left alone. What used to stop it is now dealt with:
   says so before it digs, waits, and goes on by itself as soon as there is room.
 - **Somebody's furnace.** One with other things in it is left as it is, and another one used or made.
 - **Stuck.** A pause is tried again after eight seconds, and soon after your inventory closes. Only one that
-  comes back five times over is left for you. `.grind pause` is yours and stays until you resume.
+  comes back five times over with nothing got done in between is left for you, wherever it was each time.
+  `.grind pause` is yours and stays until you resume.
+- **The portal is out.** It lights it again with its flint and steel, on either side.
 
 Each stage of a campaign starts with one trip for everything raw it is going to need (`GrindSupplies`
 counts the whole stage as one recipe), and ore that is wanted later is taken when it can be touched from
 where the player is standing anyway.
+
+## What is still to be done
+
+A plan is made anew after a death, after a failure and when a campaign is started again, and it does not begin at
+the beginning (`SurvivalProgression.left`):
+
+- Gear counts when it is worn or carried, and so does anything better.
+- A house, the portal and the enchanting area count when they stand, or stood when they were last seen. A hole in
+  one is mended.
+- A pile of raw material is no goal in itself. Of the 49 diamonds, 18 obsidian, 32 debris, 32 gold and 8 templates only
+  so much is still wanted as the pieces take that are not made yet, with scrap, ingots and the campaign's own chests
+  counted in. When the last piece is made, nobody goes through the portal any more.
+- Food that has been eaten and torches that have been used are not replaced, but with nothing left to eat there is
+  another hunt.
+
+What only one dimension has is fetched there: in a campaign every gathering task knows where it has to be, and goes
+through the campaign's portal by itself in either direction.
 
 ## Progression and world interactions
 
 `SurvivalProgression` defines milestones rather than one stale inventory estimate. Each item
 milestone compiles a fresh `GrindExecutionPlan` from live inventory. Carried higher-tier equipment
 satisfies earlier-tier campaign milestones, and equipment tasks wear stronger armor and equip the
-shield through `InventoryService`. Worn diamond armor is safely moved into inventory before smithing.
+shield through `InventoryService`. Tools and furnaces are made of cobblestone, cobbled deepslate or blackstone. Worn diamond armor is safely moved into inventory before smithing.
 A resource goal can rebuild its prerequisites if its pickaxe breaks, with bounded retries.
 Pickaxes with at most one durability point remaining do not satisfy gear goals or planning stock;
 gathering also checks harvesting capability and Silk Touch before it starts.
@@ -104,7 +128,12 @@ fixtures. The annex contains three separated single chests for building material
 other surplus. Sorting keeps equipment, templates, food and useful supplies carried and preserves
 custom-named items. Doors are made of
 whichever wood there is most of. Transfers use captured menu ownership, one click per tick and cursor
-recovery; full chests pause, and so does a plot with something built on it. Gathering leaves everything the campaign placed alone; cobblestone comes from natural stone and deepslate and logs from trees, never from a house, and portal/enchanting obsidian is collected together before building the portal. A build requests small batches of
+recovery; full chests pause, and so does a plot with something built on it. Gathering leaves everything the
+campaign placed alone; cobblestone comes from natural stone, deepslate and blackstone and logs from trees, never
+from a house. `HouseRules` tells them apart, for `.build` as well. Logs are a tree's when they carry leaves that have
+grown there, touch nothing that people put up, and stand in no wall and round no room. Stone is ground when it is
+more than one block thick and three blocks away from anything built. What is in doubt is left alone.
+Portal/enchanting obsidian is collected together before building the portal. A build requests small batches of
 materials rather than filling inventory with an entire house at once.
 
 The max campaign gathers spare diamonds for copying templates before entering the Nether. The first
@@ -121,7 +150,8 @@ world changes, death and disconnect cancel work.
 
 Enchanting builds a table and 15 shelves with a clear one-block gap. Each unenchanted Netherite
 piece uses the third vanilla offer after its advertised level/lapis requirements arrive. If XP is
-insufficient, the campaign mines coal in small batches and stores surplus before trying again.
+insufficient, the campaign mines coal, up to two stacks at a time, and stops as soon as the level is reached. Eight pieces take some 3,540 points, one for each
+piece of coal, so what does not fit into the chest at home is thrown away.
 Enchantment rolls are vanilla RNG: this provides level-30 enchanted equipment, not a guarantee of
 specific maximum-level enchantments, Mending, or a complete villager/anvil optimization pipeline.
 
@@ -166,7 +196,7 @@ carried is worth keeping.
 
 Stored supplies come back when a goal needs them. Before a campaign goal gathers anything it cannot
 make from what is carried, it visits base storage chests that hold part of its recipe chain, nearest
-first: within 64 blocks with automatic travel on, within reach without it. At each item of the chain carried
+first: within 64 blocks with automatic travel on, within reach without it. For diamonds, debris, gold, obsidian and netherite it walks further, about 32 blocks for each. At each item of the chain carried
 stock is spent first, then stored stock, and only the rest is crafted or gathered, so a stored ingot
 is taken rather than smelting carried ore. What to take is recomputed from the chest's live contents
 once it is open. Renamed, enchanted and nearly broken stacks are never taken, and a stack only goes

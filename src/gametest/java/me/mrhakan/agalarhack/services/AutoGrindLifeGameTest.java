@@ -126,6 +126,8 @@ public final class AutoGrindLifeGameTest implements FabricClientGameTest {
             check("waits while the game itself is paused", this::pausedGame);
             check("gets ashore before it opens a furnace", this::furnaceFromTheWater);
             check("gets out of water it falls into at a furnace", this::fallsInAtTheFurnace);
+            // The last one, because it ends in another dimension if it goes wrong.
+            check("goes home through a portal that has gone out when its plan breaks in the Nether", this::homeFromTheNether);
         } finally {
             context.runOnClient(client -> { if (grind != null) grind.stop(); });
         }
@@ -1404,6 +1406,62 @@ public final class AutoGrindLifeGameTest implements FabricClientGameTest {
         LOGGER.info("    never less than {} of 300 air, {} ticks at the furnace in the water", least[0], wet[0]);
         return end != null ? end + ", with " + least[0] + " air left at the least" : least[0] < 150 ? "nearly drowned, with " + least[0] + " air left"
                 : wet[0] > 40 ? "stood in the water at an open furnace for " + wet[0] + " ticks" : null;
+    }
+
+    /**
+     * Its tools are lost on the other side of the portal, and a ghast has put that out. All there is over there is netherrack, so it lights
+     * the portal, goes home for wood and stone, and does not begin with the first goal where it stands.
+     */
+    private String homeFromTheNether() {
+        java.util.function.Function<net.minecraft.client.Minecraft, Boolean> there = client -> client.level != null && client.player != null && client.level.dimension() == net.minecraft.world.level.Level.NETHER;
+        var goals = List.of(new SurvivalProgression.Goal(SurvivalProgression.Kind.ITEM, "stone_pickaxe", 1), new SurvivalProgression.Goal(SurvivalProgression.Kind.PORTAL, "Nether portal", 1),
+                new SurvivalProgression.Goal(SurvivalProgression.Kind.NETHER, "enter Nether", 1), new SurvivalProgression.Goal(SurvivalProgression.Kind.ITEM, "ancient_debris", 8));
+        give(new ItemStack(Items.DIAMOND_PICKAXE), new ItemStack(Items.FLINT_AND_STEEL), new ItemStack(Items.COOKED_BEEF, 16));
+        String at = context.computeOnClient(client -> { grind.reset(); grind.startSurvival(SurvivalProgression.Tier.MAX, goals); String corner = grind.baseCoordinates(); grind.stop(); return corner; });
+        String[] corner = at.split(" ");
+        BlockPos frame = new BlockPos(Integer.parseInt(corner[0]), Integer.parseInt(corner[1]), Integer.parseInt(corner[2])).offset(SurvivalBlueprint.PORTAL_X, 0, 0);
+        onServer(player -> { for (var block : SurvivalBlueprint.portal()) put(frame.offset(block.x(), block.y(), block.z()), Blocks.OBSIDIAN); });
+        context.waitTicks(5);
+        try {
+            context.runOnClient(client -> grind.startSurvival(SurvivalProgression.Tier.MAX, goals));
+            for (int tick = 0; tick < 1500 && !context.computeOnClient(there::apply); tick++) context.waitTick();
+            if (!context.computeOnClient(there::apply)) return "never got into the Nether, which proves nothing: " + context.computeOnClient(client -> grind.currentTask() + " / " + grind.blockedReason());
+            for (int tick = 0; tick < 200 && !context.computeOnClient(client -> String.valueOf(grind.currentTask()).contains("ancient_debris")); tick++) context.waitTick();
+            int gone = world.getServer().computeOnServer(server -> {
+                ServerPlayer player = serverPlayer();
+                player.getInventory().clearContent();
+                player.addItem(new ItemStack(Items.FLINT_AND_STEEL));
+                player.addItem(new ItemStack(Items.COOKED_BEEF, 16));
+                player.inventoryMenu.broadcastChanges();
+                int blocks = 0;
+                for (BlockPos pos : BlockPos.betweenClosed(player.blockPosition().offset(-12, -6, -12), player.blockPosition().offset(12, 6, 12)))
+                    if (level().getBlockState(pos).is(Blocks.NETHER_PORTAL)) { level().setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState()); blocks++; }
+                return blocks;
+            });
+            if (gone == 0) return "found no portal to put out, which proves nothing";
+            context.waitTicks(5);
+            context.runOnClient(client -> grind.planAgain());
+            StringBuilder trail = new StringBuilder();
+            String last = "";
+            int tick = 0;
+            for (; tick < 1500 && context.computeOnClient(there::apply); tick++) {
+                String now = context.computeOnClient(client -> grind.running() ? String.valueOf(grind.currentTask()) : grind.state() + " " + grind.blockedReason());
+                if (!now.equals(last)) trail.append("\n      ").append(tick).append(": ").append(last = now);
+                context.waitTick();
+            }
+            if (context.computeOnClient(there::apply)) return "was still in the Nether after " + tick + " ticks" + trail;
+            context.waitTicks(20);
+            LOGGER.info("    home after {} ticks{}", tick, trail);
+            String now = context.computeOnClient(client -> grind.running() ? grind.currentTask() : grind.state() + " " + grind.blockedReason() + " " + grind.failure());
+            if (!now.contains("stone_pickaxe")) return "went home for a pickaxe and then did this: " + now;
+            var elsewhere = context.computeOnClient(client -> { grind.stop(); return grind.start("ancient_debris", 1); });
+            return elsewhere == GrindExecutor.StartResult.ELSEWHERE ? null : "went looking for debris in the Overworld: " + elsewhere;
+        } finally {
+            context.runOnClient(client -> grind.reset());
+            onServer(player -> { if (player.level().dimension() != net.minecraft.world.level.Level.OVERWORLD)
+                player.teleportTo(player.level().getServer().overworld(), base.getX() + 0.5, base.getY(), base.getZ() + 0.5, java.util.Set.of(), 0, 0, true); });
+            context.waitFor(client -> client.level != null && client.player != null && client.level.dimension() == net.minecraft.world.level.Level.OVERWORLD, 400);
+        }
     }
 
     private void open(java.util.function.Function<net.minecraft.client.Minecraft, Screen> screen) {
