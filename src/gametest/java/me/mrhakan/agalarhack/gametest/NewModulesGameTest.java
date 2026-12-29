@@ -1378,6 +1378,9 @@ public final class NewModulesGameTest implements FabricClientGameTest {
 
     private String mentions() {
         reset();
+        // Another test in the group leaves it at a keyword and nothing else.
+        set("ChatMentions", "ownName", true);
+        set("ChatMentions", "keywords", "");
         set("ChatMentions", "sound", false);
         set("ChatMentions", "cooldown", 0.0);
         toggle("Notifications", true);
