@@ -1,109 +1,129 @@
 package me.mrhakan.agalarhack.managers;
 
 import java.io.IOException;
-import java.io.Reader;
-import java.io.Writer;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.google.gson.JsonObject;
+import com.google.gson.reflect.TypeToken;
 
 import me.mrhakan.agalarhack.AgalarHackClient;
+import me.mrhakan.agalarhack.config.ConfigMerge;
+import me.mrhakan.agalarhack.config.SafeFile;
 import me.mrhakan.agalarhack.module.Module;
+import me.mrhakan.agalarhack.services.FileNotices;
 import net.fabricmc.loader.api.FabricLoader;
 
 public class SettingsManager {
+    private static final int LIMIT = 4 * 1024 * 1024;
+
     private boolean writable = true;
     private final Gson gson = new GsonBuilder().setPrettyPrinting().create();
     private final Path configPath = FabricLoader.getInstance().getConfigDir().resolve("agalarhack.json");
+    /** The modules in the file, those of missing add-ons included, and the file itself, as they were read or written last. */
+    private JsonObject inFile = new JsonObject();
+    private byte[] known;
+    /** The modules of this game as they were then. What is different from it now is what the player has changed since. */
+    private JsonObject written;
+    private boolean failing, toldOfAnother;
 
-    public Map<String, Settings> readSettings() {
+    private Map<String, Settings> readSettings() {
         writable = true;
-        Map<String, Settings> settingsArray = new LinkedHashMap<>();
-        if (!Files.isRegularFile(configPath)) {
-            return settingsArray;
-        }
+        inFile = new JsonObject();
+        known = null;
+        written = null;
+        if (!Files.isRegularFile(configPath)) return Map.of();
 
-        try (Reader reader = Files.newBufferedReader(configPath, StandardCharsets.UTF_8)) {
-            if (Files.size(configPath) > 4 * 1024 * 1024) throw new IOException("Config exceeds 4 MiB limit");
-            Map<String, Settings> loaded = ConfigCodec.decode(com.google.gson.JsonParser.parseReader(reader), gson);
-            if (loaded != null) {
-                settingsArray = loaded;
-            }
+        try {
+            takeUp(read());
+            Map<String, Settings> loaded = gson.fromJson(inFile, new TypeToken<Map<String, Settings>>() { }.getType());
+            if (loaded != null) return loaded;
         } catch (ConfigCodec.UnsupportedVersionException e) {
             writable = false;
             AgalarHackClient.LOGGER.error("Cannot load config", e);
-            notifyRecovery(e.getMessage());
+            FileNotices.tell("Your settings are from a newer version of this mod. They are left as they are, and nothing you change now is saved.");
         } catch (com.google.gson.JsonParseException | IllegalArgumentException e) {
             AgalarHackClient.LOGGER.error("Malformed config", e);
-            writable = backupBrokenConfig();
-            notifyRecovery(writable ? "Config recovered; damaged file was backed up" : "Config recovery failed; original file retained");
+            inFile = new JsonObject();
+            writable = putBrokenAside("Your settings were broken and begin anew.");
         } catch (IOException e) {
             writable = false;
             AgalarHackClient.LOGGER.error("Cannot read config; writes are disabled to preserve it", e);
-            notifyRecovery("Config could not be read; original file retained");
+            FileNotices.tell("Your settings could not be read. They are left as they are, and nothing you change now is saved.");
         }
-        return settingsArray;
+        return Map.of();
     }
 
-    public void writeSettings(Map<String, Settings> settingsArray) {
+    private byte[] read() throws IOException {
+        if (Files.size(configPath) > LIMIT) throw new IOException("Config exceeds 4 MiB limit");
+        return Files.readAllBytes(configPath);
+    }
+
+    private void takeUp(byte[] bytes) {
+        inFile = ConfigCodec.modules(com.google.gson.JsonParser.parseString(new String(bytes, StandardCharsets.UTF_8)));
+        known = bytes;
+    }
+
+    /**
+     * Saves what is different from the last time, over whatever is in the file; see {@link ConfigMerge}. Nothing gets out of
+     * here but a word to the player: this is called for every key that switches a module, and an exception on that way
+     * would be the end of all of them.
+     */
+    public void updateSettings() {
         if (!writable) return;
-        Path parent = configPath.getParent();
-        if (parent == null) {
-            return;
-        }
-
-        Path tempFile = null;
         try {
-            Files.createDirectories(parent);
-            tempFile = Files.createTempFile(parent, "agalarhack-", ".tmp");
-            try (Writer writer = Files.newBufferedWriter(tempFile, StandardCharsets.UTF_8)) {
-                gson.toJson(ConfigCodec.encode(settingsArray, gson), writer);
-            }
-            replaceConfig(tempFile);
-            tempFile = null;
-        } catch (IOException e) {
-            me.mrhakan.agalarhack.AgalarHackClient.LOGGER.warn("[Agalar Hack] Failed to write config: " + e.getMessage());
-        } finally {
-            if (tempFile != null) {
-                try {
-                    Files.deleteIfExists(tempFile);
-                } catch (IOException ignored) {
-                }
-            }
+            JsonObject now = gson.toJsonTree(captureSettings()).getAsJsonObject();
+            boolean another = takeUpAnother();
+            JsonObject next = inFile.deepCopy();
+            ConfigMerge.lay(next, written, now);
+            byte[] bytes = gson.toJson(ConfigCodec.encode(next)).getBytes(StandardCharsets.UTF_8);
+            if (!Arrays.equals(bytes, known) || Files.notExists(configPath)) SafeFile.write(configPath, bytes);
+            inFile = next;
+            known = bytes;
+            written = now;
+            failing = false;
+            if (another && !toldOfAnother) FileNotices.tell("Another game from the same folder saves its settings as well. What you change is saved in both, and for the same setting the last one counts.");
+            toldOfAnother |= another;
+        } catch (IOException | RuntimeException e) {
+            AgalarHackClient.LOGGER.warn("[Agalar Hack] Failed to write config", e);
+            if (!failing) FileNotices.tell("Your settings cannot be saved: " + SafeFile.why(e) + ". What you change now is gone after this game.");
+            failing = true;
         }
     }
 
-    private void replaceConfig(Path tempFile) throws IOException {
+    /** Reads the file again if somebody else has written it since. */
+    private boolean takeUpAnother() throws IOException {
+        if (known == null || !Files.isRegularFile(configPath)) return false;
+        byte[] there = read();
+        if (Arrays.equals(there, known)) return false;
         try {
-            Files.move(tempFile, configPath, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-        } catch (AtomicMoveNotSupportedException ignored) {
-            Files.move(tempFile, configPath, StandardCopyOption.REPLACE_EXISTING);
+            takeUp(there);
+        } catch (ConfigCodec.UnsupportedVersionException e) {
+            writable = false;
+            throw new IOException("a newer version of this mod uses the same folder", e);
+        } catch (com.google.gson.JsonParseException | IllegalArgumentException e) {
+            if (!putBrokenAside("The file with your settings was broken by something else and is written anew.")) throw new IOException("the file is broken and cannot be moved away", e);
+            return false;
         }
+        return true;
     }
 
-    private boolean backupBrokenConfig() {
-        if (!Files.isRegularFile(configPath)) return true;
-        Path backup = configPath.resolveSibling("agalarhack.json.broken-" + System.currentTimeMillis());
+    private boolean putBrokenAside(String what) {
         try {
-            Files.move(configPath, backup, StandardCopyOption.REPLACE_EXISTING);
-            AgalarHackClient.LOGGER.warn("Broken config backed up to {}", backup.getFileName());
+            Path backup = SafeFile.putAside(configPath);
+            FileNotices.tell(what + " The broken one is kept as " + backup.getFileName() + ".");
             return true;
         } catch (IOException backupError) {
             AgalarHackClient.LOGGER.error("Could not back up broken config", backupError);
+            FileNotices.tell("Your settings are broken and could not be moved away. They are left as they are, and nothing you change now is saved.");
             return false;
         }
-    }
-
-    private void notifyRecovery(String message) {
-        me.mrhakan.agalarhack.services.ClientServices.registry().find(me.mrhakan.agalarhack.services.NotificationService.class)
-                .ifPresent(service -> service.publish(me.mrhakan.agalarhack.services.NotificationService.Type.WARNING, message));
     }
 
     public Map<String, Settings> captureSettings() {
@@ -113,10 +133,6 @@ public class SettingsManager {
             settingsArray.put(module.getName(), copy);
         }
         return settingsArray;
-    }
-
-    public void updateSettings() {
-        writeSettings(captureSettings());
     }
 
     public void loadSettings() {

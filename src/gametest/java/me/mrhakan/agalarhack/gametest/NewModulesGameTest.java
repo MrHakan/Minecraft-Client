@@ -89,6 +89,8 @@ public final class NewModulesGameTest implements FabricClientGameTest {
             parts.put("player", this::player);
             parts.put("world", this::world);
             parts.put("render", this::render);
+            parts.put("mended", this::mended);
+            parts.put("typed", this::typed);
             // For working on one of them: -Dagalarhack.modules=explosions. Without it, all of them.
             String only = System.getProperty("agalarhack.modules", "");
             parts.forEach((name, part) -> { if (only.isEmpty() || only.contains(name)) part.run(); });
@@ -969,6 +971,522 @@ public final class NewModulesGameTest implements FabricClientGameTest {
                 return line == null ? "<nothing>" : line.getString();
             });
             return drawn.contains("hi to You!") && !drawn.contains(name) ? null : "chat drew \"" + drawn + "\"";
+        });
+    }
+
+    // ---------------------------------------------------------------- what players found wrong
+
+    private void mended() {
+        check("AutoGapple", () -> {
+            // The enchanted one is in the first slot, where it used to be taken from.
+            give(Items.ENCHANTED_GOLDEN_APPLE, 1);
+            give(Items.GOLDEN_APPLE, 3);
+            onServer(player -> { player.setHealth(9); player.getFoodData().setFoodLevel(10); });
+            settle();
+        }, () -> {
+            until(80, () -> carried(Items.GOLDEN_APPLE) + carried(Items.ENCHANTED_GOLDEN_APPLE) < 4);
+            context.waitTicks(80);
+            String left = carried(Items.GOLDEN_APPLE) + " golden and " + carried(Items.ENCHANTED_GOLDEN_APPLE) + " enchanted";
+            LOGGER.info("    apples left of 3 and 1: {}", left);
+            return left.equals("2 golden and 1 enchanted") ? null : "one golden apple was enough, and there are " + left + " left";
+        });
+
+        check("AutoEat", () -> {
+            for (var item : new net.minecraft.world.item.Item[] { Items.ROTTEN_FLESH, Items.SPIDER_EYE, Items.CHORUS_FRUIT, Items.PUFFERFISH }) give(item, 4);
+            onServer(player -> { player.getFoodData().setFoodLevel(6); player.getFoodData().setSaturation(0); });
+            settle();
+        }, () -> {
+            context.waitTicks(80);
+            int bad = carried(Items.ROTTEN_FLESH) + carried(Items.SPIDER_EYE) + carried(Items.CHORUS_FRUIT) + carried(Items.PUFFERFISH);
+            give(Items.BREAD, 4);
+            until(100, () -> carried(Items.BREAD) < 4);
+            return bad != 16 ? "ate " + (16 - bad) + " of what does harm" : carried(Items.BREAD) == 4 ? "did not eat the bread" : null;
+        });
+
+        guarded("markers stay while the player walks", this::markersStay);
+        guarded("a session goes on through a death and another dimension", this::sessionGoesOn);
+
+        check("ChestStealer", () -> { }, this::stealsFromChestsOnly);
+
+        check("AutoTool", () -> {
+            set(0, 1, 2, Blocks.STONE.defaultBlockState());
+            give(Items.DIAMOND_PICKAXE, 1);
+            onServer(player -> {
+                ItemStack quick = new ItemStack(Items.IRON_PICKAXE);
+                quick.enchant(player.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT).getOrThrow(net.minecraft.world.item.enchantment.Enchantments.EFFICIENCY), 5);
+                player.addItem(quick);
+            });
+            settle();
+            context.getInput().lookAt(0, 0);
+        }, () -> {
+            context.getInput().holdMouse(InputConstants.MOUSE_BUTTON_LEFT);
+            until(5, () -> selected() == 1);
+            int taken = selected();
+            context.getInput().releaseMouse(InputConstants.MOUSE_BUTTON_LEFT);
+            return taken == 1 ? null : "dug with slot " + taken + " and not with the iron pickaxe that is four times as fast";
+        });
+
+        check("Nuker", () -> {
+            box(1, 0, -1, 2, 1, 1, Blocks.DIRT);
+            give(Items.DIAMOND_SWORD, 1);
+            give(Items.DIAMOND_SHOVEL, 1);
+        }, () -> {
+            until(20, () -> selected() == 1);
+            int taken = selected();
+            toggle("Nuker", false);
+            context.waitTicks(3);
+            return taken != 1 ? "dug dirt with the sword" : selected() != 0 ? "did not give the sword back" : null;
+        });
+
+        check("Nametags", () -> set("Nametags", "hideVanillaTag", true), () -> {
+            appear("TagProbe", 4);
+            context.waitTicks(5);
+            boolean without = vanillaTag();
+            set("Nametags", "hideVanillaTag", false);
+            context.runOnClient(client -> module("ESP").setToggled(true, false));
+            context.waitTicks(5);
+            boolean with = vanillaTag();
+            context.getInput().lookAt(0, 0);
+            context.waitTicks(3);
+            context.takeScreenshot("mended-nametag-esp");
+            context.runOnClient(client -> module("ESP").setToggled(false, false));
+            vanish(true);
+            return without ? "the game's own name tag was still there" : !with ? "the name tag is gone with the setting off" : null;
+        });
+
+        check("AntiAfk", () -> {
+            set("AntiAfk", "interval", 5.0);
+            set("AntiAfk", "jump", false);
+            box(-1, -2, -1, 1, -1, 1, Blocks.OBSIDIAN);
+            context.getInput().lookAt(0, 90);
+        }, () -> {
+            float start = context.computeOnClient(client -> client.player.getYRot());
+            context.getInput().holdMouse(InputConstants.MOUSE_BUTTON_LEFT);
+            context.waitTicks(112);
+            context.getInput().releaseMouse(InputConstants.MOUSE_BUTTON_LEFT);
+            float digging = context.computeOnClient(client -> client.player.getYRot()) - start;
+            context.runOnClient(client -> client.gui.setScreen(new net.minecraft.client.gui.screens.ChatScreen("", false)));
+            for (int i = 0; i < 12; i++) { press(InputConstants.KEY_A, 1); context.waitTicks(9); }
+            context.runOnClient(client -> client.gui.setScreen(null));
+            float writing = context.computeOnClient(client -> client.player.getYRot()) - start;
+            context.waitTicks(105);
+            float once = context.computeOnClient(client -> client.player.getYRot()) - start;
+            context.waitTicks(100);
+            float twice = context.computeOnClient(client -> client.player.getYRot()) - start;
+            set("AntiAfk", "jump", true);
+            LOGGER.info("    turned {} while digging, {} while writing, {} the first time alone and {} the second", digging, writing, once, twice);
+            return digging != 0 ? "turned while the player was digging" : writing != 0 ? "turned while the player was writing"
+                    : Math.abs(once) != 12 || twice != 0 ? "turned by " + once + " and then stood at " + twice + ", where one way and back was wanted" : null;
+        });
+
+        guarded("ChatMentions knows who speaks", this::mentions);
+
+        check("InventoryMove", () -> { }, () -> {
+            context.runOnClient(client -> {
+                client.player.getRecipeBook().setOpen(net.minecraft.world.inventory.RecipeBookType.CRAFTING, true);
+                client.gui.setScreen(new InventoryScreen(client.player));
+            });
+            context.waitTicks(3);
+            // The key for the chat puts one into the search.
+            press(InputConstants.KEY_T, 1);
+            context.waitTicks(2);
+            boolean typing = context.computeOnClient(client -> client.gui.screen().isInputCaptured());
+            double start = value(client -> client.player.getZ());
+            context.getInput().holdKeyFor(options -> options.keyUp, 20);
+            double moved = value(client -> client.player.getZ()) - start;
+            context.runOnClient(client -> {
+                client.player.closeContainer();
+                client.player.getRecipeBook().setOpen(net.minecraft.world.inventory.RecipeBookType.CRAFTING, false);
+            });
+            return !typing ? "the search does not have the keys, so this shows nothing" : Math.abs(moved) > 0.05 ? "walked " + format(moved) + " blocks while something was typed" : null;
+        });
+
+        check("Flight", () -> { }, () -> {
+            context.waitTicks(3);
+            onServer(player -> player.setGameMode(GameType.CREATIVE));
+            settle();
+            toggle("Flight", false);
+            boolean creative = context.computeOnClient(client -> client.player.getAbilities().mayfly);
+            toggle("Flight", true);
+            context.waitTicks(3);
+            onServer(player -> player.setGameMode(GameType.SURVIVAL));
+            settle();
+            toggle("Flight", false);
+            boolean survival = context.computeOnClient(client -> client.player.getAbilities().mayfly || client.player.getAbilities().flying);
+            return !creative ? "took away the flying of creative mode" : survival ? "left the flying of creative mode behind in survival" : null;
+        });
+
+        for (String held : new String[] { "", "SafeWalk" }) check("Step", () -> {
+            box(-1, 0, -2, 1, 0, 0, Blocks.STONE);
+            raise(1);
+            set("Step", "height", 1.0);
+            if (!held.isEmpty()) toggle(held, true);
+        }, () -> {
+            context.waitTicks(5);
+            if (held.isEmpty()) context.getInput().holdKey(options -> options.keyShift);
+            walk(50, client -> 0);
+            context.getInput().releaseKey(options -> options.keyShift);
+            double height = value(client -> client.player.getY()) - base.getY(), far = value(client -> client.player.getZ()) - base.getZ() - 0.5;
+            if (!held.isEmpty()) toggle(held, false);
+            LOGGER.info("    at the edge with Step and {}: {} high, {} further", held.isEmpty() ? "Shift" : held, format(height), format(far));
+            return height < 0.99 ? "dropped off the edge" : far < 0.4 ? "did not get to the edge, so this shows nothing" : null;
+        });
+
+        check("CrystalAura", () -> {
+            arena(true);
+            mob(5);
+            give(Items.END_CRYSTAL, 32);
+            set("CrystalAura", "maxSelfDamage", 12.0);
+            set("CrystalAura", "rotation", "CLIENT");
+        }, () -> {
+            int tick = 0;
+            while (tick++ < 100 && fight(1) > 0) { }
+            int used = 32 - carried(Items.END_CRYSTAL);
+            set("CrystalAura", "rotation", "NONE");
+            LOGGER.info("    CrystalAura, turning to everything: {} ticks and {} crystals", tick, used);
+            // Turning to the next place instead of the crystal that stands there, it filled the floor with them first.
+            return tick > 100 ? "did not get the husk in a hundred ticks" : used > 6 ? "put down " + used + " crystals before it hit any" : null;
+        });
+
+        guarded("PlayerAlerts tells of leaving alone", () -> {
+            reset();
+            set("PlayerAlerts", "enter", false);
+            set("PlayerAlerts", "leave", true);
+            toggle("Notifications", true);
+            toggle("PlayerAlerts", true);
+            appear("AlertProbe", 4);
+            context.waitTicks(3);
+            boolean came = said("entered visual range");
+            vanish(true);
+            context.waitTicks(5);
+            boolean left = said("left visual range: AlertProbe");
+            toggle("PlayerAlerts", false);
+            set("PlayerAlerts", "enter", true);
+            set("PlayerAlerts", "leave", false);
+            return came ? "told of somebody coming" : !left ? "did not tell of somebody leaving" : null;
+        });
+
+        set("Sprint", "omni", true);
+        compare("Sprint", () -> { }, () -> {
+            double from = value(client -> client.player.getX());
+            context.getInput().holdKeyFor(options -> options.keyLeft, 30);
+            return Math.abs(value(client -> client.player.getX()) - from);
+        }, (off, on) -> on > off * 1.2);
+        set("Sprint", "omni", false);
+
+        compare("FastClimb", () -> {
+            box(0, 0, 1, 0, 14, 1, Blocks.STONE);
+            onServer(player -> {
+                for (int y = 0; y <= 14; y++) player.level().setBlock(base.offset(0, y, 0), Blocks.LADDER.defaultBlockState().setValue(LadderBlock.FACING, Direction.NORTH), Block.UPDATE_CLIENTS);
+            });
+            raise(12);
+            context.getInput().lookAt(0, 80);
+        }, () -> fall(30), (off, on) -> on > off * 1.4 && on < 10);
+
+        check("CombatHistory", () -> set("CombatHistory", "entries", 1.0), () -> {
+            for (var type : List.of(EntityTypes.HUSK, EntityTypes.COW)) {
+                onServer(player -> {
+                    var mob = type.create(player.level(), EntitySpawnReason.COMMAND);
+                    mob.snapTo(base.getX() + 0.5, base.getY(), base.getZ() + 3.5, 0, 0);
+                    mob.setNoAi(true);
+                    player.level().addFreshEntity(mob);
+                });
+                settle();
+                context.runOnClient(client -> {
+                    for (Entity entity : client.level.entitiesForRendering()) if (entity.getType() == type) AgalarHackClient.TARGET_TRACKER.set((LivingEntity) entity);
+                });
+                context.waitTicks(3);
+            }
+            List<String> one = context.computeOnClient(client -> ((HudInfoProvider) module("CombatHistory")).getHudLines().stream().map(line -> line.text()).toList());
+            set("CombatHistory", "entries", 8.0);
+            context.waitTicks(2);
+            List<String> all = context.computeOnClient(client -> ((HudInfoProvider) module("CombatHistory")).getHudLines().stream().map(line -> line.text()).toList());
+            LOGGER.info("    fights: {} and {}", one, all);
+            return one.size() == 1 && all.size() == 2 && all.getFirst().startsWith("Cow 10 HP") && all.getLast().startsWith("Husk 20 HP") ? null : "showed " + one + ", and " + all + " with room for eight";
+        });
+    }
+
+    private boolean said(String fragment) {
+        return context.computeOnClient(client -> ClientServices.require(me.mrhakan.agalarhack.services.NotificationService.class).visible().stream().anyMatch(notice -> notice.text().contains(fragment)));
+    }
+
+    /** Whether the game would write the probe's name over their head by itself. */
+    private boolean vanillaTag() {
+        return context.computeOnClient(client -> {
+            var probe = client.level.getPlayerByUUID(PROBE);
+            return client.getEntityRenderDispatcher().getRenderer(probe).createRenderState(probe, 1).nameTag != null;
+        });
+    }
+
+    /** Somebody else in the world, in the list of players as well. */
+    private void appear(String name, int ahead) {
+        onServer(player -> {
+            var probe = net.fabricmc.fabric.api.entity.FakePlayer.get(player.level(), new com.mojang.authlib.GameProfile(PROBE, name));
+            probe.setPos(player.getX(), player.getY(), player.getZ() + ahead);
+            player.level().getServer().getPlayerList().broadcastAll(net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket.createPlayerInitializing(List.of(probe)));
+            player.level().addNewPlayer(probe);
+        });
+        context.waitFor(client -> client.level.getPlayerByUUID(PROBE) != null, 100);
+        context.waitTicks(3);
+    }
+
+    /** @param out out of the list of players as well, which is what sets a logout apart from walking away */
+    private void vanish(boolean out) {
+        onServer(player -> {
+            if (player.level().getPlayerByUUID(PROBE) instanceof ServerPlayer probe) player.level().removePlayerImmediately(probe, Entity.RemovalReason.DISCARDED);
+            if (out) player.level().getServer().getPlayerList().broadcastAll(new net.minecraft.network.protocol.game.ClientboundPlayerInfoRemovePacket(List.of(PROBE)));
+        });
+        settle();
+    }
+
+    private String markersStay() {
+        reset();
+        // An ore, a hole in obsidian and the dark under a roof, all of them beside the way.
+        box(3, 0, 3, 3, 0, 3, Blocks.DIAMOND_ORE);
+        box(-5, 0, 3, -3, 0, 5, Blocks.OBSIDIAN);
+        box(-4, 0, 4, -4, 0, 4, Blocks.AIR);
+        box(4, 3, 4, 6, 3, 8, Blocks.STONE);
+        onServer(player -> player.level().getServer().clockManager().setTotalTicks(player.level().registryAccess().getOrThrow(net.minecraft.world.clock.WorldClocks.OVERWORLD), 18000));
+        settle();
+        Map<String, java.util.function.Supplier<Integer>> found = new LinkedHashMap<>();
+        found.put("BlockESP", () -> ((me.mrhakan.agalarhack.module.render.BlockESP) module("BlockESP")).getMatches().size());
+        found.put("HoleESP", () -> ((me.mrhakan.agalarhack.module.render.HoleESP) module("HoleESP")).results().size());
+        found.put("SpawnESP", () -> ((me.mrhakan.agalarhack.module.render.SpawnESP) module("SpawnESP")).results().size());
+        Map<String, Integer> least = new LinkedHashMap<>();
+        found.keySet().forEach(name -> toggle(name, true));
+        until(200, () -> context.computeOnClient(client -> found.values().stream().allMatch(count -> count.get() > 0)));
+        context.waitTicks(40);
+        found.forEach((name, count) -> least.put(name, context.computeOnClient(client -> count.get())));
+        Map<String, Integer> before = Map.copyOf(least);
+        context.getInput().holdKey(options -> options.keyUp);
+        for (int tick = 0; tick < 50; tick++) {
+            context.waitTick();
+            found.forEach((name, count) -> least.merge(name, context.computeOnClient(client -> count.get()), Math::min));
+        }
+        context.getInput().releaseKey(options -> options.keyUp);
+        // And a block set beside them, which used to do the same to two of them.
+        for (int tick = 0; tick < 10; tick++) {
+            if (tick == 2) onServer(player -> player.level().setBlockAndUpdate(base.offset(0, 0, -5), Blocks.STONE.defaultBlockState()));
+            context.waitTick();
+            found.forEach((name, count) -> least.merge(name, context.computeOnClient(client -> count.get()), Math::min));
+        }
+        double walked = value(client -> client.player.getZ()) - base.getZ();
+        found.keySet().forEach(name -> toggle(name, false));
+        LOGGER.info("    markers before {} and at the least {} over {} blocks", before, least, format(walked));
+        if (walked < 7) return "walked only " + format(walked) + " blocks, so this shows nothing";
+        List<String> gone = least.entrySet().stream().filter(entry -> before.get(entry.getKey()) == 0 || entry.getValue() < Math.min(before.get(entry.getKey()), entry.getKey().equals("SpawnESP") ? 100 : 1)).map(entry -> entry.getKey() + " from " + before.get(entry.getKey()) + " to " + entry.getValue()).toList();
+        return gone.isEmpty() ? null : "markers went out on the way: " + gone;
+    }
+
+    private String sessionGoesOn() {
+        reset();
+        set("SessionTimer", "showSeconds", true);
+        for (String name : new String[] { "SessionTimer", "Breadcrumbs", "LogoutSpots" }) toggle(name, true);
+        appear("LogoutProbe", 4);
+        vanish(true);
+        walk(30, client -> 0);
+        long since = System.nanoTime();
+        while (System.nanoTime() - since < 4_000_000_000L) context.waitTicks(5);
+        int points = crumbs();
+        StringBuilder wrong = new StringBuilder();
+        BlockPos home = base;
+        dimension(net.minecraft.world.level.Level.END, new BlockPos(400, 90, 400));
+        int there = crumbs();
+        dimension(net.minecraft.world.level.Level.OVERWORLD, home);
+        if (there >= points) wrong.append(" the End had the overworld's trail,");
+        stillThere("after the End", points, wrong);
+        onServer(player -> player.kill(player.level()));
+        context.waitFor(client -> !client.player.isAlive(), 100);
+        context.waitTicks(3);
+        context.runOnClient(client -> client.player.respawn());
+        context.waitFor(client -> client.player != null && client.player.isAlive(), 200);
+        onServer(player -> player.teleportTo(base.getX() + 0.5, base.getY(), base.getZ() + 0.5));
+        settle();
+        stillThere("after a death", points, wrong);
+        boolean apart = context.computeOnClient(client -> ((me.mrhakan.agalarhack.module.render.Breadcrumbs) module("Breadcrumbs")).points().stream().filter(me.mrhakan.agalarhack.services.BreadcrumbTrail.Point::apart).count() >= 2);
+        if (!apart) wrong.append(" a line goes from the place of the death to the place of the return,");
+        for (String name : new String[] { "SessionTimer", "Breadcrumbs", "LogoutSpots" }) toggle(name, false);
+        set("SessionTimer", "showSeconds", false);
+        return wrong.isEmpty() ? null : wrong.toString().trim();
+    }
+
+    private void dimension(net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> where, BlockPos to) {
+        onServer(player -> {
+            ServerLevel level = player.level().getServer().getLevel(where);
+            level.setBlockAndUpdate(to.below(), Blocks.OBSIDIAN.defaultBlockState());
+            player.teleportTo(level, to.getX() + 0.5, to.getY(), to.getZ() + 0.5, java.util.Set.of(), 0, 0, true);
+        });
+        context.waitFor(client -> client.level != null && client.level.dimension() == where && client.player != null && client.player.isAlive(), 600);
+        world.getConnection().waitForChunksRender();
+        context.waitTicks(10);
+    }
+
+    private int crumbs() { return context.computeOnClient(client -> ((me.mrhakan.agalarhack.module.render.Breadcrumbs) module("Breadcrumbs")).points().size()); }
+
+    private void stillThere(String when, int points, StringBuilder wrong) {
+        String clock = context.computeOnClient(client -> ((HudInfoProvider) module("SessionTimer")).getHudLines().getFirst().text());
+        int spots = context.computeOnClient(client -> ((LogoutSpots) module("LogoutSpots")).spots().size()), now = crumbs();
+        LOGGER.info("    {}: {}, {} points of {} and {} spots", when, clock, now, points, spots);
+        if (clock.matches("Session: 00:00:0[0-3]")) wrong.append(' ').append(when).append(" the clock said ").append(clock).append(',');
+        if (now < points) wrong.append(' ').append(when).append(" only ").append(now).append(" of ").append(points).append(" points of the trail were left,");
+        if (spots != 1) wrong.append(' ').append(when).append(" there were ").append(spots).append(" spots,");
+    }
+
+    private String stealsFromChestsOnly() {
+        // A menu of a server is a chest that stands nowhere, under a name of its own.
+        var menu = new net.minecraft.world.SimpleContainer(27);
+        onServer(player -> {
+            for (int slot = 0; slot < 5; slot++) menu.setItem(slot * 2, new ItemStack(Items.DIAMOND));
+            player.openMenu(new net.minecraft.world.SimpleMenuProvider((id, inventory, who) -> net.minecraft.world.inventory.ChestMenu.threeRows(id, inventory, menu), Component.literal("Choose a game")));
+        });
+        settle();
+        context.waitTicks(40);
+        int left = world.getServer().computeOnServer(server -> menu.countItem(Items.DIAMOND));
+        boolean open = context.computeOnClient(client -> client.gui.screen() instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>);
+        context.runOnClient(client -> client.player.closeContainer());
+        settle();
+        if (left != 5 || !open) return "took " + (5 - left) + " things out of a server's menu" + (open ? "" : " and closed it");
+
+        // A chest that somebody has named on an anvil, looked into.
+        set(0, 0, 2, Blocks.CHEST.defaultBlockState());
+        onServer(player -> {
+            ChestBlockEntity chest = (ChestBlockEntity) player.level().getBlockEntity(base.offset(0, 0, 2));
+            chest.applyComponents(net.minecraft.core.component.DataComponentMap.EMPTY, net.minecraft.core.component.DataComponentPatch.builder().set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, Component.literal("Loot")).build());
+            for (int slot = 0; slot < 4; slot++) chest.setItem(slot, new ItemStack(Items.DIAMOND, 64));
+            // Room for two of the four.
+            for (int slot = 0; slot < 34; slot++) player.getInventory().setItem(slot, new ItemStack(Items.COBBLESTONE, 64));
+        });
+        settle();
+        context.getInput().lookAt(base.offset(0, 0, 2));
+        context.waitTicks(2);
+        onServer(player -> player.openMenu((ChestBlockEntity) player.level().getBlockEntity(base.offset(0, 0, 2))));
+        settle();
+        String title = context.computeOnClient(client -> client.gui.screen() == null ? "nothing" : client.gui.screen().getTitle().getString());
+        until(40, () -> carried(Items.DIAMOND) == 128);
+        context.waitTicks(15);
+        int taken = carried(Items.DIAMOND);
+        open = context.computeOnClient(client -> client.gui.screen() instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>);
+        // With room again it goes on, and closes what is empty then.
+        onServer(player -> { for (int slot = 0; slot < 4; slot++) player.getInventory().setItem(slot, ItemStack.EMPTY); });
+        until(60, () -> context.computeOnClient(client -> client.gui.screen() == null));
+        boolean closed = context.computeOnClient(client -> client.gui.screen() == null);
+        int all = carried(Items.DIAMOND);
+        LOGGER.info("    a chest called {}: {} taken, {}, then {} and {}", title, taken, open ? "open" : "closed", all, closed ? "closed" : "open");
+        return !title.equals("Loot") ? "the chest was called " + title + ", so this shows nothing" : taken != 128 ? "took " + taken + " diamonds where 128 have room" : !open ? "closed a chest with two stacks in it"
+                : all != 256 || !closed ? "had " + all + " of 256 diamonds with room for all, and the chest was " + (closed ? "closed" : "open") : null;
+    }
+
+    private String mentions() {
+        reset();
+        // Another test in the group leaves it at a keyword and nothing else.
+        set("ChatMentions", "ownName", true);
+        set("ChatMentions", "keywords", "");
+        set("ChatMentions", "sound", false);
+        set("ChatMentions", "cooldown", 0.0);
+        toggle("Notifications", true);
+        toggle("ChatMentions", true);
+        appear("MentionProbe", 4);
+        String me = context.computeOnClient(client -> client.player.getGameProfile().name());
+        Map<String, Boolean> lines = new LinkedHashMap<>();
+        lines.put("[VIP] " + me + " \u00bb hi all", false);
+        lines.put("[12:30] [Owner] " + me + ": hi all", false);
+        lines.put(me + " joined the game", false);
+        lines.put("Teleported " + me + " to MentionProbe", false);
+        lines.put("[VIP] MentionProbe \u00bb come here, " + me, true);
+        StringBuilder wrong = new StringBuilder();
+        lines.forEach((line, wanted) -> {
+            context.runOnClient(client -> ClientServices.require(me.mrhakan.agalarhack.services.NotificationService.class).clear());
+            onServer(player -> player.sendSystemMessage(Component.literal(line)));
+            settle();
+            if (said("mentioned in chat") != wanted) wrong.append(wanted ? " not told of \"" : " told of \"").append(line).append("\",");
+        });
+        toggle("ChatMentions", false);
+        vanish(true);
+        return wrong.isEmpty() ? null : wrong.toString().trim();
+    }
+
+    // ---------------------------------------------------------------- commands
+
+    private void typed() {
+        guarded("names with spaces", () -> {
+            reset();
+            var waypoints = context.computeOnClient(client -> ClientServices.require(me.mrhakan.agalarhack.services.WaypointService.class));
+            var navigator = context.computeOnClient(client -> ClientServices.require(me.mrhakan.agalarhack.services.nav.Navigator.class));
+            String name = context.computeOnClient(client -> {
+                int x = client.player.getBlockX(), y = client.player.getBlockY(), z = client.player.getBlockZ() + 12;
+                String death = me.mrhakan.agalarhack.services.DeathWaypoints.nameFor(x, y, z);
+                waypoints.add(me.mrhakan.agalarhack.services.Waypoint.of(death, x, y, z, "minecraft:overworld"));
+                return death;
+            });
+            chat("goto " + name);
+            boolean going = context.computeOnClient(client -> navigator.active());
+            chat("goto stop");
+            chat("waypoint color " + name + " 00ff00");
+            chat("waypoint hide " + name);
+            var changed = context.computeOnClient(client -> waypoints.find(name, "minecraft:overworld").orElseThrow());
+            chat("waypoint remove " + name);
+            boolean gone = context.computeOnClient(client -> waypoints.find(name, "minecraft:overworld").isEmpty());
+            return !going ? ".goto " + name + " did not set off" : changed.visible() || changed.color() != 0xFF00FF00 ? "could not be hidden and coloured: " + changed : !gone ? ".waypoint remove " + name + " did not" : null;
+        });
+
+        guarded("a text setting of several words", () -> {
+            reset();
+            chat("set ChatMentions keywords raid, come here ,base");
+            String set = context.computeOnClient(client -> module("ChatMentions").getStringSetting("keywords", ""));
+            chat("set Step height 1.5 2");
+            double height = context.computeOnClient(client -> module("Step").getNumberSetting("height", 0));
+            context.runOnClient(client -> module("ChatMentions").settings.setSetting("keywords", ""));
+            return !set.equals("raid, come here ,base") ? "kept \"" + set + "\"" : height == 1.5 ? "took the first of two numbers" : null;
+        });
+
+        guarded("a schematic with a space in its name", () -> {
+            reset();
+            var builder = context.computeOnClient(client -> ClientServices.require(me.mrhakan.agalarhack.services.builder.Builder.class));
+            StringBuilder wrong = new StringBuilder();
+            context.runOnClient(client -> {
+                try {
+                    var folder = me.mrhakan.agalarhack.commands.impl.Build.folder();
+                    java.nio.file.Files.createDirectories(folder);
+                    var root = new net.minecraft.nbt.CompoundTag();
+                    var size = new net.minecraft.nbt.ListTag();
+                    for (int i = 0; i < 3; i++) size.add(net.minecraft.nbt.IntTag.valueOf(1));
+                    root.put("size", size);
+                    var state = new net.minecraft.nbt.CompoundTag();
+                    state.putString("Name", "minecraft:stone");
+                    var palette = new net.minecraft.nbt.ListTag();
+                    palette.add(state);
+                    root.put("palette", palette);
+                    var block = new net.minecraft.nbt.CompoundTag();
+                    block.put("pos", new net.minecraft.nbt.ListTag());
+                    for (int i = 0; i < 3; i++) block.getListOrEmpty("pos").add(net.minecraft.nbt.IntTag.valueOf(0));
+                    block.putInt("state", 0);
+                    var blocks = new net.minecraft.nbt.ListTag();
+                    blocks.add(block);
+                    root.put("blocks", blocks);
+                    net.minecraft.nbt.NbtIo.writeCompressed(root, folder.resolve("my little house.nbt"));
+                } catch (java.io.IOException failure) { throw new java.io.UncheckedIOException(failure); }
+            });
+            for (String typed : new String[] { "my little house", "My little house.nbt 5 70 5", "my little house 1 2 3 90", "my little house 180" }) {
+                context.runOnClient(client -> builder.unload());
+                chat("build " + typed);
+                if (!context.computeOnClient(client -> builder.site() != null && builder.site().name.equals("my little house"))) wrong.append(" .build ").append(typed);
+            }
+            context.runOnClient(client -> builder.unload());
+            return wrong.isEmpty() ? null : "not loaded:" + wrong;
+        });
+
+        guarded("dots are not a command", () -> {
+            reset();
+            List<String> heard = java.util.Collections.synchronizedList(new ArrayList<>());
+            var listening = AgalarHackClient.EVENTS.subscribe(me.mrhakan.agalarhack.events.ClientEvents.ChatReceived.class, "game-test-dots", 0, event -> heard.add(event.message()));
+            for (String line : new String[] { "...", "... goto bed", ".5 stacks", ".nonsense 1 2", "..goto 100 200", ".. goto 100 200", ". goto stop", ".)" }) context.runOnClient(client -> client.player.connection.sendChat(line));
+            settle();
+            until(20, () -> heard.stream().anyMatch(line -> line.endsWith(" .)")));
+            listening.close();
+            // What the client itself says to the player is heard as well.
+            List<String> said = heard.stream().filter(line -> line.startsWith("<")).map(line -> line.substring(line.indexOf('>') + 2)).toList();
+            LOGGER.info("    reached the chat: {}", said);
+            return said.equals(List.of("...", "... goto bed", ".5 stacks", ".)")) ? null : "reached the chat: " + said;
         });
     }
 

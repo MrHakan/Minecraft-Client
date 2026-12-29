@@ -3,6 +3,7 @@ package me.mrhakan.agalarhack.module.world;
 import me.mrhakan.agalarhack.module.Category;
 import me.mrhakan.agalarhack.module.Module;
 import me.mrhakan.agalarhack.services.BlockDigging;
+import me.mrhakan.agalarhack.services.InventoryService;
 import me.mrhakan.agalarhack.services.WorldActions;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.state.BlockState;
@@ -15,7 +16,13 @@ import net.minecraft.world.phys.Vec3;
  * <p>One, because that is what the server can do: starting a second block abandons the first.
  */
 public final class Nuker extends Module {
-    public Nuker() { super("Nuker", Category.WORLD, "Mines the blocks around you, nearest first"); }
+    private static final String OWNER = "nuker";
+    /** Below AutoTool: whoever digs by hand as well has the tool for that. */
+    private static final int PRIORITY = 20;
+    /** A tool with no more uses than this left is kept, as AutoTool does. */
+    private static final int SPARE = 5;
+
+    public Nuker() { super("Nuker", Category.WORLD, "Mines the blocks around you, nearest first, with the best tool in the hotbar"); }
 
     private BlockPos current;
 
@@ -41,8 +48,19 @@ public final class Nuker extends Module {
                 break;
             }
         }
-        if (current == null) return;
+        if (current == null) { service(InventoryService.class).release(OWNER); return; }
+        takeTool(mc.level.getBlockState(current));
         BlockDigging.dig(mc, current, WorldActions.faceTowards(current, mc.player.getEyePosition()));
+    }
+
+    /** The best tool in the hotbar, unless what is in the hand is as good or is being eaten. */
+    private void takeTool(BlockState state) {
+        if (mc.player.getAbilities().instabuild || mc.player.isUsingItem()) return;
+        InventoryService inventory = service(InventoryService.class);
+        int held = inventory.selectedSlot(), best = inventory.findBestTool(state, SPARE);
+        if (best < 0 || inventory.toolScore(best, state, SPARE) <= inventory.toolScore(held, state, SPARE)) best = held;
+        // Asked for in every tick, or somebody else would have it in between.
+        if (best != held || inventory.owns(OWNER)) inventory.select(OWNER, PRIORITY, best, false, true);
     }
 
     private boolean wanted(BlockPos pos) {
@@ -59,5 +77,6 @@ public final class Nuker extends Module {
     private void stop() {
         if (current != null) BlockDigging.stop(mc);
         current = null;
+        service(InventoryService.class).release(OWNER);
     }
 }

@@ -1,13 +1,7 @@
 package me.mrhakan.agalarhack.managers;
 
 import java.io.IOException;
-import java.io.Reader;
-import java.io.Writer;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.AtomicMoveNotSupportedException;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -16,9 +10,11 @@ import java.util.Map;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
-import com.google.gson.JsonSyntaxException;
 import com.google.gson.reflect.TypeToken;
 
+import me.mrhakan.agalarhack.config.BoundedJsonFile;
+import me.mrhakan.agalarhack.config.SafeFile;
+import me.mrhakan.agalarhack.services.FileNotices;
 import net.fabricmc.loader.api.FabricLoader;
 
 /**
@@ -27,7 +23,7 @@ import net.fabricmc.loader.api.FabricLoader;
  */
 public class FriendManager {
     private final Gson gson = new GsonBuilder().setPrettyPrinting().create();
-    private final Path path;
+    private final BoundedJsonFile<List<String>> file;
     /**
      * Case-insensitive key to the name as it was added, in insertion order.
      *
@@ -43,30 +39,23 @@ public class FriendManager {
 
     /** @param path the friend-list file */
     public FriendManager(Path path) {
-        this.path = path;
+        file = new BoundedJsonFile<>(path, 1024 * 1024, json -> gson.fromJson(json, new TypeToken<List<String>>() { }.getType()), gson::toJson);
     }
 
+    /** A list that makes no sense is kept under another name. The first friend added would have been the end of it. */
     public synchronized void load() {
-        friends.clear();
-        if (!Files.isRegularFile(path)) {
-            return;
-        }
-
-        try (Reader reader = Files.newBufferedReader(path, StandardCharsets.UTF_8)) {
-            List<String> loaded = gson.fromJson(reader, new TypeToken<List<String>>(){}.getType());
-            if (loaded != null) {
-                for (String name : loaded) {
-                    if (isValidName(name)) friends.putIfAbsent(key(name), name.trim());
-                }
-            }
-        } catch (JsonSyntaxException e) {
-            me.mrhakan.agalarhack.AgalarHackClient.LOGGER.warn("[Agalar Hack] Friend list JSON is malformed: " + e.getMessage());
+        try {
+            var loaded = file.loadOrPutAside();
+            friends.clear();
+            for (String name : loaded.orElse(List.of())) if (isValidName(name)) friends.putIfAbsent(key(name), name.trim());
         } catch (IOException e) {
-            me.mrhakan.agalarhack.AgalarHackClient.LOGGER.warn("[Agalar Hack] Failed to read friend list: " + e.getMessage());
+            FileNotices.tell("Your friend list could not be read. It is left as it is, and no change to it is saved.");
+            me.mrhakan.agalarhack.AgalarHackClient.LOGGER.warn("[Agalar Hack] Failed to read friend list", e);
         }
     }
 
     public synchronized boolean add(String name) {
+        refresh();
         if (!isValidName(name) || friends.containsKey(key(name))) {
             return false;
         }
@@ -78,6 +67,7 @@ public class FriendManager {
     }
 
     public synchronized boolean remove(String name) {
+        refresh();
         if (name == null || friends.remove(key(name)) == null) {
             return false;
         }
@@ -94,6 +84,15 @@ public class FriendManager {
         return count;
     }
 
+    /** Takes up the friends that another game from the same folder has added in the meantime. */
+    private void refresh() {
+        try {
+            if (file.stale()) load();
+        } catch (IOException e) {
+            me.mrhakan.agalarhack.AgalarHackClient.LOGGER.warn("[Agalar Hack] Failed to look at the friend list", e);
+        }
+    }
+
     public synchronized boolean isFriend(String name) {
         return name != null && friends.containsKey(key(name));
     }
@@ -103,33 +102,11 @@ public class FriendManager {
     }
 
     private void save() {
-        Path parent = path.getParent();
-        if (parent == null) {
-            return;
-        }
-
-        Path temp = null;
         try {
-            Files.createDirectories(parent);
-            temp = Files.createTempFile(parent, "agalarhack-friends-", ".tmp");
-            try (Writer writer = Files.newBufferedWriter(temp, StandardCharsets.UTF_8)) {
-                gson.toJson(new ArrayList<>(friends.values()), writer);
-            }
-            try {
-                Files.move(temp, path, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-            } catch (AtomicMoveNotSupportedException ignored) {
-                Files.move(temp, path, StandardCopyOption.REPLACE_EXISTING);
-            }
-            temp = null;
+            file.save(new ArrayList<>(friends.values()));
         } catch (IOException e) {
-            me.mrhakan.agalarhack.AgalarHackClient.LOGGER.warn("[Agalar Hack] Failed to write friend list: " + e.getMessage());
-        } finally {
-            if (temp != null) {
-                try {
-                    Files.deleteIfExists(temp);
-                } catch (IOException ignored) {
-                }
-            }
+            me.mrhakan.agalarhack.AgalarHackClient.LOGGER.warn("[Agalar Hack] Failed to write friend list", e);
+            FileNotices.tell("Your friend list could not be saved: " + SafeFile.why(e));
         }
     }
 

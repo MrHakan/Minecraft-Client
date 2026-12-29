@@ -72,4 +72,14 @@ class BlockScanCursorTest {
         assertEquals(27, revisited.size(), "every position before the invalidation must be revisited too");
     }
 
+    @Test void aRestartBeginsTheSameBoxAgain() {
+        var cursor = new BlockScanCursor();
+        cursor.reset(8, 64, 8, 20, 2);
+        int x = cursor.x(), y = cursor.y(), z = cursor.z();
+        for (int i = 0; i < 41 * 41 * 5 + 100; i++) cursor.advance();
+        assertEquals(1, cursor.cycle());
+        cursor.restart();
+        assertEquals(0, cursor.cycle());
+        assertEquals(x, cursor.x()); assertEquals(y, cursor.y()); assertEquals(z, cursor.z());
+    }
 }

@@ -8,6 +8,8 @@ import java.util.UUID;
 import me.mrhakan.agalarhack.module.Category;
 import me.mrhakan.agalarhack.module.Module;
 import me.mrhakan.agalarhack.services.NotificationService;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
@@ -24,6 +26,8 @@ public final class LogoutSpots extends Module {
 
     private static final int MAXIMUM = 64;
     private final Map<UUID, Spot> lastSeen = new HashMap<>(), spots = new LinkedHashMap<>();
+    private ClientLevel seenIn;
+    private ClientPacketListener server;
 
     @Override public void selfSettings() {
         addNumberSetting("range", 256, 16, 512, "Draw spots up to this far away");
@@ -37,13 +41,27 @@ public final class LogoutSpots extends Module {
     }
 
     @Override public void onEnable() { onDisable(); }
-    @Override public void onDisable() { lastSeen.clear(); spots.clear(); }
+    @Override public void onDisable() { lastSeen.clear(); spots.clear(); seenIn = null; server = null; }
+    /** The spots stay where they are through a death and a visit to another dimension. */
+    @Override public void onWorldChanged(boolean ready) { }
+
+    /**
+     * Those who were in sight are forgotten with the world they were in: whether they left the server or this player
+     * did, nobody can say. A network of servers hands players on without a disconnect, and there the spots are elsewhere.
+     */
+    private void follow() {
+        if (mc.level != seenIn) lastSeen.clear();
+        if (mc.getConnection() != server) spots.clear();
+        seenIn = mc.level;
+        server = mc.getConnection();
+    }
 
     @Override public void onUpdate() {
         if (mc.level == null || mc.getConnection() == null) return;
+        follow();
         String dimension = mc.level.dimension().identifier().toString();
         lastSeen.values().removeIf(seen -> {
-            if (mc.getConnection().getPlayerInfo(seen.id()) != null) return !seen.dimension().equals(dimension);
+            if (mc.getConnection().getPlayerInfo(seen.id()) != null) return false;
             while (spots.size() >= MAXIMUM) spots.remove(spots.keySet().iterator().next());
             spots.put(seen.id(), seen);
             if (getBooleanSetting("notify", true)) service(NotificationService.class).publish(NotificationService.Type.INFO, seen.name() + " logged out here");

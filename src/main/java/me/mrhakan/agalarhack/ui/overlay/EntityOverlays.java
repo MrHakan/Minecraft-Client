@@ -273,7 +273,8 @@ final class EntityOverlays {
             try {
                 stack.translate(entity.getX() - camera.x,
                         entity.getY() + entity.getBbHeight() - camera.y, entity.getZ() - camera.z);
-                ctx.submitNodeCollector().submitNameTag(stack, new Vec3(0.0, 0.5, 0.0), 0,
+                // A line above ESP's label, which would be in the middle of it otherwise.
+                ctx.submitNodeCollector().submitNameTag(stack, new Vec3(0.0, 0.65, 0.0), 0,
                         Component.literal(label).withStyle(Style.EMPTY.withColor(
                                 TextColor.fromRgb(friend ? 0x55FF78 : 0xFFFFFF))),
                         true, LightCoordsUtil.FULL_BRIGHT, ctx.levelState().cameraRenderState);

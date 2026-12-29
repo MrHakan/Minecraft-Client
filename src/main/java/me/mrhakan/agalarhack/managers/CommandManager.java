@@ -54,11 +54,14 @@ public class CommandManager {
         }
     }
 
-    public static void saveMacros() {
+    /** Whether they are in the file now. If not, the command has to say so, for they are gone after this game. */
+    public static boolean saveMacros() {
         try {
             MACRO_FILE.save(MACROS.all());
+            return true;
         } catch (java.io.IOException | IllegalArgumentException failure) {
             AgalarHackClient.LOGGER.error("Could not save macros", failure);
+            return false;
         }
     }
 
@@ -71,11 +74,14 @@ public class CommandManager {
         }
     }
 
-    public static void saveAliases() {
+    /** Whether they are in the file now. If not, the command has to say so, for they are gone after this game. */
+    public static boolean saveAliases() {
         try {
             ALIAS_FILE.save(ALIASES.all());
+            return true;
         } catch (java.io.IOException | IllegalArgumentException failure) {
             AgalarHackClient.LOGGER.error("Could not save aliases", failure);
+            return false;
         }
     }
 
@@ -163,12 +169,29 @@ public class CommandManager {
         return null;
     }
 
+    /**
+     * Whether this is meant for the client and not for everybody. Every command begins with a word, so "..." and ".)" are only
+     * things to say. With one dot too many in front of a command it is kept back all the same: it may have coordinates in it.
+     */
+    static boolean isCommand(String message) {
+        String prefix = AgalarHackClient.prefix;
+        if (!message.startsWith(prefix)) return false;
+        String line = message.substring(prefix.length()).trim();
+        boolean doubled = line.startsWith(prefix);
+        String command = doubled ? line.substring(prefix.length()).trim() : line;
+        return getCommand(firstWord(command)) != null || ALIASES.expand(command).isPresent() || !doubled && !line.isEmpty() && Character.isLetter(line.charAt(0));
+    }
+
     public static boolean handleChat(String message) {
-        if (!message.startsWith(AgalarHackClient.prefix)) {
+        if (!isCommand(message)) {
             return false;
         }
 
         String line = message.substring(AgalarHackClient.prefix.length()).trim();
+        if (line.startsWith(AgalarHackClient.prefix)) {
+            MessageManager.sendMessagePrefix(ChatFormatting.RED + "That is a command with one " + AgalarHackClient.prefix + " too many, so it was not sent.");
+            return true;
+        }
         // Aliases resolve before dispatch and only once, so an alias can never shadow a real command
         // or expand into itself.
         if (getCommand(firstWord(line)) == null) {

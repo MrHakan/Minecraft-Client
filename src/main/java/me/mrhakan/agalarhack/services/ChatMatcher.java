@@ -1,10 +1,13 @@
 package me.mrhakan.agalarhack.services;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Text matching for chat mentions and client-side filtering.
@@ -70,6 +73,33 @@ public final class ChatMatcher {
     /** Whether {@code message} contains {@code term} as a whole word. */
     public static boolean containsWord(String message, String term) {
         return indexOfWord(message, term, 0) >= 0;
+    }
+
+    /** Behind a name: a rank in brackets perhaps, then one of the signs servers put between who speaks and what is said. */
+    private static final Pattern SPEAKS = Pattern.compile("(?:\\s?[\\[({<][^\\])}>]{0,24}[\\])}>])*\\s?[^\\p{L}\\p{N}\\s]{0,2}[:>\u00bb\u203a\u27a4\u279c\u2192](?=\\s|$)");
+
+    /**
+     * Which of these players says this line, or null when none of them seems to.
+     *
+     * <p>Every server has a format of its own, with ranks and worlds in front of the name. What they have in common is a
+     * sign behind it. With two names in front of that sign, as in "Sam to Bob: hi", it is the first who speaks.
+     */
+    public static String speaker(String message, Collection<String> names) {
+        if (message == null || names == null) return null;
+        Matcher sign = SPEAKS.matcher(message);
+        int said = Integer.MAX_VALUE;
+        for (String name : names) {
+            for (int at = indexOfWord(message, name, 0); at >= 0 && at < said; at = indexOfWord(message, name, at + 1)) {
+                if (sign.region(at + name.length(), message.length()).lookingAt()) said = at;
+            }
+        }
+        String first = null;
+        int at = said == Integer.MAX_VALUE ? -1 : said;
+        for (String name : names) {
+            int where = at < 0 ? -1 : indexOfWord(message, name, 0);
+            if (where >= 0 && where <= at) { at = where; first = name; }
+        }
+        return first;
     }
 
     /**

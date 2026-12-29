@@ -1,5 +1,6 @@
 package me.mrhakan.agalarhack.module.movement;
 
+import me.mrhakan.agalarhack.AgalarHackClient;
 import me.mrhakan.agalarhack.module.Category;
 import me.mrhakan.agalarhack.module.Module;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
@@ -35,6 +36,13 @@ public class Step extends Module {
 		}
 	}
 	@Override public void onDisable() { restoreCapturedAttribute(); }
+
+	/** The drop at which a sneaking player stops: what it would be without this module. */
+	public static float ledge(float height) {
+		return AgalarHackClient.moduleManager != null && AgalarHackClient.moduleManager.getModule("Step") instanceof Step step && step.capturedAttribute != null
+				? Math.min(height, (float) step.previousStepHeight) : height;
+	}
+
 	private void captureCurrentAttribute() {
 		if (mc.player == null) return;
 		AttributeInstance stepHeight = mc.player.getAttribute(Attributes.STEP_HEIGHT);

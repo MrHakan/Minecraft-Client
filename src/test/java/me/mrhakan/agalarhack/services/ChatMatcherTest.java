@@ -75,4 +75,25 @@ class ChatMatcherTest {
         assertTrue(ChatMatcher.parse("   ").isEmpty());
         assertTrue(ChatMatcher.parse(",,,").isEmpty());
     }
+
+    @Test void whoSpeaksIsFoundInTheFormatsOfServers() {
+        var online = java.util.List.of("Bob", "Sam", "Sam_2");
+        for (String line : new String[] { "<Bob> hi all", "[VIP] Bob: hi all", "[World] [Owner] Bob \u00bb hi Sam", "VIP | Bob > hi", "Bob [Admin]: hi", "~Bob: hi", "[12:30] <Bob> Sam: come here" }) {
+            assertEquals("Bob", ChatMatcher.speaker(line, online), line);
+        }
+        assertEquals("Sam", ChatMatcher.speaker("[VIP] Sam: Bob, come here", online));
+        assertEquals("Sam", ChatMatcher.speaker("[VIP] Sam: Bob: come here", online));
+        assertEquals("Sam", ChatMatcher.speaker("[Sam -> Bob] hi", online));
+        assertEquals("Sam", ChatMatcher.speaker("From Sam to Bob: hi", online));
+        assertEquals("Sam_2", ChatMatcher.speaker("<Sam_2> hi Sam", online));
+    }
+
+    @Test void whatTheServerTellsIsSaidByNobody() {
+        var online = java.util.List.of("Bob", "Sam");
+        for (String line : new String[] { "Bob joined the game", "Welcome, Bob!", "Bob was slain by Sam", "Teleported Bob to Sam", "<Stranger> hey Bob", "Next restart: 12:30", "" }) {
+            assertNull(ChatMatcher.speaker(line, online), line);
+        }
+        assertNull(ChatMatcher.speaker(null, online));
+        assertNull(ChatMatcher.speaker("<Bob> hi", null));
+    }
 }

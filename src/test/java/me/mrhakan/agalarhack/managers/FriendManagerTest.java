@@ -99,4 +99,37 @@ class FriendManagerTest {
         assertFalse(friends.isFriend("notch"));
         assertEquals(0, friends.clear());
     }
+
+    @Test
+    void aBrokenListIsKeptWhenAFriendIsAdded() throws IOException {
+        Path file = config.resolve("agalarhack-friends.json");
+        Files.writeString(file, "[\"Steve\", \"Al", StandardCharsets.UTF_8);
+
+        var friends = manager();
+        friends.load();
+        assertTrue(friends.add("Herobrine"));
+
+        var reloaded = manager();
+        reloaded.load();
+        assertEquals(List.of("Herobrine"), reloaded.getFriends());
+        try (var files = Files.list(config)) {
+            Path kept = files.filter(entry -> entry.getFileName().toString().contains(".broken-")).findFirst().orElseThrow();
+            assertEquals("[\"Steve\", \"Al", Files.readString(kept));
+        }
+    }
+
+    @Test
+    void aSecondGameFromTheSameFolderKeepsItsFriends() {
+        var one = manager();
+        var two = manager();
+        one.load();
+        two.load();
+        one.add("Steve");
+        two.add("Alex");
+        assertEquals(List.of("Steve", "Alex"), two.getFriends());
+        one.remove("Alex");
+        var reloaded = manager();
+        reloaded.load();
+        assertEquals(List.of("Steve"), reloaded.getFriends());
+    }
 }

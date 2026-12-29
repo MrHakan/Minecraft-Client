@@ -10,6 +10,7 @@ import me.mrhakan.agalarhack.services.ScannerService;
 import me.mrhakan.agalarhack.services.combat.Holes;
 import me.mrhakan.agalarhack.services.scanning.BlockScanCursor;
 import me.mrhakan.agalarhack.services.scanning.HoleDetector;
+import me.mrhakan.agalarhack.services.scanning.KeptResults;
 import me.mrhakan.agalarhack.services.scanning.ScanScheduler;
 import net.minecraft.core.BlockPos;
 
@@ -17,6 +18,7 @@ import net.minecraft.core.BlockPos;
 public class HoleESP extends Module {
     private final Map<BlockPos, HoleDetector.Hole> holes = new LinkedHashMap<>();
     private final BlockScanCursor cursor = new BlockScanCursor();
+    private final KeptResults<BlockPos> kept = new KeptResults<>();
     private java.util.List<Map.Entry<BlockPos, HoleDetector.Hole>> snapshot = java.util.List.of();
     private boolean snapshotDirty;
     private boolean anchorSet;
@@ -64,7 +66,8 @@ public class HoleESP extends Module {
             BlockPos pos = event.pos();
             if (Math.abs(pos.getX() - anchorX) > 2 + getNumberSetting("horizontalRange", 16)
                     || Math.abs(pos.getZ() - anchorZ) > 2 + getNumberSetting("horizontalRange", 16)) return;
-            anchorSet = false;
+            // Not while the first sweep is under way: water that runs or a clock of redstone would keep it from ever getting further.
+            if (cursor.cycle() > 0) cursor.restart();
         });
     }
 
@@ -82,6 +85,7 @@ public class HoleESP extends Module {
 
     private void reset() {
         holes.clear();
+        kept.clear();
         snapshot = java.util.List.of();
         snapshotDirty = false;
         anchorSet = false;
@@ -101,16 +105,23 @@ public class HoleESP extends Module {
             anchorX = mc.player.getBlockX();
             anchorY = mc.player.getBlockY();
             anchorZ = mc.player.getBlockZ();
-            signature = next;
             anchorSet = true;
             cursor.reset(anchorX, anchorY, anchorZ, horizontal, vertical);
-            holes.clear();
-            snapshotDirty = true;
+            if (!next.equals(signature)) {
+                holes.clear();
+                kept.clear();
+                snapshotDirty = true;
+            } else if (kept.follow(holes.keySet(), pos -> Math.abs(pos.getX() - anchorX) <= horizontal
+                    && Math.abs(pos.getY() - anchorY) <= vertical && Math.abs(pos.getZ() - anchorZ) <= horizontal,
+                    pos -> pos.distToCenterSqr(anchorX, anchorY, anchorZ))) snapshotDirty = true;
+            signature = next;
         }
         int budget = Math.max(100, Math.min(12000, (int) Math.round(getNumberSetting("scanBudget", 2000))));
         scanCycle = cursor.cycle();
         service(ScannerService.class).offer(this, ScanScheduler.Priority.BACKGROUND, budget, this::scanStep);
     }
+
+    private int limit() { return (int) Math.round(getNumberSetting("maxResults", 128)); }
 
     private ScanScheduler.Result scanStep(ScanScheduler.Budget budget) {
         if (cursor.cycle() != scanCycle) return ScanScheduler.Result.DONE;
@@ -140,7 +151,7 @@ public class HoleESP extends Module {
             // The cap blocks new entries, never an update to one already held. Testing it before the
             // put meant that once the map was full a hole could never be reclassified: mine the
             // obsidian out of one and it went on being drawn as blast-resistant.
-            if (holes.containsKey(key) || holes.size() < (int) Math.round(getNumberSetting("maxResults", 128))) {
+            if (holes.containsKey(key) || holes.size() < limit() || kept.makeRoom(holes.keySet(), key) != null) {
                 if (holes.put(key, hole) != hole) snapshotDirty = true;
             }
         } else if (holes.remove(key) != null) {

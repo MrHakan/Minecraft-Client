@@ -90,4 +90,16 @@ class BreadcrumbTrailTest {
         assertEquals(0, trail.size());
         assertTrue(trail.snapshot().isEmpty());
     }
+
+    @Test void afterADeathTheTrailGoesOnWithoutALineFromThere() {
+        var trail = new BreadcrumbTrail(10, 2.0);
+        trail.interrupt();
+        trail.sample(0, 0, 0, 0);
+        assertFalse(trail.snapshot().get(0).apart(), "there is nothing before the first");
+        trail.sample(3, 0, 0, 1);
+        trail.interrupt();
+        assertTrue(trail.sample(3.5, 0, 0, 2), "a new beginning, however near it is");
+        trail.sample(6, 0, 0, 3);
+        assertEquals(java.util.List.of(false, false, true, false), trail.snapshot().stream().map(BreadcrumbTrail.Point::apart).toList());
+    }
 }

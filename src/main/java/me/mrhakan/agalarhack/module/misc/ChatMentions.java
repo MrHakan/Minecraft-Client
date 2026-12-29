@@ -28,7 +28,7 @@ public class ChatMentions extends Module {
     public void selfSettings() {
         addBooleanSetting("ownName", true, "Notify when your own name is mentioned");
         addBooleanSetting("friendNames", false, "Notify when a friend's name is mentioned");
-        settings.addSetting("keywords", "");
+        settings.addStringSetting("keywords", "", "Other words to be told of, separated by commas");
         addBooleanSetting("sound", true, "Play the notification cue for mentions");
         addNumberSetting("soundVolume", 0.6, 0.05, 1.0, "Mention cue volume");
         addNumberSetting("cooldown", 1000, 0, 10000, "Milliseconds between mention notifications");
@@ -41,15 +41,17 @@ public class ChatMentions extends Module {
      */
     public String mentionReason(String message) {
         if (message == null || message.isBlank() || mc.player == null) return null;
-        String self = mc.player.getName().getString();
+        String self = mc.player.getName().getString(), speaker = ChatMatcher.speaker(message, online());
         // Your own messages contain your name by definition; they are not mentions.
-        if (ChatMatcher.containsWord(message, self) && startsWithOwnName(message, self)) return null;
+        if (speaker == null ? startsWithOwnName(message, self) : speaker.equals(self)) return null;
+        if (echoes(message, self)) return null;
         if (getBooleanSetting("ownName", true) && ChatMatcher.containsWord(message, self)) {
             return "You were mentioned in chat";
         }
         if (getBooleanSetting("friendNames", false) && AgalarHackClient.FRIEND_MANAGER != null) {
             for (String friend : AgalarHackClient.FRIEND_MANAGER.getFriends()) {
-                if (ChatMatcher.containsWord(message, friend)) return friend + " was mentioned in chat";
+                // Nor is what a friend says a mention of them.
+                if (!friend.equalsIgnoreCase(speaker) && ChatMatcher.containsWord(message, friend)) return friend + " was mentioned in chat";
             }
         }
         if (ChatMatcher.containsAny(message, keywords())) return "Keyword mentioned in chat";
@@ -77,10 +79,39 @@ public class ChatMentions extends Module {
         return prefix.length() <= 4 && prefix.chars().noneMatch(Character::isLetterOrDigit);
     }
 
-    /** Called by the client's chat bridge for every received message. */
-    public void onChatMessage(String message) {
+    /** How long what was said takes to come back from the server at the most. */
+    private static final long ECHO = 5000;
+    private String said = "";
+    private long saidAt;
+
+    /** What the player has just sent. Whatever the server makes of it, it comes back with their name in front of it. */
+    public void said(String message) {
+        said = message.trim();
+        saidAt = System.currentTimeMillis();
+    }
+
+    private boolean echoes(String message, String self) {
+        if (said.isEmpty() || System.currentTimeMillis() - saidAt > ECHO) return false;
+        int name = ChatMatcher.indexOfWord(message, self, 0);
+        return name >= 0 && message.indexOf(said, name + self.length()) >= 0;
+    }
+
+    private Set<String> online() {
+        Set<String> names = new java.util.LinkedHashSet<>();
+        names.add(mc.player.getName().getString());
+        if (mc.getConnection() != null) mc.getConnection().getOnlinePlayers().forEach(info -> names.add(info.getProfile().name()));
+        return names;
+    }
+
+    /**
+     * Called by the client's chat bridge for every received message.
+     *
+     * @param gameMessage what the server says itself. Many servers send all of their chat that way, so it counts when
+     *                    somebody who is online speaks in it, and not when it only tells of somebody
+     */
+    public void onChatMessage(String message, boolean gameMessage) {
         String reason = mentionReason(message);
-        if (reason == null) return;
+        if (reason == null || gameMessage && ChatMatcher.speaker(message, online()) == null) return;
         long now = System.currentTimeMillis();
         if (now - lastNotified < getNumberSetting("cooldown", 1000)) return;
         lastNotified = now;

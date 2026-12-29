@@ -1,16 +1,14 @@
 package me.mrhakan.agalarhack.managers;
 
 import java.io.IOException;
-import java.io.Reader;
-import java.io.Writer;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 
 import me.mrhakan.agalarhack.AgalarHackClient;
+import me.mrhakan.agalarhack.config.BoundedJsonFile;
+import me.mrhakan.agalarhack.config.SafeFile;
+import me.mrhakan.agalarhack.services.FileNotices;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.LivingEntity;
@@ -22,7 +20,8 @@ import net.minecraft.world.entity.player.Player;
  */
 public class TargetPolicyManager {
     private final Gson gson = new GsonBuilder().setPrettyPrinting().create();
-    private final Path path = FabricLoader.getInstance().getConfigDir().resolve("agalarhack-target-policy.json");
+    private final BoundedJsonFile<Settings> file = new BoundedJsonFile<>(FabricLoader.getInstance().getConfigDir().resolve("agalarhack-target-policy.json"),
+            64 * 1024, json -> gson.fromJson(json, Settings.class), gson::toJson);
     private final Settings settings = new Settings();
 
     public TargetPolicyManager() {
@@ -44,30 +43,26 @@ public class TargetPolicyManager {
     }
 
     public void load() {
-        if (!Files.isRegularFile(path)) {
-            save();
-            return;
-        }
-        try (Reader reader = Files.newBufferedReader(path, StandardCharsets.UTF_8)) {
-            Settings loaded = gson.fromJson(reader, Settings.class);
-            if (loaded != null && loaded.settings != null) {
-                settings.settings.putAll(loaded.settings);
+        try {
+            var loaded = file.loadOrPutAside();
+            if (loaded.isPresent() && loaded.get().settings != null) {
+                settings.settings.putAll(loaded.get().settings);
                 settings.sanitizeLoadedValues();
             }
-        } catch (Exception e) {
-            me.mrhakan.agalarhack.AgalarHackClient.LOGGER.warn("[Agalar Hack] Failed to load target policy: " + e.getMessage());
+        } catch (IOException e) {
+            FileNotices.tell("Your targets could not be read. The file is left as it is, and no change to them is saved.");
+            AgalarHackClient.LOGGER.warn("[Agalar Hack] Failed to load target policy", e);
+            return;
         }
         save();
     }
 
     public void save() {
         try {
-            Files.createDirectories(path.getParent());
-            try (Writer writer = Files.newBufferedWriter(path, StandardCharsets.UTF_8)) {
-                gson.toJson(settings, writer);
-            }
+            file.save(settings);
         } catch (IOException e) {
-            me.mrhakan.agalarhack.AgalarHackClient.LOGGER.warn("[Agalar Hack] Failed to save target policy: " + e.getMessage());
+            AgalarHackClient.LOGGER.warn("[Agalar Hack] Failed to save target policy", e);
+            FileNotices.tell("Your targets could not be saved: " + SafeFile.why(e));
         }
     }
 

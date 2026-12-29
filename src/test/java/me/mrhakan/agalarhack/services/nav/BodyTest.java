@@ -60,6 +60,18 @@ class BodyTest {
         }
     }
 
+    /** With the Step module one goes up a whole block, and still does not creep down one. */
+    @Test void climbsMoreThanItCreepsDown() {
+        Build climber = new Build(0.1F, 0.3, 0.42F, 0.08, 1, 0.6F, 1.8F, Boost.NONE);
+        Sketch hill = plain().box(3, 1, -5, 5, 1, 5, '#');
+        Body body = new Body(Body.of(hill), climber, Harm.BARE).at(0.5, 1, 0.5).moving(0, -0.0784, 0).standing(true, false, 0);
+        for (int i = 0; i < 25; i++) body.tick(WALK);
+        assertEquals(2, body.y, 1e-6);
+        body.coast(CREEP, 200);
+        assertEquals(2, body.y, 1e-6);
+        assertTrue(body.x > 6.2 && body.x < 6.3, "stopped at " + body.x);
+    }
+
     /** Running off an edge one can still stop at, and one too late. */
     @Test void knowsWhenItIsTooLateToStop() {
         Sketch cliff = Sketch.inTheAir().box(-20, 20, -5, 2, 20, 5, '#').box(-20, 0, -5, 40, 0, 5, '#');

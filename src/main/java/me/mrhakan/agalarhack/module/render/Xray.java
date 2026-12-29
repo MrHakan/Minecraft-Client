@@ -26,7 +26,7 @@ public final class Xray extends Module {
         addBooleanSetting("ores", true, "Every ore, ancient debris and raw metal blocks");
         addBooleanSetting("storage", true, "Chests, barrels, shulker boxes and spawners");
         addBooleanSetting("lava", true, "Lava, so that you see what you dig towards");
-        settings.addSetting("blocks", "");
+        settings.addStringSetting("blocks", "", "More blocks to draw, by their ids and separated by commas");
     }
 
     /** Sodium builds the world's meshes itself and asks nobody. Without a word, this looks like a server that hides its ores. */

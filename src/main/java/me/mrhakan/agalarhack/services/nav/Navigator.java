@@ -361,7 +361,7 @@ public final class Navigator {
     private Body.Build build() {
         return new Body.Build(mc.player.getAttributeValue(Attributes.MOVEMENT_SPEED) / (mc.player.isSprinting() ? 1.3F : 1), mc.player.getAttributeValue(Attributes.SNEAKING_SPEED),
                 mc.player.getAttributeValue(Attributes.JUMP_STRENGTH) + mc.player.getJumpBoostPower(), mc.player.getAttributeValue(Attributes.GRAVITY),
-                mc.player.maxUpStep(), mc.player.getBbHeight(), company == null ? Boost.NONE : company.boost());
+                mc.player.maxUpStep(), me.mrhakan.agalarhack.module.movement.Step.ledge(mc.player.maxUpStep()), mc.player.getBbHeight(), company == null ? Boost.NONE : company.boost());
     }
 
     /** What a block takes this player, running and hopping, and for whom that was worked out. */

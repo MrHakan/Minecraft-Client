@@ -1,7 +1,6 @@
 package me.mrhakan.agalarhack.managers;
 
 import java.io.IOException;
-import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -20,6 +19,8 @@ import com.google.gson.JsonSyntaxException;
 import me.mrhakan.agalarhack.AgalarHackClient;
 import me.mrhakan.agalarhack.config.BoundedJsonFile;
 import me.mrhakan.agalarhack.config.ProfileBindingCodec;
+import me.mrhakan.agalarhack.config.SafeFile;
+import me.mrhakan.agalarhack.services.FileNotices;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 
@@ -59,6 +60,11 @@ public class ProfileManager {
     private final BoundedJsonFile<Map<String, String>> dimensionBindingFile = new BoundedJsonFile<>(
             dimensionBindingsPath, BINDING_FILE_LIMIT, ProfileBindingCodec::decode, ProfileBindingCodec::encode);
     private String activeProfile = "";
+    /**
+     * The profile in use here because this server or dimension is bound to it, or empty. What the player changes while it is
+     * goes into it, or it would all be gone the next time they come here. And everything as it was when that began.
+     */
+    private String kept = "", keptFrom = "";
     private String observedServer = "";
     private String observedDimension = "";
 
@@ -126,7 +132,9 @@ public class ProfileManager {
             return;
         }
         try {
+            keepChanges();
             load(profile);
+            keep(profile, live());
             AgalarHackClient.LOGGER.info("Auto-loaded profile '{}' for {}", profile, because);
         } catch (RuntimeException failure) {
             AgalarHackClient.LOGGER.warn("Could not auto-load profile '{}' for {}", profile, because, failure);
@@ -134,26 +142,86 @@ public class ProfileManager {
     }
 
     public void onDisconnect() {
+        keepChanges();
         observedServer = "";
         observedDimension = "";
     }
 
-    public void save(String name) {
-        validateName(name);
+    private void keep(String profile, String from) {
+        kept = profile;
+        keptFrom = from;
+    }
+
+    /** What is set now is no longer the profile that is bound here, as after a panic, and is not to be kept in it. */
+    public void letGo() { keep("", ""); }
+
+    private void keepChanges() {
+        String profile = kept;
+        String from = keptFrom;
+        letGo();
+        try {
+            if (!exists(profile) || live().equals(from)) return;
+            save(profile);
+            AgalarHackClient.LOGGER.info("Kept what was changed in profile '{}'", profile);
+        } catch (RuntimeException failure) {
+            AgalarHackClient.LOGGER.warn("Could not keep what was changed in profile '{}'", profile, failure);
+            FileNotices.tell("What you changed could not be kept in the profile " + profile + ": " + failure.getMessage());
+        }
+    }
+
+    private ProfileData capture() {
         ProfileData data = new ProfileData();
         data.modules = AgalarHackClient.SETTINGS_MANAGER.captureSettings();
         data.targetPolicy = deepCopy(AgalarHackClient.TARGET_POLICY.getSettings(), Settings.class);
         data.hud = AgalarHackClient.HUD_LAYOUT.snapshot();
+        return data;
+    }
+
+    /** Everything a profile holds, as it is now, to see whether anything has been changed. When a module was last switched is no change. */
+    private String live() {
+        ProfileData data = capture();
+        data.modules.values().forEach(settings -> settings.settings.remove("lastUsed"));
+        return gson.toJson(data);
+    }
+
+    public void save(String name) {
+        validateName(name);
+        ProfileData data = capture();
+        ProfileData before = exists(name) ? before(name) : null;
+        if (before != null) {
+            // What it is for stays with it, and so do the settings of an add-on that is not here today.
+            data.meta = before.meta;
+            before.modules.forEach(data.modules::putIfAbsent);
+        }
         writeProfile(name, data, true);
         activeProfile = name;
+        if (name.equalsIgnoreCase(kept)) keep(name, live());
+        else letGo();
+    }
+
+    /** The profile that is about to be written over. One that cannot be read is kept under another name. */
+    private ProfileData before(String name) {
+        try {
+            return readProfile(name);
+        } catch (IllegalArgumentException unreadable) {
+            try {
+                FileNotices.tell("The old profile " + name + " could not be read. It is kept as " + SafeFile.putAside(profilePath(name)).getFileName() + ".");
+                return null;
+            } catch (IOException e) {
+                throw new IllegalStateException("The old profile " + name + " can neither be read nor moved away: " + e.getMessage(), e);
+            }
+        }
     }
 
     public void load(String name) {
         ProfileData data = readProfile(name);
+        // Loaded once more, it is to be as it was saved, without what has been changed since.
+        if (!name.equalsIgnoreCase(kept)) keepChanges();
         AgalarHackClient.SETTINGS_MANAGER.applySettings(data.modules);
         AgalarHackClient.TARGET_POLICY.applySnapshot(data.targetPolicy);
         AgalarHackClient.HUD_LAYOUT.applySnapshot(data.hud);
         activeProfile = name;
+        if (!kept.isEmpty()) keep(name, live());
         me.mrhakan.agalarhack.services.ClientServices.require(me.mrhakan.agalarhack.services.NotificationService.class)
                 .publish(me.mrhakan.agalarhack.services.NotificationService.Type.SUCCESS, "Profile loaded: " + name);
     }
@@ -234,6 +302,7 @@ public class ProfileManager {
                 if (activeProfile.equalsIgnoreCase(name)) {
                     activeProfile = "";
                 }
+                if (kept.equalsIgnoreCase(name)) letGo();
             }
             return deleted;
         } catch (IOException e) {
@@ -314,6 +383,7 @@ public class ProfileManager {
         if (activeProfile.equalsIgnoreCase(source)) {
             activeProfile = target;
         }
+        if (kept.equalsIgnoreCase(source)) keep(target, keptFrom);
     }
 
     public List<String> list() {
@@ -347,15 +417,15 @@ public class ProfileManager {
         ensureBindingCapacity(serverBindings, server);
         serverBindings.put(server, profile);
         saveBindings();
+        if (profile.equalsIgnoreCase(activeProfile)) keep(profile, "");
     }
 
     public boolean unbindCurrentServer(Minecraft mc) {
-        String server = currentServer(mc);
-        boolean removed = serverBindings.remove(server) != null;
-        if (removed) {
-            saveBindings();
-        }
-        return removed;
+        String profile = serverBindings.remove(currentServer(mc));
+        if (profile == null) return false;
+        saveBindings();
+        if (profile.equalsIgnoreCase(kept)) letGo();
+        return true;
     }
 
     public String getBoundProfile(Minecraft mc) {
@@ -377,14 +447,15 @@ public class ProfileManager {
         ensureBindingCapacity(dimensionBindings, dimension);
         dimensionBindings.put(dimension, profile);
         saveBindingFile(dimensionBindingFile, dimensionBindings);
+        if (profile.equalsIgnoreCase(activeProfile)) keep(profile, "");
     }
 
     public boolean unbindCurrentDimension(Minecraft mc) {
         String dimension = currentDimension(mc);
-        if (dimension == null || dimensionBindings.remove(dimension) == null) {
-            return false;
-        }
+        String profile = dimension == null ? null : dimensionBindings.remove(dimension);
+        if (profile == null) return false;
         saveBindingFile(dimensionBindingFile, dimensionBindings);
+        if (profile.equalsIgnoreCase(kept)) letGo();
         return true;
     }
 
@@ -479,12 +550,9 @@ public class ProfileManager {
             throw new IllegalArgumentException("Profile already exists: " + name);
         }
         try {
-            Files.createDirectories(dir);
-            try (Writer writer = Files.newBufferedWriter(profilePath(name), StandardCharsets.UTF_8)) {
-                gson.toJson(data, writer);
-            }
+            SafeFile.write(profilePath(name), gson.toJson(data).getBytes(StandardCharsets.UTF_8));
         } catch (IOException e) {
-            throw new IllegalStateException("Could not save profile: " + e.getMessage(), e);
+            throw new IllegalStateException("Could not save profile: " + SafeFile.why(e), e);
         }
     }
 
