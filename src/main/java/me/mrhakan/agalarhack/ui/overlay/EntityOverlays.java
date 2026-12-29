@@ -72,7 +72,7 @@ final class EntityOverlays {
     static final class TracerOverlay extends WorldOverlay<Tracers> {
         TracerOverlay() { super("Tracers", Tracers.class); }
         @Override protected void drawLines(OverlayFrame frame, Tracers module, PoseStack.Pose pose, VertexConsumer buffer) {
-            renderTracers(module, frame.camera(), pose, buffer);
+            renderTracers(module, frame, pose, buffer);
         }
     }
 
@@ -234,14 +234,15 @@ final class EntityOverlays {
         }
     }
 
-    static void renderTracers(Tracers module,
-            Vec3 camera, PoseStack.Pose pose, VertexConsumer buffer) {
-        // Origins are camera-relative; the ESP tracer's -0.12 sits just under the crosshair.
-        double originY = switch (module.getStringSetting("origin", "center")) {
-            case "bottom" -> -0.8;
-            case "crosshair" -> -0.12;
-            default -> 0.0;
-        };
+    static void renderTracers(Tracers module, OverlayFrame frame, PoseStack.Pose pose, VertexConsumer buffer) {
+        Vec3 camera = frame.camera();
+        var view = frame.ctx().levelState().cameraRenderState;
+        Vec3 from = OverlayDraw.onScreen(me.mrhakan.agalarhack.skin.SceneLight.drawnWith(), view.projectionMatrix, view.viewRotationMatrix, 0, switch (module.getStringSetting("origin", "center")) {
+            case "bottom" -> -1;
+            // Far enough below it to leave it free.
+            case "crosshair" -> -0.06;
+            default -> 0;
+        });
         int alpha = (int) Math.max(32, Math.min(255, module.getNumberSetting("alpha", 180.0))) << 24;
         var drawn = module.targets();
         for (int index = 0; index < drawn.size(); index++) {
@@ -250,7 +251,7 @@ final class EntityOverlays {
             var group = Tracers.group(entity);
             if (!module.enabled(group)) continue;
             Vec3 center = entity.getBoundingBox().getCenter();
-            line(buffer, pose, 0.0, originY, 0.0,
+            line(buffer, pose, from.x, from.y, from.z,
                     center.x - camera.x, center.y - camera.y, center.z - camera.z,
                     alpha | module.colorFor(group, index / (double) Math.max(1, drawn.size())));
         }

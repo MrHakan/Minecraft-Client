@@ -406,7 +406,10 @@ public final class InventoryService {
      */
     public int findBestArmor(EquipmentSlot slot, double minimumImprovement, boolean preserveNamed, boolean storageOnly) {
         if (mc.player == null || slot == null) return -1;
-        double current = armorScore(mc.player.getItemBySlot(slot), slot);
+        ItemStack worn = mc.player.getItemBySlot(slot);
+        // Wings are worn for flying and not for what they stop, and taking them off in the air is a fall. What is cursed does not come off at all.
+        if (worn.has(DataComponents.GLIDER) || cursed(worn)) return -1;
+        double current = armorScore(worn, slot);
         // The same rule isUpgrade applies, taken from it rather than written out again here. The
         // second copy is what was wrong: it floored an empty slot at negative infinity, which the
         // -1 refusals below clear.
@@ -415,8 +418,13 @@ public final class InventoryService {
             if (storageOnly && InventoryTransfers.isHotbarIndex(index)) return -1;
             ItemStack stack = mc.player.getInventory().getItem(index);
             if (stack.isEmpty() || equipmentSlotOf(stack) != slot) return -1;
-            if (preserveNamed && stack.has(DataComponents.CUSTOM_NAME)) return -1;
+            if (preserveNamed && stack.has(DataComponents.CUSTOM_NAME) || cursed(stack)) return -1;
             return armorScore(stack, slot);
         });
+    }
+
+    /** Whether it stays on for good once it is worn. */
+    private static boolean cursed(ItemStack stack) {
+        return net.minecraft.world.item.enchantment.EnchantmentHelper.has(stack, net.minecraft.world.item.enchantment.EnchantmentEffectComponents.PREVENT_ARMOR_CHANGE);
     }
 }

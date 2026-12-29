@@ -16,6 +16,14 @@ publishes the section as the GitHub release notes.
 - **It no longer takes the very same way twice.** Every journey has a line of its own: round the other side of a tree, a little to the left over a meadow. About one stretch in four now leads somewhere else altogether, and the others
   are 0.34 to 0.4 blocks apart where they were 0.13. The five people it was measured against are 0.42 to 0.85 apart. It costs 4 to 5% of the speed. **Pathfinder → natural** off goes without.
 
+### Put right
+- **AutoArmor leaves your elytra on.** It used to put a chestplate in its place, in the air as well. It also no longer puts on what is cursed to stay on.
+- **AutoWeapon lets you eat.** It took the food, the potion or the bow out of your hand while you were using it. A cow, a villager or a friend only counts as something to fight once you hit it, so you can feed, shear and trade.
+- **Tracers show with the setting they come with.** Lines from the middle of the screen began in the camera itself and were never to be seen, and the two other starting points looked the same. Now they begin at the crosshair, just under it, or at the bottom edge.
+- **Module keys work while you run with Ctrl or sneak with Shift.** Bound to R, a module now answers to Ctrl+R as well, unless another one is bound to exactly that.
+- **A chat macro that begins with "/" is a command.** `/home` on a key was read out to everybody.
+- **Importing a profile takes nothing but a profile.** A copied theme was taken in too, and emptied the profile of that name. An import no longer takes the place of a profile that is there.
+
 ## [2.8.00] - 2026-12-27
 
 ### It keeps running

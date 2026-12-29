@@ -496,9 +496,10 @@ public class ModuleBehaviourGameTest implements FabricClientGameTest {
     /**
      * With a weapon in the hotbar and something to hit, the selected slot should become the weapon.
      *
-     * <p>The target is an armour stand rather than the scene's zombie. It is a living entity, which
-     * is all the module asks for, and it does not walk away - a target that moves turns "the module
-     * did not switch" and "the crosshair missed" into the same failure.
+     * <p>The target is a husk that cannot move: something to fight at sight, which is what the module
+     * asks for, and a target that walks away turns "the module did not switch" and "the crosshair
+     * missed" into the same failure. An armour stand or an animal only counts once it is hit;
+     * NewModulesGameTest looks at that.
      */
     private void autoWeapon(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
         final int swordSlot = 3;
@@ -516,9 +517,11 @@ public class ModuleBehaviourGameTest implements FabricClientGameTest {
             BlockPos footing = ledge.offset(-10, 0, 0);
             player.teleportTo(footing.getX() + 0.5, footing.getY(), footing.getZ() + 0.5);
             BlockPos spot = footing.offset(2, 0, 0);
-            if (EntityTypes.ARMOR_STAND.spawn(player.level(), spot, EntitySpawnReason.COMMAND) == null) {
-                throw new AssertionError("could not spawn the armour stand at " + spot);
-            }
+            var husk = EntityTypes.HUSK.create(player.level(), EntitySpawnReason.COMMAND);
+            husk.snapTo(spot.getX() + 0.5, spot.getY(), spot.getZ() + 0.5, 90, 0);
+            husk.setNoAi(true);
+            husk.setPersistenceRequired();
+            player.level().addFreshEntity(husk);
             return spot;
         });
         context.waitTicks(20);
@@ -531,7 +534,7 @@ public class ModuleBehaviourGameTest implements FabricClientGameTest {
         boolean aimed = context.computeOnClient(client ->
                 client.hitResult instanceof net.minecraft.world.phys.EntityHitResult);
         if (!aimed) {
-            throw new AssertionError("the crosshair is not on the armour stand, so AutoWeapon has "
+            throw new AssertionError("the crosshair is not on the husk, so AutoWeapon has "
                     + "nothing to react to; the scenario is broken, not the module");
         }
 
@@ -546,6 +549,7 @@ public class ModuleBehaviourGameTest implements FabricClientGameTest {
             throw new AssertionError("AutoWeapon did not select the diamond sword with a living "
                     + "target under the crosshair");
         }
+        singleplayer.getServer().runOnServer(server -> clearEntities(singleplayer.getConnection().getServerPlayer().level()));
         LOGGER.info("  AutoWeapon selected the sword for the target under the crosshair");
     }
 
@@ -878,7 +882,7 @@ public class ModuleBehaviourGameTest implements FabricClientGameTest {
             module.settings.setSetting("passives", true);
             // Lines start at the bottom of the screen. With the default centre origin and the camera
             // pointed at the target, a tracer runs from the middle of the screen to the middle of
-            // the screen: no length, and a signal of nothing.
+            // the screen: no length, and a signal of nothing. That one is looked at further down.
             module.settings.setSetting("origin", "bottom");
         });
         configure(context, "Nametags", module -> {
@@ -890,6 +894,13 @@ public class ModuleBehaviourGameTest implements FabricClientGameTest {
         context.getInput().lookAt(far);
         context.waitTicks(40);
         drawsSomething(context, "Tracers", "a line to the pig", 0.25, 0.75);
+
+        // The origin a player starts with, and a target somewhat to the side of the crosshair. It used
+        // to begin in the camera itself, where a line is seen end on: nothing, wherever one looked.
+        configure(context, "Tracers", module -> module.settings.setSetting("origin", "center"));
+        context.getInput().lookAt(far.offset(14, 0, 0));
+        context.waitTicks(40);
+        drawsSomething(context, "Tracers", "a line from the crosshair to the pig", 0.4, 0.6);
 
         BlockPos near = pigAt(context, singleplayer, 6);
         // At the pig itself. A pig is about nine tenths of a block tall, so its tag sits barely

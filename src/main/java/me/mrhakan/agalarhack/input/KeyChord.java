@@ -84,7 +84,21 @@ public record KeyChord(int key, int modifiers) {
     /** Rewrites whatever was stored into today's form, so an old number is only ever read once. */
     public static String canonical(Object raw) { return parse(raw, 0).storage(); }
 
-    public boolean matchesModifiers(int down) { return modifiers == (down & 15); }
+    /**
+     * Whether pressing the key with these modifiers down means this binding.
+     *
+     * <p>Its own modifiers have to be down. Others may be: somebody who runs with Ctrl or sneaks with Shift
+     * and presses R means the module on R. Unless there is one on Ctrl+R, which is the closer match then.
+     * Windows key and Command are for the system, so with those only the exact binding counts.
+     *
+     * @param bound everything that is bound, this one included or not
+     */
+    public boolean answers(int down, java.util.Collection<KeyChord> bound) {
+        return fits(down) && bound.stream().noneMatch(other -> other.key == key && other.fits(down)
+                && other.modifiers != modifiers && (other.modifiers & modifiers) == modifiers);
+    }
+
+    private boolean fits(int down) { return (modifiers & ~down) == 0 && (modifiers & SUPER) == (down & SUPER); }
 
     /** The stored modifier mask for an input event, whose own bits are SDL's. */
     public static int modifiersOf(InputWithModifiers event) {

@@ -246,7 +246,13 @@ public class ProfileManager {
         return gson.toJson(readProfile(name));
     }
 
-    /** Imports a complete snapshot from JSON under a local profile name. */
+    /**
+     * Imports a complete snapshot from JSON under a new local profile name.
+     *
+     * <p>The clipboard may just as well hold a copied theme, which is JSON too. Gson takes any object for a
+     * profile without modules, and loading one of those switches everything off and clears every key. So it
+     * has to have modules in it, and it never takes the place of a profile that is there.
+     */
     public void importJson(String name, String json) {
         validateName(name);
         if (json == null || json.isBlank()) {
@@ -258,9 +264,12 @@ public class ProfileManager {
         } catch (JsonSyntaxException e) {
             throw new IllegalArgumentException("Invalid profile JSON: " + e.getMessage());
         }
+        if (data != null && (data.modules == null || data.modules.isEmpty())) {
+            throw new IllegalArgumentException("That is not a profile: there are no modules in it.");
+        }
         validateProfileData(data);
         sanitizeImportedData(data);
-        writeProfile(name, data, true);
+        writeProfile(name, data, false);
     }
 
     public void duplicate(String source, String target) {

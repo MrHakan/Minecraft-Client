@@ -32,7 +32,7 @@ public class Tracers extends Module {
     public void selfSettings() {
         addNumberSetting("range", 96.0, 8.0, 256.0, "Maximum tracer distance in blocks");
         addNumberSetting("maximumTargets", 64, 8, 256, "Maximum tracers drawn; nearest are kept");
-        addChoiceSetting("origin", "center", "Where tracers start on screen", "center", "bottom", "crosshair");
+        addChoiceSetting("origin", "center", "Where tracers start on screen: at the crosshair, at the bottom edge, or just under the crosshair", "center", "bottom", "crosshair");
         addBooleanSetting("players", true, "Trace players");
         addBooleanSetting("friends", true, "Trace players in the local friend list");
         addBooleanSetting("hostiles", false, "Trace hostile mobs");
