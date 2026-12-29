@@ -200,6 +200,40 @@ public final class NewModulesGameTest implements FabricClientGameTest {
             return bare == 0 && ripe == 0 && wheat >= 40 ? null : bare + " places bare, of which " + ground + ", " + ripe + " still ripe and " + wheat + " wheat in the chest after " + tick + " ticks";
         });
 
+        // It used to go from one chest to the next for ever, and say nothing.
+        guarded("farm with every chest full", () -> {
+            reset();
+            for (int x = -3; x <= 3; x++) for (int z = 3; z <= 8; z++) {
+                int cx = x, cz = z;
+                onServer(player -> {
+                    player.level().setBlock(base.offset(cx, -1, cz), Blocks.FARMLAND.defaultBlockState().setValue(net.minecraft.world.level.block.FarmlandBlock.MOISTURE, 7), Block.UPDATE_CLIENTS);
+                    player.level().setBlock(base.offset(cx, 0, cz), ((CropBlock) Blocks.WHEAT).getStateForAge(7), Block.UPDATE_CLIENTS);
+                });
+            }
+            ItemStack[] stone = java.util.stream.Stream.generate(() -> new ItemStack(Items.STONE_BRICKS, 64)).limit(27).toArray(ItemStack[]::new);
+            chest(5, 0, 5, stone);
+            chest(5, 0, 8, stone);
+            onServer(player -> { for (int slot = 0; slot < 34; slot++) player.getInventory().setItem(slot, new ItemStack(Items.STONE_BRICKS, 64)); });
+            give(Items.WHEAT_SEEDS, 20);
+            chat("farm 12");
+            int opened = 0;
+            boolean open = false, said = false;
+            for (int tick = 0; tick < 900; tick++) {
+                context.waitTick();
+                boolean now = context.computeOnClient(client -> client.player.containerMenu != client.player.inventoryMenu);
+                if (now && !open) opened++;
+                open = now;
+                said |= context.computeOnClient(client -> ChatView.contains(client, "The pack is full, and nothing more of it goes into the chests here"));
+            }
+            int before = carried(Items.WHEAT);
+            onServer(player -> { for (int slot = 0; slot < 6; slot++) player.getInventory().setItem(slot, ItemStack.EMPTY); player.inventoryMenu.broadcastChanges(); });
+            context.waitTicks(200);
+            int after = carried(Items.WHEAT) + carried(Items.WHEAT_SEEDS);
+            chat("farm stop");
+            LOGGER.info("    farming with full chests: {} opened, {}, {} wheat and then {} of everything", opened, said ? "said so" : "said nothing", before, after);
+            return opened == 0 ? "never looked into a chest, which proves nothing" : opened > 4 ? "looked into chests " + opened + " times" : !said ? "never said a word" : after < before + 25 ? "did not go on with room in the pack" : null;
+        });
+
         guarded("kit", () -> {
             reset();
             give(Items.GOLDEN_APPLE, 12); give(Items.FIREWORK_ROCKET, 100); give(Items.IRON_SWORD, 1);
