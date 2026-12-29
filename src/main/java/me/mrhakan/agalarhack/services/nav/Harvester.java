@@ -129,6 +129,7 @@ public final class Harvester {
         dugAt.clear();
         refused = breather = 0;
         lootGivenUp.clear();
+        left = ItemStack.EMPTY;
         chunksSeen.clear();
         legs = 0;
         heading = -1;
@@ -499,12 +500,17 @@ public final class Harvester {
             // In a niche beside the player, it can be just too far to go in by itself.
             if (reachedLoot++ < 40) { navigator.lean(loot.position()); return true; }
             // Standing on it without it going in means the pack is full, and that is not for this to solve.
+            left = loot.getItem().copy();
             leaveLoot();
             return false;
         }
         navigator.go(owner, goal);
         return true;
     }
+
+    /** What was stood on and did not go in, or nothing. */
+    public ItemStack left() { return left; }
+    private ItemStack left = ItemStack.EMPTY;
 
     private boolean besideIt;
     private int reachedLoot;

@@ -572,32 +572,59 @@ public final class Navigator {
         if (mc.player == null || mc.level == null) return;
         LiveTerrain look = look();
         BlockPos start = mc.player.blockPosition(), dry = null;
+        if (shutsOff(look, start.above(2))) return;
         var queue = new java.util.ArrayDeque<BlockPos>(List.of(start));
         var from = new java.util.HashMap<BlockPos, BlockPos>();
         from.put(start, start);
         while (dry == null && !queue.isEmpty() && from.size() < 1500) {
             BlockPos at = queue.poll();
             boolean swims = (look.at(at.getX(), at.getY(), at.getZ()) & Terrain.LAVA) != 0;
-            if (!swims && RouteSearch.stand(look, at.getX(), at.getY(), at.getZ()) >= 0 && Terrain.open(look.at(at.getX(), at.getY() + 1, at.getZ()))) { dry = at; break; }
-            // Out of the lava one gets no higher than just above it.
-            if (!swims && (look.at(at.getX(), at.getY() - 1, at.getZ()) & Terrain.LAVA) == 0) continue;
+            boolean stands = !swims && RouteSearch.stand(look, at.getX(), at.getY(), at.getZ()) >= 0;
+            if (stands && Terrain.open(look.at(at.getX(), at.getY() + 1, at.getZ()))) { dry = at; break; }
+            // Out of the lava one gets no higher than just above it. With nothing underneath one comes down, and where only the head is in it one walks.
+            boolean falls = !swims && !stands && (look.at(at.getX(), at.getY() - 1, at.getZ()) & Terrain.LAVA) == 0;
+            if (falls && start.getY() - at.getY() > 3 || stands && walls(look, at.above())) continue;
             for (net.minecraft.core.Direction side : net.minecraft.core.Direction.values()) {
-                if (side == net.minecraft.core.Direction.UP && !swims) continue;
+                if (side == net.minecraft.core.Direction.UP && !swims || falls && side != net.minecraft.core.Direction.DOWN) continue;
                 BlockPos next = at.relative(side);
                 int cell = look.at(next.getX(), next.getY(), next.getZ());
                 if ((cell & Terrain.LAVA) == 0 && !Terrain.open(cell) || from.putIfAbsent(next, at) != null) continue;
                 queue.add(next);
             }
         }
-        PlayerInputOverrides.hold(Key.JUMP);
         if (dry == null) {
-            // No edge low enough to climb. One block in it beside a wall makes a step.
-            for (net.minecraft.core.Direction side : net.minecraft.core.Direction.Plane.HORIZONTAL) if (hands.place(start.relative(side)) != Hands.Place.CANNOT_SEE) return;
+            boolean niche = walls(look, start.above(2));
+            if (!niche) PlayerInputOverrides.hold(Key.JUMP);
+            // No edge low enough to climb. One block in it beside a wall makes a step, and in a niche it shuts out what runs in, at the feet and at the head.
+            for (int up = 0; up <= (niche ? 1 : 0); up++) for (net.minecraft.core.Direction side : net.minecraft.core.Direction.Plane.HORIZONTAL)
+                if (hands.place(start.above(up).relative(side)) != Hands.Place.CANNOT_SEE) return;
             return;
         }
         BlockPos next = dry;
         for (BlockPos back = dry; !back.equals(start); back = from.get(back)) if (back.getX() != start.getX() || back.getZ() != start.getZ()) next = back;
+        // Up, unless the way out is further down, or so low that one bumps one's head on the way in.
+        boolean here = RouteSearch.stand(look, start.getX(), start.getY(), start.getZ()) >= 0, swims = (look.at(start.getX(), start.getY(), start.getZ()) & Terrain.LAVA) != 0;
+        if (next.getY() > start.getY() || !here && !(swims && (dry.getY() < start.getY() || walls(look, next.above(2))))) PlayerInputOverrides.hold(Key.JUMP);
         press(Hands.yaw(next.getX() + 0.5 - mc.player.getX(), next.getZ() + 0.5 - mc.player.getZ()), false);
+    }
+
+    /**
+     * What comes down a shaft on one's head stops with a block over it. Swimming up it one would burn for as long as the shaft
+     * is high, and what is beside one down here fills up as well. True while that is being done.
+     */
+    private boolean shutsOff(LiveTerrain look, BlockPos over) {
+        boolean shaft = (look.at(over.getX(), over.getY(), over.getZ()) & Terrain.LAVA) != 0 && tools.spareBlocks() > 0;
+        for (net.minecraft.core.Direction side : net.minecraft.core.Direction.Plane.HORIZONTAL) shaft = shaft && walls(look, over.relative(side));
+        if (!shaft) { shutting = 0; return false; }
+        // A second and a half is as long as anybody can afford to try.
+        return shutting < 30 && hands.place(over) != Hands.Place.CANNOT_SEE && ++shutting > 0;
+    }
+    private int shutting;
+
+    /** Whether there is neither lava nor room for the player in a cell. */
+    private static boolean walls(LiveTerrain look, BlockPos pos) {
+        int cell = look.at(pos.getX(), pos.getY(), pos.getZ());
+        return (cell & Terrain.LAVA) == 0 && !Terrain.open(cell);
     }
 
     /**

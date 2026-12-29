@@ -37,6 +37,8 @@ final class GrindGuard {
     private static final double SAFE = 16;
     /** A minute and a half. Healing from hurt with a full stomach takes well under a minute. */
     private static final int LONGEST_REST = 1800;
+    /** After a rest that came to nothing, for how long not to try another, and how long nothing has to heal with a full stomach to know that nothing will. */
+    private static final int NO_REST = 1200, HEALS_BY = 400;
     /**
      * Ticks to wait for something that does not come any nearer, and how long it is left alone after that.
      * Next to something stronger there is no going back to work until it has been tried from above once more.
@@ -46,6 +48,9 @@ final class GrindGuard {
     private final GrindExecutor g;
     private boolean fighting, resting;
     private int rested, hurtAgo = 1000;
+    /** Until when not to rest, for how long nothing has healed that should have, and whether that is how it is in this world. */
+    private int noRest, unhealed;
+    private boolean neverHeals;
     private float lastHealth = 20;
     private int sinceLava = 1000;
     private String doing;
@@ -69,8 +74,8 @@ final class GrindGuard {
     void reset() {
         if (fighting || resting) g.travel.cancelMovement();
         fighting = resting = false;
-        rested = climbs = onTheGround = standoff = ashore = afloat = noShore = 0;
-        swimming = false;
+        rested = climbs = onTheGround = standoff = ashore = afloat = noShore = noRest = unhealed = 0;
+        swimming = neverHeals = false;
         letBe.clear();
         perch = null;
         hurtAgo = sinceLava = 1000;
@@ -82,6 +87,7 @@ final class GrindGuard {
         var player = g.client.player;
         float health = player.getHealth();
         hurtAgo = health < lastHealth - 0.01f ? 0 : Math.min(1000, hurtAgo + 1);
+        if (health > lastHealth + 0.01f) { neverHeals = false; unhealed = 0; }
         lastHealth = health;
         if (onTheGround > 0) onTheGround--;
         clock++;
@@ -101,7 +107,8 @@ final class GrindGuard {
         if (container && !g.stations.ownsMenu()) return false;
 
         LivingEntity threat = threat();
-        if (health <= HURT && !resting) { resting = true; rested = 0; }
+        // While something is being cooked it is not eaten one piece at a time out of the furnace: that is taken for getting lost on the way.
+        if (health <= HURT && !resting && clock >= noRest && g.foraging == null && heals()) { resting = true; rested = unhealed = 0; }
         if (threat instanceof Creeper creeper && creeper.getSwellDir() > 0 && player.distanceTo(creeper) < 4) {
             begin("stepping back from a creeper");
             g.navigator.backAway(creeper.position());
@@ -304,11 +311,24 @@ final class GrindGuard {
                 .map(LivingEntity.class::cast).min(Comparator.comparingDouble(player::distanceToSqr)).orElse(null);
     }
 
+    /** Whether waiting does any good: it takes a full stomach, or something to fill it with. In a peaceful world it does so by itself. */
+    private boolean heals() { return !neverHeals && (fed() || g.canEat()); }
+
+    private boolean fed() { return g.client.player.getFoodData().getFoodLevel() >= 18 || g.client.level.getDifficulty() == net.minecraft.world.Difficulty.PEACEFUL; }
+
+    /** Badly hurt, and nothing is going to change that but something to eat. However little health is left, waiting does not bring any. */
+    boolean needsFood() { return g.client.player.getHealth() <= HURT && !neverHeals && !heals(); }
+
     private boolean rest(float health) {
         var player = g.client.player;
-        boolean starving = !player.getFoodData().needsFood() ? false : player.getFoodData().getFoodLevel() < 18 && !g.canEat();
+        // The game does not tell a client whether the world lets anybody heal. One can only see that it does not.
+        if (unhealed > HEALS_BY) {
+            neverHeals = true;
+            GrindExecutor.tell(NotificationService.Type.WARNING, "Nothing heals here, so AutoGrind goes on with " + Math.round(health) + " health");
+        }
+        if (++rested > LONGEST_REST) noRest = clock + NO_REST;
         // Without food nothing heals. Better to get on with finding some than to stand and wait.
-        if (health >= HEALED || starving && health > 3 || ++rested > LONGEST_REST) {
+        if (health >= HEALED || !heals() || clock < noRest) {
             resting = false;
             rested = 0;
             doing = null;
@@ -334,6 +354,7 @@ final class GrindGuard {
             if (!g.navigator.active() && rested % 100 == 1) g.navigator.ashore(GrindExecutor.OWNER);
             return true;
         }
+        if (fed()) unhealed++;
         doing = "recovering, " + Math.round(health) + " of " + Math.round(player.getMaxHealth()) + " health";
         if (g.navigator.active() && g.navigator.owns(GrindExecutor.OWNER)) g.navigator.cancel(GrindExecutor.OWNER);
         g.eat(20);

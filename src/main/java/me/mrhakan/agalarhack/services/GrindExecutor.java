@@ -89,6 +89,16 @@ public final class GrindExecutor {
     /** How often a campaign has been begun again without getting further than before. */
     private int startedOver, furthest;
     private static final int MAX_STARTED_OVER = 3;
+    /** Whether the guard has the controls while everything else waits, and for how many more ticks they are the player's. */
+    private boolean guarding;
+    private int theirs;
+    private static final int THEIRS = 100;
+    /** Getting something to eat, which comes before the work, and until when there is no use in looking for any again. */
+    TaskRunner foraging;
+    private int noFood, clock;
+    private static final int LOOK_FOR_FOOD_AGAIN = 6000;
+    /** Set by a task that waits for room in the pack: whether there is any by now. */
+    private java.util.function.BooleanSupplier room;
 
     public GrindExecutor(Minecraft client, InventoryService inventory, ScannerService scanner,
             RotationService rotations, Navigator navigator, Harvester harvester) {
@@ -105,7 +115,7 @@ public final class GrindExecutor {
 
     /** Starts a complete execution plan derived from the same live inventory snapshot as the planner. */
     public StartResult start(String requestedTarget, int wanted) {
-        if (!runnerActive()) revival.reset();
+        if (!runnerActive()) { revival.reset(); noFood = 0; }
         return plan(requestedTarget, wanted);
     }
 
@@ -173,7 +183,10 @@ public final class GrindExecutor {
         }
         survivalTasks = new SurvivalTasks(this, tier, survivalBase, goals);
         runner.start(survivalTasks.tasks());
-        if (plotProblem != null) runner.pause(plotProblem);
+        if (plotProblem != null) {
+            runner.pause(plotProblem);
+            tell(NotificationService.Type.WARNING, "AutoGrind needs you: " + plotProblem);
+        }
         return StartResult.STARTED;
     }
 
@@ -203,7 +216,8 @@ public final class GrindExecutor {
         public boolean diggable(int x, int z, int from) {
             LevelChunk chunk = scanner.loadedChunk(x >> 4, z >> 4);
             if (chunk == null) return false;
-            for (int y = column(x, z)[0]; y >= from; y--) {
+            // Nor is anything left standing on what somebody built.
+            for (int y = column(x, z)[0]; y >= from - 1; y--) {
                 BlockState state = chunk.getBlockState(cursor.set(x, y, z));
                 if (!state.getFluidState().isEmpty() || !state.canBeReplaced() && !Navigator.isNatural(state)) return false;
             }
@@ -223,11 +237,13 @@ public final class GrindExecutor {
                 BlockState state = chunk.getBlockState(cursor.set(x, y, z));
                 boolean fluid = !state.getFluidState().isEmpty();
                 if (state.canBeReplaced() && !fluid) continue;
-                boolean solid = !fluid && !state.getCollisionShape(client.level, cursor).isEmpty();
-                return new int[]{y, solid ? 1 : 0};
+                return new int[]{y, !fluid && ground(state) && ground(chunk.getBlockState(cursor.set(x, y - 1, z))) ? 1 : 0};
             }
             return new int[]{GrindPlot.UNKNOWN, 0};
         }
+
+        /** A roof or a paved yard is as level as any meadow, and somebody's. With nothing below it, stone is a roof as well. */
+        private boolean ground(BlockState state) { return Navigator.isNatural(state) && !state.getCollisionShape(client.level, cursor).isEmpty(); }
     }
     public void autoTravel(boolean enabled) { autoTravel = enabled; if (!enabled) travel.cancelAutomation(); }
     public boolean autoTravel() { return autoTravel; }
@@ -248,13 +264,17 @@ public final class GrindExecutor {
     }
 
     /** Whether this pause will be tried again without the player doing anything. */
-    public boolean retries() { return runner.state() == TaskRunner.State.NEEDS_MOVEMENT && !held && fruitless < MAX_FRUITLESS; }
+    public boolean retries() {
+        // Where to build when there is no good place is for the player to say, and so is what to take out of a full pack.
+        return runner.state() == TaskRunner.State.NEEDS_MOVEMENT && !held && !provisionalBase && room == null && fruitless < MAX_FRUITLESS;
+    }
 
     /** Whether a run is under way, also while it waits a moment before it tries something again. */
     boolean atWork() { return runner.running() || retries() || changingDimension || revival.active(); }
 
     private boolean goOn() {
         held = false;
+        room = null;
         boolean resumed = runner.resume();
         // Resuming the no-plot pause accepts the default corner; a later restart must not move it.
         if (resumed) provisionalBase = false;
@@ -278,17 +298,19 @@ public final class GrindExecutor {
             stop();
             return;
         }
+        clock++;
         if (!runner.running()) {
-            tryAgain();
+            if (!guardsPause()) tryAgain();
             return;
         }
+        guarding = false;
         // Behind the chat or a menu the work goes on. In a paused game nothing does.
         if (OpenScreens.paused(client)) {
             navigator.hold();
             return;
         }
         if (guard.tick()) return;
-        if (survival && survivalTasks.maintain()) return;
+        if (survival ? survivalTasks.maintain() : (foraging != null || hungry()) && forage()) return;
         String previousTask = runner.currentTask();
         int done = runner.completed();
         runner.tick();
@@ -301,6 +323,7 @@ public final class GrindExecutor {
         if (state == TaskRunner.State.NEEDS_MOVEMENT) {
             // A paused task owns no player controls. The player needs to be free to move and look.
             rotations.release(OWNER);
+            if (room != null) tell(NotificationService.Type.WARNING, runner.blockedReason());
         } else if (state == TaskRunner.State.FAILED && (survival || runTarget != null) && autoTravel && ++startedOver <= MAX_STARTED_OVER) {
             // A plan starts from what there is, not from what was done, so it can always be made anew.
             LOGGER.info("AutoGrind begins again from what is carried: {}", runner.failure());
@@ -325,6 +348,11 @@ public final class GrindExecutor {
      * tried again after a while, and only one that keeps coming back is left for the player.
      */
     private void tryAgain() {
+        if (room != null) {
+            // Not while the player is in there taking things out.
+            if (!OpenScreens.packTaken(client) && room.getAsBoolean()) goOn();
+            return;
+        }
         if (!retries() || OpenScreens.packTaken(client)) { retryIn = RETRY_TICKS / 8; return; }
         String reason = runner.blockedReason();
         if (!java.util.Objects.equals(reason, lastPause)) { lastPause = reason; fruitless = 0; retryIn = RETRY_TICKS; }
@@ -335,8 +363,91 @@ public final class GrindExecutor {
         else tell(NotificationService.Type.WARNING, "AutoGrind needs you: " + reason);
     }
 
+    /**
+     * Nobody is safer for waiting, so whatever comes at the player meanwhile is seen to as during the work. But not in the
+     * pause they asked for themselves, nor while they are at the keys: then it lets go of everything at once.
+     *
+     * @return true when this tick went into that
+     */
+    private boolean guardsPause() {
+        if (OpenScreens.paused(client)) return false;
+        theirs = atTheKeys() ? THEIRS : Math.max(0, theirs - 1);
+        boolean hands = held || theirs > 0 || navigator.active() && !navigator.owns(OWNER) || harvester.active() && !harvester.owns(OWNER);
+        if (!hands && guard.tick()) return guarding = true;
+        // A fight may have been under way when the player asked for the pause.
+        if (guarding || hands && guard.doing() != null) {
+            if (hands) guard.reset();
+            travel.cancelAutomation();
+            navigator.cancel(OWNER);
+            releaseControls();
+        }
+        return guarding = false;
+    }
+
+    /** Whether the player walks, jumps, sneaks or hits, by the keys themselves: modules hold some of them down as well. */
+    private boolean atTheKeys() {
+        var keys = client.options;
+        return client.gui.screen() == null && java.util.stream.Stream.of(keys.keyUp, keys.keyDown, keys.keyLeft, keys.keyRight, keys.keyJump, keys.keyShift, keys.keyAttack)
+                .anyMatch(InputStateService::physicallyDown);
+    }
+
+    /** Whether to look for food, because nothing heals without. There is none to be hunted in other dimensions. */
+    boolean hungry() { return clock >= noFood && guard.needsFood() && client.level.dimension() == net.minecraft.world.level.Level.OVERWORLD && !OpenScreens.stops(client); }
+
+    /** One tick of getting something to eat. True when the work has to wait for that. */
+    boolean forage() {
+        if (foraging == null) {
+            travel.cancelAutomation();
+            foraging = new TaskRunner();
+            foraging.start(List.of(new SurvivalTasks.FoodTask(this, 4)));
+        }
+        if (foraging.state() == TaskRunner.State.NEEDS_MOVEMENT) foraging.resume();
+        foraging.tick();
+        if (foraging.running()) return true;
+        boolean blocked = foraging.state() == TaskRunner.State.NEEDS_MOVEMENT;
+        // It goes on when the player closes what they have open.
+        if (blocked && OpenScreens.packTaken(client)) return true;
+        String reason = blocked ? foraging.blockedReason() : foraging.failure();
+        boolean done = foraging.state() == TaskRunner.State.DONE;
+        foraging.cancel();
+        foraging = null;
+        room = null;
+        if (done) return true;
+        if (survival && client.player.getFoodData().getFoodLevel() <= 6) { pause("Out of food and could not find any: " + reason); return true; }
+        // Nothing is gained by standing about. What was asked for can still be done, with care.
+        noFood = clock + LOOK_FOR_FOOD_AGAIN;
+        LOGGER.info("AutoGrind found nothing to eat: {}", reason);
+        tell(NotificationService.Type.WARNING, "Too hungry to heal, and found nothing to eat. AutoGrind goes on with " + Math.round(client.player.getHealth()) + " health; bring some food");
+        return true;
+    }
+
+    private void stopForaging() {
+        if (foraging != null) foraging.cancel();
+        foraging = null;
+    }
+
+    /**
+     * For a task that gathers: why it cannot when there is no room left for any of it, or null. In a campaign that is seen to
+     * long before. What a single run may throw away nobody has said, so there it waits until the player has made room.
+     */
+    String packFull(String item) {
+        if (survival || items.roomFor(item)) return null;
+        return waitForRoom(item, () -> items.roomFor(item));
+    }
+
+    /** The same for something that turned out not to go in. There may be room for birch and none for oak. */
+    String packFull(net.minecraft.world.item.ItemStack left) {
+        if (survival || left.isEmpty() || items.roomFor(left)) return null;
+        return waitForRoom(SurvivalTasks.id(left), () -> items.roomFor(left));
+    }
+
+    private String waitForRoom(String item, java.util.function.BooleanSupplier until) {
+        room = until;
+        return "The pack is full, with no room for " + GrindBook.title(item).toLowerCase(java.util.Locale.ROOT) + "; take something out of it and AutoGrind goes on by itself.";
+    }
+
     /** A run may take an hour, and nobody watches it for that. */
-    private static void tell(NotificationService.Type type, String what) {
+    static void tell(NotificationService.Type type, String what) {
         LOGGER.info("AutoGrind: {}", what);
         ClientServices.registry().find(NotificationService.class).ifPresent(notes -> notes.publish(type, what));
     }
@@ -346,6 +457,8 @@ public final class GrindExecutor {
         ownerPlayer = client.player;
         ownerLevel = client.level;
         guard.reset();
+        stopForaging();
+        room = null;
         if (survival && survivalTasks != null) {
             survivalTasks.cancel();
             survivalTasks = survivalTasks.afresh(survivalBase);
@@ -367,6 +480,8 @@ public final class GrindExecutor {
 
     /** Stone on its way to becoming a furnace or a wall is not for bridges. Dirt is, and there is always dirt. */
     private int promised(net.minecraft.world.item.Item item) {
+        // Nothing is worth keeping it for with lava over one's head.
+        if (client.player != null && client.player.isInLava()) return 0;
         if (!runnerActive() || !GrindBook.COBBLESTONE.equals(GrindBook.generic(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(item).getPath()))) return 0;
         if (--promiseAge <= 0) {
             promiseAge = 200;
@@ -405,6 +520,9 @@ public final class GrindExecutor {
         // Six seconds without getting one down: something else has the hand. Let go and start over.
         if (bites > 120) { inventory.release(OWNER); bites = 1; return true; }
         int hotbar = items.prepareHotbarItem(SurvivalTasks.id(inventory.stackAt(source)));
+        // Between one bite and the next the button stays down, and would open the furnace one has just cooked at.
+        if (client.hitResult instanceof net.minecraft.world.phys.BlockHitResult hit && hit.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK
+                && !Navigator.isNatural(client.level.getBlockState(hit.getBlockPos()))) PlayerInputOverrides.hold(PlayerInputOverrides.Key.SNEAK);
         if (hotbar >= 0) inventory.select(OWNER, 60, hotbar, true, true);
         return true;
     }
@@ -427,6 +545,10 @@ public final class GrindExecutor {
         boolean wasActive = runner.running() || runner.state() == TaskRunner.State.NEEDS_MOVEMENT || revival.active();
         revival.reset();
         guard.reset();
+        stopForaging();
+        room = null;
+        guarding = false;
+        theirs = noFood = 0;
         fruitless = 0;
         startedOver = furthest = 0;
         held = false;
@@ -465,8 +587,8 @@ public final class GrindExecutor {
     public TaskRunner.State state() { return runner.state(); }
     public String currentTask() {
         if (revival.active()) return revival.doing();
-        if (runner.running() && guard.doing() != null) return guard.doing();
-        if (runner.running() && survival && survivalTasks != null && survivalTasks.foraging != null) return "find food: " + survivalTasks.foraging.currentTask();
+        if ((runner.running() || guarding) && guard.doing() != null) return guard.doing();
+        if (runner.running() && foraging != null) return "find food: " + foraging.currentTask();
         return runner.running() && survival && survivalTasks != null && survivalTasks.storageWork != null
                 ? "inventory recovery: " + survivalTasks.storageWork.currentTask() : runner.currentTask();
     }

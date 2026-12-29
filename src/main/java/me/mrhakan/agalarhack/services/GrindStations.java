@@ -22,7 +22,7 @@ final class GrindStations {
         this.g = g;
     }
 
-    /** Stations there turned out to be no way to. */
+    /** Stations there turned out to be no way to, and furnaces with somebody's things in them. */
     final java.util.Set<BlockPos> outOfReach = new java.util.HashSet<>();
     boolean ownsMenu() { return ownedStationMenuId >= 0; }
     void ownMenu() { ownedStationMenuId = g.client.player.containerMenu.containerId; }

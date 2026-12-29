@@ -72,6 +72,14 @@ final class GrindSmeltTask implements TaskRunner.Task {
                 // The same things from an earlier try go into this one.
                 if (left.isEmpty() || GrindItems.countStack(left, mine[slot]) > 0) continue;
                 if (g.stations.furnacePos == null || !g.protectedBlock(g.stations.furnacePos)) {
+                    if (g.autoTravel && g.stations.furnacePos != null) {
+                        // Somebody's dinner. That stays where it is, and this goes into another furnace, or a new one.
+                        GrindExecutor.LOGGER.info("AutoGrind leaves the furnace at {} alone: there is {} in it", GrindExecutor.coordinates(g.stations.furnacePos), left);
+                        g.stations.outOfReach.add(g.stations.furnacePos);
+                        g.stations.stationPosition(GrindExecutor.Station.FURNACE, null);
+                        g.stations.closeOwnedStationMenu();
+                        return true;
+                    }
                     failureReason = "the nearby furnace already contains items; AutoGrind left them untouched";
                     return false;
                 }

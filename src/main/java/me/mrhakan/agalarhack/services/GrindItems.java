@@ -187,6 +187,21 @@ final class GrindItems {
         return total;
     }
 
+    /** Whether any more of this goes into the pack: into a free slot, or on top of what there is of it. */
+    boolean roomFor(String generic) {
+        for (int slot = 0; slot < InventoryTransfers.INVENTORY_SIZE; slot++) {
+            ItemStack there = g.inventory.stackAt(slot);
+            if (there.isEmpty() || countStack(there, generic) > 0 && there.getCount() < there.getMaxStackSize()) return true;
+        }
+        return false;
+    }
+
+    /** The same for exactly this, by the game's own rules. */
+    boolean roomFor(ItemStack what) {
+        var pack = g.client.player.getInventory();
+        return pack.getFreeSlot() >= 0 || pack.getSlotWithRemainingSpace(what) >= 0;
+    }
+
     private static void addStack(Map<String, Integer> have, ItemStack stack) {
         if (!usable(stack)) return;
         String id = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();

@@ -6,11 +6,12 @@ before; otherwise the campaign searches up to 16 blocks around it once, in loade
 that fits every building the chosen tier will put up (the iron house, the diamond annex and walkway,
 the max portal and enchanting area). A plot fits when nothing but grass-like blocks stands in the
 build volume, the ground is solid rather than water, at most two blocks low anywhere, and level under
-at least 80% of the floor. When nowhere is level it takes the plot
+at least 80% of the floor. Ground is what the world is made of, two blocks thick at least: a roof, a paved
+yard or a field is somebody's and no plot, however level it is. When nowhere is level it takes the plot
 that needs the least digging, and cuts the hill, the trees and the grass out of it before building; it
 never digs up anything that looks built. Only when everything around is water, cliffs or somebody's
 house does it pause and say so: move and start again, or `.grind resume` to build at the default corner
-anyway.
+anyway. It never does that by itself.
 `.grind status` reports the current milestone or actionable pause, `.grind stop` cancels it, and
 `.grind resume` continues the same task after a pause. A new campaign in the same loaded world
 reuses its base location and checks live inventory again; a base chosen for a lower tier is not
@@ -42,10 +43,17 @@ A run is meant to be left alone. What used to stop it is now dealt with:
   same floor. As soon as it sees one coming it puts three blocks under its feet, which none of them can
   reach up to, and fights from there. That takes three spare blocks and room overhead.
 - **Hurt.** At seven health points or fewer it gets away from what is near, eats, and waits until it has
-  fifteen again. Without food it goes to find some first, since nothing heals without.
+  fifteen again. Without food it goes to find some first, since nothing heals without, however little health is
+  left; `.grind run` does so as well, but looks no further than the first ring of lookouts. When there is none to be found it says so, goes on with the work, and looks
+  again after five minutes. A client is not told when a world has natural healing switched off. After twenty
+  seconds on a full stomach without getting any better it says that nothing heals here, and goes on too.
 - **Lag.** When dug blocks come back it waits longer between them, and what a late correction leaves on
   the cursor is put back into the pack.
-- **In lava.** It drops everything and makes for the nearest dry spot. It never digs away what holds lava back,
+- **While it waits.** In a pause of its own, and after it has said that it needs you, it still fights, eats, heals
+  and gets out of lava. In the pause you asked for with `.grind pause` it does not, and as soon as you walk,
+  jump, sneak or hit it lets go of the controls until you have left them alone for five seconds.
+- **In lava.** It drops everything and makes for the nearest dry spot. When it comes down a narrow shaft from above,
+  it puts a block over its head first, and with nowhere to go it closes the side it runs in from. It never digs away what holds lava back,
   gravel with lava on top of it included, and looks again right before every dig.
 - **In the water.** It dives no further than one breath lasts, comes up when it runs short, leaves ore
   at the bottom of deep water alone, and waits to heal on dry land. Tables, furnaces and chests are used from
@@ -61,7 +69,9 @@ A run is meant to be left alone. What used to stop it is now dealt with:
 - **Hungry.** It eats before it gets slow, and hunts when the food is gone, whichever animal is nearest.
 - **Full.** With a chest at home it takes the surplus there. Before there is one it throws away what a
   campaign never needs, such as andesite, seeds and rotten flesh. Food, ore, tools, named and enchanted
-  things are never thrown away.
+  things are never thrown away. `.grind run` throws nothing away at all: with no room for what it is to get it
+  says so before it digs, waits, and goes on by itself as soon as there is room.
+- **Somebody's furnace.** One with other things in it is left as it is, and another one used or made.
 - **Stuck.** A pause is tried again after eight seconds, and soon after your inventory closes. Only one that
   comes back five times over is left for you. `.grind pause` is yours and stays until you resume.
 

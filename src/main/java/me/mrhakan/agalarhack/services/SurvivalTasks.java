@@ -33,7 +33,7 @@ final class SurvivalTasks {
     BlockPos netherEntry;
     boolean expectingDimension;
     boolean eating;
-    TaskRunner storageWork, foraging;
+    TaskRunner storageWork;
     final List<SurvivalProgression.Goal> taskGoals = new ArrayList<>();
 
     private final List<SurvivalProgression.Goal> goals;
@@ -87,29 +87,16 @@ final class SurvivalTasks {
         var food = grind.client.player.getFoodData();
         if (!OpenScreens.stops(grind.client)) {
             // Nothing heals below eighteen, so with a wound it is worth eating sooner.
-            if (food.getFoodLevel() <= (grind.client.player.getHealth() < 16 ? 17 : 14) || eating) {
+            if (grind.foraging == null && (food.getFoodLevel() <= (grind.client.player.getHealth() < 16 ? 17 : 14) || eating)) {
                 if (grind.eat(20)) { eating = true; return true; }
                 eating = false;
             }
-            // Out of food and running down. Getting some comes before everything else there is to do.
-            if (food.getFoodLevel() <= 6 && !grind.canEat() || foraging != null) return forage();
+            // Out of food and running down, or too hungry for a wound to heal. Getting some comes before everything else there is to do.
+            if (food.getFoodLevel() <= 6 && !grind.canEat() || grind.hungry()) return grind.forage();
         }
+        // Whatever it cooks at is open meanwhile, and that is no reason to leave off.
+        if (grind.foraging != null) return grind.forage();
         return maintainInventory();
-    }
-    private boolean forage() {
-        if (foraging == null) {
-            grind.travel.cancelAutomation();
-            foraging = new TaskRunner();
-            foraging.start(List.of(new FoodTask(grind, 4)));
-        }
-        if (foraging.state() == TaskRunner.State.NEEDS_MOVEMENT) foraging.resume();
-        foraging.tick();
-        if (foraging.running()) return true;
-        String reason = foraging.state() == TaskRunner.State.NEEDS_MOVEMENT ? foraging.blockedReason() : foraging.failure();
-        boolean done = foraging.state() == TaskRunner.State.DONE;
-        foraging = null;
-        if (!done) grind.pause("Out of food and could not find any: " + reason);
-        return true;
     }
     private int freeSlots() {
         int free = 0;
@@ -187,8 +174,7 @@ final class SurvivalTasks {
     }
     void cancel() {
         if (storageWork != null) storageWork.cancel();
-        if (foraging != null) foraging.cancel();
-        storageWork = null; foraging = null; eating = false;
+        storageWork = null; eating = false;
     }
     static String id(ItemStack stack) { return stack.isEmpty() ? "" : BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath(); }
     static boolean safeFood(String item) {
@@ -601,6 +587,7 @@ final class SurvivalTasks {
             blocked = null;
             if (g.stations.closeOwnedStationMenu()) return true;
             if (OpenScreens.stops(g.client)) { blocked = "Close the inventory or chest you have open before hunting."; return true; }
+            if ((blocked = g.packFull(item)) != null) { g.travel.cancelMovement(); return true; }
             if (target != null && !target.isAlive()) { drop = target.blockPosition(); target = null; wait = 0; }
             if (drop != null) {
                 // Walk to the drop itself while one is lying there; only near the death spot once none is. Near is
@@ -662,9 +649,11 @@ final class SurvivalTasks {
                 return;
             }
             if (searchOrigin == null) { searchOrigin = g.client.player.blockPosition(); lookout = 0; }
-            if (lookout >= LOOKOUTS.length) {
+            // On the way to something else, the first ring will do. With hardly any health left nobody goes looking for ever.
+            int last = g.foraging != null && !g.survival ? LOOKOUTS.length / 2 : LOOKOUTS.length;
+            if (lookout >= last) {
                 g.travel.cancelMovement();
-                blocked = "No animals for " + item + " within " + (LOOKOUTS[LOOKOUTS.length - 1][2] + (int) SIGHT)
+                blocked = "No animals for " + item + " within " + (LOOKOUTS[last - 1][2] + (int) SIGHT)
                         + " blocks of " + GrindExecutor.coordinates(searchOrigin) + "; travel to animals or supply food, then .grind resume.";
                 searchOrigin = null;
                 return;

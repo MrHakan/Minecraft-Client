@@ -67,6 +67,14 @@ final class GrindGatherTask implements TaskRunner.Task {
             movementReason = "Enter the Nether to gather ancient debris, then .grind resume.";
             return true;
         }
+        // Digging on, it would all be left lying there.
+        movementReason = g.packFull(resource);
+        if (movementReason == null && g.harvester.owns(GrindExecutor.OWNER)) movementReason = g.packFull(g.harvester.left());
+        if (movementReason != null) {
+            g.travel.cancelGathering();
+            stopBreaking();
+            return true;
+        }
         // Whether gravel gives flint is up to chance; the flint carried is what says when to stop.
         if (g.autoTravel) return harvest();
 
