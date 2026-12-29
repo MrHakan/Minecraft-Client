@@ -22,7 +22,7 @@ public final class Readout extends AbstractWidget {
     protected void extractWidgetRenderState(GuiGraphicsExtractor g) {
         var font = Minecraft.getInstance().font;
         String text = value.get();
-        g.text(font, text, getRight() - font.width(text), ClientUiTheme.textY(getY(), getHeight()), ClientUiTheme.MUTED, false);
+        g.text(font, text, getRight() - font.width(text), ClientUiTheme.textY(getY(), getHeight()), ClientUiTheme.ASIDE, false);
     }
 
     /** The slider narrates the same value. */
