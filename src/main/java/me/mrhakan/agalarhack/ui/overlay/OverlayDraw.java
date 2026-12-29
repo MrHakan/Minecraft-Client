@@ -10,6 +10,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Matrix4f;
+import org.joml.Vector4f;
 
 /**
  * Line geometry and colour helpers shared by every world overlay family.
@@ -78,6 +80,24 @@ final class OverlayDraw {
         if (len > 0.0001f) { nx /= len; ny /= len; nz /= len; }
         buffer.addVertex(pose, (float) ax, (float) ay, (float) az).setColor(r, g, b, a).setNormal(pose, nx, ny, nz).setLineWidth(1.0f);
         buffer.addVertex(pose, (float) bx, (float) by, (float) bz).setColor(r, g, b, a).setNormal(pose, nx, ny, nz).setLineWidth(1.0f);
+    }
+
+    /**
+     * The place right in front of the camera that is seen at a point of the screen, for a line to begin at. The camera itself will not do:
+     * a line from there is seen end on, as nothing at all, and one from below it always comes up from the bottom edge.
+     *
+     * @param drawnWith the projection the world is drawn with, with the bobbing of a walk in it, or the beginning of the line would sway
+     * @param plain     the same without the bobbing
+     * @param right     from -1 at the left edge to 1 at the right one
+     * @param up        from -1 at the bottom edge to 1 at the top
+     * @return relative to the camera
+     */
+    static Vec3 onScreen(Matrix4f drawnWith, Matrix4f plain, Matrix4f view, double right, double up) {
+        // Near enough that hardly anything can stand in between, and past the plane before which nothing is drawn.
+        float near = 0.2f;
+        Vector4f at = new Vector4f((float) right * near, (float) up * near, plain.m32() - plain.m22() * near, near);
+        new Matrix4f(drawnWith).mul(view).invert().transform(at);
+        return new Vec3(at.x / at.w, at.y / at.w, at.z / at.w);
     }
 
     /**

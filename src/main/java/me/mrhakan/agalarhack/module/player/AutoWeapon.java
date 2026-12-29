@@ -6,6 +6,9 @@ import me.mrhakan.agalarhack.module.Module;
 import me.mrhakan.agalarhack.services.InventoryService;
 import me.mrhakan.agalarhack.services.ItemScoring;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.monster.Enemy;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.EntityHitResult;
 
 /** Selects the best hotbar weapon for the entity you are about to hit. */
@@ -15,7 +18,7 @@ public class AutoWeapon extends Module {
     private static final int PRIORITY = 45;
 
     public AutoWeapon() {
-        super("AutoWeapon", Category.PLAYER, "Picks the strongest hotbar weapon for the current target");
+        super("AutoWeapon", Category.PLAYER, "Picks the strongest hotbar weapon for what you fight. Animals and friends only count once you hit them");
     }
 
     @Override
@@ -46,6 +49,8 @@ public class AutoWeapon extends Module {
             stop(inventory);
             return;
         }
+        // Whoever eats, drinks or draws a bow has chosen what to hold. Another slot would break it off.
+        if (mc.player.isUsingItem()) return;
         LivingEntity target = resolveTarget();
         if (target == null) { stop(inventory); return; }
 
@@ -70,10 +75,16 @@ public class AutoWeapon extends Module {
         if (!"combat".equalsIgnoreCase(source)
                 && mc.hitResult instanceof EntityHitResult hit
                 && hit.getEntity() instanceof LivingEntity living
-                && living.isAlive() && living != mc.player) {
+                && living.isAlive() && living != mc.player && (hostile(living) || mc.options.keyAttack.isDown())) {
             return living;
         }
         if ("crosshair".equalsIgnoreCase(source)) return null;
         return AgalarHackClient.TARGET_TRACKER.get(getNumberSetting("targetTimeout", 2.0));
+    }
+
+    /** Somebody to fight at sight. A cow, a villager or a friend is looked at to feed, trade with or talk to, until the player hits it. */
+    private static boolean hostile(LivingEntity living) {
+        if (living instanceof Player) return !AgalarHackClient.FRIEND_MANAGER.isFriend(living.getName().getString());
+        return living instanceof Enemy || living instanceof Mob mob && mob.isAggressive();
     }
 }

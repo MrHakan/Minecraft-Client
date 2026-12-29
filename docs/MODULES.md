@@ -770,7 +770,7 @@ Sells and buys what is on your lists as soon as a villager is open; .trade calls
 
 ### AutoWeapon
 
-Picks the strongest hotbar weapon for the current target
+Picks the strongest hotbar weapon for what you fight. Animals and friends only count once you hit them
 
 | Setting | Default | Values | Description |
 | --- | --- | --- | --- |
@@ -1244,7 +1244,7 @@ Draws lines toward chosen entity groups, independent of ESP filters
 | --- | --- | --- | --- |
 | `range` | `96` | `8..256` | Maximum tracer distance in blocks |
 | `maximumTargets` | `64` | `8..256` | Maximum tracers drawn; nearest are kept |
-| `origin` | `center` | `center\|bottom\|crosshair` | Where tracers start on screen |
+| `origin` | `center` | `center\|bottom\|crosshair` | Where tracers start on screen: at the crosshair, at the bottom edge, or just under the crosshair |
 | `players` | `true` | `true/false or on/off` | Trace players |
 | `friends` | `true` | `true/false or on/off` | Trace players in the local friend list |
 | `hostiles` | `false` | `true/false or on/off` | Trace hostile mobs |

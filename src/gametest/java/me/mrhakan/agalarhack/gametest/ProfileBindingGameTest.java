@@ -38,6 +38,7 @@ public final class ProfileBindingGameTest implements FabricClientGameTest {
     private static final String NETHER_PROFILE = "ah-binding-nether";
     private static final String OVERWORLD_PROFILE = "ah-binding-overworld";
     private static final String KEYBINDS_PROFILE = "ah-binding-keybinds";
+    private static final String IMPORTED = "ah-binding-imported";
     private static final String RENAME_BEFORE = "ah-binding-rename1";
     private static final String RENAME_AFTER = "ah-binding-rename2";
 
@@ -56,6 +57,7 @@ public final class ProfileBindingGameTest implements FabricClientGameTest {
             singleplayer.getConnection().waitForChunksRender();
             prepare(context, singleplayer);
             keybindOnlyLoadLeavesModuleSettingsUntouched(context);
+            importTakesNothingButProfilesAndReplacesNone(context);
             bindingsFollowARenameAndGoWithADelete(context);
             theFirstArrivalHasNothingBound(context, singleplayer);
             arrivingInTheOverworldLoadsItsProfile(context, singleplayer);
@@ -118,6 +120,28 @@ public final class ProfileBindingGameTest implements FabricClientGameTest {
             require(marker(client) == 13.0,
                     "keybind-only load changed an unrelated module setting");
         });
+    }
+
+    /** The clipboard is as likely to hold a copied theme. That was taken in as a profile without modules, over the one of that name. */
+    private void importTakesNothingButProfilesAndReplacesNone(ClientGameTestContext context) {
+        context.runOnClient(client -> {
+            var profiles = AgalarHackClient.PROFILES;
+            String good = profiles.exportJson(NETHER_PROFILE), theme = "{\"name\":\"FALLOUT\",\"accent\":123}";
+            for (String name : new String[]{NETHER_PROFILE, IMPORTED}) {
+                for (String wrong : new String[]{theme, "{}", "{\"modules\":{}}", "[]", "hello", ""}) {
+                    require(refused(() -> profiles.importJson(name, wrong)), "\"" + wrong + "\" was taken in as the profile " + name);
+                }
+            }
+            require(!profiles.exists(IMPORTED), "a refused import left a profile behind");
+            require(refused(() -> profiles.importJson(NETHER_PROFILE, good)), "an import took the place of a profile that was there");
+            require(good.equals(profiles.exportJson(NETHER_PROFILE)), "a refused import changed the profile of that name");
+            profiles.importJson(IMPORTED, good);
+            require(good.equals(profiles.exportJson(IMPORTED)), "a profile did not come through export and import as it was");
+        });
+    }
+
+    private static boolean refused(Runnable action) {
+        try { action.run(); return false; } catch (IllegalArgumentException expected) { return true; }
     }
 
     /**
@@ -247,7 +271,7 @@ public final class ProfileBindingGameTest implements FabricClientGameTest {
             if (client.level != null) AgalarHackClient.PROFILES.unbindCurrentDimension(client);
             if (AgalarHackClient.PROFILES.exists(BASELINE)) AgalarHackClient.PROFILES.load(BASELINE);
             for (String profile : new String[]{NETHER_PROFILE, OVERWORLD_PROFILE, KEYBINDS_PROFILE,
-                    RENAME_BEFORE, RENAME_AFTER, BASELINE}) {
+                    RENAME_BEFORE, RENAME_AFTER, IMPORTED, BASELINE}) {
                 if (AgalarHackClient.PROFILES.exists(profile)) AgalarHackClient.PROFILES.delete(profile);
             }
         });

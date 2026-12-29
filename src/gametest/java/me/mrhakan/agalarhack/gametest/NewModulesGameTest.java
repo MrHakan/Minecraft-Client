@@ -690,6 +690,139 @@ public final class NewModulesGameTest implements FabricClientGameTest {
             });
             return seen[0] && !seen[1] ? null : "added=" + seen[0] + " still a friend after the second click=" + seen[1];
         });
+
+        armourAndWings();
+        weaponInHand();
+        keys();
+    }
+
+    private void armourAndWings() {
+        guarded("AutoArmor leaves wings on, and what is cursed alone", () -> {
+            reset();
+            onServer(player -> {
+                player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.ELYTRA));
+                var cursed = new ItemStack(Items.NETHERITE_BOOTS);
+                cursed.enchant(player.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT).getOrThrow(net.minecraft.world.item.enchantment.Enchantments.BINDING_CURSE), 1);
+                for (ItemStack stack : new ItemStack[] { new ItemStack(Items.IRON_CHESTPLATE), new ItemStack(Items.IRON_LEGGINGS), cursed, new ItemStack(Items.IRON_BOOTS) }) player.addItem(stack);
+            });
+            settle();
+            toggle("AutoArmor", true);
+            // The boots come last, so by then it has had every chance to go for the wings.
+            until(100, () -> worn(net.minecraft.world.entity.EquipmentSlot.FEET).is(Items.IRON_BOOTS));
+            context.waitTicks(20);
+            String with = worn(net.minecraft.world.entity.EquipmentSlot.CHEST) + ", " + worn(net.minecraft.world.entity.EquipmentSlot.LEGS) + ", " + worn(net.minecraft.world.entity.EquipmentSlot.FEET);
+            onServer(player -> player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, ItemStack.EMPTY));
+            until(60, () -> worn(net.minecraft.world.entity.EquipmentSlot.CHEST).is(Items.IRON_CHESTPLATE));
+            String without = worn(net.minecraft.world.entity.EquipmentSlot.CHEST).toString();
+            toggle("AutoArmor", false);
+            onServer(player -> { for (var slot : net.minecraft.world.entity.EquipmentSlot.values()) player.setItemSlot(slot, ItemStack.EMPTY); });
+            settle();
+            LOGGER.info("    armour: {} with wings on, then {}", with, without);
+            return with.equals("1 minecraft:elytra, 1 minecraft:iron_leggings, 1 minecraft:iron_boots") && without.equals("1 minecraft:iron_chestplate") ? null : "wore " + with + ", and without the wings " + without;
+        });
+    }
+
+    private ItemStack worn(net.minecraft.world.entity.EquipmentSlot slot) { return context.computeOnClient(client -> client.player.getItemBySlot(slot).copy()); }
+    private int selected() { return context.computeOnClient(client -> client.player.getInventory().getSelectedSlot()); }
+    /** As the mouse wheel does it. */
+    private void scrollTo(int slot) { context.runOnClient(client -> client.player.getInventory().setSelectedSlot(slot)); }
+
+    private void weaponInHand() {
+        guarded("AutoWeapon lets one eat in front of a monster", () -> {
+            reset();
+            give(Items.IRON_SWORD, 1);
+            give(Items.BREAD, 8);
+            onServer(player -> { player.getFoodData().setFoodLevel(8); player.getFoodData().setSaturation(0); });
+            mob(2);
+            scrollTo(1);
+            toggle("AutoWeapon", true);
+            until(20, () -> selected() == 0);
+            if (selected() != 0) return "did not take the sword for the monster in front";
+            scrollTo(1);
+            context.waitTicks(3);
+            context.getInput().holdMouse(InputConstants.MOUSE_BUTTON_RIGHT);
+            until(80, () -> context.computeOnClient(client -> client.player.getFoodData().getFoodLevel()) > 8);
+            context.getInput().releaseMouse(InputConstants.MOUSE_BUTTON_RIGHT);
+            int food = context.computeOnClient(client -> client.player.getFoodData().getFoodLevel());
+            until(40, () -> selected() == 0);
+            int after = selected();
+            toggle("AutoWeapon", false);
+            LOGGER.info("    eating: food 8 to {}, then slot {}", food, after);
+            return food <= 8 ? "the bread was taken out of the hand" : after != 0 ? "did not take the sword again afterwards" : null;
+        });
+
+        guarded("AutoWeapon leaves the hand alone in front of an animal until it is hit", () -> {
+            reset();
+            give(Items.IRON_SWORD, 1);
+            give(Items.WHEAT, 8);
+            onServer(player -> {
+                var cow = EntityTypes.COW.create(player.level(), EntitySpawnReason.COMMAND);
+                cow.snapTo(base.getX() + 0.5, base.getY(), base.getZ() + 2.5, 0, 0);
+                cow.setNoAi(true);
+                player.level().addFreshEntity(cow);
+            });
+            settle();
+            scrollTo(1);
+            context.getInput().lookAt(0, 20);
+            context.waitTicks(3);
+            if (!context.computeOnClient(client -> client.hitResult instanceof net.minecraft.world.phys.EntityHitResult)) return "the crosshair is not on the cow, so this shows nothing";
+            toggle("AutoWeapon", true);
+            context.waitTicks(20);
+            int looked = selected();
+            context.getInput().holdMouse(InputConstants.MOUSE_BUTTON_LEFT);
+            until(20, () -> selected() == 0);
+            int hit = selected();
+            context.getInput().releaseMouse(InputConstants.MOUSE_BUTTON_LEFT);
+            toggle("AutoWeapon", false);
+            LOGGER.info("    a cow: slot {} when looked at, {} when hit", looked, hit);
+            return looked != 1 ? "took the wheat out of the hand" : hit != 0 ? "did not take the sword for the hit" : null;
+        });
+    }
+
+    private void keys() {
+        guarded("a module's key works while running with Ctrl or sneaking with Shift", () -> {
+            reset();
+            bind("AntiAfk", "key.keyboard.j", 0);
+            StringBuilder said = new StringBuilder();
+            for (int held : new int[] { InputConstants.KEY_LCONTROL, InputConstants.KEY_LSHIFT }) said.append(switched(held, "AntiAfk")).append(' ');
+            // With another one on Ctrl+J, that is what Ctrl+J is for.
+            bind("SessionTimer", "key.keyboard.j", 2);
+            said.append(switched(InputConstants.KEY_LCONTROL, "AntiAfk")).append(' ').append(switched(InputConstants.KEY_LCONTROL, "SessionTimer")).append(' ');
+            said.append(switched(InputConstants.KEY_LSHIFT, "AntiAfk")).append(' ').append(switched(InputConstants.KEY_LSHIFT, "SessionTimer"));
+            for (String name : new String[] { "AntiAfk", "SessionTimer" }) { bind(name, "none", 0); toggle(name, false); }
+            LOGGER.info("    J with Ctrl and with Shift: {}", said);
+            return said.toString().equals("true true false true true false") ? null : "wanted true true false true true false, and it was " + said;
+        });
+
+        guarded("a chat macro that begins with a slash is a command", () -> {
+            reset();
+            // The one command everybody may use that shows who did what.
+            chat("macro add j chat /me waves");
+            context.waitTicks(3);
+            List<String> heard = java.util.Collections.synchronizedList(new ArrayList<>());
+            var listening = AgalarHackClient.EVENTS.subscribe(me.mrhakan.agalarhack.events.ClientEvents.ChatReceived.class, "game-test-macro", 0, event -> heard.add(event.message()));
+            context.getInput().holdKeyFor(InputConstants.KEY_J, 3);
+            until(40, () -> heard.stream().anyMatch(line -> line.contains("waves")));
+            chat("macro remove j");
+            listening.close();
+            String said = heard.stream().filter(line -> line.contains("waves")).findFirst().orElse("nothing");
+            LOGGER.info("    /me waves: {}", said);
+            return said.startsWith("* ") && !said.contains("/me") ? null : "what everybody read was: " + said;
+        });
+    }
+
+    private void bind(String name, String key, int modifiers) { set(name, "keybind", key); set(name, "keyModifiers", (double) modifiers); }
+
+    /** Whether pressing J with that key held switches the module. */
+    private boolean switched(int held, String name) {
+        boolean before = context.computeOnClient(client -> module(name).isToggled());
+        context.getInput().holdKey(held);
+        context.waitTicks(2);
+        context.getInput().holdKeyFor(InputConstants.KEY_J, 3);
+        context.waitTicks(2);
+        context.getInput().releaseKey(held);
+        context.waitTicks(2);
+        return context.computeOnClient(client -> module(name).isToggled()) != before;
     }
 
     // ---------------------------------------------------------------- world

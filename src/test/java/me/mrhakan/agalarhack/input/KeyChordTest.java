@@ -3,6 +3,7 @@ package me.mrhakan.agalarhack.input;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class KeyChordTest {
@@ -55,11 +56,28 @@ class KeyChordTest {
         var chord = KeyChord.mouse(2, 2);
         assertTrue(chord.mouse());
         assertEquals(2, chord.mouseButton());
-        assertTrue(chord.matchesModifiers(2));
-        assertFalse(chord.matchesModifiers(3));
         assertNotEquals(new KeyChord(21, 0), new KeyChord(21, 2));
         assertTrue(KeyChord.mouse(0, 0).unbound());
         assertTrue(KeyChord.mouse(9, 0).unbound());
+    }
+
+    /** Ctrl is for running and Shift for sneaking, so they are down half of the time a module's key is pressed. */
+    @Test void heldModifiersDoNotKeepAKeyFromWorking() {
+        KeyChord plain = new KeyChord(21, 0), control = new KeyChord(21, KeyChord.CONTROL), both = new KeyChord(21, KeyChord.CONTROL | KeyChord.SHIFT);
+        List<KeyChord> alone = List.of(plain, new KeyChord(22, KeyChord.CONTROL), KeyChord.EMPTY);
+        for (int down = 0; down < 8; down++) assertTrue(plain.answers(down, alone), "with " + down);
+        // The Windows key and Command are the system's.
+        assertFalse(plain.answers(KeyChord.SUPER, alone));
+        assertTrue(new KeyChord(21, KeyChord.SUPER).answers(KeyChord.SUPER, alone));
+
+        // Its own have to be down, and the closest match gets it alone.
+        List<KeyChord> all = List.of(plain, control, both);
+        int[] none = { 0, KeyChord.SHIFT, KeyChord.CONTROL, KeyChord.CONTROL | KeyChord.SHIFT, KeyChord.CONTROL | KeyChord.ALT };
+        KeyChord[] wanted = { plain, plain, control, both, control };
+        for (int i = 0; i < none.length; i++) for (KeyChord chord : all) assertEquals(chord == wanted[i], chord.answers(none[i], all), chord + " with " + none[i]);
+
+        // Two modules on the very same binding both answer, as they always did.
+        assertTrue(control.answers(KeyChord.CONTROL, List.of(control, new KeyChord(21, KeyChord.CONTROL))));
     }
 
     @Test void modifierKeysCarryTheirOwnBit() {

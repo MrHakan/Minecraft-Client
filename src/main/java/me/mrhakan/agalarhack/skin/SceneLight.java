@@ -47,6 +47,7 @@ public final class SceneLight {
 
     /** The projection the world is drawn with, the bobbing of a walk included. */
     public static void drawnWith(Matrix4f matrix) { projection.set(matrix); }
+    public static Matrix4f drawnWith() { return projection; }
 
     /** Before the effects of a frame are drawn. */
     public static void begin(List<PostChain> effects, GameRenderState state) {
