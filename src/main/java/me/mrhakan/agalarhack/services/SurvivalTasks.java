@@ -177,10 +177,7 @@ final class SurvivalTasks {
         storageWork = null; eating = false;
     }
     static String id(ItemStack stack) { return stack.isEmpty() ? "" : BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath(); }
-    static boolean safeFood(String item) {
-        return Set.of("bread", "cooked_beef", "cooked_porkchop", "cooked_mutton", "cooked_chicken",
-                "cooked_cod", "cooked_salmon", "baked_potato", "carrot", "apple", "sweet_berries").contains(item);
-    }
+    static boolean safeFood(String item) { return GrindBook.food(item); }
     static BlockPos freeStationPosition(GrindExecutor g) {
         BlockPos feet = g.client.player.blockPosition();
         for (Direction direction : Direction.Plane.HORIZONTAL) {
@@ -466,9 +463,17 @@ final class SurvivalTasks {
         final GrindExecutor g; final int wanted;
         HuntTask hunt; ItemGoalTask supply; TaskRunner cooking; int looked; String blocked, failure;
         FoodTask(GrindExecutor g, int wanted) { this.g = g; this.wanted = wanted; }
-        int foodCount() { int n = 0; for (int i = 0; i < 36; i++) {
-            ItemStack s = g.inventory.stackAt(i); if (safeFood(id(s))) n += s.getCount();
-        } return n; }
+        private int foodCount() { return meals(g); }
+        /** Bread is a meal, and so is anything better. Of berries and the like it takes a few. */
+        static int meals(GrindExecutor g) {
+            double meals = 0;
+            for (int slot = 0; slot < InventoryTransfers.INVENTORY_SIZE; slot++) {
+                ItemStack stack = g.inventory.stackAt(slot);
+                var food = stack.get(DataComponents.FOOD);
+                if (food != null && safeFood(id(stack))) meals += stack.getCount() * Math.min(1, food.nutrition() / 5.0);
+            }
+            return (int) (meals + 1e-6);
+        }
         private int raw() { return MEATS.stream().mapToInt(g.items::count).sum(); }
         public String name() {
             String step = supply != null ? supply.name() : cooking != null ? cooking.currentTask() : hunt != null ? hunt.name() : null;

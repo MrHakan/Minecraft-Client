@@ -18,7 +18,7 @@ public final class GrindStoragePolicy {
     static boolean worthless(String item) {
         return Set.of("dirt", "coarse_dirt", "gravel", "sand", "red_sand", "andesite", "diorite", "granite", "tuff", "calcite", "clay_ball",
                 "rotten_flesh", "spider_eye", "bone", "string", "gunpowder", "wheat_seeds", "beetroot_seeds", "stick", "feather", "white_wool",
-                "poisonous_potato", "arrow", "raw_copper", "redstone", "leaf_litter", "moss_block", "pointed_dripstone", "dripstone_block", "mud").contains(item)
+                "poisonous_potato", "bowl", "glass_bottle", "arrow", "raw_copper", "redstone", "leaf_litter", "moss_block", "pointed_dripstone", "dripstone_block", "mud").contains(item)
                 || item.endsWith("_sapling") || item.endsWith("_wool") || item.endsWith("_dye") || item.endsWith("_leaves");
     }
     private static final java.util.List<String> METALS = java.util.List.of("wooden", "stone", "iron", "diamond", "netherite");
@@ -31,15 +31,19 @@ public final class GrindStoragePolicy {
         return METALS.subList(metal + 1, METALS.size()).stream().anyMatch(better -> carried.contains(better + item.substring(cut)));
     }
 
-    public static int reserve(String item) {
-        if (item.endsWith("_pickaxe") || item.endsWith("_axe") || item.endsWith("_shovel") || item.endsWith("_sword")
+    /** What is worn or worked with, and lasts. */
+    static boolean equipment(String item) {
+        return item.endsWith("_pickaxe") || item.endsWith("_axe") || item.endsWith("_shovel") || item.endsWith("_sword")
                 || item.endsWith("_helmet") || item.endsWith("_chestplate") || item.endsWith("_leggings") || item.endsWith("_boots")
-                || item.equals("shield") || item.contains("bucket") || item.contains("template")
-                || item.equals("flint_and_steel")) return Integer.MAX_VALUE;
+                || item.equals("shield") || item.equals("flint_and_steel");
+    }
+
+    public static int reserve(String item) {
+        if (equipment(item) || item.contains("bucket") || item.contains("template")) return Integer.MAX_VALUE;
+        if (GrindBook.food(item)) return 24;
         return switch (item) {
             case "log", "planks", "cobblestone", "torch" -> 32;
             case "coal", "iron_ingot", "diamond", "lapis_lazuli" -> 16;
-            case "bread", "cooked_beef", "cooked_porkchop", "cooked_chicken", "cooked_mutton" -> 24;
             case "crafting_table", "furnace", "chest" -> 1;
             default -> 8;
         };

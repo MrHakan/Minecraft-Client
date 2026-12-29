@@ -73,6 +73,8 @@ public final class AutoGrindLifeGameTest implements FabricClientGameTest {
             check("flies out steadily with a fast Flight of the player's own", () -> wings("never", true));
             check("flies out of a sea of lava with no land near by", this::sea);
             check("does not fly out where that is not allowed", () -> wings("never", false));
+            check("eats in peace with a monster behind the wall", this::behindAWall);
+            check("knows what there is to eat", this::everyFood);
             check("goes for food when it is too badly hurt to heal", this::huntsWhenHurt);
             check("goes on no hunt by night when it is badly hurt", this::nightHunt);
             check("goes on no hunt past a monster when it is badly hurt", this::watchedHunt);
@@ -420,6 +422,39 @@ public final class AutoGrindLifeGameTest implements FabricClientGameTest {
         String end = finish(2400, () -> true);
         float health = context.computeOnClient(client -> client.player.getHealth());
         return end != null ? end : health < GrindGuard.HEALED ? "went back to work with " + health + " health" : before > 0 ? "dug while it was recovering" : null;
+    }
+
+    /** Near enough to be heard and with a wall between. It is no reason to go hungry, nor to run from. */
+    private String behindAWall() {
+        stone(6);
+        give(new ItemStack(Items.STONE_PICKAXE), new ItemStack(Items.GOLDEN_CARROT, 16));
+        onServer(player -> {
+            for (int x = -7; x <= -3; x++) for (int z = -2; z <= 2; z++) for (int y = 0; y <= 3; y++)
+                put(base.offset(x, y, z), x == -7 || x == -3 || Math.abs(z) == 2 || y == 3 ? Blocks.STONE_BRICKS : Blocks.AIR);
+            Mob husk = EntityTypes.HUSK.spawn(player.level(), base.offset(-5, 0, 0), EntitySpawnReason.COMMAND);
+            husk.setBaby(false);
+            husk.stopRiding();
+            husk.setPersistenceRequired();
+        });
+        starve(4, 12);
+        run("cobblestone", 4);
+        for (int tick = 0; tick < 200 && count(Items.GOLDEN_CARROT) > 14; tick++) context.waitTick();
+        String doing = context.computeOnClient(client -> grind.currentTask() + ", " + Math.round(client.player.position().distanceTo(net.minecraft.world.phys.Vec3.atBottomCenterOf(base))) + " blocks away");
+        return count(Items.GOLDEN_CARROT) > 14 ? "had eaten " + (16 - count(Items.GOLDEN_CARROT)) + " carrots after ten seconds, " + doing : alive(EntityTypes.HUSK) < 1 ? "the husk was gone, which proves nothing" : null;
+    }
+
+    /** Every food of the game is one it eats or one it has a reason to leave alone, so that a new one is not forgotten. */
+    private String everyFood() {
+        java.util.Set<String> left = java.util.Set.of("beef", "porkchop", "mutton", "chicken", "rabbit", "cod", "salmon", "potato", "rotten_flesh", "spider_eye", "poisonous_potato",
+                "pufferfish", "suspicious_stew", "chorus_fruit", "golden_apple", "enchanted_golden_apple");
+        List<String> forgotten = new ArrayList<>(), unknown = new ArrayList<>();
+        for (net.minecraft.world.item.Item item : net.minecraft.core.registries.BuiltInRegistries.ITEM) {
+            String name = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(item).getPath();
+            boolean food = context.computeOnClient(client -> new ItemStack(item).has(net.minecraft.core.component.DataComponents.FOOD));
+            if (food && !SurvivalTasks.safeFood(name) && !left.contains(name)) forgotten.add(name);
+            if (!food && SurvivalTasks.safeFood(name)) unknown.add(name);
+        }
+        return !forgotten.isEmpty() ? "does not know " + forgotten : !unknown.isEmpty() ? "would eat " + unknown : null;
     }
 
     /** Three health points, too hungry to heal and nothing to eat. Standing still it would stay like that for good. */
