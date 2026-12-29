@@ -107,7 +107,7 @@ public final class GrindExecutor {
         this.navigator = navigator;
         this.harvester = harvester;
         navigator.keep(this::protectedBlock);
-        harvester.leave(this::protectedBlock);
+        harvester.leave(pos -> protectedBlock(pos) || harvester.owns(OWNER) && somebodys(pos));
         navigator.promised(this::promised);
         this.client = client;
         this.inventory = inventory;
@@ -208,6 +208,7 @@ public final class GrindExecutor {
     /** Column tops from loaded chunks, each read once per search. */
     private final class LoadedTerrain implements GrindPlot.Terrain {
         final Map<Long, int[]> columns = new HashMap<>();
+        private final Map<Long, Integer> depths = new HashMap<>();
         private final int feetY;
         private final BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
 
@@ -215,15 +216,19 @@ public final class GrindExecutor {
 
         public int top(int x, int z) { return column(x, z)[0]; }
         public boolean solid(int x, int z) { return column(x, z)[1] != 0; }
-        public boolean diggable(int x, int z, int from) {
+        /** Nor is anything left standing on what somebody built, so the block under the floor counts as well. */
+        public boolean diggable(int x, int z, int from) { return from - 1 >= depths.computeIfAbsent(BlockPos.asLong(x, 0, z), key -> depth(x, z)); }
+
+        /** The lowest one of the blocks from the top down that may all be dug away. */
+        private int depth(int x, int z) {
             LevelChunk chunk = scanner.loadedChunk(x >> 4, z >> 4);
-            if (chunk == null) return false;
-            // Nor is anything left standing on what somebody built.
-            for (int y = column(x, z)[0]; y >= from - 1; y--) {
+            int top = column(x, z)[0], y = top;
+            if (chunk == null) return Integer.MAX_VALUE;
+            for (; y >= top - GrindPlot.MAX_CUT; y--) {
                 BlockState state = chunk.getBlockState(cursor.set(x, y, z));
-                if (!state.getFluidState().isEmpty() || !state.canBeReplaced() && !Navigator.isNatural(state)) return false;
+                if (!state.getFluidState().isEmpty() || !state.canBeReplaced() && !buildings.mayGo(cursor.immutable())) break;
             }
-            return true;
+            return y + 1;
         }
 
         private int[] column(int x, int z) {
@@ -239,7 +244,8 @@ public final class GrindExecutor {
                 BlockState state = chunk.getBlockState(cursor.set(x, y, z));
                 boolean fluid = !state.getFluidState().isEmpty();
                 if (state.canBeReplaced() && !fluid) continue;
-                return new int[]{y, !fluid && ground(state) && ground(chunk.getBlockState(cursor.set(x, y - 1, z))) ? 1 : 0};
+                // Cobbled ground is a yard or a road, with nothing on top of it.
+                return new int[]{y, !fluid && !Buildings.cobbled(state) && ground(state) && ground(chunk.getBlockState(cursor.set(x, y - 1, z))) ? 1 : 0};
             }
             return new int[]{GrindPlot.UNKNOWN, 0};
         }
@@ -766,6 +772,13 @@ public final class GrindExecutor {
             default -> isTarget(generic, state);
         };
     }
+
+    /** Whether a log or a stone is part of a house, or may be. Ore is not what houses are built of. */
+    private boolean somebodys(BlockPos pos) {
+        BlockState state = client.level.getBlockState(pos);
+        return (isSource(GrindBook.LOG, state) || isSource(GrindBook.COBBLESTONE, state)) && buildings.holds(pos);
+    }
+    final Buildings buildings = new Buildings(this::protectedBlock);
 
     static String coordinates(BlockPos pos) {
         return pos == null ? "unknown" : pos.getX() + " " + pos.getY() + " " + pos.getZ();

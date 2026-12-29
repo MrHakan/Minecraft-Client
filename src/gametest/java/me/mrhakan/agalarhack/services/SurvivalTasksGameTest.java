@@ -219,8 +219,8 @@ public final class SurvivalTasksGameTest implements FabricClientGameTest {
      * D3: on rough ground the campaign finds a level plot nearby instead of building where it
      * stands. The arena is level stone with a two-high pillar on every third column, so no house
      * footprint fits anywhere in reach, until a clean patch is opened a few blocks east. Pillars of
-     * planks are somebody's, and with nothing else around it says so and waits; pillars of
-     * cobblestone may be dug away, so there it starts at once.
+     * planks or cobblestone are somebody's, and with nothing else around it says so and waits; pillars of
+     * stone may be dug away, so there it starts at once.
      */
     private static void buildPlotSearch(ClientGameTestContext context, TestSingleplayerContext world, GrindExecutor g, BlockPos start) {
         int reach = GrindPlot.SEARCH_RADIUS + 12;
@@ -237,15 +237,20 @@ public final class SurvivalTasksGameTest implements FabricClientGameTest {
         });
         world.getConnection().waitForChunksRender();
         context.waitTicks(40);
-        context.runOnClient(c -> {
-            g.reset();
-            if (g.startSurvival(SurvivalProgression.Tier.IRON) != GrindExecutor.StartResult.STARTED)
-                throw new AssertionError("The campaign did not start on rough ground");
-            if (g.state() != TaskRunner.State.NEEDS_MOVEMENT || g.blockedReason() == null || !g.blockedReason().startsWith("No clear, level spot"))
-                throw new AssertionError("Ground built on everywhere should pause with a clear reason; state=" + g.state() + " reason=" + g.blockedReason());
-            g.stop();
-        });
-        pillars(world, start, reach, Blocks.COBBLESTONE);
+        // Cobblestone in the open is somebody's as well.
+        for (var block : List.of(Blocks.OAK_PLANKS, Blocks.COBBLESTONE)) {
+            pillars(world, start, reach, block);
+            context.waitTicks(20);
+            context.runOnClient(c -> {
+                g.reset();
+                if (g.startSurvival(SurvivalProgression.Tier.IRON) != GrindExecutor.StartResult.STARTED)
+                    throw new AssertionError("The campaign did not start on rough ground");
+                if (g.state() != TaskRunner.State.NEEDS_MOVEMENT || g.blockedReason() == null || !g.blockedReason().startsWith("No clear, level spot"))
+                    throw new AssertionError("Ground built on everywhere should pause with a clear reason; state=" + g.state() + " reason=" + g.blockedReason());
+                g.stop();
+            });
+        }
+        pillars(world, start, reach, Blocks.STONE);
         context.waitTicks(20);
         context.runOnClient(c -> {
             if (g.startSurvival(SurvivalProgression.Tier.IRON) != GrindExecutor.StartResult.STARTED || g.state() != TaskRunner.State.RUNNING)

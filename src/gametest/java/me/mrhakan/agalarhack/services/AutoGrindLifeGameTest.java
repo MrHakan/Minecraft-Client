@@ -109,6 +109,9 @@ public final class AutoGrindLifeGameTest implements FabricClientGameTest {
             check("takes no roof for a building plot", this::underARoof);
             check("takes no paved yard for a building plot", this::pavedYard);
             check("keeps its plot once it has built on it", this::keepsItsPlot);
+            check("takes no cobbled yard for a building plot", this::cobbledYard);
+            check("takes its logs from the tree and not from the house", this::logsFromTheTree);
+            check("puts the table down where a fight has led it", this::tableAfterAFight);
             check("takes ore that is at hand", this::takesOre);
             check("digs no more than it needs", this::digsEnough);
             check("makes a new table and furnace when both go in the middle of smelting", this::stationsGone);
@@ -446,7 +449,7 @@ public final class AutoGrindLifeGameTest implements FabricClientGameTest {
     /** Every food of the game is one it eats or one it has a reason to leave alone, so that a new one is not forgotten. */
     private String everyFood() {
         java.util.Set<String> left = java.util.Set.of("beef", "porkchop", "mutton", "chicken", "rabbit", "cod", "salmon", "potato", "rotten_flesh", "spider_eye", "poisonous_potato",
-                "pufferfish", "suspicious_stew", "chorus_fruit", "golden_apple", "enchanted_golden_apple");
+                "pufferfish", "suspicious_stew", "chorus_fruit", "golden_apple", "enchanted_golden_apple", "pufferfish_bucket", "salmon_bucket", "cod_bucket", "tropical_fish_bucket");
         List<String> forgotten = new ArrayList<>(), unknown = new ArrayList<>();
         for (net.minecraft.world.item.Item item : net.minecraft.core.registries.BuiltInRegistries.ITEM) {
             String name = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(item).getPath();
@@ -950,7 +953,7 @@ public final class AutoGrindLifeGameTest implements FabricClientGameTest {
 
     /** Room for oak and none for birch, and birch is all that grows here. */
     private String otherWood() {
-        onServer(player -> { for (int x = 0; x < 6; x++) for (int y = 0; y < 4; y++) put(base.offset(x, y, 4), Blocks.BIRCH_LOG); });
+        onServer(player -> { for (int x = 0; x < 3; x++) tree(base.offset(2 * x, 0, 4), Blocks.BIRCH_LOG, Blocks.BIRCH_LEAVES, 6); });
         crammed(new ItemStack(Items.OAK_LOG, 32));
         run("log", 48);
         for (int tick = 0; tick < 1200 && context.computeOnClient(client -> grind.running()); tick++) context.waitTick();
@@ -997,8 +1000,9 @@ public final class AutoGrindLifeGameTest implements FabricClientGameTest {
         give(new ItemStack(Items.IRON_SHOVEL), new ItemStack(Items.IRON_AXE));
         onServer(player -> {
             for (int x = -1; x <= 5; x++) for (int z = -1; z <= 5; z++) for (int y = 0; y <= (x + z) / 4; y++) put(plot.offset(x, y, z), Blocks.DIRT);
-            for (int y = 0; y < 5; y++) put(plot.offset(1, y, 1), Blocks.OAK_LOG);
+            tree(plot.offset(1, 0, 1), Blocks.OAK_LOG, Blocks.OAK_LEAVES, 5);
             put(plot.offset(4, 0, 0), Blocks.OAK_PLANKS);
+            for (int z = 2; z <= 4; z++) for (int y = 0; y < 4; y++) put(plot.offset(5, y, z), Blocks.COBBLESTONE);
         });
         context.waitTicks(10);
         var volume = SurvivalBlueprint.clearance(false);
@@ -1010,8 +1014,9 @@ public final class AutoGrindLifeGameTest implements FabricClientGameTest {
             int left = 0;
             for (var cell : volume) {
                 BlockPos pos = plot.offset(cell.x(), cell.y(), cell.z());
-                if (!level().getBlockState(pos).canBeReplaced() && !level().getBlockState(pos).is(Blocks.OAK_PLANKS)) left++;
+                if (!level().getBlockState(pos).canBeReplaced() && !level().getBlockState(pos).is(Blocks.OAK_PLANKS) && !level().getBlockState(pos).is(Blocks.COBBLESTONE)) left++;
             }
+            for (int z = 2; z <= 4; z++) for (int y = 0; y < 4; y++) if (!level().getBlockState(plot.offset(5, y, z)).is(Blocks.COBBLESTONE)) return "cut a hole into somebody's wall";
             if (!level().getBlockState(plot.offset(4, 0, 0)).is(Blocks.OAK_PLANKS)) return "dug up a block somebody had placed";
             return left == 0 ? null : left + " blocks still in the way, " + runner.state() + " " + reason;
         });
@@ -1031,7 +1036,7 @@ public final class AutoGrindLifeGameTest implements FabricClientGameTest {
         return laid == floor.size() ? null : laid + " of " + floor.size() + " blocks, " + runner.state() + " " + runner.blockedReason();
     }
 
-    /** Cobblestone standing about on all sides, so that nothing on the ground is level, and one large flat roof over the player. */
+    /** Stone standing about on all sides, so that nothing on the ground is level, and one large flat roof over the player. */
     private String underARoof() {
         onServer(player -> {
             rubble();
@@ -1041,11 +1046,16 @@ public final class AutoGrindLifeGameTest implements FabricClientGameTest {
     }
 
     /** Level, clear, and somebody's. */
-    private String pavedYard() {
+    private String pavedYard() { return yard(Blocks.STONE_BRICKS, Blocks.STONE_BRICKS); }
+
+    /** Cobblestone is made by water and lava as well, but not in the middle of a meadow. */
+    private String cobbledYard() { return yard(Blocks.COBBLESTONE, Blocks.DIRT_PATH); }
+
+    private String yard(Block one, Block other) {
         onServer(player -> {
             rubble();
             for (int x = -4; x <= 12; x++) for (int z = -4; z <= 12; z++) {
-                put(base.offset(x, -1, z), Blocks.STONE_BRICKS);
+                put(base.offset(x, -1, z), z % 5 == 0 ? other : one);
                 for (int y = 0; y <= 1; y++) put(base.offset(x, y, z), Blocks.AIR);
             }
         });
@@ -1061,7 +1071,7 @@ public final class AutoGrindLifeGameTest implements FabricClientGameTest {
 
     private void rubble() {
         for (int x = -10; x <= 16; x++) for (int z = -10; z <= 16; z++) for (int y = 0; y <= 1; y++)
-            if ((Math.abs(x) > 1 || Math.abs(z) > 1) && (y == 0 ? Math.floorMod(x + 2 * z, 3) != 0 : Math.floorMod(x + 2 * z, 3) == 1)) put(base.offset(x, y, z), Blocks.COBBLESTONE);
+            if ((Math.abs(x) > 1 || Math.abs(z) > 1) && (y == 0 ? Math.floorMod(x + 2 * z, 3) != 0 : Math.floorMod(x + 2 * z, 3) == 1)) put(base.offset(x, y, z), Blocks.STONE);
     }
 
     private String plot(java.util.function.Function<BlockPos, String> wrong) {
@@ -1097,6 +1107,62 @@ public final class AutoGrindLifeGameTest implements FabricClientGameTest {
         context.waitTicks(5);
         String second = context.computeOnClient(client -> { grind.startSurvival(SurvivalProgression.Tier.IRON); String now = grind.baseCoordinates() + (grind.running() ? "" : ", paused: " + grind.blockedReason()); grind.reset(); return now; });
         return second.equals(first) ? null : "built at " + first + " and then went to " + second;
+    }
+
+    /** A log house right beside the player, one post of it without a wall on either side, and the tree in its garden with its leaves on the roof. */
+    private String logsFromTheTree() {
+        BlockPos house = base.offset(2, 0, -3), garden = base.offset(8, 0, 6);
+        Map<BlockPos, Block> before = new LinkedHashMap<>();
+        for (int x = 0; x <= 5; x++) for (int y = 0; y <= 4; y++) for (int z = 0; z <= 4; z++) {
+            boolean corner = (x == 0 || x == 5) && (z == 0 || z == 4), wall = x == 0 || x == 5 || z == 0 || z == 4;
+            Block block = corner && y < 4 || y == 3 && (z == 0 || z == 4) ? Blocks.OAK_LOG : y == 4 || wall && x != 0 ? Blocks.OAK_PLANKS : null;
+            if (block != null) before.put(house.offset(x, y, z), block);
+        }
+        onServer(player -> {
+            before.forEach(this::put);
+            tree(garden, Blocks.OAK_LOG, Blocks.OAK_LEAVES, 6);
+            // Its leaves reach as far as the post at the corner.
+            for (int x = 6; x <= 7; x++) for (int z = 2; z <= 6; z++) for (int y = 3; y <= 5; y++) if (level().getBlockState(base.offset(x, y, z)).isAir()) put(base.offset(x, y, z), Blocks.OAK_LEAVES);
+        });
+        give(new ItemStack(Items.STONE_AXE));
+        context.waitTicks(5);
+        run("log", 5);
+        String end = finish(1500, () -> true);
+        int gone = world.getServer().computeOnServer(server -> (int) before.entrySet().stream().filter(block -> !level().getBlockState(block.getKey()).is(block.getValue())).count());
+        return gone > 0 ? "took " + gone + " blocks out of the house" : end;
+    }
+
+    /** As the game grows them. */
+    private void tree(BlockPos at, Block log, Block leaves, int tall) {
+        for (int up = tall - 3; up <= tall; up++) {
+            int wide = up < tall - 1 ? 2 : 1;
+            for (int x = -wide; x <= wide; x++) for (int z = -wide; z <= wide; z++)
+                if (Math.abs(x) + Math.abs(z) < 2 * wide && level().getBlockState(at.offset(x, up, z)).isAir()) put(at.offset(x, up, z), leaves);
+        }
+        for (int up = 0; up < tall; up++) put(at.above(up), log);
+    }
+
+    /** Where to put it had been settled, and then something came along. By the time that is dealt with, the player is somewhere else. */
+    private String tableAfterAFight() {
+        give(new ItemStack(Items.OAK_PLANKS, 5), new ItemStack(Items.STICK, 2), new ItemStack(Items.CRAFTING_TABLE));
+        run("wooden_pickaxe", 1);
+        boolean settled = false;
+        for (int tick = 0; tick < 200 && !settled; tick++) {
+            settled = context.computeOnClient(client -> {
+                try {
+                    var runner = GrindExecutor.class.getDeclaredField("runner");
+                    var plan = TaskRunner.class.getDeclaredField("plan");
+                    var place = GrindPlaceStationTask.class.getDeclaredField("pendingPlace");
+                    for (var field : new java.lang.reflect.Field[] { runner, plan, place }) field.setAccessible(true);
+                    var at = (TaskRunner) runner.get(grind);
+                    return at.completed() < at.total() && ((List<?>) plan.get(at)).get(at.completed()) instanceof GrindPlaceStationTask task && place.get(task) != null;
+                } catch (ReflectiveOperationException gone) { throw new AssertionError(gone); }
+            });
+            if (!settled) context.waitTick();
+        }
+        if (!settled) return "never got as far as choosing a place, which proves nothing";
+        onServer(player -> player.teleportTo(base.getX() + 0.5, base.getY(), base.getZ() + 9.5));
+        return finish(400, () -> true);
     }
 
     private String takesOre() {

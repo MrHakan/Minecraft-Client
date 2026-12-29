@@ -430,7 +430,7 @@ final class SurvivalTasks {
             for (var cell : volume) {
                 BlockPos pos = origin.offset(cell.x(), cell.y(), cell.z());
                 var state = g.client.level.getBlockState(pos);
-                if (g.loaded(pos) && !state.canBeReplaced() && !g.protectedBlock(pos) && Navigator.isNatural(state)) found.add(pos);
+                if (g.loaded(pos) && !state.canBeReplaced() && !g.protectedBlock(pos) && g.buildings.mayGo(pos)) found.add(pos);
             }
             return found;
         }
@@ -758,7 +758,7 @@ final class SurvivalTasks {
                 if (attempts >= 4) { blocked = "Placement rejected at " + GrindExecutor.coordinates(pos) + "; clear access and .grind resume."; attempts = 0; return true; }
             }
             var there = g.client.level.getBlockState(pos);
-            if (!there.canBeReplaced() && !g.protectedBlock(pos) && Navigator.isNatural(there) && cleared < 3) {
+            if (!there.canBeReplaced() && !g.protectedBlock(pos) && g.buildings.mayGo(pos) && cleared < 3) {
                 if (g.travel.clear(List.of(pos))) cleared++;
                 return true;
             }
