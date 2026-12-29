@@ -70,11 +70,15 @@ public final class AutoGrindLifeGameTest implements FabricClientGameTest {
             check("closes a shaft with no way out over its head", () -> shaft(false));
             check("stops until it has healed", this::heals);
             check("goes for food when it is too badly hurt to heal", this::huntsWhenHurt);
+            check("goes on no hunt by night when it is badly hurt", this::nightHunt);
+            check("goes on no hunt past a monster when it is badly hurt", this::watchedHunt);
             check("works on when it is badly hurt and there is nothing to eat", this::nothingToEat);
             check("works on where nobody heals by themselves", this::nothingHeals);
             check("fights back while it waits to try again", this::foughtInAPause);
             check("fights back after it has asked for the player", this::foughtWhenGivenUp);
             check("gets out of lava while it waits", this::lavaInAPause);
+            check("gets out of lava as soon as the player lets go of the keys", this::lavaAfterTheKeys);
+            check("does not fight with a screen of the player open", this::foughtBehindAScreen);
             check("leaves the player's own pause and the player's own keys alone", this::handsOff);
             check("gets up again and fetches what it dropped", this::revives);
             check("throws away what a campaign has no use for", this::throwsAway);
@@ -354,6 +358,37 @@ public final class AutoGrindLifeGameTest implements FabricClientGameTest {
         return end != null ? end + trail : health < GrindGuard.HEALED ? "finished with " + health + " health and " + alive(EntityTypes.COW) + " of 4 cows left" + trail : null;
     }
 
+    private String nightHunt() {
+        world.getServer().runCommand("time set 18000");
+        try {
+            return staysAtWork(() -> { });
+        } finally {
+            world.getServer().runCommand("time set 1000");
+        }
+    }
+
+    /** It stands there and does nothing, so that it is the hunt alone that is looked at. */
+    private String watchedHunt() {
+        return staysAtWork(() -> onServer(player -> {
+            Mob husk = EntityTypes.HUSK.spawn(player.level(), base.offset(-9, 0, 0), EntitySpawnReason.COMMAND);
+            husk.setBaby(false);
+            husk.stopRiding();
+            husk.setNoAi(true);
+            husk.setPersistenceRequired();
+        }));
+    }
+
+    private String staysAtWork(Runnable danger) {
+        stone(6);
+        give(new ItemStack(Items.STONE_PICKAXE));
+        onServer(player -> { for (int i = 0; i < 2; i++) EntityTypes.COW.spawn(player.level(), base.offset(-7, 0, -2 + 4 * i), EntitySpawnReason.COMMAND).setPersistenceRequired(); });
+        danger.run();
+        starve(3, 10);
+        run("cobblestone", 4);
+        String end = finish(1200, () -> true);
+        return end != null ? end : alive(EntityTypes.COW) < 2 ? "went hunting all the same" : null;
+    }
+
     /** The same without an animal for as far as it looks. Then it has to say so, and do what it was asked for. */
     private String nothingToEat() {
         stone(6);
@@ -443,6 +478,36 @@ public final class AutoGrindLifeGameTest implements FabricClientGameTest {
         int ticks = 0;
         while (ticks++ < 100 && context.computeOnClient(client -> client.player.isInLava())) context.waitTick();
         return died() ? "burned to death in it" : ticks >= 100 ? "stood in it for five seconds, with " + context.computeOnClient(client -> client.player.getHealth()) + " health left" : null;
+    }
+
+    private String lavaAfterTheKeys() {
+        stone(6);
+        give(new ItemStack(Items.STONE_PICKAXE));
+        run("cobblestone", 6);
+        context.waitTicks(5);
+        context.getInput().holdKey(options -> options.keyShift);
+        context.runOnClient(client -> grind.pause("a trial pause"));
+        context.waitTicks(5);
+        context.getInput().releaseKey(options -> options.keyShift);
+        onServer(player -> put(player.blockPosition(), Blocks.LAVA));
+        context.waitFor(client -> client.player.isInLava(), 60);
+        int ticks = 0;
+        while (ticks++ < 60 && context.computeOnClient(client -> client.player.isInLava())) context.waitTick();
+        return died() ? "burned to death in it" : ticks >= 60 ? "was still in it after three seconds" : null;
+    }
+
+    private String foughtBehindAScreen() {
+        stone(6);
+        give(new ItemStack(Items.STONE_PICKAXE), new ItemStack(Items.STONE_SWORD));
+        run("cobblestone", 6);
+        context.waitTicks(5);
+        context.runOnClient(client -> grind.pause("a trial pause"));
+        open(client -> new ChatScreen("", false));
+        husk();
+        boolean fought = false;
+        for (int tick = 0; tick < 80; tick++) { context.waitTick(); fought |= context.computeOnClient(client -> grind.guard.doing() != null); }
+        context.runOnClient(client -> client.gui.setScreen(null));
+        return fought ? "took the controls while the player was writing" : null;
     }
 
     /** {@code .grind pause} is the player's, and so is the way they walk while it waits for something. */

@@ -83,7 +83,10 @@ final class GrindGuard {
     }
 
     /** @return true when this tick was spent on staying alive and the work has to wait */
-    boolean tick() {
+    boolean tick() { return tick(false); }
+
+    /** @param reflexes whether to do only what leaves no time to ask whose controls these are: getting out of lava, and away from a creeper about to blow */
+    boolean tick(boolean reflexes) {
         var player = g.client.player;
         float health = player.getHealth();
         hurtAgo = health < lastHealth - 0.01f ? 0 : Math.min(1000, hurtAgo + 1);
@@ -108,12 +111,13 @@ final class GrindGuard {
 
         LivingEntity threat = threat();
         // While something is being cooked it is not eaten one piece at a time out of the furnace: that is taken for getting lost on the way.
-        if (health <= HURT && !resting && clock >= noRest && g.foraging == null && heals()) { resting = true; rested = unhealed = 0; }
+        if (!reflexes && health <= HURT && !resting && clock >= noRest && g.foraging == null && heals()) { resting = true; rested = unhealed = 0; }
         if (threat instanceof Creeper creeper && creeper.getSwellDir() > 0 && player.distanceTo(creeper) < 4) {
             begin("stepping back from a creeper");
             g.navigator.backAway(creeper.position());
             return true;
         }
+        if (reflexes) return false;
         if (threat != null && (player.distanceTo(threat) <= CLOSE || !resting || perch != null || stronger(threat))) { fight(threat); return true; }
         // Not down again the moment nothing is in sight. What was after one is around some corner.
         if (perch != null && ++calm < 80) { doing = "keeping watch from above"; if (health < HEALED) g.eat(20); return true; }
@@ -318,6 +322,21 @@ final class GrindGuard {
 
     /** Badly hurt, and nothing is going to change that but something to eat. However little health is left, waiting does not bring any. */
     boolean needsFood() { return g.client.player.getHealth() <= HURT && !neverHeals && !heals(); }
+
+    /** Whether somebody with so little health left can go after an animal: by day, out in the open, and with no monster looking on. */
+    boolean safeToHunt() {
+        var level = g.client.level;
+        LivingEntity enemy = nearestEnemy();
+        return !level.isDarkOutside() && level.getBrightness(net.minecraft.world.level.LightLayer.SKY, g.client.player.blockPosition()) >= 8
+                && (enemy == null || !g.client.player.hasLineOfSight(enemy));
+    }
+
+    /** Whether a monster stands so near to it that whoever goes there has both to deal with. */
+    boolean watched(LivingEntity animal) {
+        for (var entity : g.client.level.entitiesForRendering())
+            if (entity instanceof Enemy && entity instanceof LivingEntity mob && mob.isAlive() && mob.distanceTo(animal) < 10 && mob.hasLineOfSight(animal)) return true;
+        return false;
+    }
 
     private boolean rest(float health) {
         var player = g.client.player;

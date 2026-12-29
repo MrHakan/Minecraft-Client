@@ -44,14 +44,16 @@ A run is meant to be left alone. What used to stop it is now dealt with:
   reach up to, and fights from there. That takes three spare blocks and room overhead.
 - **Hurt.** At seven health points or fewer it gets away from what is near, eats, and waits until it has
   fifteen again. Without food it goes to find some first, since nothing heals without, however little health is
-  left; `.grind run` does so as well, but looks no further than the first ring of lookouts. When there is none to be found it says so, goes on with the work, and looks
+  left; `.grind run` does so as well, but looks no further than the first ring of lookouts.
+  That badly hurt it hunts only by day, out in the open and where no monster looks on. When there is none to be found it says so, goes on with the work, and looks
   again after five minutes. A client is not told when a world has natural healing switched off. After twenty
   seconds on a full stomach without getting any better it says that nothing heals here, and goes on too.
 - **Lag.** When dug blocks come back it waits longer between them, and what a late correction leaves on
   the cursor is put back into the pack.
 - **While it waits.** In a pause of its own, and after it has said that it needs you, it still fights, eats, heals
   and gets out of lava. In the pause you asked for with `.grind pause` it does not, and as soon as you walk,
-  jump, sneak or hit it lets go of the controls until you have left them alone for five seconds.
+  jump, sneak or hit it lets go of the controls. It goes back to fighting once you have left the keys alone for five
+  seconds and have no screen open; out of lava and away from a creeper about to blow it gets as soon as you let go.
 - **In lava.** It drops everything and makes for the nearest dry spot. When it comes down a narrow shaft from above,
   it puts a block over its head first, and with nowhere to go it closes the side it runs in from. It never digs away what holds lava back,
   gravel with lava on top of it included, and looks again right before every dig.

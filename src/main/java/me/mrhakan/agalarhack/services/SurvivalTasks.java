@@ -92,7 +92,7 @@ final class SurvivalTasks {
                 eating = false;
             }
             // Out of food and running down, or too hungry for a wound to heal. Getting some comes before everything else there is to do.
-            if (food.getFoodLevel() <= 6 && !grind.canEat() || grind.hungry()) return grind.forage();
+            if (food.getFoodLevel() <= 6 && !grind.canEat() && grind.looksForFood() || grind.hungry()) return grind.forage();
         }
         // Whatever it cooks at is open meanwhile, and that is no reason to leave off.
         if (grind.foraging != null) return grind.forage();
@@ -588,6 +588,11 @@ final class SurvivalTasks {
             if (g.stations.closeOwnedStationMenu()) return true;
             if (OpenScreens.stops(g.client)) { blocked = "Close the inventory or chest you have open before hunting."; return true; }
             if ((blocked = g.packFull(item)) != null) { g.travel.cancelMovement(); return true; }
+            if (hurt() && drop == null && !g.guard.safeToHunt()) {
+                g.travel.cancelMovement();
+                blocked = TOO_DANGEROUS;
+                return true;
+            }
             if (target != null && !target.isAlive()) { drop = target.blockPosition(); target = null; wait = 0; }
             if (drop != null) {
                 // Walk to the drop itself while one is lying there; only near the death spot once none is. Near is
@@ -605,7 +610,7 @@ final class SurvivalTasks {
             }
             if (target == null || !matches(target)) {
                 target = null; double nearest = SIGHT * SIGHT;
-                for (var entity : g.client.level.entitiesForRendering()) if (entity instanceof LivingEntity e && matches(e)) {
+                for (var entity : g.client.level.entitiesForRendering()) if (entity instanceof LivingEntity e && matches(e) && !(hurt() && g.guard.watched(e))) {
                     double d = e.distanceToSqr(g.client.player); if (d < nearest) { nearest = d; target = e; }
                 }
                 if (target == null) { search(); return true; }
@@ -623,6 +628,10 @@ final class SurvivalTasks {
             MeleeSwing.attack(g.client, target);
             return true;
         }
+        /** Out for food because of a wound that does not heal. One more blow may be the last then. */
+        private boolean hurt() { return g.foraging != null && g.client.player.getHealth() <= GrindGuard.HURT; }
+        static final String TOO_DANGEROUS = "it is dark or there are monsters about, and too little health is left to go hunting";
+
         /** The nearest dropped stack of the hunted item within {@link #LOOT_RADIUS} of where the animal died. */
         private ItemEntity nearestLoot() {
             Vec3 death = Vec3.atCenterOf(drop);

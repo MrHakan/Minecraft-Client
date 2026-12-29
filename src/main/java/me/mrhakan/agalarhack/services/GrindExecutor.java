@@ -96,7 +96,9 @@ public final class GrindExecutor {
     /** Getting something to eat, which comes before the work, and until when there is no use in looking for any again. */
     TaskRunner foraging;
     private int noFood, clock;
-    private static final int LOOK_FOR_FOOD_AGAIN = 6000;
+    private static final int LOOK_FOR_FOOD_AGAIN = 6000, SAFER_SOON = 600;
+    /** Said once, and not again every time it has looked, until it has had something to eat. */
+    private boolean saidHungry;
     /** Set by a task that waits for room in the pack: whether there is any by now. */
     private java.util.function.BooleanSupplier room;
 
@@ -371,12 +373,16 @@ public final class GrindExecutor {
      */
     private boolean guardsPause() {
         if (OpenScreens.paused(client)) return false;
-        theirs = atTheKeys() ? THEIRS : Math.max(0, theirs - 1);
-        boolean hands = held || theirs > 0 || navigator.active() && !navigator.owns(OWNER) || harvester.active() && !harvester.owns(OWNER);
-        if (!hands && guard.tick()) return guarding = true;
+        boolean keys = atTheKeys();
+        // Whoever has a screen open is there as well. Only the pause menu opens by itself, once nobody looks at the window.
+        boolean there = keys || client.gui.screen() != null && !(client.gui.screen() instanceof net.minecraft.client.gui.screens.PauseScreen);
+        theirs = there ? THEIRS : Math.max(0, theirs - 1);
+        boolean hands = held || keys || navigator.active() && !navigator.owns(OWNER) || harvester.active() && !harvester.owns(OWNER);
+        // To be sure that nobody is there takes a while, and lava and creepers do not wait for it.
+        if (!hands && guard.tick(theirs > 0)) return guarding = true;
         // A fight may have been under way when the player asked for the pause.
-        if (guarding || hands && guard.doing() != null) {
-            if (hands) guard.reset();
+        if (guarding || (hands || theirs > 0) && guard.doing() != null) {
+            if (hands || theirs > 0) guard.reset();
             travel.cancelAutomation();
             navigator.cancel(OWNER);
             releaseControls();
@@ -392,7 +398,9 @@ public final class GrindExecutor {
     }
 
     /** Whether to look for food, because nothing heals without. There is none to be hunted in other dimensions. */
-    boolean hungry() { return clock >= noFood && guard.needsFood() && client.level.dimension() == net.minecraft.world.level.Level.OVERWORLD && !OpenScreens.stops(client); }
+    boolean hungry() { return looksForFood() && guard.needsFood() && client.level.dimension() == net.minecraft.world.level.Level.OVERWORLD && !OpenScreens.stops(client); }
+
+    boolean looksForFood() { return clock >= noFood; }
 
     /** One tick of getting something to eat. True when the work has to wait for that. */
     boolean forage() {
@@ -413,11 +421,15 @@ public final class GrindExecutor {
         foraging = null;
         room = null;
         if (done) return true;
-        if (survival && client.player.getFoodData().getFoodLevel() <= 6) { pause("Out of food and could not find any: " + reason); return true; }
+        // Morning comes, and monsters move on.
+        boolean dangerous = reason != null && reason.contains(SurvivalTasks.HuntTask.TOO_DANGEROUS);
+        if (survival && !dangerous && client.player.getFoodData().getFoodLevel() <= 6) { pause("Out of food and could not find any: " + reason); return true; }
         // Nothing is gained by standing about. What was asked for can still be done, with care.
-        noFood = clock + LOOK_FOR_FOOD_AGAIN;
+        noFood = clock + (dangerous ? SAFER_SOON : LOOK_FOR_FOOD_AGAIN);
         LOGGER.info("AutoGrind found nothing to eat: {}", reason);
-        tell(NotificationService.Type.WARNING, "Too hungry to heal, and found nothing to eat. AutoGrind goes on with " + Math.round(client.player.getHealth()) + " health; bring some food");
+        if (!saidHungry) tell(NotificationService.Type.WARNING, "Too hungry to heal, and " + (dangerous ? "it is not safe to go hunting" : "found nothing to eat")
+                + ". AutoGrind goes on with " + Math.round(client.player.getHealth()) + " health; bring some food");
+        saidHungry = true;
         return true;
     }
 
@@ -524,6 +536,7 @@ public final class GrindExecutor {
         if (client.hitResult instanceof net.minecraft.world.phys.BlockHitResult hit && hit.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK
                 && !Navigator.isNatural(client.level.getBlockState(hit.getBlockPos()))) PlayerInputOverrides.hold(PlayerInputOverrides.Key.SNEAK);
         if (hotbar >= 0) inventory.select(OWNER, 60, hotbar, true, true);
+        saidHungry = false;
         return true;
     }
     private int bites;
@@ -549,6 +562,7 @@ public final class GrindExecutor {
         room = null;
         guarding = false;
         theirs = noFood = 0;
+        saidHungry = false;
         fruitless = 0;
         startedOver = furthest = 0;
         held = false;
