@@ -26,11 +26,12 @@ class OverlayDrawTest {
             Matrix4f swaying = new Matrix4f(plain).translate(random.nextFloat() * 0.1f - 0.05f, random.nextFloat() * -0.1f, 0).rotateZ(random.nextFloat() * 0.01f);
             Matrix4f view = new Matrix4f().rotationXYZ(random.nextFloat() * 3 - 1.5f, random.nextFloat() * 6, 0);
             double right = random.nextDouble() * 2 - 1, up = random.nextDouble() * 2 - 1;
-            var from = OverlayDraw.onScreen(swaying, plain, view, right, up);
+            double away = i % 3 == 0 ? 0.2 : 1 + random.nextDouble() * 200;
+            var from = OverlayDraw.Screen.of(swaying, plain, view).at(right, up, away);
             Vector4f seen = new Matrix4f(swaying).mul(view).transform(new Vector4f((float) from.x, (float) from.y, (float) from.z, 1));
             assertEquals(right, seen.x / seen.w, 0.002);
             assertEquals(up, seen.y / seen.w, 0.002);
-            assertEquals(0.2, seen.w, 0.01, "neither behind the camera nor so far off that a wall is in between");
+            assertEquals(away, seen.w, away * 0.02 + 0.01);
         }
     }
 

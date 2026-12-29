@@ -56,6 +56,7 @@ public class BlockESP extends Module {
         settings.addSetting("customBlocks", "");
         addChoiceSetting("preset", "none", "Load a starting block set into customBlocks on the next toggle",
                 "none", "ores", "ancient_debris", "spawners", "portals", "beacons", "containers", "redstone", "valuables");
+        addBooleanSetting("throughWalls", true, "Draw the markers through walls as well, and not only what is in sight");
         addBooleanSetting("distanceFade", true, "Fade highlighted blocks toward the horizontal range limit");
         addBooleanSetting("perBlockColors", true, "Colour ores, spawners, portals and containers by what they are instead of one flat colour");
         settings.addSetting("blockColors", "");

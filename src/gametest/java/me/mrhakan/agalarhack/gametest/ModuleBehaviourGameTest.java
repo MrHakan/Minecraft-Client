@@ -902,6 +902,36 @@ public class ModuleBehaviourGameTest implements FabricClientGameTest {
         context.waitTicks(40);
         drawsSomething(context, "Tracers", "a line from the crosshair to the pig", 0.4, 0.6);
 
+        // A wall in between, which is where one wants to know what is behind it. With the setting off nothing may come through.
+        BlockPos hidden = pigAt(context, singleplayer, 12);
+        singleplayer.getServer().runOnServer(server -> {
+            ServerLevel level = singleplayer.getConnection().getServerPlayer().level();
+            for (BlockPos pos : BlockPos.betweenClosed(hidden.offset(-9, 0, -6), hidden.offset(9, 7, -6))) level.setBlock(pos, Blocks.STONE.defaultBlockState(), net.minecraft.world.level.block.Block.UPDATE_CLIENTS);
+        });
+        context.getInput().lookAt(hidden.offset(3, 1, 0));
+        context.waitTicks(40);
+        for (String name : new String[] { "ESP", "Tracers" }) {
+            configure(context, name, module -> {
+                module.settings.setSetting("players", true);
+                if (name.equals("ESP")) { module.settings.setSetting("respectTargetPolicy", false); module.settings.setSetting("labels", false); }
+                module.settings.setSetting("throughWalls", true);
+            });
+            drawsSomething(context, name, "something behind a wall", 0.3, 0.7);
+            // A tracer is still to be seen as far as the wall then, which is right: it begins in front of it.
+            if (name.equals("Tracers")) continue;
+            configure(context, name, module -> module.settings.setSetting("throughWalls", false));
+            drawsNothing(context, name, "a wall in between, and showing through walls is off", 0.3, 0.7);
+            configure(context, name, module -> {
+                module.settings.setSetting("throughWalls", true);
+                module.settings.setSetting("respectTargetPolicy", true);
+                module.settings.setSetting("labels", true);
+            });
+        }
+        singleplayer.getServer().runOnServer(server -> {
+            ServerLevel level = singleplayer.getConnection().getServerPlayer().level();
+            for (BlockPos pos : BlockPos.betweenClosed(hidden.offset(-9, 0, -6), hidden.offset(9, 7, -6))) level.setBlock(pos, Blocks.AIR.defaultBlockState(), net.minecraft.world.level.block.Block.UPDATE_CLIENTS);
+        });
+
         BlockPos near = pigAt(context, singleplayer, 6);
         // At the pig itself. A pig is about nine tenths of a block tall, so its tag sits barely
         // above its back - aiming two blocks up, as for something person-sized, puts the crosshair
@@ -3497,6 +3527,18 @@ public class ModuleBehaviourGameTest implements FabricClientGameTest {
      * The shared shape of every render scenario: how still the picture is, then how much the module
      * moves it. Both windows are the same length, for the reason given in {@link #holeEsp}.
      */
+    /** The other way round: as still with the module on as without it. */
+    private void drawsNothing(ClientGameTestContext context, String name, String why, double fromHeight, double toHeight) {
+        java.nio.file.Path off = context.takeScreenshot(name.toLowerCase(java.util.Locale.ROOT) + "-hidden-off");
+        toggle(context, name, true);
+        context.waitTicks(60);
+        java.nio.file.Path on = context.takeScreenshot(name.toLowerCase(java.util.Locale.ROOT) + "-hidden-on");
+        toggle(context, name, false);
+        int signal = Frames.changedPixels(off, on, fromHeight, toHeight);
+        LOGGER.info("    {} pixels with nothing to see: {}", name, signal);
+        if (signal > 10) throw new AssertionError(name + " drew " + signal + " pixels although there is " + why);
+    }
+
     private void drawsSomething(ClientGameTestContext context, String name, String expected,
             double fromHeight, double toHeight) {
         drawsSomething(context, name, expected, fromHeight, toHeight, null);

@@ -1,5 +1,7 @@
 package me.mrhakan.agalarhack.ui.overlay;
 
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import java.util.List;
 import me.mrhakan.agalarhack.AgalarHackClient;
 import me.mrhakan.agalarhack.module.Module;
@@ -10,6 +12,7 @@ import me.mrhakan.agalarhack.ui.ViewCulling;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelSubmitContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.gizmos.Gizmos;
 
 /**
  * World-space overlays built for Minecraft 26.4's submit-node render pipeline.
@@ -98,17 +101,37 @@ public final class WorldOverlays {
 
         var submittedLevel = mc.level;
         var submittedPlayer = mc.player;
-        ctx.submitNodeCollector().submitCustomGeometry(ctx.poseStack(), RenderTypes.lines(), (pose, buffer) -> {
-            if (mc.level != submittedLevel || mc.player != submittedPlayer || mc.player == null) return;
-            for (int index = 0; index < active.length; index++) {
-                WorldOverlay<?> overlay = OVERLAYS.get(index);
-                Module module = active[index];
-                if (module != null && overlay.hasLines()) {
-                    long started = cost == null ? 0 : System.nanoTime();
-                    renderService.guard(module, () -> overlay.lines(frame, module, pose, buffer));
-                    if (cost != null) cost.addLines(index, System.nanoTime() - started);
-                }
+        OverlayDraw.thickness(mc.getWindow().getHeight());
+        // Two passes: what is found behind walls is drawn over them, and what lies on the ground is hidden like the ground.
+        boolean behind = false, onTop = false;
+        for (int index = 0; index < active.length; index++) {
+            if (active[index] == null || !OVERLAYS.get(index).hasLines()) continue;
+            if (OVERLAYS.get(index).onTop(active[index])) onTop = true; else behind = true;
+        }
+        if (onTop) {
+            // Into the list of this very frame. Outside a frame, as when a picture is taken in the middle of a tick, another one is open.
+            try (var collecting = ctx.levelRenderer().collectPerFrameRenderThreadGizmos()) {
+                Gizmos.addGizmo((primitives, alpha) -> lines(frame, active, true, cost, new PoseStack().last(), new OnTop(primitives, frame.camera()))).setAlwaysOnTop();
             }
-        });
+        }
+        if (behind) {
+            // The plain lines() do not blend, and every setting for how see-through a line is would do nothing.
+            ctx.submitNodeCollector().submitCustomGeometry(ctx.poseStack(), RenderTypes.linesTranslucent(), (pose, buffer) -> {
+                if (mc.level != submittedLevel || mc.player != submittedPlayer || mc.player == null) return;
+                lines(frame, active, false, cost, pose, buffer);
+            });
+        }
+    }
+
+    private static void lines(OverlayFrame frame, Module[] active, boolean onTop, OverlayTimings.Frame cost, PoseStack.Pose pose, VertexConsumer buffer) {
+        var renderService = ClientServices.require(RenderService.class);
+        for (int index = 0; index < active.length; index++) {
+            WorldOverlay<?> overlay = OVERLAYS.get(index);
+            Module module = active[index];
+            if (module == null || !overlay.hasLines() || overlay.onTop(module) != onTop) continue;
+            long started = cost == null ? 0 : System.nanoTime();
+            renderService.guard(module, () -> overlay.lines(frame, module, pose, buffer));
+            if (cost != null) cost.addLines(index, System.nanoTime() - started);
+        }
     }
 }

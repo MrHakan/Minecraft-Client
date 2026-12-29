@@ -27,6 +27,7 @@ public class ItemESP extends Module {
         addChoiceSetting("filterMode", "off", "Whether the id list hides or restricts drops", "off", "whitelist", "blacklist");
         settings.addSetting("filterItems", "");
         addBooleanSetting("boxes", true, "Draw a box around each drop");
+        addBooleanSetting("throughWalls", true, "Draw the boxes through walls as well, and not only what is in sight");
         addBooleanSetting("labels", true, "Show the item name above each drop");
         addBooleanSetting("showCount", true, "Include the stack size in the label");
         addBooleanSetting("showDistance", false, "Include the distance in the label");

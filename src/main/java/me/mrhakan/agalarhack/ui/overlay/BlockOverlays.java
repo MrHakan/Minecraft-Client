@@ -37,7 +37,7 @@ final class BlockOverlays {
         }
         @Override protected void drawLines(OverlayFrame frame, StorageESP module, PoseStack.Pose pose, VertexConsumer buffer) {
             renderStorageEsp(frame.mc(), module, frame.camera(), pose, buffer, frame.culling());
-            if (module.getBooleanSetting("tracers", false)) renderStorageTracers(frame.mc(), module, frame.camera(), pose, buffer);
+            if (module.getBooleanSetting("tracers", false)) renderStorageTracers(frame, module, pose, buffer);
         }
     }
 
@@ -115,17 +115,18 @@ final class BlockOverlays {
      * - that is what makes a tracer useful for finding a stash - while the line itself crosses the
      * view.
      */
-    static void renderStorageTracers(Minecraft mc, StorageESP module, Vec3 camera,
-            PoseStack.Pose pose, VertexConsumer buffer) {
+    static void renderStorageTracers(OverlayFrame frame, StorageESP module, PoseStack.Pose pose, VertexConsumer buffer) {
+        Minecraft mc = frame.mc();
+        Vec3 camera = frame.camera();
+        Screen screen = Screen.of(frame);
+        boolean throughWalls = module.getBooleanSetting("throughWalls", true);
         double range = module.getNumberSetting("range", 64.0);
         int alpha = (int) Math.max(32, Math.min(255, module.getNumberSetting("tracerAlpha", 150.0))) << 24;
         for (BlockPos pos : module.getCachedPositions()) {
             if (blockDistance(mc, pos) > range || !mc.level.hasChunk(pos.getX() >> 4, pos.getZ() >> 4)) continue;
             String id = blockId(mc, pos);
             if (!module.matches(id)) continue;
-            line(buffer, pose, 0.0, -0.12, 0.0,
-                    pos.getX() + 0.5 - camera.x, pos.getY() + 0.5 - camera.y, pos.getZ() + 0.5 - camera.z,
-                    alpha | storageRgb(id));
+            tracer(buffer, pose, screen, -1, throughWalls, Vec3.atCenterOf(pos).subtract(camera), alpha | storageRgb(id));
         }
     }
 

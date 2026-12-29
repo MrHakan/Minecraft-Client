@@ -16,12 +16,16 @@ import org.joml.Vector4f;
 /**
  * Line geometry and colour helpers shared by every world overlay family.
  *
- * <p>All overlays draw into the one {@code RenderTypes.lines()} buffer, so a box is twelve lines
+ * <p>All overlays draw into the buffers {@link WorldOverlays} hands them, so a box is twelve lines
  * and a marker five; nothing here owns state.
  */
 final class OverlayDraw {
     private OverlayDraw() {
     }
+
+    /** How thick a line is, in pixels. One of a single pixel has gaps in it wherever it runs a little aslant, and is hardly to be seen on a large screen. */
+    private static float thick = 1.5f;
+    static void thickness(int screenHeight) { thick = Math.max(1.5f, screenHeight / 720f); }
 
     static int dimRgb(int rgb, double factor) {
         factor = Math.max(0.0, Math.min(1.0, factor));
@@ -78,26 +82,58 @@ final class OverlayDraw {
         float nx = (float) (bx - ax), ny = (float) (by - ay), nz = (float) (bz - az);
         float len = (float) Math.sqrt(nx * nx + ny * ny + nz * nz);
         if (len > 0.0001f) { nx /= len; ny /= len; nz /= len; }
-        buffer.addVertex(pose, (float) ax, (float) ay, (float) az).setColor(r, g, b, a).setNormal(pose, nx, ny, nz).setLineWidth(1.0f);
-        buffer.addVertex(pose, (float) bx, (float) by, (float) bz).setColor(r, g, b, a).setNormal(pose, nx, ny, nz).setLineWidth(1.0f);
+        buffer.addVertex(pose, (float) ax, (float) ay, (float) az).setColor(r, g, b, a).setNormal(pose, nx, ny, nz).setLineWidth(thick);
+        buffer.addVertex(pose, (float) bx, (float) by, (float) bz).setColor(r, g, b, a).setNormal(pose, nx, ny, nz).setLineWidth(thick);
     }
 
     /**
-     * The place right in front of the camera that is seen at a point of the screen, for a line to begin at. The camera itself will not do:
-     * a line from there is seen end on, as nothing at all, and one from below it always comes up from the bottom edge.
+     * Where in the world a point of the screen is to be seen, for a line to begin at. The camera itself will not do: a line from there is seen end
+     * on, as nothing at all, and one from below it always comes up from the bottom edge.
      *
-     * @param drawnWith the projection the world is drawn with, with the bobbing of a walk in it, or the beginning of the line would sway
-     * @param plain     the same without the bobbing
-     * @param right     from -1 at the left edge to 1 at the right one
-     * @param up        from -1 at the bottom edge to 1 at the top
-     * @return relative to the camera
+     * @param toWorld from the screen back to the world, relative to the camera, with the bobbing of a walk in it, or the beginning of the line would sway
+     * @param plain   the projection without the bobbing
      */
-    static Vec3 onScreen(Matrix4f drawnWith, Matrix4f plain, Matrix4f view, double right, double up) {
-        // Near enough that hardly anything can stand in between, and past the plane before which nothing is drawn.
-        float near = 0.2f;
-        Vector4f at = new Vector4f((float) right * near, (float) up * near, plain.m32() - plain.m22() * near, near);
-        new Matrix4f(drawnWith).mul(view).invert().transform(at);
-        return new Vec3(at.x / at.w, at.y / at.w, at.z / at.w);
+    record Screen(Matrix4f toWorld, Matrix4f plain) {
+        static Screen of(OverlayFrame frame) {
+            var camera = frame.ctx().levelState().cameraRenderState;
+            return of(me.mrhakan.agalarhack.skin.SceneLight.drawnWith(), camera.projectionMatrix, camera.viewRotationMatrix);
+        }
+
+        static Screen of(Matrix4f drawnWith, Matrix4f plain, Matrix4f view) { return new Screen(new Matrix4f(drawnWith).mul(view).invert(), plain); }
+
+        /**
+         * @param right from -1 at the left edge to 1 at the right one
+         * @param up    from -1 at the bottom edge to 1 at the top
+         * @param away  how far in front of the camera
+         */
+        Vec3 at(double right, double up, double away) {
+            float far = (float) away;
+            Vector4f at = toWorld.transform(new Vector4f((float) right * far, (float) up * far, plain.m32() - plain.m22() * far, far));
+            return new Vec3(at.x / at.w, at.y / at.w, at.z / at.w);
+        }
+    }
+
+    /** Nearer than anything can stand in between, and past the plane before which nothing is drawn. */
+    private static final double RIGHT_HERE = 0.2;
+
+    /**
+     * A line from a point of the screen to something in the world.
+     *
+     * <p>How thick a line is and which way is worked out at each end by itself, from where it goes on from there. Seen from right beside its beginning
+     * the far end hardly moves on the screen any more, and the line comes out with gaps or not at all. So where walls do not count it begins as far
+     * away as it ends, which looks the same; and where they do, each end is told which way the other one is on the screen.
+     */
+    static void tracer(VertexConsumer buffer, PoseStack.Pose pose, Screen screen, double up, boolean throughWalls, Vec3 to, int color) {
+        Vec3 from = screen.at(0, up, throughWalls ? Math.max(RIGHT_HERE, to.length()) : RIGHT_HERE);
+        if (throughWalls) { line(buffer, pose, from.x, from.y, from.z, to.x, to.y, to.z, color); return; }
+        double here = from.length(), there = Math.max(to.length(), 1e-3);
+        corner(buffer, pose, from, to.scale(here / there).subtract(from), color);
+        corner(buffer, pose, to, to.subtract(from.scale(there / here)), color);
+    }
+
+    private static void corner(VertexConsumer buffer, PoseStack.Pose pose, Vec3 at, Vec3 way, int color) {
+        Vec3 on = way.normalize();
+        buffer.addVertex(pose, (float) at.x, (float) at.y, (float) at.z).setColor(color).setNormal(pose, (float) on.x, (float) on.y, (float) on.z).setLineWidth(thick);
     }
 
     /**

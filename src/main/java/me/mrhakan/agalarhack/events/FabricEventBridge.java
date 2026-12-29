@@ -34,7 +34,8 @@ public final class FabricEventBridge {
                 (message, overlay) -> overlay || bus.postAllowed(new ClientEvents.ChatReceived(message.getString(), true)));
         ClientEntityEvents.ENTITY_LOAD.register((entity, level) -> bus.post(new ClientEvents.EntityAdded(entity, level)));
         ClientEntityEvents.ENTITY_UNLOAD.register((entity, level) -> bus.post(new ClientEvents.EntityRemoved(entity, level)));
-        LevelRenderEvents.COLLECT_SUBMITS.register(context -> bus.post(new ClientEvents.RenderSubmit(context)));
+        // The same moment and the same context as COLLECT_SUBMITS, but before the game closes the list of what it draws over everything else.
+        LevelRenderEvents.BEFORE_GIZMOS.register(context -> bus.post(new ClientEvents.RenderSubmit(context)));
         // Every HUD widget is scaled here rather than each one scaling itself: one push and pop
         // around the whole overlay, with the layout working in the matching logical size so an
         // anchored widget still reaches its edge. See HudScale.

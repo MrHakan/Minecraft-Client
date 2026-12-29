@@ -28,6 +28,7 @@ public final class LogoutSpots extends Module {
     @Override public void selfSettings() {
         addNumberSetting("range", 256, 16, 512, "Draw spots up to this far away");
         addBooleanSetting("notify", true, "Say so when somebody logs out");
+        addBooleanSetting("throughWalls", true, "Draw the boxes through walls as well, and not only what is in sight");
         addBooleanSetting("label", true, "Show their name, health and distance");
         addNumberSetting("red", 242, 0, 255, "Marker red");
         addNumberSetting("green", 112, 0, 255, "Marker green");

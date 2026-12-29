@@ -10,7 +10,7 @@ import me.mrhakan.agalarhack.module.Module;
  *
  * <p>An overlay has up to two parts, matching the two places the 26.4 pipeline accepts world
  * drawing: labels are submitted as name tags while the frame is being collected, and lines are
- * written into the single shared {@code RenderTypes.lines()} buffer afterwards. {@link WorldOverlays}
+ * written afterwards, into one buffer that walls hide or into the one that is drawn over everything. {@link WorldOverlays}
  * calls each part inside the module's render guard, so a failure disables that module alone.
  *
  * @param <M> the module class this overlay reads its settings and results from
@@ -40,6 +40,15 @@ public abstract class WorldOverlay<M extends Module> {
     /** Whether to draw this frame. Most overlays draw while their module is on. */
     protected boolean active(M module) {
         return module.isToggled();
+    }
+
+    /** Whether its lines are drawn over whatever stands in front of them. */
+    protected boolean throughWalls(M module) {
+        return module.getBooleanSetting("throughWalls", false);
+    }
+
+    final boolean onTop(Module module) {
+        return throughWalls(type.cast(module));
     }
 
     /** False for an overlay with no labels, so the frame does not guard a call that does nothing. */
