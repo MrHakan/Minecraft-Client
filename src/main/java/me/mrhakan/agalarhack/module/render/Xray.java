@@ -20,13 +20,19 @@ public final class Xray extends Module {
 
     private String built = "";
 
-    public Xray() { super("Xray", Category.RENDER, "Draws only ores and other blocks on a list, and nothing in front of them"); }
+    public Xray() { super("Xray", Category.RENDER, "Draws only ores and other blocks on a list, and nothing in front of them. Does nothing with Sodium installed"); }
 
     @Override public void selfSettings() {
         addBooleanSetting("ores", true, "Every ore, ancient debris and raw metal blocks");
         addBooleanSetting("storage", true, "Chests, barrels, shulker boxes and spawners");
         addBooleanSetting("lava", true, "Lava, so that you see what you dig towards");
         settings.addSetting("blocks", "");
+    }
+
+    /** Sodium builds the world's meshes itself and asks nobody. Without a word, this looks like a server that hides its ores. */
+    @Override public void onEnable() {
+        if (mc.player != null && net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("sodium"))
+            me.mrhakan.agalarhack.managers.MessageManager.sendMessagePrefix(net.minecraft.ChatFormatting.YELLOW + "Xray does nothing while Sodium is installed, which draws the world its own way.");
     }
 
     @Override public void onDisable() { show(null); built = ""; }

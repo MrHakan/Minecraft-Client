@@ -89,7 +89,7 @@
   "agalarhack.module.autogapple.description": "Can azalınca hızlı erişim çubuğundan ya da ikinci elden altın elma yer",
   "agalarhack.module.newchunks.description": "Suyun ve lavın akmaya başlayıp başlamadığından, kimsenin gitmediği ve daha önce gidilmiş chunk'ları işaretler",
   "agalarhack.module.schematic.description": ".build ile yüklenen yapıda neyin eksik olduğunu gösterir ve .build start'ın onu nasıl yapacağını belirler",
-  "agalarhack.module.xray.description": "Yalnızca cevherleri ve listedeki blokları çizer, önlerindeki her şeyi gizler",
+  "agalarhack.module.xray.description": "Yalnızca cevherleri ve listedeki blokları çizer, önlerindeki her şeyi gizler. Sodium kuruluyken bir şey yapmaz",
   "agalarhack.module.velocity.description": "Sunucunun sana gönderdiği geri savrulmayı azaltır",
   "agalarhack.module.nameprotect.description": "Kendi ekranındaki sohbette adını başka bir şeyle değiştirir",
   "agalarhack.module.airjump.description": "Havadayken bir kez daha zıplamanı sağlar",
