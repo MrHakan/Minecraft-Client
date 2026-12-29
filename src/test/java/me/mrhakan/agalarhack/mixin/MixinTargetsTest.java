@@ -90,6 +90,7 @@ class MixinTargetsTest {
             new Target("net.minecraft.client.renderer.ProjectionMatrixBuffer", "getBuffer", "org.joml.Matrix4f"),
             new Target("net.minecraft.client.color.block.BlockColors", "createDefault"),
             new Target("net.minecraft.world.level.biome.Biome", "getBaseGrassColor"),
+            new Target("net.minecraft.world.level.biome.Biome", "getGrassColor", "double", "double"),
             new Target("net.minecraft.world.level.biome.Biome", "getFoliageColor"),
             new Target("net.minecraft.world.level.biome.Biome", "getWaterColor"),
             new Target("net.minecraft.network.Connection", "channelRead0",

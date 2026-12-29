@@ -2,8 +2,10 @@ package me.mrhakan.agalarhack.gametest;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import me.mrhakan.agalarhack.services.ClientServices;
 import me.mrhakan.agalarhack.services.ThemeService;
 import me.mrhakan.agalarhack.skin.GameSkin;
@@ -19,6 +21,8 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.BiomeTags;
 import net.minecraft.world.Difficulty;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
@@ -28,6 +32,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.gamerules.GameRules;
@@ -52,9 +57,12 @@ public final class SkinWorldGameTest implements FabricClientGameTest {
         /** Seen without a body, without a hand and without the HUD. */
         boolean bare() { return !name.startsWith("ruin"); }
         boolean nether() { return name.equals("nether"); }
+        boolean blind() { return name.equals("blind"); }
     }
 
     private final List<String> failures = new ArrayList<>();
+    /** How bright the picture is for somebody who is blind, in each theme. */
+    private final Map<String, Double> blind = new HashMap<>();
     private ClientGameTestContext context;
     private TestSingleplayerContext world;
     private ThemeService themes;
@@ -102,6 +110,8 @@ public final class SkinWorldGameTest implements FabricClientGameTest {
                 String name = style.title.toLowerCase(Locale.ROOT).replace(' ', '-');
                 worn(name);
                 pictures(name, views);
+                // Blind is blind. The light of a theme once painted a sky that the game had left out.
+                if (blind.containsKey(name)) check(blind.get(name) < blind.get("plain") + 8, name + ": somebody blind sees a picture as bright as " + blind.get(name) + ", and " + blind.get("plain") + " without the theme");
                 check(context.computeOnClient(client -> client.gameRenderer.getAppliedPostEffects().stream().anyMatch(id -> id.getPath().equals("end_of_frame"))), name + ": its light is not drawn");
             }
         } finally {
@@ -124,6 +134,11 @@ public final class SkinWorldGameTest implements FabricClientGameTest {
                 return sounds == null ? "nothing" : sounds.getSound(net.minecraft.util.RandomSource.create(1)).getLocation().toString();
             });
             check(event.startsWith("entity.zombie") ? played.startsWith("minecraft:") : played.startsWith("agalarhack:"), name + ": " + event + " plays " + played);
+        }
+        // The grass of a swamp comes in two greens that are in no picture and in no biome's file.
+        for (int at : new int[] { 0, 40, 80, 120, 160 }) {
+            int green = context.computeOnClient(client -> client.level.registryAccess().lookupOrThrow(Registries.BIOME).getOrThrow(Biomes.SWAMP).value().getGrassColor(at, at));
+            check(green != 0xFF4C763C && green != 0xFF6A7039, name + ": the grass of a swamp is still the game's");
         }
         for (String picture : List.of("textures/palettes/trim/gold.png"))
             check(context.computeOnClient(client -> source(client, picture).equals("vanilla")), name + ": " + picture + " was painted, and its colours are looked up");
@@ -171,7 +186,8 @@ public final class SkinWorldGameTest implements FabricClientGameTest {
         int wood = world.getServer().computeOnServer(server -> ground(server.overworld(), x + 24, z + 9));
         int hill = world.getServer().computeOnServer(server -> ground(server.overworld(), x, z)), ruin = world.getServer().computeOnServer(server -> ground(server.overworld(), x, z - 12));
         return List.of(new View("land", x + 0.5, hill + 16, z + 0.5, -156, 0, 4000), new View("land-dusk", x + 0.5, hill + 16, z + 0.5, 90, 0, 12200), new View("land-night", x + 0.5, hill + 16, z + 0.5, -156, -4, 17000),
-                new View("ruin", x + 0.5, ruin + 1.2, z - 12, 180, 9, 5200), new View("ruin-close", x - 2.5, ruin + 0.8, z - 19.2, 178, 8, 5200), new View("trees", x + 24.5, wood + 2.6, z + 10.5, 180, -6, 3000), new View("ground", x + 0.5, hill + 2.4, z + 0.5, 60, 28, 3000), new View("nether", 8.5, 70, 8.5, 30, 12, 6000));
+                new View("ruin", x + 0.5, ruin + 1.2, z - 12, 180, 9, 5200), new View("ruin-close", x - 2.5, ruin + 0.8, z - 19.2, 178, 8, 5200), new View("trees", x + 24.5, wood + 2.6, z + 10.5, 180, -6, 3000), new View("ground", x + 0.5, hill + 2.4, z + 0.5, 60, 28, 3000),
+                new View("blind", x + 0.5, hill + 16, z + 0.5, -156, 0, 4000), new View("nether", 8.5, 70, 8.5, 30, 12, 6000));
     }
 
     /** The nearest place with grass and trees on it for a hundred blocks in every direction. */
@@ -198,6 +214,8 @@ public final class SkinWorldGameTest implements FabricClientGameTest {
                 player.setGameMode(view.bare() ? GameType.SPECTATOR : GameType.CREATIVE);
                 ServerLevel level = player.level().getServer().getLevel(view.nether() ? Level.NETHER : Level.OVERWORLD);
                 player.teleportTo(level, view.x, view.y, view.z, java.util.Set.of(), view.yaw, view.pitch, true);
+                player.removeAllEffects();
+                if (view.blind()) player.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 12000));
             });
             context.runOnClient(client -> { if (client.gui.hud.isHidden() != view.bare()) client.gui.hud.toggle(); });
             context.waitTicks(30);
@@ -207,6 +225,7 @@ public final class SkinWorldGameTest implements FabricClientGameTest {
             context.waitTicks(20);
             Path taken = context.takeScreenshot("skin-world-" + view.name + "-" + theme);
             LOGGER.info("  {} in {}: {}", view.name, theme, taken);
+            if (view.blind()) blind.put(theme, Frames.meanLuminance(taken));
         }
     }
 
