@@ -321,6 +321,31 @@ public final class ForesightGameTest implements FabricClientGameTest {
             var zombie = EntityTypes.ZOMBIE.spawn(player.level(), base.offset(15, 1, 0), EntitySpawnReason.COMMAND);
             zombie.setBaby(false);
         }), () -> to(32, 1, 0), 6);
+        // Not being hit is luck as well. How much room it is given is not: five blocks, and half of that when nobody looks out for it on the run.
+        guarded("gives a zombie a wide berth", () -> {
+            double sum = 0;
+            int runs = 5;
+            for (int i = 0; i < runs; i++) {
+                reset();
+                onServer(player -> EntityTypes.ZOMBIE.spawn(player.level(), base.offset(15, 1, 0), EntitySpawnReason.COMMAND).setBaby(false));
+                settle();
+                context.waitTicks(5);
+                Goal there = to(32, 1, 0);
+                context.runOnClient(client -> navigator().go("test", there));
+                double nearest = 99;
+                for (int tick = 0; tick < 400 && context.computeOnClient(client -> navigator().active()); tick++) {
+                    nearest = Math.min(nearest, context.computeOnClient(client -> {
+                        double least = 99;
+                        for (var entity : client.level.entitiesForRendering()) if (entity.getType() == EntityTypes.ZOMBIE) least = Math.min(least, entity.distanceTo(client.player));
+                        return least;
+                    }));
+                    context.waitTick();
+                }
+                sum += nearest;
+            }
+            LOGGER.info("    a zombie got as near as {} blocks on average", String.format(Locale.ROOT, "%.2f", sum / runs));
+            return sum / runs > 3.6 ? null : "went past it at " + sum / runs + " blocks";
+        });
     }
 
     // ---------------------------------------------------------------- like a person

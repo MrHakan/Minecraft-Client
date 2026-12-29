@@ -1073,6 +1073,8 @@ public final class Navigator {
         steps = route.steps();
         if (index >= steps.size()) { finish(steps.getLast()); return; }
 
+        // Before anything else: a run over level ground keeps to its line, whoever comes towards it.
+        if (closerThanPlanned()) { replan(); return; }
         if (strides()) return;
         Step from = steps.get(index - 1), to = steps.get(index);
         if (lost(from, to)) { retry(null); return; }
@@ -1086,7 +1088,6 @@ public final class Navigator {
         // Digging is allowed the time it takes; everything else has a few seconds.
         if (++stepTicks > 80 + 4 * Math.min(to.cost(), 2000)) { retry(to); return; }
         if ((now.at(to.x(), to.y(), to.z()) & Terrain.UNSAFE) != 0) { retry(to); return; }
-        if (closerThanPlanned()) { replan(); return; }
         // Over what burns, crouching all the way: from the step before it to the one after.
         if (onCoals(from) || onCoals(to)) PlayerInputOverrides.hold(Key.SNEAK);
         boolean swum = swum(to) && (to.move() == Move.SWIM || mc.player.isInWater());
