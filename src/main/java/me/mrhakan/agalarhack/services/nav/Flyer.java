@@ -99,16 +99,26 @@ public final class Flyer {
         stop();
         navigator.stop();
         this.owner = owner; this.then = then;
-        toX = aimX = x; toZ = aimZ = z;
+        toX = aimX = inside(x, true); toZ = aimZ = inside(z, false);
         this.legs = legs;
         upNext = null;
-        ending = false;
+        ending = turnedBack = false;
+        haven = null;
         world = mc.level;
         attempts = 0;
+        givenUp = false;
         nearest = Double.MAX_VALUE;
         change(State.PREPARING);
         return true;
     }
+
+    /** As near to where it is meant to go as the world goes. Its border stops a glider like a wall. */
+    private double inside(double at, boolean eastwards) {
+        var border = mc.level.getWorldBorder();
+        double from = (eastwards ? border.getMinX() : border.getMinZ()) + FROM_THE_BORDER, to = (eastwards ? border.getMaxX() : border.getMaxZ()) - FROM_THE_BORDER;
+        return from < to ? Math.clamp(at, from, to) : (from + to) / 2;
+    }
+    private static final double FROM_THE_BORDER = 24;
 
     public State state() { return state; }
     public boolean active() { return state != State.IDLE; }
@@ -137,6 +147,17 @@ public final class Flyer {
         ticks = 0;
     }
 
+    /** Somebody has asked for another journey. That one is wanted now, and from the air it begins with coming down. */
+    private void giveUp() {
+        if (!mc.player.isFallFlying()) { stop(); return; }
+        givenUp = true;
+        then = null;
+        toX = aimX = mc.player.getX(); toZ = aimZ = mc.player.getZ();
+        spot = null;
+        change(State.LANDING);
+    }
+    private boolean givenUp;
+
     /** Down again, or never up. The rest is walked. */
     private void walkOn() {
         letGo();
@@ -151,6 +172,10 @@ public final class Flyer {
     public void tick() {
         if (!active()) { putArmourBack(); return; }
         if (mc.player == null || mc.level != world || !mc.player.isAlive()) { letGo(); state = State.IDLE; armour = ItemStack.EMPTY; return; }
+        // Time stands still for the player, and so it does for whatever is counted here.
+        if (OpenScreens.paused(mc)) return;
+        if (navigator.active() && !navigator.owns(OWNER) && !givenUp) giveUp();
+        if (!active()) return;
         ticks++;
         if (lit > 0) lit--;
         try {
@@ -214,9 +239,20 @@ public final class Flyer {
             change(State.TAKING_OFF);
             return;
         }
-        LiveTerrain ground = navigator.look();
-        navigator.go(OWNER, Navigator.nearest((x, y, z) -> RouteSearch.stand(ground, x, y, z) >= 0 && (ground.at(x, y, z) & Terrain.WATER) == 0 && roomy(ground, x, y, z)));
+        navigator.go(OWNER, inTheOpen(navigator.look()));
         change(State.WALKING_OUT);
+    }
+
+    /** Any place to take off from. Under the ground the way there leads up, and whoever only looks round about digs in all directions. */
+    private Goal inTheOpen(LiveTerrain ground) {
+        return new Goal() {
+            @Override public boolean reached(int x, int y, int z) { return RouteSearch.stand(ground, x, y, z) >= 0 && (ground.at(x, y, z) & Terrain.WATER) == 0 && roomy(ground, x, y, z); }
+            @Override public double estimate(int x, int y, int z) {
+                if (!sky()) return 0;
+                int top = mc.level.getChunkSource().getChunkNow(x >> 4, z >> 4) == null ? mc.level.getSeaLevel() : height(x, z);
+                return Costs.between(0, Math.max(0, top - y), 0);
+            }
+        };
     }
 
     /** Whether rockets are where they can be used from. Fetches them otherwise. */
@@ -252,17 +288,25 @@ public final class Flyer {
     }
 
     private void walkOut() {
-        if (navigator.active() && navigator.owns(OWNER)) return;
+        if (navigator.active() && navigator.owns(OWNER)) {
+            // By now it would be on its way on foot already.
+            if (ticks > LONGEST_WAY_OUT) { navigator.cancel(OWNER); walkOn(); }
+            return;
+        }
         if (navigator.state() == Navigator.State.ARRIVED) change(State.PREPARING);
         else walkOn();
         // Out there and still not free to go: then this is no place to fly from.
         if (++attempts > 6) walkOn();
     }
 
+    private static final int LONGEST_WAY_OUT = 1800;
+
     /** A jump, and then the jump key again in the air, which is what opens the wings. */
     private void takeOff() {
         if (OpenScreens.stops(mc)) return;
         if (mc.player.isFallFlying()) {
+            // It went up from here, so it can come down here as well.
+            if (haven == null) haven = mc.player.blockPosition();
             pilot = new Pilot(look());
             change(State.FLYING);
             return;
@@ -302,7 +346,7 @@ public final class Flyer {
         if (!ending && left < 150) {
             if (upNext == null && (upNext = legs.get()) == null) ending = true;
             else if (left < 40) {
-                toX = aimX = upNext.x(); toZ = aimZ = upNext.z();
+                toX = aimX = inside(upNext.x(), true); toZ = aimZ = inside(upNext.z(), false);
                 upNext = null; way = null; search = null; wayDone = false;
                 nearest = Double.MAX_VALUE; attempts = 0;
                 return;
@@ -317,12 +361,50 @@ public final class Flyer {
                 nearest = Double.MAX_VALUE;
             }
         }
+        if (ticks % 20 == 0 && turnsBack(body)) return;
         double height = spot == null ? 40 : body.y() - spot.getY();
         if (ending && left < Math.min(16 + body.across() * 10, 6 + height) && (spot != null || stuck > 200)) { change(State.LANDING); return; }
         pilot = pilot.over(look());
         Pilot.Order order = sky() ? overLand(body) : underTheRoof(body);
         aim(order.yaw(), order.pitch());
         if (order.rocket() && !light() && rockets() == 0 && body.y() < floor() - ABOVE / 2.0) change(State.LANDING);
+    }
+
+    /** The last place that was seen where one could come down unhurt. */
+    private BlockPos haven;
+    private boolean turnedBack;
+    /** How far a rocket gets one and what a block of height is worth, both in blocks, and what is kept back of that. In the open it is twice as far, but it is this that has to last. */
+    private static final double PER_ROCKET = 70, PER_HEIGHT = 4, SPARE = 80;
+
+    /**
+     * Over a sea of lava or over nothing at all there is no coming down. So the last place to land is kept in mind, and before the rockets
+     * are too few to get back there it turns round, unless there is another one in sight by then.
+     */
+    private boolean turnsBack(Glider body) {
+        if (turnedBack) return false;
+        BlockPos near = landingSpot(body.x(), body.z(), 12);
+        if (near != null) { haven = near; return false; }
+        if (haven == null || harmless(body)) return false;
+        double back = Math.hypot(haven.getX() - body.x(), haven.getZ() - body.z());
+        if (rockets() * PER_ROCKET + Math.max(0, body.y() - haven.getY()) * PER_HEIGHT > back + SPARE) return false;
+        LOGGER.debug("Flyer: turns back with {} rockets left and {} blocks to go to {}", rockets(), (int) back, haven.toShortString());
+        backTo(haven);
+        return true;
+    }
+
+    private void backTo(BlockPos place) {
+        turnedBack = ending = true;
+        spot = place;
+        aimX = place.getX() + 0.5; aimZ = place.getZ() + 0.5;
+        way = null; search = null; wayDone = false;
+        nearest = Double.MAX_VALUE; stuck = 0;
+        if (state != State.FLYING) { pilot = new Pilot(look()); change(State.FLYING); }
+    }
+
+    /** Whether whoever comes down right here comes down on something, or in water. */
+    private boolean harmless(Glider body) {
+        int x = (int) Math.floor(body.x()), z = (int) Math.floor(body.z()), y = surface(look(), x, z, (int) body.y());
+        return y != Integer.MIN_VALUE && (look().at(x, y - 1, z) & (Terrain.LAVA | Terrain.HURTS | Terrain.HOT)) == 0;
     }
 
     private Pilot.Order overLand(Glider body) {
@@ -395,7 +477,8 @@ public final class Flyer {
         Glider body = body();
         if (spot == null || Math.hypot(spot.getX() - body.x(), spot.getZ() - body.z()) > 40) {
             spot = landingSpot(body.x(), body.z(), 32);
-            // Lava all round, or nothing at all. Water would do, and failing that whatever is straight down.
+            // Lava all round, or nothing at all. Water would do, or anything else that is hard. Otherwise it is back to where there was ground last.
+            if (spot == null && haven != null && !harmless(body) && Math.hypot(haven.getX() - body.x(), haven.getZ() - body.z()) > 40) { backTo(haven); return; }
             if (spot == null) { int y = surface(look(), mc.player.getBlockX(), mc.player.getBlockZ(), (int) body.y()); spot = new BlockPos(mc.player.getBlockX(), y == Integer.MIN_VALUE ? mc.level.getSeaLevel() : y, mc.player.getBlockZ()); }
         }
         Pilot.Order order = new Pilot(look()).descend(body, spot.getX() + 0.5, spot.getZ() + 0.5, spot.getY());
@@ -426,6 +509,8 @@ public final class Flyer {
 
     /** The first cell above ground, going straight down from a height. */
     private int surface(Terrain ground, int x, int z, int from) {
+        // Down to the highest there is at all there is nothing to look at.
+        if (sky() && mc.level.getChunkSource().getChunkNow(x >> 4, z >> 4) != null) from = Math.min(from, height(x, z) + 1);
         for (int y = Math.min(from, mc.level.getMaxY()); y >= mc.level.getMinY(); y--) {
             int cell = ground.at(x, y, z);
             if ((cell & Terrain.UNKNOWN) != 0) return Integer.MIN_VALUE;
@@ -437,7 +522,7 @@ public final class Flyer {
     /** On the ground, or in water, meant or not. */
     private void down() {
         if (!mc.player.onGround() && !mc.player.isInWater() && ticks < 40) { if (ticks % 2 == 0) PlayerInputOverrides.hold(PlayerInputOverrides.Key.JUMP); return; }
-        if (left() > 120 && attempts++ < 6 && lacking() == null) {
+        if (!turnedBack && left() > 120 && attempts++ < 6 && lacking() == null) {
             letGo();
             aimX = toX; aimZ = toZ;
             nearest = Double.MAX_VALUE;

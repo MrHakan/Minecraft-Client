@@ -78,6 +78,10 @@ public class Goto extends Command {
     }
 
     private void set(Navigator navigator, Goal goal, double x, double z, String where) {
+        if (!Minecraft.getInstance().level.getWorldBorder().isWithinBounds(x, z)) {
+            MessageManager.sendMessagePrefix(ChatFormatting.RED + "You cannot get there: " + where + " is beyond the border of this world.");
+            return;
+        }
         ClientServices.require(Harvester.class).stop();
         Flyer flyer = ClientServices.require(Flyer.class);
         flyer.stop();

@@ -363,6 +363,56 @@ public final class NavigatorGameTest implements FabricClientGameTest {
             give(Items.IRON_AXE, 1);
         }, () -> to(12, 1, 0));
 
+        // With a pickaxe and blocks to build with there is always somewhere left to go. It used to go there, for ever.
+        refused("knows a room without a door, whatever it carries", () -> {
+            box(20, 1, -3, 26, 5, 3, Blocks.BEDROCK);
+            box(21, 1, -2, 25, 4, 2, Blocks.AIR);
+            give(Items.DIAMOND_PICKAXE, 1);
+            give(Items.COBBLESTONE, 64);
+        }, () -> to(23, 1, 0));
+
+        for (Block somebodys : new Block[] { Blocks.TNT, Blocks.SLIME_BLOCK, Blocks.HONEY_BLOCK, Blocks.SCAFFOLDING }) refused("leaves " + somebodys.getDescriptionId().replaceAll(".*\\.", "") + " alone, quickly as it breaks", () -> {
+            cell();
+            box(6, 1, 0, 6, 2, 0, somebodys);
+            give(Items.DIAMOND_PICKAXE, 1);
+        }, () -> to(12, 1, 0));
+        course("cuts its way through bamboo", 260, () -> {
+            cell();
+            box(6, 1, 0, 6, 3, 0, Blocks.BAMBOO);
+        }, () -> to(12, 1, 0));
+
+        guarded("does not run against the border of the world", () -> {
+            onServer(player -> { player.level().getWorldBorder().setCenter(base.getX() + 15 - 500, base.getZ()); player.level().getWorldBorder().setSize(1000); });
+            context.waitTicks(5);
+            try {
+                refused("knows that the world ends", () -> { }, () -> to(20, 1, 0));
+                course("gets as far as the world goes", 200, () -> { }, () -> to(13, 1, 0));
+            } finally {
+                onServer(player -> { player.level().getWorldBorder().setCenter(0, 0); player.level().getWorldBorder().setSize(5.9999968E7); });
+                context.waitTicks(5);
+            }
+            return null;
+        });
+
+        course("gets off a horse first", 300, () -> onServer(player -> {
+            var horse = net.minecraft.world.entity.EntityTypes.HORSE.spawn(player.level(), base.offset(0, 1, 0), net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+            horse.setTamed(true);
+            player.startRiding(horse, true, true);
+        }), () -> to(20, 1, 0));
+
+        guarded("says why a journey is over", () -> {
+            reset();
+            Goal far = to(40, 1, 0);
+            context.runOnClient(client -> navigator().go("test", far));
+            context.waitTicks(20);
+            onServer(player -> player.kill(player.level()));
+            context.waitFor(client -> client.player.isDeadOrDying() && !navigator().active(), 60);
+            String why = context.computeOnClient(client -> navigator().problem());
+            context.runOnClient(client -> client.player.respawn());
+            context.waitFor(client -> client.player != null && !client.player.isDeadOrDying(), 200);
+            return "you died".equals(why) ? null : "said " + why;
+        });
+
         course("carries on after being knocked away", 420, () -> { }, () -> to(30, 1, 0), tick -> {
             if (tick == 40) onServer(player -> player.teleportTo(base.getX() + 6.5, base.getY() + 1, base.getZ() + 6.5));
         });
@@ -546,6 +596,13 @@ public final class NavigatorGameTest implements FabricClientGameTest {
             if (!there) return "said it had arrived, " + now;
             return health >= 20 ? null : "arrived with " + health + " health";
         });
+    }
+
+    /** A cell of bedrock with one way out, at 6, 1, 0. */
+    private void cell() {
+        box(-5, 1, -WIDTH - 1, 6, 5, WIDTH + 1, Blocks.BEDROCK);
+        box(-4, 1, -WIDTH, 5, 4, WIDTH, Blocks.AIR);
+        box(6, 1, 0, 6, 2, 0, Blocks.AIR);
     }
 
     /** A place it must say it cannot get to, having broken nothing. */

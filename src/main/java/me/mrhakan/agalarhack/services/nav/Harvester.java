@@ -189,6 +189,9 @@ public final class Harvester {
     /** Blocks dug since the start. */
     public int dug() { return dug; }
 
+    /** Stops for a reason that whoever asked for it is told. */
+    public void cutShort(String why) { if (active()) end(why); }
+
     private void end(String why) {
         String whose = owner;
         stop();

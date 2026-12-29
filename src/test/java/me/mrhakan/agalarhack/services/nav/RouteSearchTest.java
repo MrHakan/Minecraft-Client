@@ -533,6 +533,36 @@ class RouteSearchTest {
         }
     }
 
+    /** Ice that is dug with something under it is water a moment later, and that runs into the tunnel. */
+    @Test void doesNotDigATunnelThroughIceThatFloodsIt() {
+        Sketch berg = Sketch.inTheAir().box(-2, 0, -1, 14, 0, 1, 'B').box(-2, 1, -1, 14, 2, -1, 'B').box(-2, 1, 1, 14, 2, 1, 'B').box(-2, 3, -1, 14, 3, 1, 'B').box(5, 1, 0, 6, 2, 0, 'i');
+        assertEquals(Status.UNREACHABLE, search(boxed(berg), Goal.at(10, 1, 0), DIG, 0, 1, 0).status());
+        assertEquals(Status.FOUND, search(boxed(berg.box(5, 1, 0, 6, 2, 0, '#')), Goal.at(10, 1, 0), DIG, 0, 1, 0).status());
+        // The ice on a lake is another matter: there is water under it anyway.
+        Sketch lake = Sketch.inTheAir().box(-3, 0, -3, 9, 6, 3, 'B').box(-2, 1, -2, 8, 3, 2, '~').box(-2, 4, -2, 8, 4, 2, 'i').box(-2, 5, -2, 8, 6, 2, '.');
+        assertEquals(Status.FOUND, search(lake, Goal.at(6, 2, 0), DIG, 0, 5, 0).status());
+    }
+
+    /** The lava is beside the gravel and not beside what is dug. It comes in all the same, once the gravel is down. */
+    @Test void seesLavaBesideWhatIsGoingToFall() {
+        Sketch world = Sketch.inTheAir().box(0, 0, 0, 4, 9, 4, '#').box(2, 3, 2, 2, 5, 2, 'v');
+        assertTrue(!RouteSearch.holdsBack(world, 2, 2, 2, Terrain.LAVA));
+        for (int y = 3; y <= 5; y++) assertTrue(RouteSearch.holdsBack(new Sketch('.').box(0, 0, 0, 4, 9, 4, '#').box(2, 3, 2, 2, 5, 2, 'v').set(3, y, 2, 'L'), 2, 2, 2, Terrain.LAVA), "at " + y);
+        assertTrue(!RouteSearch.holdsBack(world.set(3, 6, 2, 'L'), 2, 2, 2, Terrain.LAVA), "above all of it nothing has moved");
+    }
+
+    /** Three points of damage for each of these ledges. One is nothing much, and four of them kill whoever has eleven. */
+    @Test void addsUpWhatFallsDo() {
+        Sketch stairs = Sketch.inTheAir();
+        for (int ledge = 0; ledge < 4; ledge++) stairs.box(ledge * 3, 0, -1, ledge * 3 + 2, 30 - ledge * 6, 1, 'B');
+        stairs.box(-1, 0, -1, -1, 40, 1, 'B').box(12, 0, -1, 12, 40, 1, 'B').box(0, 0, -2, 11, 40, -2, 'B').box(0, 0, 2, 11, 40, 2, 'B');
+        Goal bottom = Goal.at(11, 13, 0);
+        Rules careless = new Rules(false, 0, 20, false);
+        assertEquals(Status.FOUND, search(stairs, bottom, careless.with(new Harm(20, 3, 1, 0, false, false)), 0, 31, 0).status());
+        assertEquals(Status.UNREACHABLE, search(stairs, bottom, careless.with(new Harm(14, 3, 1, 0, false, false)), 0, 31, 0).status());
+        assertEquals(Status.FOUND, search(stairs, Goal.at(5, 25, 0), careless.with(new Harm(14, 3, 1, 0, false, false)), 0, 31, 0).status());
+    }
+
     @Test void takingItsTimeFindsNoWorseAWayAndHurryingStillArrives() {
         Sketch world = plain().box(10, 1, -14, 11, 3, 20, '#').box(25, 1, -20, 26, 3, 14, '#').box(40, 1, -14, 41, 3, 20, '#');
         Goal goal = Goal.at(55, 1, 0);

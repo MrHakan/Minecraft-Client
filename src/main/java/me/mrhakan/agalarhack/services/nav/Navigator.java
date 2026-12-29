@@ -132,6 +132,8 @@ public final class Navigator {
     private static final double OPEN = 5;
     /** How much of it is given in to just now. It grows little by little, or one would run from side to side whenever a tree goes by. */
     private double given;
+    /** Less than this is not worth looking whether there is room for it. */
+    private static final double LEAST_GIVEN = 0.1;
     /** One gets where one is making for only slowly, and before that it is somewhere else again. So the further off it is, in blocks, the more is made of it. */
     private static final double SLOWLY = 5;
     private int mood, wary;
@@ -203,6 +205,8 @@ public final class Navigator {
         blamed.forget();
         times.clear();
         lessons.forget();
+        headway.begin();
+        asked = false;
         // Whoever is after something that moves keeps to their line, or they would swing from side to side with every step it takes.
         if (!wishes.get().natural()) whim = Whim.NONE;
         else if (!on || whim == Whim.NONE) whim = new Whim(chance.nextLong());
@@ -474,7 +478,8 @@ public final class Navigator {
             int cell = now.at(to.x(), to.y(), to.z());
             most = Math.max(most, harm().fall(from.floorY() - to.floorY() + (to.move() == Move.LEAP ? Harm.HOP : 0), to.rise() > 0 || (cell & Terrain.WATER) != 0 ? cell : now.at(to.x(), to.y() - 1, to.z())));
         }
-        return most;
+        // It was worth it with the health there was then.
+        return harm().affords(most) ? most : 0;
     }
 
     /**
@@ -831,7 +836,28 @@ public final class Navigator {
     /** Lets go of whatever was being dug, without giving up the journey. */
     public void hold() { hands.stopDigging(); }
 
-    public void worldChanged() { stop(); BlockTraits.forget(); passed.forget(); }
+    /** @param why what to say to whoever is on the way, or null when there is nobody to say it to */
+    public void worldChanged(String why) {
+        if (active() && why != null) end(State.FAILED, why); else stop();
+        BlockTraits.forget();
+        passed.forget();
+    }
+
+    private final Headway headway = new Headway();
+    /** Whether the goal has been looked at from its own side. */
+    private boolean asked;
+    /** Why there is no use in going on, when a stretch does not get to the goal, or null. Whoever digs and builds can go on for ever. */
+    private String hopeless(Route stretch) {
+        if (stretch.complete() || gasping || burning) return null;
+        Step end = stretch.end();
+        if (!asked && !goal.places().isEmpty()) {
+            LiveTerrain ground = map();
+            int[] place = goal.places().getFirst();
+            asked = (ground.at(place[0], place[1], place[2]) & Terrain.UNKNOWN) == 0;
+            if (asked && Walled.in(ground, goal, rules(), mc.player.getBlockX(), mc.player.getBlockY(), mc.player.getBlockZ())) return "there is no way there";
+        }
+        return headway.goesOn(goal.estimate(end.x(), end.y(), end.z())) ? null : "no way there was to be found";
+    }
 
     private void halt() {
         if (active()) hands.letGo();
@@ -870,6 +896,9 @@ public final class Navigator {
         if (mc.player == null || mc.level != world || !mc.player.isAlive()) { end(State.FAILED, "the journey was cut short"); return; }
         // At an open chest or in a paused game. The route is still good afterwards.
         if (OpenScreens.stops(mc)) { hands.stopDigging(); return; }
+        // Nobody walks with their wings spread or on somebody else's back. The first will be over by itself, and from the second one gets off.
+        if (mc.player.isFallFlying() && !mc.player.isInWater() && !mc.player.onGround()) { hands.stopDigging(); return; }
+        if (mc.player.isPassenger()) { hands.stopDigging(); PlayerInputOverrides.hold(Key.SNEAK); return; }
         hands.beginTick();
         try {
             now = survey();
@@ -895,7 +924,7 @@ public final class Navigator {
         int spare = preferences.build() ? Math.min(tools.spareBlocks(), 256) : 0;
         boolean canSprint = mc.player.getFoodData().getFoodLevel() > 6 || mc.player.getAbilities().mayfly;
         takePace(canSprint && preferences.sprint());
-        RouteSearch.Rules rules = new RouteSearch.Rules(preferences.dig(), spare, preferences.maxDrop(), preferences.leap() && canSprint).with(harm()).carried(afloat(), (int) (mc.player.maxUpStep() * 16)).running(running);
+        RouteSearch.Rules rules = new RouteSearch.Rules(preferences.dig(), spare, preferences.maxDrop(), preferences.leap() && canSprint && preferences.sprint()).with(harm()).carried(afloat(), (int) (mc.player.maxUpStep() * 16)).running(running);
         // Whoever is after air already goes for the nearest there is, however far.
         return gasping || needsNoAir() ? rules.holding(Integer.MAX_VALUE) : rules;
     }
@@ -995,6 +1024,8 @@ public final class Navigator {
                 search = null;
                 drifted = 0;
                 if (burning && (!route.complete() || route.cost() > TO_WATER)) { letBurn(); return; }
+                String why = hopeless(route);
+                if (why != null) { end(State.FAILED, why); return; }
                 index = 1;
                 farthest = 0;
                 stepTicks = 0;
@@ -1052,6 +1083,8 @@ public final class Navigator {
             case RUNNING -> { }
             case UNREACHABLE -> { ahead = null; aheadTried = true; }
             case FOUND, PARTIAL -> {
+                String why = hopeless(ahead.route());
+                if (why != null) { end(State.FAILED, why); return; }
                 // What has been walked is dropped, so a journey of any length stays a short list.
                 List<Step> left = route.steps().subList(index - 1, route.steps().size());
                 route = new Route(left, false, 0).then(ahead.route());
@@ -1070,6 +1103,7 @@ public final class Navigator {
         List<Step> steps = route.steps();
         for (int i = Math.min(index + 4, steps.size() - 1); i >= index; i--) if (isAt(steps.get(i), i > 0 ? steps.get(i - 1) : null)) { reached(i); break; }
         lookAhead();
+        if (!active()) return;
         steps = route.steps();
         if (index >= steps.size()) { finish(steps.getLast()); return; }
 
@@ -1328,11 +1362,11 @@ public final class Navigator {
         boolean run = !careful || at.distanceTo(middle(aim)) > 2.5;
         double x = aim.x() + 0.5, z = aim.z() + 0.5, long_ = Math.hypot(x - at.x, z - at.z);
         // Over open ground nobody keeps to a line, or takes the same one twice.
-        if (run && !careful && hands.natural() && long_ > OPEN) {
+        if (run && !careful && hands.natural() && long_ > OPEN && !abyss(to)) {
             double more = 1 + long_ / SLOWLY, east = whim.x(x, z) * more, south = whim.z(x, z) * more;
-            double most = Math.min(1, given + 0.05);
+            double most = Math.min(1, Math.max(given, LEAST_GIVEN) + 0.05);
             given = 0;
-            for (double share = most; share > 0.1; share -= 0.15) if (sweep(at, aim, x + east * share, z + south * share, worst + 2)) { given = share; break; }
+            for (double share = most; share > LEAST_GIVEN; share -= 0.15) if (sweep(at, aim, x + east * share, z + south * share, worst + 2)) { given = share; break; }
             x += east * given;
             z += south * given;
         } else given = Math.max(0, given - 0.05);

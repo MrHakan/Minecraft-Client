@@ -34,6 +34,7 @@ class LessonsTest {
     /** @param took is given what all of it cost, and how many cells were looked at */
     private static int stretches(Terrain world, int view, Remembered<Boolean> passed, Goal goal, int x, int y, int z, int most, Whim whim, double[] took) {
         Lessons lessons = passed == null ? null : new Lessons();
+        Headway headway = new Headway();
         for (int stretch = 1; stretch <= most; stretch++) {
             Seen seen = new Seen(world, view, passed);
             seen.cx = x >> 4;
@@ -47,6 +48,8 @@ class LessonsTest {
             if (search.status() == Status.FOUND) return stretch;
             Route.Step end = search.route().end();
             x = end.x(); y = end.y(); z = end.z();
+            // What the navigator gives up over would be a way that it does not find.
+            if (passed != null && (!headway.goesOn(goal.estimate(x, y, z)) || headway.aimless() > Headway.MOST_AIMLESS / 2)) return fail("nearly took it for hopeless in stretch " + stretch + " at " + x + " " + z);
         }
         return -1;
     }

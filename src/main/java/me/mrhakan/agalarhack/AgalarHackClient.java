@@ -167,8 +167,12 @@ public class AgalarHackClient implements ClientModInitializer {
         EVENTS.subscribe(ClientEvents.ClientTick.class, "harvester", 44, event -> harvester.tick());
         EVENTS.subscribe(ClientEvents.ClientTick.class, "navigator", 43, event -> navigator.tick());
         EVENTS.subscribe(ClientEvents.ChunkUnloaded.class, "navigator-passed", 0, event -> navigator.leaves(event.chunk()));
-        EVENTS.subscribe(ClientEvents.WorldChanged.class, "navigator-world", 90, event -> { harvester.stop(); flyer.stop(); navigator.worldChanged(); });
-        EVENTS.subscribe(ClientEvents.Disconnected.class, "navigator-disconnect", 90, event -> { harvester.stop(); flyer.stop(); navigator.worldChanged(); });
+        EVENTS.subscribe(ClientEvents.WorldChanged.class, "navigator-world", 90, event -> {
+            // Whoever is on the way somewhere is told why they are not any more.
+            String why = event.ready() ? "you are in another world now" : "you died";
+            harvester.cutShort(why); flyer.stop(); navigator.worldChanged(why);
+        });
+        EVENTS.subscribe(ClientEvents.Disconnected.class, "navigator-disconnect", 90, event -> { harvester.stop(); flyer.stop(); navigator.worldChanged(null); });
         EVENTS.subscribe(ClientEvents.WorldChanged.class, "autogrind-world", 100, event -> grind.worldChanged());
         EVENTS.subscribe(ClientEvents.Disconnected.class, "autogrind-disconnect", 100, event -> grind.reset());
         var look = services.register(me.mrhakan.agalarhack.services.LookController.class,

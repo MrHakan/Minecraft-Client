@@ -10,6 +10,7 @@ import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.EmptyBlockGetter;
+import net.minecraft.world.level.block.AbstractCauldronBlock;
 import net.minecraft.world.level.block.BaseFireBlock;
 import net.minecraft.world.level.block.BasePressurePlateBlock;
 import net.minecraft.world.level.block.BigDripleafBlock;
@@ -18,11 +19,14 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.BrittleIceBlock;
 import net.minecraft.world.level.block.CactusBlock;
 import net.minecraft.world.level.block.CampfireBlock;
+import net.minecraft.world.level.block.ComposterBlock;
 import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.Fallable;
 import net.minecraft.world.level.block.FenceGateBlock;
 import net.minecraft.world.level.block.HayBlock;
 import net.minecraft.world.level.block.HoneyBlock;
+import net.minecraft.world.level.block.HopperBlock;
+import net.minecraft.world.level.block.IceBlock;
 import net.minecraft.world.level.block.LavaCauldronBlock;
 import net.minecraft.world.level.block.MagmaBlock;
 import net.minecraft.world.level.block.PotentSulfurBlock;
@@ -45,7 +49,8 @@ final class BlockTraits {
     static final int PORTAL = 1 << 21;
     /** Water beside farmland. Not a trait of the block but of where it is; see {@link LiveTerrain}. */
     static final int WATERS_FIELD = 1 << 22;
-    private static final int KNOWN = 1 << 30;
+    /** No block is all of this at once. */
+    private static final int NOT_YET = -1;
 
     /** What the world is made of before anyone builds in it. Anything else is taken to be somebody's. */
     private static final List<TagKey<Block>> NATURAL = List.of(BlockTags.BASE_STONE_OVERWORLD, BlockTags.BASE_STONE_NETHER,
@@ -58,7 +63,8 @@ final class BlockTraits {
             Blocks.END_STONE, Blocks.SMOOTH_BASALT, Blocks.CALCITE, Blocks.AMETHYST_BLOCK, Blocks.DRIPSTONE_BLOCK, Blocks.SOUL_SAND,
             Blocks.SOUL_SOIL, Blocks.DIRT_PATH, Blocks.SCULK, Blocks.CRIMSON_STEM, Blocks.WARPED_STEM, Blocks.SHROOMLIGHT,
             Blocks.BROWN_MUSHROOM_BLOCK, Blocks.RED_MUSHROOM_BLOCK, Blocks.MUSHROOM_STEM, Blocks.SULFUR, Blocks.CINNABAR,
-            Blocks.MANGROVE_ROOTS, Blocks.MUDDY_MANGROVE_ROOTS);
+            Blocks.MANGROVE_ROOTS, Blocks.MUDDY_MANGROVE_ROOTS, Blocks.BAMBOO, Blocks.BAMBOO_SAPLING, Blocks.CHORUS_PLANT, Blocks.CHORUS_FLOWER,
+            Blocks.LILY_PAD, Blocks.SEA_PICKLE, Blocks.AZALEA, Blocks.FLOWERING_AZALEA);
 
     private static int[] known = new int[0];
 
@@ -66,10 +72,13 @@ final class BlockTraits {
 
     static int of(BlockState state) {
         int id = Block.getId(state);
-        if (id >= known.length) known = Arrays.copyOf(known, Math.max(id + 1, Block.BLOCK_STATE_REGISTRY.size()));
-        int traits = known[id];
-        if (traits == 0) known[id] = traits = read(state) | KNOWN;
-        return traits & ~KNOWN;
+        if (id >= known.length) {
+            int from = known.length;
+            known = Arrays.copyOf(known, Math.max(id + 1, Block.BLOCK_STATE_REGISTRY.size()));
+            Arrays.fill(known, from, known.length, NOT_YET);
+        }
+        if (known[id] == NOT_YET) known[id] = read(state);
+        return known[id];
     }
 
     /** Tags arrive from the server, so what was worked out under one server's is not kept for the next. */
@@ -133,6 +142,9 @@ final class BlockTraits {
         var shape = state.getCollisionShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO);
         if (shape.isEmpty()) return traits;
         if (!natural(state)) traits |= BUILT;
+        if (block instanceof IceBlock) traits |= MELTS;
+        // Hollow, with a rim as high as a block: whoever treads on it is in it, and does not get out again without a jump.
+        if (block instanceof AbstractCauldronBlock || block instanceof ComposterBlock || block instanceof HopperBlock) return traits | OBSTACLE | FULL;
         AABB box = shape.bounds();
         // Something thinner than the player is neither a floor nor a way through.
         if (box.minX > 0.26 || box.minZ > 0.26 || box.maxX < 0.74 || box.maxZ < 0.74) return traits | OBSTACLE | FULL;
@@ -143,7 +155,6 @@ final class BlockTraits {
 
     private static boolean natural(BlockState state) {
         for (TagKey<Block> tag : NATURAL) if (state.is(tag)) return true;
-        return ALSO_NATURAL.contains(state.getBlock()) || BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath().endsWith("_ore")
-                || state.getDestroySpeed(EmptyBlockGetter.INSTANCE, BlockPos.ZERO) == 0;
+        return ALSO_NATURAL.contains(state.getBlock()) || BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath().endsWith("_ore");
     }
 }

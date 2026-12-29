@@ -97,6 +97,8 @@ public final class RouteSearch {
     private double[] spent = new double[4096], left = new double[4096];
     /** What it costs to be in a cell, whatever move leads there. It takes some looking about, so it is worked out once. */
     private double[] extra = new double[4096];
+    /** How much the way there hurts altogether. Each fall by itself may be nothing much, and four of them the end. */
+    private float[] hurt = new float[4096];
     /** Ticks since the last breath. */
     private float[] held = new float[4096];
     private int[] table = new int[16384];
@@ -368,16 +370,17 @@ public final class RouteSearch {
             int cell = terrain.at(tx, ty, tz);
             int stand = stand(tx, ty, tz);
             if (stand != NONE) {
-                double far = fallen + (h - stand) / (double) FULL, hurt = 0;
+                double far = fallen + (h - stand) / (double) FULL, harm = 0, price = 0;
                 if ((cell & WATER) == 0) {
                     int landing = stand > 0 || (cell & CLIMB) != 0 ? cell : terrain.at(tx, ty - 1, tz);
                     // How far is up to the player as long as it is onto something hard. Hay is there to be jumped on.
                     if (cushion(landing) == 0 && (int) (far + 1e-6) > rules.maxDrop()) return;
-                    hurt = rules.harm().price(rules.harm().fall(far, landing)) + (cushion(landing) == BOUNCY ? Costs.BOUNCE : 0);
+                    harm = rules.harm().fall(far, landing);
+                    price = price(harm) + (cushion(landing) == BOUNCY ? Costs.BOUNCE : 0);
                 }
                 // Two blocks are run off like one. From higher up one goes to the edge and looks.
-                boolean runs = how == Move.DROP && cost == Costs.WALK && fallen <= 2 && hurt == 0 && (cell & (WATER | CLIMB)) == 0;
-                offer(how, tx, ty, tz, stand, runs ? pace(tx, ty, tz, cell) + Costs.down(fallen) : cost + Costs.fall(fallen) + 2 + hurt, 0);
+                boolean runs = how == Move.DROP && cost == Costs.WALK && fallen <= 2 && price == 0 && (cell & (WATER | CLIMB)) == 0;
+                offer(how, tx, ty, tz, stand, runs ? pace(tx, ty, tz, cell) + Costs.down(fallen) : cost + Costs.fall(fallen) + 2 + price, 0, harm);
                 return;
             }
             if (!open(cell)) return;
@@ -422,9 +425,9 @@ public final class RouteSearch {
                 if (!clean(cell)) break;
                 if (stand(tx, y - down, tz) != 0 || (cell & CLIMB) != 0) continue;
                 int landing = terrain.at(tx, y - down - 1, tz);
-                double hurt = rules.harm().price(rules.harm().fall(down + Harm.HOP, landing));
+                double harm = rules.harm().fall(down + Harm.HOP, landing);
                 if (down > rules.maxDrop()) break;
-                offer(Move.LEAP, tx, y - down, tz, 0, Costs.SPRINT * far + Costs.LEAP + (down > 1 ? Costs.LEAP_DOWN : 0) + risk + hurt, 0);
+                offer(Move.LEAP, tx, y - down, tz, 0, Costs.SPRINT * far + Costs.LEAP + (down > 1 ? Costs.LEAP_DOWN : 0) + risk + price(harm), 0, harm);
                 // One down is as good as across. Two down may be the bottom of what is to be got across, with no way out again.
                 if (down <= 1) return;
                 break;
@@ -504,6 +507,8 @@ public final class RouteSearch {
         if (open(cell)) return 0;
         if (!rules.dig() || (cell & (KEEP | UNSAFE)) != 0) return Costs.INFINITE;
         if (holdsBack(terrain, x, y, z, LAVA | WATER)) return Costs.INFINITE;
+        // On a lake it leaves no more than a hole in the ice. In a tunnel it puts the tunnel under water.
+        if ((cell & MELTS) != 0 && top(terrain.at(x, y - 1, z)) > 0) return Costs.INFINITE;
         int above = terrain.at(x, y + 1, z);
         double cost = terrain.digTicks(x, y, z);
         // What hangs there comes down point first.
@@ -517,7 +522,11 @@ public final class RouteSearch {
     static boolean holdsBack(Terrain terrain, int x, int y, int z, int liquids) {
         int around = terrain.at(x + 1, y, z) | terrain.at(x - 1, y, z) | terrain.at(x, y, z + 1) | terrain.at(x, y, z - 1);
         int above = terrain.at(x, y + 1, z);
-        for (int up = 1; up <= 12 && (above & FALLS) != 0; ) above = terrain.at(x, y + ++up, z);
+        for (int up = 1; up <= 12 && (above & FALLS) != 0; ) {
+            // Once that has come down, what is beside where it was comes in overhead.
+            around |= terrain.at(x + 1, y + up, z) | terrain.at(x - 1, y + up, z) | terrain.at(x, y + up, z + 1) | terrain.at(x, y + up, z - 1);
+            above = terrain.at(x, y + ++up, z);
+        }
         return ((around | above) & liquids) != 0;
     }
 
@@ -560,7 +569,12 @@ public final class RouteSearch {
 
     // ---------------------------------------------------------------- the open list
 
-    private void offer(Move how, int x, int y, int z, int height, double cost, int blocks) {
+    private void offer(Move how, int x, int y, int z, int height, double cost, int blocks) { offer(how, x, y, z, height, cost, blocks, 0); }
+
+    /** What it costs to be hurt this much on top of all that was before. */
+    private double price(double harm) { return harm > 0 && !rules.harm().affords(hurt[from] + harm) ? Costs.INFINITE : rules.harm().price(harm); }
+
+    private void offer(Move how, int x, int y, int z, int height, double cost, int blocks, double harm) {
         if (cost == Costs.INFINITE || Double.isNaN(cost)) return;
         // Kept apart from what the step costs, for it takes no time: under water it would count as holding one's breath.
         double blame = from == NONE ? 0 : terrain.blame(nx[from], ny[from], nz[from], x, y, z);
@@ -578,6 +592,7 @@ public final class RouteSearch {
         if (node == NONE) { node = add(x, y, z); extra[node] = more; }
         spent[node] = total;
         held[node] = (float) breath;
+        hurt[node] = (float) ((from == NONE ? 0 : hurt[from]) + harm);
         parent[node] = from;
         move[node] = (byte) how.ordinal();
         rise[node] = (byte) height;
@@ -627,7 +642,7 @@ public final class RouteSearch {
         nx = Arrays.copyOf(nx, size); ny = Arrays.copyOf(ny, size); nz = Arrays.copyOf(nz, size);
         parent = Arrays.copyOf(parent, size); slot = Arrays.copyOf(slot, size);
         move = Arrays.copyOf(move, size); rise = Arrays.copyOf(rise, size); placed = Arrays.copyOf(placed, size);
-        spent = Arrays.copyOf(spent, size); left = Arrays.copyOf(left, size); extra = Arrays.copyOf(extra, size); held = Arrays.copyOf(held, size);
+        spent = Arrays.copyOf(spent, size); left = Arrays.copyOf(left, size); extra = Arrays.copyOf(extra, size); held = Arrays.copyOf(held, size); hurt = Arrays.copyOf(hurt, size);
         table = new int[size * 4];
         Arrays.fill(table, NONE);
         for (int node = 0; node < count; node++) insert(node);

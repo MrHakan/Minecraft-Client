@@ -57,7 +57,10 @@ public final class FlightGameTest implements FabricClientGameTest {
             if (only.isEmpty() || only.contains("physics")) attempt("flies as the game does", () -> physics(start));
             if (only.isEmpty() || only.contains("far")) attempt("a far journey", () -> far(start));
             if (only.isEmpty() || only.contains("roof")) attempt("out from under a roof, on an elytra that gives out", () -> roof(start));
+            if (only.isEmpty() || only.contains("mine")) attempt("takes off from the bottom of a mine", () -> mine(start));
+            if (only.isEmpty() || only.contains("other")) attempt("comes down when another journey is asked for", () -> another(start));
             if (only.isEmpty() || only.contains("nether")) attempt("through the Nether", this::nether);
+            if (only.isEmpty() || only.contains("void")) attempt("comes back from over nothing at all", this::nothing);
         } finally {
             context.runOnClient(client -> client.options.renderDistance().set(before));
         }
@@ -105,6 +108,8 @@ public final class FlightGameTest implements FabricClientGameTest {
     private String far(BlockPos start) {
         ground(start);
         outfit(true, 400);
+        // Into the pause menu before it takes off, for longer than it waits there for anything. The same count runs in the air.
+        paused = 220;
         String wrong = journey(".goto", start.getX() + 800, start.getZ() + 500, 1800);
         if (wrong != null) return wrong;
         context.waitTicks(30);
@@ -157,6 +162,14 @@ public final class FlightGameTest implements FabricClientGameTest {
         for (; tick < budget && context.computeOnClient(client -> flyer().active() || navigator().active()); tick++) {
             context.waitTick();
             if (context.computeOnClient(client -> client.player.isFallFlying())) flown++;
+            if (paused > 0) {
+                context.runOnClient(client -> client.gui.setScreen(new net.minecraft.client.gui.screens.PauseScreen(true)));
+                context.waitTicks(paused);
+                paused = 0;
+                Flyer.State state = context.computeOnClient(client -> flyer().state());
+                context.runOnClient(client -> client.gui.setScreen(null));
+                if (state != Flyer.State.PREPARING) return "was " + state + " after a while in the pause menu";
+            }
             if (tick % 100 == 99 || tick < 100 && tick % 10 == 0) LOGGER.info("      {}", where());
         }
         float health = context.computeOnClient(client -> client.player.getHealth());
@@ -165,6 +178,81 @@ public final class FlightGameTest implements FabricClientGameTest {
         if (off > 2) return "ended " + Math.round(off) + " blocks off after " + tick + " of " + budget + " ticks, " + where();
         if (flown < from / 4) return "walked it: only " + flown + " ticks in the air";
         return health < 16 ? "lost " + (20 - health) + " health" : null;
+    }
+
+    private int paused;
+
+    /** Forty blocks of rock overhead. The way to the sky is up, and not in all directions. */
+    private String mine(BlockPos start) {
+        ground(start);
+        BlockPos down = new BlockPos(start.getX(), start.getY() - 40, start.getZ());
+        onServer(player -> {
+            for (BlockPos pos : BlockPos.betweenClosed(down.offset(-2, -1, -2), down.offset(2, 3, 2)))
+                player.level().setBlockAndUpdate(pos, pos.getY() == down.getY() - 1 || Math.abs(pos.getX() - down.getX()) == 2 || Math.abs(pos.getZ() - down.getZ()) == 2 || pos.getY() == down.getY() + 3 ? Blocks.STONE.defaultBlockState() : Blocks.AIR.defaultBlockState());
+            player.teleportTo(down.getX() + 0.5, down.getY(), down.getZ() + 0.5);
+        });
+        outfit(false, 400);
+        onServer(player -> player.getInventory().setItem(0, new ItemStack(Items.DIAMOND_PICKAXE)));
+        context.waitTicks(20);
+        context.runOnClient(client -> CommandManager.handleChat(AgalarHackClient.prefix + "goto " + (start.getX() + 700) + " " + start.getZ()));
+        int tick = 0;
+        double aside = 0;
+        while (tick++ < 2000 && context.computeOnClient(client -> flyer().active() && flyer().state() != Flyer.State.FLYING)) {
+            context.waitTick();
+            aside = Math.max(aside, context.computeOnClient(client -> Math.hypot(client.player.getX() - down.getX(), client.player.getZ() - down.getZ())));
+            if (tick % 200 == 0) LOGGER.info("      {}", where());
+        }
+        boolean flies = context.computeOnClient(client -> flyer().state() == Flyer.State.FLYING);
+        LOGGER.info("    out of the mine after {} ticks, {} blocks to the side", tick, Math.round(aside));
+        return !flies ? "did not get into the air, " + where() : null;
+    }
+
+    private String another(BlockPos start) {
+        ground(start);
+        outfit(false, 400);
+        context.runOnClient(client -> CommandManager.handleChat(AgalarHackClient.prefix + "fly " + (start.getX() - 700) + " " + start.getZ()));
+        context.waitFor(client -> flyer().state() == Flyer.State.FLYING && client.player.getY() > 120, 600);
+        context.runOnClient(client -> navigator().ashore("test"));
+        int tick = 0;
+        while (tick++ < 900 && context.computeOnClient(client -> flyer().active() || navigator().active())) context.waitTick();
+        float health = context.computeOnClient(client -> client.player.getHealth());
+        String how = context.computeOnClient(client -> navigator().state() + " " + navigator().problem() + ", " + client.player.getHealth() + " health");
+        LOGGER.info("    down after {} ticks: {}", tick, how);
+        return tick >= 900 ? "was still in the air after " + tick + " ticks" : !how.startsWith("ARRIVED") || health < 16 ? how : null;
+    }
+
+    /** From the island in the End to a point where there is none, with few rockets. Whoever comes down there is gone, with all they have on them. */
+    private String nothing() {
+        onServer(player -> {
+            var end = player.level().getServer().getLevel(Level.END);
+            for (int y = 70; y < 80; y++) for (int dx = -5; dx <= 5; dx++) for (int dz = -5; dz <= 5; dz++)
+                end.setBlockAndUpdate(new BlockPos(60 + dx, y, dz), y == 70 ? Blocks.OBSIDIAN.defaultBlockState() : Blocks.AIR.defaultBlockState());
+            player.teleportTo(end, 60.5, 71, 0.5, Set.of(), 0, 0, true);
+        });
+        context.waitFor(client -> client.level != null && client.level.dimension() == Level.END && client.player != null && around(client, 5), 6000);
+        onServer(player -> {
+            // No dragon, or this would be about something else.
+            List<net.minecraft.world.entity.Entity> present = new ArrayList<>();
+            player.level().getAllEntities().forEach(present::add);
+            for (var entity : present) if (entity != null && !(entity instanceof ServerPlayer)) entity.discard();
+        });
+        outfit(false, 400);
+        onServer(player -> player.getInventory().setItem(21, new ItemStack(Items.FIREWORK_ROCKET, 6)));
+        context.waitTicks(20);
+        context.runOnClient(client -> CommandManager.handleChat(AgalarHackClient.prefix + "fly 620 0"));
+        if (!context.computeOnClient(client -> flyer().active())) return "did not set off: " + context.computeOnClient(client -> flyer().lacking());
+        double furthest = 0;
+        int tick = 0;
+        for (; tick < 3000 && context.computeOnClient(client -> flyer().active() && !client.player.isDeadOrDying()); tick++) {
+            context.waitTick();
+            furthest = Math.max(furthest, context.computeOnClient(client -> client.player.getX()));
+            if (tick % 100 == 99) LOGGER.info("      {}", where());
+        }
+        context.waitTicks(20);
+        String how = where() + ", " + context.computeOnClient(client -> client.player.getHealth() + " health, " + (client.player.onGround() ? "on the ground" : "in the air"));
+        LOGGER.info("    came back from {} blocks out after {} ticks with {} rockets left: {}", Math.round(furthest), tick, count(), how);
+        boolean safe = context.computeOnClient(client -> !client.player.isDeadOrDying() && client.player.onGround() && client.player.getY() > 30);
+        return !safe ? "did not come down on anything: " + how : furthest < 150 ? "never got further than " + furthest : null;
     }
 
     private int count() { return world.getServer().computeOnServer(server -> player().getInventory().countItem(Items.FIREWORK_ROCKET)); }

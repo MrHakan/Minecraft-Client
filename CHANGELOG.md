@@ -26,6 +26,14 @@ publishes the section as the GitHub release notes.
 - **A chat macro that begins with "/" is a command.** `/home` on a key was read out to everybody.
 - **Importing a profile takes nothing but a profile.** A copied theme was taken in too, and emptied the profile of that name. An import no longer takes the place of a profile that is there.
 
+### On the way
+- **It says when there is no way.** To the inside of a closed house, the numbers of a furnace or a place high up in the air, `.goto` built towers and dug about for ever. Now it knows at once when a place is shut in, and gives up when it gets no nearer.
+- **`.fly` does not come down in lava or in the void.** It remembers the last place it could have landed, turns round before the rockets are too few to get back there, and stays inside the border of the world. A pause no longer counts as time in the air.
+- **From the bottom of a mine** it goes up to take off, where it used to dig in any direction. Asked for something else in the air, it comes down first.
+- **What others have built stays whole** also when it breaks at a touch: TNT, slime and honey, scaffolding, repeaters. Bamboo and chorus are no buildings, and are cut.
+- It gets off a horse or out of a boat first, adds up what several falls will hurt, sees lava beside gravel that is about to come down, does not tunnel through ice that turns to water, does not step into cauldrons and hoppers, plans no long jumps with **sprint** off,
+  and says why a journey is over when you die or go through a portal.
+
 ### AutoGrind in trouble
 - **Badly hurt and hungry, it gets something to eat.** With three health or less and no food it used to stand still for ever. It hunts now when that is safe, and otherwise says so and goes on with the work. `.grind run` does the same.
 - **It defends itself while it waits.** In a pause of its own, and after it has said that it needs you, it still fights, eats and gets out of lava. Not in the pause you asked for with `.grind pause`, which works while it waits by itself as well, and not while you are at the keys.
