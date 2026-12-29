@@ -878,6 +878,8 @@ final class SurvivalTasks {
     static final class StorageTask implements TaskRunner.Task {
         final GrindExecutor g; final List<BlockPos> chests; final Map<String, Integer> reserves; int chest;
         final boolean registerBase;
+        /** Whether to be content with what there is room for. */
+        boolean whatFits;
         OpenTask open; String blocked;
         StorageTask(GrindExecutor g, List<BlockPos> chests) { this(g, chests, Map.of()); }
         StorageTask(GrindExecutor g, List<BlockPos> chests, Map<String, Integer> reserves) {
@@ -916,6 +918,7 @@ final class SurvivalTasks {
                     }
                 }
                 if (destination < 0) for (int slot = 0; slot < 27; slot++) if (menu.getSlot(slot).getItem().isEmpty()) { destination = slot; break; }
+                if (destination < 0 && whatFits) continue;
                 if (destination < 0) { blocked = "Storage chest " + (chest + 1) + " is full; free a slot and .grind resume."; return true; }
                 int source = InventoryTransfers.menuSlot(index, InventoryTransfers.PlayerMenuLayout.CHEST);
                 List<ContainerTransferController.Click> clicks = new ArrayList<>();
@@ -1147,14 +1150,21 @@ final class SurvivalTasks {
     static final class EnchantTask implements TaskRunner.Task {
         final GrindExecutor g; final BlockPos table; final BuildTask setup;
         OpenTask open; String blocked; int wait; boolean enchantIssued; ItemGoalTask xpWork; StorageTask xpStorage;
+        /** The level the offer asks for, how much coal is worth carrying about for its own sake, and how much more is dug before it is taken home. */
+        private int level;
+        private static final int COAL = 64, LOAD = 128;
+        /** For how many more ticks to expect back what was in the table when that was closed, by a fight for one. Until the server says so the client has it nowhere, and that is not the same as done. */
+        private int returning;
         EnchantTask(GrindExecutor g, BlockPos table) {
             this.g = g; this.table = table;
             // Table and the 15 shelves live outside the annex to keep its storage passage clear.
             setup = new BuildTask(g, table, SurvivalBlueprint.enchantingArea(), "enchanting area");
         }
-        boolean enchantable(ItemStack s) { return Set.of("netherite_pickaxe", "netherite_axe", "netherite_shovel", "netherite_sword", "netherite_helmet", "netherite_chestplate", "netherite_leggings", "netherite_boots").contains(id(s)) && !s.has(DataComponents.CUSTOM_NAME)
-                && (s.get(DataComponents.ENCHANTMENTS) == null || s.get(DataComponents.ENCHANTMENTS).isEmpty()); }
-        int source() { return g.inventory.findInventory(this::enchantable); }
+        private static final Set<String> PIECES = Set.of("netherite_pickaxe", "netherite_axe", "netherite_shovel", "netherite_sword", "netherite_helmet", "netherite_chestplate", "netherite_leggings", "netherite_boots");
+        private static boolean enchantable(ItemStack s) { return PIECES.contains(id(s)) && !s.has(DataComponents.CUSTOM_NAME) && !s.isEnchanted(); }
+        /** One that is seen to, or that the player has given a name and wants left alone. */
+        static boolean done(ItemStack s) { return PIECES.contains(id(s)) && !enchantable(s); }
+        int source() { return g.inventory.findInventory(EnchantTask::enchantable); }
         EquipmentSlot worn() {
             for (EquipmentSlot slot : new EquipmentSlot[]{EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET})
                 if (enchantable(g.inventory.equipped(slot))) return slot;
@@ -1162,24 +1172,37 @@ final class SurvivalTasks {
         }
         public String name() { return "enchant Netherite gear with level 30 offers"; }
         public boolean satisfied() {
-            return setup.satisfied() && source() < 0 && worn() == null && !g.inventory.transfers().owns(OWNER)
+            return xpWork == null && xpStorage == null && returning == 0 && setup.satisfied() && source() < 0 && worn() == null && !g.inventory.transfers().owns(OWNER)
                     && (!(g.client.player.containerMenu instanceof EnchantmentMenu m) || m.getSlot(0).getItem().isEmpty());
         }
-        public int budgetTicks() { return 180_000; }
+        /** Eight pieces take some 3,540 points of experience, and a piece of coal gives one. */
+        public int budgetTicks() { return 400_000; }
         public boolean tick() {
             blocked = null;
             if (!setup.satisfied()) { boolean result = setup.tick(); blocked = setup.blockedReason(); return result; }
             if (xpStorage != null) {
-                if (!xpStorage.satisfied()) { boolean result = xpStorage.tick(); blocked = xpStorage.blockedReason(); return result; }
+                // Without a chest to be got at, it is thrown away like what does not fit into one.
+                if (!xpStorage.satisfied() && xpStorage.blockedReason() == null) return xpStorage.tick();
+                xpStorage.cancel();
                 xpStorage = null;
             }
             if (xpWork != null) {
-                if (!xpWork.satisfied()) { boolean result = xpWork.tick(); blocked = xpWork.blockedReason(); return result; }
+                if (!xpWork.satisfied() && g.client.player.experienceLevel < level) { boolean result = xpWork.tick(); blocked = xpWork.blockedReason(); return result; }
+                xpWork.cancel();
                 xpWork = null;
-                if (g.items.count("coal") > 64) xpStorage = new StorageTask(g, List.of(table.offset(1, 1, -5)));
+                if (g.items.count("coal") > COAL) {
+                    xpStorage = new StorageTask(g, List.of(table.offset(1, 1, -5)));
+                    xpStorage.whatFits = true;
+                }
                 return true;
             }
             if (g.inventory.transfers().busy()) return true;
+            if (returning > 0 && !(g.client.player.containerMenu instanceof EnchantmentMenu)) { returning = source() < 0 ? returning - 1 : 0; return true; }
+            // Thousands of pieces go into no chest. It was dug for the experience, so what is over is thrown away.
+            if (g.items.count("coal") > COAL && !(g.client.player.containerMenu instanceof EnchantmentMenu)) {
+                int slot = g.inventory.findInventory(s -> id(s).equals("coal") && !s.has(DataComponents.CUSTOM_NAME));
+                if (slot >= 0 && !g.stations.closeOwnedStationMenu()) { g.inventory.transfers().dropSlot(OWNER, PRIORITY, InventoryTransfers.menuSlot(slot), true); return true; }
+            }
             if (!(g.client.player.containerMenu instanceof EnchantmentMenu menu)) {
                 if (g.stations.closeOwnedStationMenu()) return true;
                 EquipmentSlot worn = worn();
@@ -1194,6 +1217,7 @@ final class SurvivalTasks {
             }
             g.stations.ownMenu();
             ItemStack input = menu.getSlot(0).getItem();
+            returning = input.isEmpty() ? 0 : 40;
             if (!input.isEmpty() && !enchantable(input)) {
                 if (!id(input).startsWith("netherite_")) { blocked = "Enchanting station contains an unrelated item."; return true; }
                 g.inventory.transfers().beginClicks(OWNER, PRIORITY, menu.containerId,
@@ -1220,8 +1244,9 @@ final class SurvivalTasks {
             }
             if (menu.costs[2] == 0) { if (++wait > 40) blocked = "Check the clear one-block gap around the 15 bookshelves."; return true; }
             if (g.client.player.experienceLevel < menu.costs[2]) {
+                level = menu.costs[2];
                 g.stations.closeOwnedStationMenu(); open = null;
-                xpWork = new ItemGoalTask(g, "coal", g.items.count("coal") + 32, false);
+                xpWork = new ItemGoalTask(g, "coal", g.items.count("coal") + LOAD, false);
                 // The levels come from mining the ore; coal taken out of storage would give none.
                 xpWork.useStorage = false;
                 return true;
