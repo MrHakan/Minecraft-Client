@@ -5,13 +5,17 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import me.mrhakan.agalarhack.AgalarHackClient;
 import me.mrhakan.agalarhack.module.Module;
 import me.mrhakan.agalarhack.services.ClientServices;
+import me.mrhakan.agalarhack.services.NotificationService;
 import me.mrhakan.agalarhack.services.ThemeService;
+import me.mrhakan.agalarhack.skin.GameSkin;
 import me.mrhakan.agalarhack.ui.Box;
 import me.mrhakan.agalarhack.ui.ClickGuiScreen;
+import me.mrhakan.agalarhack.ui.ClientUiTheme;
 import me.mrhakan.agalarhack.ui.GrindScreen;
 import me.mrhakan.agalarhack.ui.HudEditorScreen;
 import me.mrhakan.agalarhack.ui.PanelsGuiScreen;
@@ -26,12 +30,19 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.LoadingOverlay;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Difficulty;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.presets.WorldPresets;
@@ -41,8 +52,8 @@ import net.minecraft.world.level.levelgen.presets.WorldPresets;
  * where it is tightest.
  *
  * <p>What a game can say by itself about whether that is crowded: no name is cut off, the widgets of the HUD do not lie on
- * each other, and the foot of the window has room for every description there is. The rest is for a person, and the pictures
- * are kept for that.
+ * each other or on anything the game or the theme has on its own HUD, and the foot of the window has room for every
+ * description there is. The rest is for a person, and the pictures are kept for that.
  */
 public final class InterfaceTourGameTest implements FabricClientGameTest {
     /** What somebody who plays with this client has on. */
@@ -52,6 +63,8 @@ public final class InterfaceTourGameTest implements FabricClientGameTest {
     private record Size(int width, int height, int scale) {
         String slug() { return width / scale + "x" + height / scale; }
     }
+
+    private static final String LIGHT = "Light";
 
     /** The widgets that are there all the time. The others come and go. */
     private static final List<String> WIDGETS = List.of("branding", "modules", "info", "radar", "keystrokes");
@@ -75,8 +88,13 @@ public final class InterfaceTourGameTest implements FabricClientGameTest {
         List<String> only = List.of(System.getProperty("agalarhack.tour", "").replace('_', ' ').split(","));
         List<String> looks = new ArrayList<>(List.of(ThemeService.DEFAULT));
         for (ThemeService.Style style : ThemeService.Style.values()) if (style != ThemeService.Style.TILE) looks.add(style.title);
+        // Dark on light, unlike all of these.
+        looks.add(LIGHT);
         List<String> failures = new ArrayList<>();
         boolean country = Boolean.getBoolean("agalarhack.tour.country");
+        // For whoever is at work on the HUD: -Dagalarhack.tour.screens=hud leaves out all the others.
+        String some = System.getProperty("agalarhack.tour.screens", "");
+        if (!some.isEmpty()) screens.keySet().retainAll(List.of(some.split(",")));
         var builder = context.worldBuilder();
         if (country) builder = builder.setUseConsistentSettings(false).adjustSettings(InterfaceTourGameTest::generated);
         try (TestSingleplayerContext world = builder.create()) {
@@ -92,6 +110,10 @@ public final class InterfaceTourGameTest implements FabricClientGameTest {
             });
             context.waitTicks(40);
             quiet(context);
+            for (String boss : List.of("wither", "dragon")) {
+                world.getServer().runCommand("bossbar add " + boss + " \"The " + boss + "\"");
+                world.getServer().runCommand("bossbar set " + boss + " value 60");
+            }
             context.runOnClient(client -> { for (String name : USUAL) module(name).setToggled(true, false); });
             for (String look : looks) {
                 if (!only.getFirst().isEmpty() && !only.contains(look)) continue;
@@ -100,7 +122,7 @@ public final class InterfaceTourGameTest implements FabricClientGameTest {
                 context.waitTicks(5);
                 context.waitFor(client -> !(client.gui.overlay() instanceof LoadingOverlay), 1200);
                 List<Size> sizes = country ? List.of(new Size(960, 540, 2)) : look.equals(ThemeService.DEFAULT) ? List.of(new Size(1280, 720, 2), new Size(1280, 960, 4), new Size(960, 540, 2), new Size(1280, 720, 1))
-                        : List.of(new Size(960, 540, 2), new Size(1280, 960, 4));
+                        : look.equals(LIGHT) ? List.of(new Size(960, 540, 2)) : List.of(new Size(960, 540, 2), new Size(1280, 960, 4));
                 for (Size size : sizes) {
                     context.runOnClient(client -> {
                         client.gui.setScreen(null);
@@ -113,7 +135,9 @@ public final class InterfaceTourGameTest implements FabricClientGameTest {
                             Math.min(640, client.getWindow().getGuiScaledWidth() - 8) - 16));
                     if (lines > 4) failures.add(look + ", " + size.slug() + ": a description takes " + lines + " lines, and the foot of a window has four");
                     quiet(context);
-                    screens.forEach((name, screen) -> {
+                    if (!country) crowd(context, world, look + ", " + size.slug(), failures);
+                    if (!country && size == sizes.getFirst()) hides(context, look, failures);
+                    if (!look.equals(LIGHT)) screens.forEach((name, screen) -> {
                         context.runOnClient(client -> client.gui.setScreen(screen.apply(client)));
                         context.waitTicks(8);
                         String wrong = context.computeOnClient(client -> client.gui.screen() == null ? widgetsOverEachOther(client) : VisualAcceptanceGameTest.textsCutOff(client));
@@ -185,6 +209,112 @@ public final class InterfaceTourGameTest implements FabricClientGameTest {
         context.waitTicks(2);
     }
 
+    // ----------------------------------------------------------------------------------- in a fight
+
+    /**
+     * Everything on the screen at once: armour, a shield, effects, two bosses, a level, and the client's own widgets. Then with people
+     * talking, with notices, in creative and with the HUD in another size, because each of these puts something else in the way.
+     */
+    private static void crowd(ClientGameTestContext context, TestSingleplayerContext world, String where, List<String> failures) {
+        player(world, player -> {
+            player.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.NETHERITE_HELMET));
+            player.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.NETHERITE_CHESTPLATE));
+            player.setItemSlot(EquipmentSlot.LEGS, new ItemStack(Items.NETHERITE_LEGGINGS));
+            player.setItemSlot(EquipmentSlot.FEET, new ItemStack(Items.NETHERITE_BOOTS));
+            player.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
+            player.setExperienceLevels(30);
+            player.setHealth(20);
+            for (var effect : List.of(MobEffects.SPEED, MobEffects.HASTE, MobEffects.UNLUCK)) player.addEffect(new MobEffectInstance(effect, 6000));
+        });
+        for (String boss : List.of("wither", "dragon")) world.getServer().runCommand("bossbar set " + boss + " players @a");
+        context.runOnClient(client -> module("SessionTimer").setToggled(true, false));
+        // Until the name of what is in hand has gone again.
+        context.waitTicks(50);
+        quiet(context);
+        look(context, where, "fight", failures);
+        if (where.startsWith(ThemeService.DEFAULT) || where.startsWith(LIGHT)) {
+            List<String> faint = context.computeOnClient(client -> HudView.of(client).unreadable(drawn -> drawn.ours() && USUAL.stream().noneMatch(drawn.text()::contains), ClientUiTheme.SIDEBAR, 4.5));
+            if (!faint.isEmpty()) failures.add(where + ": cannot be read on their ground: " + faint);
+        }
+        context.runOnClient(client -> { for (int i = 1; i <= 8; i++) client.player.sendSystemMessage(Component.literal("<Friend> message number " + i + " to be read")); });
+        look(context, where, "chat", failures);
+        quiet(context);
+        context.runOnClient(client -> { for (int i = 1; i <= 2; i++) ClientServices.require(NotificationService.class).publish(NotificationService.Type.INFO, "Fullbright enabled, notice " + i); });
+        look(context, where, "notices", failures);
+        context.runOnClient(client -> ClientServices.require(NotificationService.class).clear());
+        for (double scale : new double[] { 1.5, 0.75 }) {
+            scale(context, scale);
+            look(context, where, "scale-" + scale, failures);
+        }
+        scale(context, 1);
+        player(world, player -> player.setGameMode(GameType.CREATIVE));
+        context.waitTicks(15);
+        quiet(context);
+        look(context, where, "creative", failures);
+        player(world, player -> {
+            player.setGameMode(GameType.SURVIVAL);
+            for (EquipmentSlot slot : EquipmentSlot.values()) if (slot != EquipmentSlot.MAINHAND) player.setItemSlot(slot, ItemStack.EMPTY);
+            player.removeAllEffects();
+            player.setExperienceLevels(0);
+        });
+        for (String boss : List.of("wither", "dragon")) world.getServer().runCommand("bossbar set " + boss + " players");
+        context.runOnClient(client -> module("SessionTimer").setToggled(false, false));
+        context.waitTicks(15);
+        quiet(context);
+    }
+
+    /** What the HUD is not to be seen with, and what is on its way out of it. */
+    private static void hides(ClientGameTestContext context, String look, List<String> failures) {
+        String drawn = context.computeOnClient(client -> {
+            StringBuilder wrong = new StringBuilder();
+            client.debugEntries.setOverlayVisible(true);
+            if (!HudView.of(client).ours().isEmpty()) wrong.append("; on the debug screen");
+            client.gui.setScreen(new HudEditorScreen(null));
+            if (HudView.of(client).ours().isEmpty()) wrong.append("; not in the editor while the debug screen is on");
+            client.debugEntries.setOverlayVisible(false);
+            client.gui.hud.toggle();
+            client.gui.setScreen(new InventoryScreen(client.player));
+            if (!HudView.of(client).ours().isEmpty()) wrong.append("; hidden, but back behind the inventory");
+            client.gui.hud.toggle();
+            // The colour of a module as a number, on a window that is pale in one of the themes.
+            client.gui.setScreen(new ClickGuiScreen(module("ESP")));
+            List<String> faint = HudView.ofScreen(client).unreadable(text -> text.text().startsWith("\"#"), ClientUiTheme.BACKGROUND, 4.5);
+            if (!faint.isEmpty()) wrong.append("; cannot be read in the settings: ").append(faint);
+            client.gui.setScreen(null);
+            return wrong.toString();
+        });
+        if (!drawn.isEmpty()) failures.add(look + ": the HUD" + drawn);
+        context.waitTicks(5);
+        context.runOnClient(client -> module("Fullbright").setToggled(false, false));
+        context.waitTicks(1);
+        if (!context.computeOnClient(client -> HudView.of(client).says("Fullbright"))) failures.add(look + ": a module that was switched off is gone from the list at once");
+        context.waitTicks(40);
+        if (context.computeOnClient(client -> HudView.of(client).says("Fullbright"))) failures.add(look + ": a module that was switched off stays in the list");
+        context.runOnClient(client -> module("Fullbright").setToggled(true, false));
+        context.waitTicks(20);
+        quiet(context);
+    }
+
+    private static void look(ClientGameTestContext context, String where, String scene, List<String> failures) {
+        context.waitTicks(3);
+        String at = where + ", " + scene;
+        List<String> covered = context.computeOnClient(client -> HudView.of(client).covered(GameSkin.worn()));
+        if (!covered.isEmpty()) failures.add(at + ": on top of each other:\n    " + String.join("\n    ", covered));
+        context.takeScreenshot("tour-" + at.toLowerCase(Locale.ROOT).replace(", ", "-").replace(' ', '-'));
+    }
+
+    private static void scale(ClientGameTestContext context, double scale) {
+        context.runOnClient(client -> {
+            ThemeService.Theme theme = ClientServices.require(ThemeService.class).current();
+            theme.hudScale = scale;
+            ClientUiTheme.apply(theme);
+        });
+    }
+
+    private static void player(TestSingleplayerContext world, Consumer<ServerPlayer> change) {
+        world.getServer().runOnServer(server -> change.accept(server.getPlayerList().getPlayers().getFirst()));
+    }
+
     private static String widgetsOverEachOther(Minecraft client) {
         var registry = ClientServices.require(HudRegistry.class);
         var layout = AgalarHackClient.HUD_LAYOUT;
@@ -195,8 +325,12 @@ public final class InterfaceTourGameTest implements FabricClientGameTest {
             places.put(id, new Box(layout.resolveX(id, width, size.width()), layout.resolveY(id, height, size.height()), size.width(), size.height()));
         }
         List<String> over = new ArrayList<>();
+        // Only in the smallest window may there be no room for one of them, and then it is not drawn at all.
+        List<String> missing = WIDGETS.stream().filter(id -> layout.drawnAt(id) == null).toList();
+        if (width >= 480 && !missing.isEmpty()) over.add("not to be seen at all: " + missing);
         for (int i = 0; i < WIDGETS.size(); i++) {
             for (int j = 0; j < i; j++) {
+                if (missing.contains(WIDGETS.get(i)) || missing.contains(WIDGETS.get(j))) continue;
                 Box a = places.get(WIDGETS.get(i)), b = places.get(WIDGETS.get(j));
                 if (a.x() < b.right() && b.x() < a.right() && a.y() < b.bottom() && b.y() < a.bottom()) over.add(WIDGETS.get(j) + " " + b + " and " + WIDGETS.get(i) + " " + a);
             }

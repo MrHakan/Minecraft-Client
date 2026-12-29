@@ -1,5 +1,6 @@
 package me.mrhakan.agalarhack.gametest;
 
+import java.lang.ref.WeakReference;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -31,6 +32,7 @@ import net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen;
 import net.minecraft.client.gui.screens.options.OptionsScreen;
 import net.minecraft.client.gui.screens.options.VideoSettingsScreen;
 import net.minecraft.client.gui.screens.worldselection.SelectWorldScreen;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
@@ -120,6 +122,7 @@ public class SkinGameTest implements FabricClientGameTest {
         show("servers", client -> new JoinMultiplayerScreen(new TitleScreen()));
         context.runOnClient(client -> client.gui.setScreen(new TitleScreen()));
 
+        WeakReference<ClientLevel> left;
         try (TestSingleplayerContext world = context.worldBuilder().create()) {
             world.getConnection().waitForChunksRender();
             world.getServer().runOnServer(server -> {
@@ -149,7 +152,11 @@ public class SkinGameTest implements FabricClientGameTest {
             show("theme", client -> new ThemeScreen(new ClickGuiScreen()));
             show("hud-editor", client -> new HudEditorScreen(null));
             context.runOnClient(client -> { client.gui.setScreen(null); AgalarHackClient.moduleManager.getModule("Fullbright").toggle(); });
+            left = context.computeOnClient(client -> new WeakReference<>(client.level));
         }
+        // A map that remembers what it is a map of can keep a whole world from being forgotten.
+        for (int i = 0; i < 20 && left.get() != null; i++) { System.gc(); context.waitTicks(5); }
+        check(left.get() == null, theme + ": the world is still in memory after it was left");
     }
 
     /** The menu where there is least room for it. Only a skin that is worn brings its own font, so a preview does not show this. */
