@@ -1132,14 +1132,21 @@ public final class NewModulesGameTest implements FabricClientGameTest {
             return height < 0.99 ? "dropped off the edge" : far < 0.4 ? "did not get to the edge, so this shows nothing" : null;
         });
 
-        compare("CrystalAura", () -> {
+        check("CrystalAura", () -> {
             arena(true);
             mob(5);
             give(Items.END_CRYSTAL, 32);
             set("CrystalAura", "maxSelfDamage", 12.0);
             set("CrystalAura", "rotation", "CLIENT");
-        }, () -> fight(80), (off, on) -> off > 15 && on == 0);
-        set("CrystalAura", "rotation", "NONE");
+        }, () -> {
+            int tick = 0;
+            while (tick++ < 100 && fight(1) > 0) { }
+            int used = 32 - carried(Items.END_CRYSTAL);
+            set("CrystalAura", "rotation", "NONE");
+            LOGGER.info("    CrystalAura, turning to everything: {} ticks and {} crystals", tick, used);
+            // Turning to the next place instead of the crystal that stands there, it filled the floor with them first.
+            return tick > 100 ? "did not get the husk in a hundred ticks" : used > 6 ? "put down " + used + " crystals before it hit any" : null;
+        });
 
         guarded("PlayerAlerts tells of leaving alone", () -> {
             reset();

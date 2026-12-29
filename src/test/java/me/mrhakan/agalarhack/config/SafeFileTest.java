@@ -39,4 +39,10 @@ class SafeFileTest {
         assertEquals("{broken", Files.readString(kept));
         assertTrue(kept.getFileName().toString().startsWith("some.json.broken-"));
     }
+
+    @Test void saysWhatWentWrongInWords() {
+        assertEquals("No space left on device", SafeFile.why(new java.nio.file.FileSystemException("/a/b", null, "No space left on device")));
+        assertEquals("access denied", SafeFile.why(new java.nio.file.AccessDeniedException("/a/b")));
+        assertEquals("Config exceeds 5 bytes", SafeFile.why(new IOException("Config exceeds 5 bytes")));
+    }
 }

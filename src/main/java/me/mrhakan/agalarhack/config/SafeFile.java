@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
 import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.FileSystemException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -41,5 +42,11 @@ public final class SafeFile {
     /** Keeps a file that cannot be read under another name, so that nothing is written over it. Returns where it is now. */
     public static Path putAside(Path path) throws IOException {
         return Files.move(path, path.resolveSibling(path.getFileName() + ".broken-" + System.currentTimeMillis()), StandardCopyOption.REPLACE_EXISTING);
+    }
+
+    /** What went wrong, for a player to read. The game's message for it is mostly two paths and an arrow. */
+    public static String why(Exception failure) {
+        if (!(failure instanceof FileSystemException file)) return failure.getMessage();
+        return file.getReason() != null ? file.getReason() : file.getClass().getSimpleName().replace("Exception", "").replaceAll("(?<=[a-z])(?=[A-Z])", " ").toLowerCase(java.util.Locale.ROOT);
     }
 }

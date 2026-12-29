@@ -92,7 +92,7 @@ public class SettingsManager {
             toldOfAnother |= another;
         } catch (IOException | RuntimeException e) {
             AgalarHackClient.LOGGER.warn("[Agalar Hack] Failed to write config", e);
-            if (!failing) FileNotices.tell("Your settings cannot be saved: " + e.getMessage() + ". What you change now is gone after this game.");
+            if (!failing) FileNotices.tell("Your settings cannot be saved: " + SafeFile.why(e) + ". What you change now is gone after this game.");
             failing = true;
         }
     }

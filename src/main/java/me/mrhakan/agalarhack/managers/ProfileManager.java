@@ -552,7 +552,7 @@ public class ProfileManager {
         try {
             SafeFile.write(profilePath(name), gson.toJson(data).getBytes(StandardCharsets.UTF_8));
         } catch (IOException e) {
-            throw new IllegalStateException("Could not save profile: " + e.getMessage(), e);
+            throw new IllegalStateException("Could not save profile: " + SafeFile.why(e), e);
         }
     }
 

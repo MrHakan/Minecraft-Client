@@ -13,6 +13,7 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.reflect.TypeToken;
 
 import me.mrhakan.agalarhack.config.BoundedJsonFile;
+import me.mrhakan.agalarhack.config.SafeFile;
 import me.mrhakan.agalarhack.services.FileNotices;
 import net.fabricmc.loader.api.FabricLoader;
 
@@ -105,7 +106,7 @@ public class FriendManager {
             file.save(new ArrayList<>(friends.values()));
         } catch (IOException e) {
             me.mrhakan.agalarhack.AgalarHackClient.LOGGER.warn("[Agalar Hack] Failed to write friend list", e);
-            FileNotices.tell("Your friend list could not be saved: " + e.getMessage());
+            FileNotices.tell("Your friend list could not be saved: " + SafeFile.why(e));
         }
     }
 

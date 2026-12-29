@@ -7,6 +7,7 @@ import com.google.gson.GsonBuilder;
 
 import me.mrhakan.agalarhack.AgalarHackClient;
 import me.mrhakan.agalarhack.config.BoundedJsonFile;
+import me.mrhakan.agalarhack.config.SafeFile;
 import me.mrhakan.agalarhack.services.FileNotices;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
@@ -61,7 +62,7 @@ public class TargetPolicyManager {
             file.save(settings);
         } catch (IOException e) {
             AgalarHackClient.LOGGER.warn("[Agalar Hack] Failed to save target policy", e);
-            FileNotices.tell("Your targets could not be saved: " + e.getMessage());
+            FileNotices.tell("Your targets could not be saved: " + SafeFile.why(e));
         }
     }
 
