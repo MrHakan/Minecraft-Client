@@ -177,7 +177,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [client, modules, travel, grind, world]
+        group: [client, modules, travel, grind, life, world]
         render-mods: [""]
         include:
           # Most people play with these, and they exchange the part of the game that draws the world.

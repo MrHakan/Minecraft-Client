@@ -1126,8 +1126,15 @@ public final class Navigator {
             if (far <= RUN_UP && Math.abs(to.floorY() - from.floorY()) > 0.1) uneven = true;
             stretch.add(to);
         }
-        // On the level there is nothing to think out for whoever goes straight on. Whoever has a line of their own is held to it by this.
-        if (!uneven && whim == Whim.NONE) return List.of();
+        // On the level there is nothing to think out for whoever goes straight on. Whoever has a line of their own is held to it by this,
+        // but not beside a drop: a hop round a bend went over the edge there once in sixty times, and walking on as before never.
+        if (!uneven) {
+            if (whim == Whim.NONE) return List.of();
+            for (int one = 0; one < stretch.size(); one++) if (abyss(stretch.get(one))) {
+                int safe = one - 2;
+                return safe < 2 ? List.of() : stretch.subList(0, safe);
+            }
+        }
         // Whatever comes after it is done with care, and nobody does that at full speed.
         for (int spare = i == steps.size() && route.complete() || i < steps.size() && precise(steps.get(i).move()) ? 2 : i < steps.size() && far < STRETCH ? 1 : 0; spare > 0 && stretch.size() > 1; spare--) stretch.removeLast();
         return stretch.size() < 2 ? List.of() : stretch;
@@ -1280,6 +1287,16 @@ public final class Navigator {
         if (walksUp(to)) return;
         double left = Math.max(Math.abs(mc.player.getX() - x), Math.abs(mc.player.getZ() - z));
         if (left < 1.45 && to.floorY() - mc.player.getY() > 0.55) PlayerInputOverrides.hold(Key.JUMP);
+    }
+
+    /** Whether one could fall and be hurt within two blocks of a step, which is as far as a line of one's own and a jump that goes wrong take one. */
+    private boolean abyss(Step step) {
+        for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) {
+            int x = step.x() + dx, z = step.z() + dz, down = 0;
+            while (down <= 4 && Terrain.open(now.at(x, step.y() - down, z)) && (now.at(x, step.y() - down, z) & Terrain.WATER) == 0) down++;
+            if (down > 4 || (now.at(x, step.y() - down, z) & Terrain.LAVA) != 0) return true;
+        }
+        return false;
     }
 
     /** Whether there is a drop on any side of a step but the one that is gone to. */

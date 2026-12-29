@@ -204,14 +204,14 @@ nothing here exercises the network paths a busy multiplayer server produces.
 export JAVA_HOME=/path/to/jdk-25
 ./tools/smoke-client.sh            # game tests + mixin verification, as CI runs it
 ./gradlew runClientGameTest        # just the game tests
-SMOKE_GROUP=travel ./tools/smoke-client.sh   # one group of them: client, modules, travel or grind
+SMOKE_GROUP=travel ./tools/smoke-client.sh   # one group of them: client, modules, travel, grind, life or world
 ```
 
 Headless machines need `xvfb`, EGL (`libegl1 libegl-mesa0`) and Mesa's software rasteriser; `tools/smoke-client.sh` sets the
 OpenGL overrides itself, and `SDL_VIDEO_FORCE_EGL=1`, without which no window opens under Xvfb. Minecraft 26.4 falls back to an OpenGL 3.3 core context when there is no Vulkan, so asking llvmpipe for 3.2
 makes window creation fail with a misleading error.
 
-CI runs the four groups of `gameTestGroups` in `build.gradle` side by side, each in its own client, and
+CI runs the groups of `gameTestGroups` in `build.gradle` side by side, each in its own client, and
 publishes only when all of them and the build have passed. A new test has to be added to a group; the
 build says so when it is not. `SwallowedFailureGameTest` ends every group, because it reads the log of
 the run it is in.

@@ -268,7 +268,7 @@ public final class GrindExecutor {
     /** Whether this pause will be tried again without the player doing anything. */
     public boolean retries() {
         // Where to build when there is no good place is for the player to say, and so is what to take out of a full pack.
-        return runner.state() == TaskRunner.State.NEEDS_MOVEMENT && !held && !provisionalBase && room == null && fruitless < MAX_FRUITLESS;
+        return runner.state() == TaskRunner.State.NEEDS_MOVEMENT && !held && !(survival && provisionalBase) && room == null && fruitless < MAX_FRUITLESS;
     }
 
     /** Whether a run is under way, also while it waits a moment before it tries something again. */
@@ -279,7 +279,7 @@ public final class GrindExecutor {
         room = null;
         boolean resumed = runner.resume();
         // Resuming the no-plot pause accepts the default corner; a later restart must not move it.
-        if (resumed) provisionalBase = false;
+        if (resumed && survival) provisionalBase = false;
         return resumed;
     }
 

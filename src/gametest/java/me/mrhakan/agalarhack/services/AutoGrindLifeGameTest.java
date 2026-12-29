@@ -105,6 +105,7 @@ public final class AutoGrindLifeGameTest implements FabricClientGameTest {
             check("digs no more than it needs", this::digsEnough);
             check("makes a new table and furnace when both go in the middle of smelting", this::stationsGone);
             check("goes on by itself when a screen closes", this::triesAgain);
+            check("goes on by itself after a campaign that found nowhere to build", this::afterNoPlot);
             check("copies a template where there is no room for a table", this::noRoomForATable);
             check("works on behind the chat", this::behindTheChat);
             check("makes things behind the menu and leaves it open", this::behindTheMenu);
@@ -1010,6 +1011,28 @@ public final class AutoGrindLifeGameTest implements FabricClientGameTest {
         context.waitTicks(30);
         context.runOnClient(client -> client.player.closeContainer());
         return finish(1500, () -> true);
+    }
+
+    /** That the campaign waits for the player to say where is nothing to do with a run that is started after it. */
+    private String afterNoPlot() {
+        stone(6);
+        give(new ItemStack(Items.STONE_PICKAXE));
+        java.util.function.Function<Boolean, Boolean> noPlot = set -> context.computeOnClient(client -> {
+            try {
+                var field = GrindExecutor.class.getDeclaredField("provisionalBase");
+                field.setAccessible(true);
+                if (set != null) field.setBoolean(grind, set);
+                return field.getBoolean(grind);
+            } catch (ReflectiveOperationException failure) { throw new AssertionError(failure); }
+        });
+        noPlot.apply(true);
+        run("cobblestone", 6);
+        context.waitTicks(5);
+        context.runOnClient(client -> grind.pause("a pause of its own"));
+        String end = finish(1500, () -> true);
+        boolean still = noPlot.apply(null);
+        noPlot.apply(false);
+        return end != null ? end : still ? null : "took the going on of a run for a yes to building in the bad place";
     }
 
     private String behindTheChat() {

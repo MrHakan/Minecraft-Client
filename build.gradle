@@ -279,7 +279,7 @@ tasks.matching { it.name == 'runClientGameTest' }.configureEach {
 // reads the log the run wrote, so it ends every group. A group gets 45 minutes (tools/smoke-client.sh);
 // keep them all well below that.
 def gameTestGroups = [
-        client : ['ClientScreensGameTest', 'ModuleLifecycleGameTest', 'AutoGrindLifeGameTest', 'RemainingSafetyGameTest', 'InventoryRecoveryGameTest',
+        client : ['ClientScreensGameTest', 'ModuleLifecycleGameTest', 'RemainingSafetyGameTest', 'InventoryRecoveryGameTest',
                   'WorldTransitionGameTest', 'InventoryContentionGameTest', 'ProfileBindingGameTest', 'ExternalAddonGameTest',
                   'VisualAcceptanceGameTest', 'ModuleBrowserGameTest', 'InterfaceTourGameTest', 'SkinGameTest', 'DedicatedServerGameTest'],
         // Swimming, dead ends and pace belong with travel, which has no time left for them.
@@ -287,6 +287,8 @@ def gameTestGroups = [
         travel : ['NavigatorGameTest', 'ForesightGameTest', 'JourneyGameTest', 'FlightGameTest', 'BuilderGameTest', 'TravelCampaignGameTest'],
         // Once as it is and once with other people's renderers beside it: SMOKE_RENDER_MODS in tools/smoke-client.sh.
         world  : ['SkinWorldGameTest'],
+        // What happens to AutoGrind on the way: more than fifty scenes, which take as long as a group should by themselves.
+        life   : ['AutoGrindLifeGameTest'],
         // Walking like a person belongs with travel as well, and there is time for it here.
         grind  : ['SurvivalTasksGameTest', 'WildCampaignGameTest', 'NetherCampaignGameTest', 'LikenessGameTest'],
 ]

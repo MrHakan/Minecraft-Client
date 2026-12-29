@@ -24,6 +24,14 @@ publishes the section as the GitHub release notes.
 - **A chat macro that begins with "/" is a command.** `/home` on a key was read out to everybody.
 - **Importing a profile takes nothing but a profile.** A copied theme was taken in too, and emptied the profile of that name. An import no longer takes the place of a profile that is there.
 
+### AutoGrind in trouble
+- **Badly hurt and hungry, it gets something to eat.** With three health or less and no food it used to stand still for ever. It hunts now when that is safe, and otherwise says so and goes on with the work. `.grind run` does the same.
+- **It defends itself while it waits.** In a pause of its own, and after it has said that it needs you, it still fights, eats and gets out of lava. Not in the pause you asked for with `.grind pause`, and not while you are at the keys.
+- **It gets out from under lava that falls into a narrow shaft**: a block over its head first, and then the way out, also when that is down or beside it.
+- **It does not build on your roof.** A flat roof, a paved yard or a field was as good a building plot to it as a meadow. When there is no good place it waits for you to say so; it used to go on in the bad one after eight seconds.
+- **It leaves a furnace with your things in it alone** and uses another one or makes its own. It used to give up.
+- **`.grind run` says when the pack is full**, before it digs, and goes on by itself once there is room. It used to dig on for nothing.
+
 ## [2.8.00] - 2026-12-27
 
 ### It keeps running
