@@ -48,6 +48,15 @@ class HudRoomTest {
         assertEquals(new Box(2, 241, 140, 27), room(chat).column("info", new Box(2, 241, 140, 27), 0, 9, true));
     }
 
+    /** One long line high up is no reason to leave the place beside the hotbar. */
+    @Test
+    void piecesMayStandBesideWhatTheirRectangleWouldCover() {
+        HudRoom room = room(new Box(120, 246, 211, 24));
+        Box above = new Box(2, 200, 134, 9), below = new Box(2, 250, 100, 9);
+        assertTrue(room.clear("info", List.of(above, below)));
+        assertTrue(!room.clear("info", List.of(below, new Box(2, 259, 134, 9))));
+    }
+
     @Test
     void aListIsAsLongAsThereIsRoomFor() {
         // Between the effects above and the chat below there is room for seven of twelve rows.

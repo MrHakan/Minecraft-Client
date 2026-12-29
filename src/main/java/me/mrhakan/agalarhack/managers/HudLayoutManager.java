@@ -331,6 +331,9 @@ public class HudLayoutManager {
         return moved(id) ? room.put(id, usual) : room.column(id, usual, head, row, bottom(get(id)));
     }
 
+    /** Leaves one where it usually is if none of its pieces covers anything there. Null, and nothing done, if one does. */
+    public Box placePieces(String id, Box usual, List<Box> pieces) { return moved(id) || room.clear(id, pieces) ? room.put(id, usual) : null; }
+
     /** The same for something of a theme's that keeps clear of the widgets, given and answered in pixels of the screen. */
     public Box placeOnScreen(String id, Box usual) {
         Box at = room.nearest(id, logical(usual));

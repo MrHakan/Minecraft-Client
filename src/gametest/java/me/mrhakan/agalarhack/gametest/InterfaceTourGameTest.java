@@ -102,6 +102,12 @@ public final class InterfaceTourGameTest implements FabricClientGameTest {
             // A green box that belongs to the fixture of an addon, and to nobody's screen.
             context.runOnClient(client -> { for (String id : ClientServices.require(HudRegistry.class).ids()) if (id.contains("fixture")) AgalarHackClient.HUD_LAYOUT.get(id).visible = false; });
             if (country) goSomewhere(context, world);
+            else {
+                // Where coordinates have as many digits as they mostly have.
+                player(world, player -> player.teleportTo(-309.5, player.getY(), -898.5));
+                context.waitTicks(20);
+                world.getConnection().waitForChunksRender();
+            }
             world.getServer().runOnServer(server -> {
                 // What is worn out has a line on the screen, and it is a long one.
                 var items = List.of(Items.NETHERITE_SWORD, Items.BOW, Items.DIAMOND_PICKAXE, Items.GOLDEN_APPLE, Items.ENDER_PEARL, Items.COOKED_BEEF, Items.OBSIDIAN, Items.TORCH);

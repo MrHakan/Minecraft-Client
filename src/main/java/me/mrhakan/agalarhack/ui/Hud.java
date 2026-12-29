@@ -415,20 +415,20 @@ public class Hud implements HudElement {
         var place = layout.get("info");
         boolean low = place.anchor == me.mrhakan.agalarhack.managers.HudLayoutManager.Anchor.BOTTOM_LEFT || place.anchor == me.mrhakan.agalarhack.managers.HudLayoutManager.Anchor.BOTTOM_RIGHT;
         int half = layout.logicalWidth(graphics.guiWidth()) / 2, beside = half - (int) Math.ceil(me.mrhakan.agalarhack.skin.GameHud.hotbarReach(!right(place)) / layout.scale()) - AIR;
-        List<HudLine> lines;
-        Box at;
-        if (layout.moved("info")) {
-            // Wherever somebody has put them: beside the hotbar and not over it, for as long as it is down there.
-            lines = broken(all, !low ? Integer.MAX_VALUE : place.offsetY >= OVER_HOTBAR ? half : beside - place.offsetX, font);
-            at = placed(lines, graphics, font);
-        } else {
-            lines = broken(all, beside - place.offsetX, font);
-            at = beside < NARROW ? null : placed(lines, graphics, font);
-            // Where they would have to move or to lose lines down there, they are over the hotbar, and may be as wide as up to the middle.
-            if (at == null || at.height() < lines.size() * font.lineHeight || at.bottom() != layout.logicalHeight(graphics.guiHeight()) - place.offsetY) {
-                lines = broken(all, half - (int) Math.ceil(me.mrhakan.agalarhack.skin.GameHud.middle(graphics.guiWidth()) / layout.scale()) - AIR - place.offsetX, font);
-                at = placed(lines, graphics, font);
-            }
+        boolean moved = layout.moved("info");
+        // Beside the hotbar and not over it, for as long as they are down there.
+        List<HudLine> lines = broken(all, !low ? Integer.MAX_VALUE : moved && place.offsetY >= OVER_HOTBAR ? half : beside - place.offsetX, font);
+        Box at = null;
+        if (moved || beside >= NARROW) {
+            Box usual = layout.usual("info", graphics.guiWidth(), graphics.guiHeight(), widest(lines, font), lines.size() * font.lineHeight);
+            List<Box> pieces = new ArrayList<>();
+            for (HudLine line : lines) pieces.add(new Box(usual.x(), usual.y() + pieces.size() * font.lineHeight, font.width(line.text()), font.lineHeight));
+            at = layout.placePieces("info", usual, pieces);
+        }
+        if (at == null) {
+            // Something is down there. Over that they may be as wide as up to the middle.
+            lines = broken(all, half - (int) Math.ceil(me.mrhakan.agalarhack.skin.GameHud.middle(graphics.guiWidth()) / layout.scale()) - AIR - place.offsetX, font);
+            at = layout.placeList("info", graphics.guiWidth(), graphics.guiHeight(), widest(lines, font), 0, font.lineHeight, lines.size());
             if (at == null) return;
         }
         infoWidth = at.width(); infoHeight = at.height();
@@ -451,10 +451,10 @@ public class Hud implements HudElement {
         return parts;
     }
 
-    private static Box placed(List<HudLine> lines, GuiGraphicsExtractor graphics, Font font) {
+    private static int widest(List<HudLine> lines, Font font) {
         int width = 1;
         for (HudLine line : lines) width = Math.max(width, font.width(line.text()));
-        return AgalarHackClient.HUD_LAYOUT.placeList("info", graphics.guiWidth(), graphics.guiHeight(), width, 0, font.lineHeight, lines.size());
+        return width;
     }
 
     /** Eased bar state; reset when the target changes so the bar never slides between players. */

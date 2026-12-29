@@ -44,6 +44,12 @@ public final class HudRoom {
         return at;
     }
 
+    /** Whether something can stay where it is because none of its pieces is in the way, though the rectangle round all of them may be. */
+    public boolean clear(String id, List<Box> pieces) {
+        List<Box> taken = taken(id);
+        return pieces.stream().allMatch(piece -> free(piece, taken));
+    }
+
     /** The place nearest to the usual one, on the same side of the screen, or null when there is none. */
     public Box nearest(String id, Box usual) {
         List<Box> taken = taken(id);
