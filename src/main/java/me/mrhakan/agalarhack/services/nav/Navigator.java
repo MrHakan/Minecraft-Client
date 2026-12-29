@@ -88,9 +88,10 @@ public final class Navigator {
     private static final int SPARE_AIR = 60;
     /** Ticks for which keys may be thought better of before the way is taken to be a bad one. */
     private static final int LONGEST_DOUBT = 12;
-    /** Flat ground ahead that a hop needs, in blocks, how often one is felt like, and the food it takes to be worth it. */
+    /** Flat ground ahead that a hop needs, in blocks, and the food it takes to be worth it. */
     private static final int RUNWAY = 6, HUNGRY = 12;
-    private static final double LIVELY = 0.65;
+    /** How often one is in the mood for hopping. A run along a line of its own misses no chance to, and in the same mood would spend more of the time in the air than people do. */
+    private static final double LIVELY = 0.65, LIVELY_ON_ITS_LINE = 0.5;
     /** Furthest way to water, in ticks, that is worth it for somebody on fire. */
     private static final double TO_WATER = 60;
     /** Cells to look at for some, which is about as far as that. Nobody stands still on fire to think. */
@@ -881,7 +882,7 @@ public final class Navigator {
     // ---------------------------------------------------------------- walking it
 
     private void follow() {
-        if (--mood <= 0) { mood = 30 + chance.nextInt(60); lively = chance.nextDouble() < LIVELY; }
+        if (--mood <= 0) { mood = 30 + chance.nextInt(60); lively = chance.nextDouble() < (whim == Whim.NONE ? LIVELY : LIVELY_ON_ITS_LINE); }
         List<Step> steps = route.steps();
         for (int i = Math.min(index + 4, steps.size() - 1); i >= index; i--) if (isAt(steps.get(i), i > 0 ? steps.get(i - 1) : null)) { reached(i); break; }
         lookAhead();

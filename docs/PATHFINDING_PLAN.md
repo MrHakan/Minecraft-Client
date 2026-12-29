@@ -146,19 +146,22 @@ What had been planned:
   | | In common | Blocks apart | Ticks a round |
   | --- | --- | --- | --- |
   | Without, twice | 153 and 157 | 0.13 and 0.13 | 1,731 and 1,671 |
-  | Toll 1.4, straying up to 1.2 blocks, a third of it more a step, every stretch run by `Stride`, up a step beside the way as well: **what there is**, twice | 134 and 126 | 0.40 and 0.38 | 1,740 and 1,715 |
-  | The same, down a step beside the way as well | 109 | 0.43 | 1,796 |
-  | The same as what there is, half of it more a step and wider bends | 114 | 0.42 | 1,800 |
-  | The same as what there is, half of it more a step, up to 1.4 blocks | 122 | 0.40 | 1,852 |
-  | The same as what there is, on the level only | 139 | 0.32 | 1,707 |
+  | Toll 1.4, straying up to 1.2 blocks, a third of it more a step, every stretch run by `Stride`, up a step beside the way as well: **what there is**, twice | 120 and 138 | 0.34 and 0.40 | 1,804 and 1,744 |
+  | The same, in the mood for hopping 42 times in 100 instead of 50 | 117 | 0.34 | 1,799 |
+  | The same, 65 times in 100, twice: over the limit of SPEED_CHANGE in 2 of 8 measurements of this and the next four rows | 134 and 126 | 0.40 and 0.38 | 1,740 and 1,715 |
+  | 65, down a step beside the way as well | 109 | 0.43 | 1,796 |
+  | 65, half of it more a step and wider bends | 114 | 0.42 | 1,800 |
+  | 65, half of it more a step, up to 1.4 blocks | 122 | 0.40 | 1,852 |
+  | 65, on the level only | 139 | 0.32 | 1,707 |
   | Level stretches left to `onward`, straying up to two blocks, a fifth of it more a step | 128 | 0.21 | 1,752 |
   | The same without a toll | 159 | 0.20 | 1,722 |
   | Toll 1.4, straying wherever there is room at once | 111 | 0.32 | 1,789 |
   | Toll 2, the same | 86 | 0.43 | 1,916 |
   | Less far and for longer: up to 1.2, turning every 18 blocks | 149 | 0.19 | 1,741 |
 
-  In that row and those below it level stretches were left to `onward`, which walks straight at a point up to twelve blocks ahead and so cuts the bends off again: that is where the whims were lost, and giving level ground to `Stride` as well brought more than any of the figures.
-  Straying down a step as well gets into people's range and was left out: it is 4% slower and comes off the way three times as often in the simulation. The ticks of one measurement are good to about 50.
+  From the row that begins with "Level stretches" down, those were left to `onward`, which walks straight at a point up to twelve blocks ahead and so cuts the bends off again: that is where the whims were lost, and giving level ground to `Stride` as well brought more than any of the figures.
+  So this is where it stays: 0.34 to 0.40 blocks for 4 to 5% of the time. Counted in the client the line gets 0.69 of the whim, and where it gets none there is a step down beside the way two times out of three. Straying down it as well was left out: it is 4% slower again and comes off the way three times as often in the simulation.
+  A run by `Stride` takes every chance to hop, so in the same mood it spent 79% of a level stretch in the air, and SPEED_CHANGE was 0.013 to 0.020 off where it had been 0.006 (limit 0.018). That made it look cheaper than it is. The ticks of one measurement are good to about 50.
 - **What it brought to light.** With turns that take as long as people's, three places failed now and then that had relied on the view being quick or dead straight: the leaf of an open door, a jump beside a drop before the view had turned, and a block of which less could be seen than the hand is exact. All three are put right.
 
 ### 6. Hold failures against the step: done
