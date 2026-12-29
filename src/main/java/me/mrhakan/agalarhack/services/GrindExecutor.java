@@ -82,9 +82,9 @@ public final class GrindExecutor {
     /** What {@code .grind run} was asked for, so that it can be planned again after a death. */
     private String runTarget;
     private int runWanted;
-    /** Ticks until a pause is tried again by itself, and how often that has already come to nothing. */
-    private int retryIn, fruitless;
-    private String lastPause;
+    /** Ticks until a pause is tried again by itself, and how often that may still come to nothing. */
+    private int retryIn;
+    private final GrindPatience patience = new GrindPatience();
     private boolean held;
     /** How often a campaign has been begun again without getting further than before. */
     private int startedOver, furthest;
@@ -253,7 +253,7 @@ public final class GrindExecutor {
 
     /** Resume a task paused for direct reach, an open screen, or a missing free inventory slot. */
     public boolean resume() {
-        fruitless = 0;
+        patience.anew();
         return goOn();
     }
 
@@ -271,7 +271,7 @@ public final class GrindExecutor {
     /** Whether this pause will be tried again without the player doing anything. */
     public boolean retries() {
         // Where to build when there is no good place is for the player to say, and so is what to take out of a full pack.
-        return runner.state() == TaskRunner.State.NEEDS_MOVEMENT && !held && !(survival && provisionalBase) && room == null && fruitless < MAX_FRUITLESS;
+        return runner.state() == TaskRunner.State.NEEDS_MOVEMENT && !held && !(survival && provisionalBase) && room == null && patience.left();
     }
 
     /** Whether a run is under way, also while it waits a moment before it tries something again. */
@@ -319,7 +319,7 @@ public final class GrindExecutor {
         String previousTask = runner.currentTask();
         int done = runner.completed();
         runner.tick();
-        if (runner.completed() > done) fruitless = 0;
+        if (runner.completed() > done) patience.anew();
         if (runner.completed() > furthest) { furthest = runner.completed(); startedOver = 0; }
         String nextTask = runner.currentTask();
         TaskRunner.State state = runner.state();
@@ -346,7 +346,7 @@ public final class GrindExecutor {
         }
     }
 
-    private static final int RETRY_TICKS = 160, MAX_FRUITLESS = 5;
+    private static final int RETRY_TICKS = 160;
 
     /**
      * Most of what stops a task passes: a screen closes, a mob walks off, a chunk loads. So a pause is
@@ -360,10 +360,10 @@ public final class GrindExecutor {
         }
         if (!retries() || OpenScreens.packTaken(client)) { retryIn = RETRY_TICKS / 8; return; }
         String reason = runner.blockedReason();
-        if (!java.util.Objects.equals(reason, lastPause)) { lastPause = reason; fruitless = 0; retryIn = RETRY_TICKS; }
+        if (patience.meets(reason, runner.atHand())) retryIn = RETRY_TICKS;
         if (--retryIn > 0) return;
         retryIn = RETRY_TICKS;
-        fruitless++;
+        patience.tryAgain();
         if (retries()) goOn();
         else tell(NotificationService.Type.WARNING, "AutoGrind needs you: " + reason);
     }
@@ -569,10 +569,9 @@ public final class GrindExecutor {
         guarding = false;
         theirs = noFood = 0;
         saidHungry = false;
-        fruitless = 0;
+        patience.anew();
         startedOver = furthest = 0;
         held = false;
-        lastPause = null;
         runner.cancel();
         if (survivalTasks != null) survivalTasks.cancel();
         loot = null;

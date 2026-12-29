@@ -535,7 +535,12 @@ public final class AutoGrindLifeGameTest implements FabricClientGameTest {
         stone(6);
         give(new ItemStack(Items.STONE_PICKAXE), new ItemStack(Items.STONE_SWORD));
         run("cobblestone", 6);
-        for (int tick = 0; tick < 2000 && context.computeOnClient(client -> { if (grind.running()) grind.pause("a trial pause"); return grind.retries(); }); tick++) context.waitTick();
+        // The same trouble every time, only somewhere else.
+        for (int tick = 0; tick < 2000; tick++) {
+            String reason = "a trial pause at " + tick + " 64 " + -tick;
+            if (!context.computeOnClient(client -> { if (grind.running()) grind.pause(reason); return grind.retries(); })) break;
+            context.waitTick();
+        }
         if (context.computeOnClient(client -> grind.retries() || grind.running())) return "never gave up, which proves nothing";
         husk();
         for (int tick = 0; tick < 300 && alive(EntityTypes.HUSK) > 0; tick++) context.waitTick();
