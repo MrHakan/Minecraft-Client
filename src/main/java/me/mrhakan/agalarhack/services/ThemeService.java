@@ -100,6 +100,26 @@ public final class ThemeService {
     }
     public Theme preset(String name) { return named(name); }
 
+    /**
+     * A preset taken in place of another theme. It is a palette and a style: what somebody needs in order to read or bear the
+     * screen stays as it was, and so does which parts of the game are dressed. Whoever has switched the light off for the
+     * sake of their graphics card has done so for all of them.
+     */
+    public static Theme chosen(String name, Theme before) {
+        Theme next = named(name);
+        next.reducedMotion = before.reducedMotion;
+        next.highContrast = before.highContrast;
+        next.enforceContrast = before.enforceContrast;
+        next.uiAnimations = before.uiAnimations;
+        next.animationSpeed = before.animationSpeed;
+        next.hudScale = before.hudScale;
+        next.dressGame = before.dressGame;
+        next.dressWorld = before.dressWorld;
+        next.dressLight = before.dressLight;
+        next.dressSounds = before.dressSounds;
+        return next;
+    }
+
     /** The theme of a name from {@link #PRESETS}. */
     public static Theme named(String name){
         Theme theme=new Theme();theme.name=name;

@@ -123,14 +123,7 @@ public final class ThemeScreen extends WindowScreen {
     }
 
     private void choosePreset(String name) {
-        // A preset is a palette. What somebody needs in order to read or bear the screen stays.
-        Theme next = service.preset(name);
-        next.reducedMotion = editing.reducedMotion;
-        next.highContrast = editing.highContrast;
-        next.enforceContrast = editing.enforceContrast;
-        next.uiAnimations = editing.uiAnimations;
-        next.hudScale = editing.hudScale;
-        editing = next;
+        editing = ThemeService.chosen(name, editing);
         applied();
         refresh();
     }
