@@ -45,7 +45,7 @@ public class Profile extends Command {
                 case "bind-dim", "binddim" -> {
                     requireName(args);
                     AgalarHackClient.PROFILES.bindCurrentDimension(mc, args[2]);
-                    ok("Bound this dimension to profile " + args[2]);
+                    ok("Bound this dimension to profile " + args[2] + ". What you change here is kept in it");
                 }
                 case "unbind-dim", "unbinddim" -> ok(AgalarHackClient.PROFILES.unbindCurrentDimension(mc)
                         ? "Removed this dimension's profile binding"
@@ -59,7 +59,7 @@ public class Profile extends Command {
                 case "bind" -> {
                     requireName(args);
                     AgalarHackClient.PROFILES.bindCurrentServer(mc, args[2]);
-                    ok("Bound current server to profile " + args[2]);
+                    ok("Bound current server to profile " + args[2] + ". What you change here is kept in it");
                 }
                 case "unbind" -> ok(AgalarHackClient.PROFILES.unbindCurrentServer(mc)
                         ? "Removed current server profile binding"

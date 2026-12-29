@@ -36,6 +36,8 @@ public class Panic extends Command {
         harvester.stop();
         navigator.stop();
         int disabled = AgalarHackClient.moduleManager.disableAll();
+        // The profile that is bound to this server is to have everything on again the next time.
+        AgalarHackClient.PROFILES.letGo();
         if (disabled == 0 && !moving) {
             MessageManager.sendMessagePrefix(ChatFormatting.GRAY + "Nothing was on.");
             return;

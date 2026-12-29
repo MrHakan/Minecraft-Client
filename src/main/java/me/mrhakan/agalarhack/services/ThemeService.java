@@ -80,8 +80,7 @@ public final class ThemeService {
         try { file.load().ifPresent(value -> current = value); }
         catch (java.io.IOException failure) {
             AgalarHackClient.LOGGER.warn("Theme preserved; saving disabled until successful reload", failure);
-            ClientServices.registry().find(NotificationService.class).ifPresent(notifications ->
-                    notifications.publish(NotificationService.Type.WARNING, "Unreadable theme retained; using current palette"));
+            FileNotices.tell("Your theme could not be read. The file is left as it is, and no change to it is saved.");
         }
         preview(current);
         me.mrhakan.agalarhack.skin.GameSkin.follow(current);

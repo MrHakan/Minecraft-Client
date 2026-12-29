@@ -255,6 +255,8 @@ public class AgalarHackClient implements ClientModInitializer {
         EVENTS.subscribe(ClientEvents.ClientTick.class, "scanners", 30, event -> scanners.tick());
         EVENTS.subscribe(ClientEvents.WorldChanged.class, "scanner-world", 100, event -> scanners.reset());
         EVENTS.subscribe(ClientEvents.Disconnected.class, "scanner-disconnect", 100, event -> scanners.reset());
+        me.mrhakan.agalarhack.config.BoundedJsonFile.notices(me.mrhakan.agalarhack.services.FileNotices::tell);
+        EVENTS.subscribe(ClientEvents.ClientTick.class, "file-notices", 0, event -> me.mrhakan.agalarhack.services.FileNotices.tick(event.client()));
         themes.load();
         waypoints.load();
         FRIEND_MANAGER.load();
@@ -315,14 +317,15 @@ public class AgalarHackClient implements ClientModInitializer {
                 KEY_CATEGORY));
 
         ClientSendMessageEvents.ALLOW_CHAT.register(message -> !CommandManager.handleChat(message));
-
-        EVENTS.subscribe(ClientEvents.Disconnected.class, "disconnect", 0, event -> {
         ClientSendMessageEvents.CHAT.register(message -> {
             if (moduleManager.getModule("ChatMentions") instanceof me.mrhakan.agalarhack.module.misc.ChatMentions mentions) mentions.said(message);
         });
+
+        EVENTS.subscribe(ClientEvents.Disconnected.class, "disconnect", 0, event -> {
             me.mrhakan.agalarhack.services.PlayerInputOverrides.clear();
-            moduleManager.onDisconnect();
+            // First, while everything is as the player had it.
             PROFILES.onDisconnect();
+            moduleManager.onDisconnect();
             TARGET_TRACKER.clear();
         });
 

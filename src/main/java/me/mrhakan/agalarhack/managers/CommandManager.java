@@ -54,11 +54,14 @@ public class CommandManager {
         }
     }
 
-    public static void saveMacros() {
+    /** Whether they are in the file now. If not, the command has to say so, for they are gone after this game. */
+    public static boolean saveMacros() {
         try {
             MACRO_FILE.save(MACROS.all());
+            return true;
         } catch (java.io.IOException | IllegalArgumentException failure) {
             AgalarHackClient.LOGGER.error("Could not save macros", failure);
+            return false;
         }
     }
 
@@ -71,11 +74,14 @@ public class CommandManager {
         }
     }
 
-    public static void saveAliases() {
+    /** Whether they are in the file now. If not, the command has to say so, for they are gone after this game. */
+    public static boolean saveAliases() {
         try {
             ALIAS_FILE.save(ALIASES.all());
+            return true;
         } catch (java.io.IOException | IllegalArgumentException failure) {
             AgalarHackClient.LOGGER.error("Could not save aliases", failure);
+            return false;
         }
     }
 

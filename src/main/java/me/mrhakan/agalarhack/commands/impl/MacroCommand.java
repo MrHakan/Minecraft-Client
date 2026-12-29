@@ -42,16 +42,14 @@ public class MacroCommand extends Command {
             error("That macro could not be stored; check the action length and the macro limit.");
             return;
         }
-        CommandManager.saveMacros();
-        ok("Macro on " + args[2].toUpperCase(Locale.ROOT) + ": " + kind.name().toLowerCase(Locale.ROOT) + " " + action);
+        said(CommandManager.saveMacros(), "Macro on " + args[2].toUpperCase(Locale.ROOT) + ": " + kind.name().toLowerCase(Locale.ROOT) + " " + action);
     }
 
     private void remove(MacroDefinitions macros, String[] args) {
         if (args.length != 3) { sendUsage(); return; }
         int key = KeyChord.keyFromName(args[2]);
         if (key == -1 || !macros.remove(key, false)) { error("No macro on " + args[2]); return; }
-        CommandManager.saveMacros();
-        ok("Removed macro on " + args[2].toUpperCase(Locale.ROOT));
+        said(CommandManager.saveMacros(), "Removed macro on " + args[2].toUpperCase(Locale.ROOT));
     }
 
     private void list(MacroDefinitions macros) {
@@ -64,6 +62,10 @@ public class MacroCommand extends Command {
         }
     }
 
+    private static void said(boolean saved, String message) {
+        if (saved) ok(message);
+        else error(message + ". This could not be saved and is only so until you close the game; the log says why.");
+    }
     private static void ok(String message) { MessageManager.sendMessagePrefix(ChatFormatting.GREEN + message); }
     private static void error(String message) { MessageManager.sendMessagePrefix(ChatFormatting.RED + message); }
 }
