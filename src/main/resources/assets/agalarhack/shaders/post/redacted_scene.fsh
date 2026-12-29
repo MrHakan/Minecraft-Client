@@ -64,7 +64,7 @@ vec3 sky(vec3 way) {
 float far_at(vec2 at) { float depth = texture(DepthSampler, at).r; return depth <= 0.0 ? 900.0 : length(to_world(at, depth)); }
 
 void main() {
-    vec3 colour = texture(InSampler, texCoord).rgb;
+    vec3 game = texture(InSampler, texCoord).rgb, colour = game;
     float depth = texture(DepthSampler, texCoord).r;
     vec3 there = to_world(texCoord, depth), way = normalize(there);
     float outside = Place.x * (1.0 - Place.w);
@@ -101,6 +101,8 @@ void main() {
             colour = mix(colour, behind, gone);
         }
     }
+    // What is black for somebody blind stays black: with ink and paper on it the hills would still be seen against the sky.
+    colour = mix(colour, min(colour, game * 6.0), Place.w);
     // The page: a little yellow, a little uneven.
     colour *= 0.965 + 0.05 * smooth_noise(gl_FragCoord.xy * 0.35) - 0.03 * smooth_noise(gl_FragCoord.xy * 0.02);
     fragColor = vec4(clamp(colour, 0.0, 1.0), 1.0);

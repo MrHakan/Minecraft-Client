@@ -111,7 +111,7 @@ public final class SkinWorldGameTest implements FabricClientGameTest {
                 worn(name);
                 pictures(name, views);
                 // Blind is blind. The light of a theme once painted a sky that the game had left out.
-                if (blind.containsKey(name)) check(blind.get(name) < blind.get("plain") + 8, name + ": somebody blind sees a picture as bright as " + blind.get(name) + ", and " + blind.get("plain") + " without the theme");
+                if (blind.containsKey(name)) check(blind.get(name) < blind.get("plain") + 5, name + ": somebody blind sees a picture as bright as " + blind.get(name) + ", and " + blind.get("plain") + " without the theme");
                 check(context.computeOnClient(client -> client.gameRenderer.getAppliedPostEffects().stream().anyMatch(id -> id.getPath().equals("end_of_frame"))), name + ": its light is not drawn");
             }
         } finally {
