@@ -172,6 +172,8 @@ public final class SurvivalTasksGameTest implements FabricClientGameTest {
         List<BlockPos> ore = new java.util.ArrayList<>();
         for (int x = 4; x <= 7; x++) for (int y = 0; y <= 1; y++) for (int z = -2; z <= -1; z++) ore.add(table.offset(x, y, z));
         BlockPos chest = table.offset(1, 1, -5);
+        // The last clicks of what went before are still on their way, and would mix its sword with the one of this.
+        context.waitTicks(20);
         world.getServer().runOnServer(server -> {
             ServerPlayer p = world.getConnection().getServerPlayer();
             for (BlockPos pos : ore) p.level().setBlockAndUpdate(pos, Blocks.COAL_ORE.defaultBlockState());
@@ -191,7 +193,8 @@ public final class SurvivalTasksGameTest implements FabricClientGameTest {
         });
         context.waitTicks(20);
         int begins = context.computeOnClient(c -> c.player.experienceLevel);
-        if (begins != 29) throw new AssertionError("Level " + begins + " to begin with proves nothing");
+        boolean plain = context.computeOnClient(c -> g.inventory.findInventory(stack -> stack.is(Items.NETHERITE_SWORD) && !stack.isEnchanted()) >= 0 && g.inventory.findInventory(ItemStack::isEnchanted) < 0);
+        if (begins != 29 || !plain) throw new AssertionError("Level " + begins + (plain ? "" : " and no plain sword") + " to begin with proves nothing");
         context.runOnClient(c -> g.autoTravel(true));
         run(context, new SurvivalTasks.EnchantTask(g, table), 3000);
         int coal = context.computeOnClient(c -> g.items.count("coal"));
