@@ -4,7 +4,7 @@ Releases are numbered **2.x.yy**: `x` is the major version and `yy` a two-digit 
 [Versioning](README.md#versioning)). Every version needs a section here before it can be merged; CI
 publishes the section as the GitHub release notes.
 
-## [2.8.01] - 2026-12-27
+## [2.8.01] - 2026-12-29
 
 - **AutoGrind uses the crafting table it makes.** Some way from its first table it used to make a second one, never put it down, carry it about and walk back to the first. Now it puts the new one down where it is.
   When there is not enough wood for another it goes back to the old one, up to 24 blocks, instead of looking for a tree. The same goes for furnaces.
@@ -20,14 +20,18 @@ publishes the section as the GitHub release notes.
 - **AutoArmor leaves your elytra on.** It used to put a chestplate in its place, in the air as well. It also no longer puts on what is cursed to stay on.
 - **AutoWeapon lets you eat.** It took the food, the potion or the bow out of your hand while you were using it. A cow, a villager or a friend only counts as something to fight once you hit it, so you can feed, shear and trade.
 - **Tracers show with the setting they come with.** Lines from the middle of the screen began in the camera itself and were never to be seen, and the two other starting points looked the same. Now they begin at the crosshair, just under it, or at the bottom edge.
+- **ESP shows through walls.** The boxes of ESP, StorageESP, BlockESP and ItemESP, tracers, waypoints and logout spots were hidden by any wall like everything else, and only the names came through. **throughWalls** in each of them turns it off.
+  Lines are whole now, thicker on large screens, and the settings for how see-through they are do something.
 - **Module keys work while you run with Ctrl or sneak with Shift.** Bound to R, a module now answers to Ctrl+R as well, unless another one is bound to exactly that.
 - **A chat macro that begins with "/" is a command.** `/home` on a key was read out to everybody.
 - **Importing a profile takes nothing but a profile.** A copied theme was taken in too, and emptied the profile of that name. An import no longer takes the place of a profile that is there.
 
 ### AutoGrind in trouble
 - **Badly hurt and hungry, it gets something to eat.** With three health or less and no food it used to stand still for ever. It hunts now when that is safe, and otherwise says so and goes on with the work. `.grind run` does the same.
-- **It defends itself while it waits.** In a pause of its own, and after it has said that it needs you, it still fights, eats and gets out of lava. Not in the pause you asked for with `.grind pause`, and not while you are at the keys.
+- **It defends itself while it waits.** In a pause of its own, and after it has said that it needs you, it still fights, eats and gets out of lava. Not in the pause you asked for with `.grind pause`, which works while it waits by itself as well, and not while you are at the keys.
 - **It gets out from under lava that falls into a narrow shaft**: a block over its head first, and then the way out, also when that is down or beside it.
+- **What it can neither shut off nor swim out of quickly it flies out of**, if it may: **Pathfinder → flight** says whether it may use Flight for that nowhere, in your own worlds (that is how it is set) or on servers too, where one may be kicked for flying. With Flight switched on by yourself it always
+  may. It borrows it for that moment, high enough over a sea of lava not to be burnt, and gives it back on firm ground. **What it may do** in the AutoGrind window leads to these settings.
 - **It does not build on your roof.** A flat roof, a paved yard or a field was as good a building plot to it as a meadow. When there is no good place it waits for you to say so; it used to go on in the bad one after eight seconds.
 - **It leaves a furnace with your things in it alone** and uses another one or makes its own. It used to give up.
 - **`.grind run` says when the pack is full**, before it digs, and goes on by itself once there is room. It used to dig on for nothing.

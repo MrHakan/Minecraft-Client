@@ -99,7 +99,7 @@ final class GrindGuard {
         // Before anything else. It leaves a few seconds, whatever one wears.
         // At its surface one bobs up out of it and down again. Out is on the ground.
         sinceLava = player.isInLava() ? 0 : player.onGround() || player.isInWater() ? 1000 : sinceLava + 1;
-        if (sinceLava < 30) {
+        if (sinceLava < 30 || g.navigator.flies()) {
             begin("getting out of the lava");
             g.travel.cancelMovement();
             g.navigator.outOfLava();
@@ -323,12 +323,11 @@ final class GrindGuard {
     /** Badly hurt, and nothing is going to change that but something to eat. However little health is left, waiting does not bring any. */
     boolean needsFood() { return g.client.player.getHealth() <= HURT && !neverHeals && !heals(); }
 
-    /** Whether somebody with so little health left can go after an animal: by day, out in the open, and with no monster looking on. */
+    /** Whether somebody with so little health left can go after an animal: by day, and with no monster looking on. From down in a mine too, for there is nothing to eat there. */
     boolean safeToHunt() {
         var level = g.client.level;
         LivingEntity enemy = nearestEnemy();
-        return !level.isDarkOutside() && level.getBrightness(net.minecraft.world.level.LightLayer.SKY, g.client.player.blockPosition()) >= 8
-                && (enemy == null || !g.client.player.hasLineOfSight(enemy));
+        return !level.isDarkOutside() && (enemy == null || !g.client.player.hasLineOfSight(enemy));
     }
 
     /** Whether a monster stands so near to it that whoever goes there has both to deal with. */

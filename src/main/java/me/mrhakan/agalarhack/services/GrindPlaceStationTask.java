@@ -77,7 +77,8 @@ final class GrindPlaceStationTask implements TaskRunner.Task {
             if (++placementConfirmTicks >= PLACEMENT_CONFIRM_TICKS) {
                 placementConfirmed = true;
                 g.stations.stationPosition(station, observed);
-                g.protect(observed);
+                // One that stood here already may be somebody's, with their things in it.
+                if (observed.equals(placed)) g.protect(observed);
                 g.inventory.release(GrindExecutor.OWNER);
                 g.rotations.release(GrindExecutor.OWNER);
             }

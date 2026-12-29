@@ -9,6 +9,7 @@ public class Flight extends Module {
 	private boolean previousMayfly;
 	private boolean previousFlying;
 	private float previousFlyingSpeed;
+	private boolean lent;
 
 	public Flight() {
 		super("Flight", Category.MOVEMENT, "Provides client-side creative-style flight while preserving prior abilities");
@@ -29,6 +30,8 @@ public class Flight extends Module {
 		if (mc.player == null) {
 			return;
 		}
+		// Whoever has borrowed it steers for a speed of their own.
+		if (lent) return;
 		if (capturedPlayer != mc.player) {
 			captureState();
 		}
@@ -39,7 +42,30 @@ public class Flight extends Module {
 
 	@Override
 	public void onDisable() {
+		lent = false;
 		restoreCaptured();
+	}
+
+	/**
+	 * Flies for a tick although it is switched off, for whoever has to get the player out of something that kills. Nothing is switched on or
+	 * saved for it, and {@link #giveBack} leaves the player as they were.
+	 */
+	public void lend(double speed) {
+		if (mc.player == null) return;
+		captureState();
+		lent = true;
+		mc.player.getAbilities().mayfly = true;
+		mc.player.getAbilities().flying = true;
+		mc.player.getAbilities().setFlyingSpeed((float) speed);
+	}
+
+	/** Whether somebody is being carried just now who has not switched it on for that. */
+	public boolean lent() { return lent; }
+
+	public void giveBack() {
+		if (!lent) return;
+		lent = false;
+		if (!acts()) restoreCaptured();
 	}
 
 	/**

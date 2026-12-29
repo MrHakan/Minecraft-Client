@@ -30,6 +30,8 @@ public final class Velocity extends Module {
     public static void afterPush(Vec3 before) {
         var player = Minecraft.getInstance().player;
         if (player == null || before == null || player.getDeltaMovement().equals(before) || AgalarHackClient.moduleManager == null) return;
+        // To the server whoever flies out of lava is falling all that time, and with every burn it sends the speed of that along: right down into the lava again.
+        if (AgalarHackClient.moduleManager.getModule("Flight") instanceof me.mrhakan.agalarhack.module.movement.Flight flight && flight.lent()) { player.setDeltaMovement(before); return; }
         if (AgalarHackClient.moduleManager.getModule("Velocity") instanceof Velocity module && module.isToggled()) {
             player.setDeltaMovement(scaled(before, player.getDeltaMovement(), module.getNumberSetting("horizontal", 0) / 100,
                     module.getNumberSetting("vertical", 0) / 100));

@@ -589,6 +589,7 @@ Draws the way .goto, .mine and AutoGrind are taking, and sets what they may do o
 | `avoidMobs` | `true` | `true/false or on/off` | Keep away from monsters |
 | `fly` | `true` | `true/false or on/off` | Fly far journeys on elytra when you carry one and rockets |
 | `flyFrom` | `250` | `50..2000` | How far a journey has to be to fly it, in blocks |
+| `flight` | `own_worlds` | `never\|own_worlds\|everywhere` | Where it may use Flight for a moment to get out of lava that it can neither shut off nor swim out of quickly. A server may kick for flying. With Flight switched on by yourself it always may |
 | `maxDrop` | `3` | `1..20` | Furthest fall onto solid ground, in blocks; more than 3 hurts, but it never risks its life |
 | `natural` | `true` | `true/false or on/off` | Turn the view and work the way a person does. Off is quicker and looks like a machine |
 | `hop` | `true` | `true/false or on/off` | Jump along while running straight on. Faster, and makes hungry sooner |
@@ -856,6 +857,7 @@ Incrementally highlights selected loaded block categories without frame-time bru
 | `beacons` | `false` | `true/false or on/off` | Highlight beacon blocks |
 | `customBlocks` | — | `text` | — |
 | `preset` | `none` | `none\|ores\|ancient_debris\|spawners\|portals\|beacons\|containers\|redstone\|valuables` | Load a starting block set into customBlocks on the next toggle |
+| `throughWalls` | `true` | `true/false or on/off` | Draw the markers through walls as well, and not only what is in sight |
 | `distanceFade` | `true` | `true/false or on/off` | Fade highlighted blocks toward the horizontal range limit |
 | `perBlockColors` | `true` | `true/false or on/off` | Colour ores, spawners, portals and containers by what they are instead of one flat colour |
 | `blockColors` | — | `text` | — |
@@ -949,6 +951,7 @@ Draws configurable boxes, tracers and labels around valid living entities
 | `mobs` | `true` | `true/false or on/off` | Show non-player living entities when target policy filtering is disabled |
 | `boxes` | `true` | `true/false or on/off` | Draw world-space bounding boxes |
 | `tracers` | `false` | `true/false or on/off` | Draw a line from the camera toward each visible ESP target |
+| `throughWalls` | `true` | `true/false or on/off` | Draw boxes and tracers through walls as well, and not only what is in sight |
 | `labels` | `true` | `true/false or on/off` | Draw the entity name above ESP targets |
 | `showDistance` | `true` | `true/false or on/off` | Include distance in ESP labels |
 | `showHealth` | `false` | `true/false or on/off` | Include current health in ESP labels |
@@ -1025,6 +1028,7 @@ Highlights dropped items with optional name, count and rarity colouring
 | `filterMode` | `off` | `off\|whitelist\|blacklist` | Whether the id list hides or restricts drops |
 | `filterItems` | — | `text` | — |
 | `boxes` | `true` | `true/false or on/off` | Draw a box around each drop |
+| `throughWalls` | `true` | `true/false or on/off` | Draw the boxes through walls as well, and not only what is in sight |
 | `labels` | `true` | `true/false or on/off` | Show the item name above each drop |
 | `showCount` | `true` | `true/false or on/off` | Include the stack size in the label |
 | `showDistance` | `false` | `true/false or on/off` | Include the distance in the label |
@@ -1053,6 +1057,7 @@ Marks where players logged out near you
 | --- | --- | --- | --- |
 | `range` | `256` | `16..512` | Draw spots up to this far away |
 | `notify` | `true` | `true/false or on/off` | Say so when somebody logs out |
+| `throughWalls` | `true` | `true/false or on/off` | Draw the boxes through walls as well, and not only what is in sight |
 | `label` | `true` | `true/false or on/off` | Show their name, health and distance |
 | `red` | `242` | `0..255` | Marker red |
 | `green` | `112` | `0..255` | Marker green |
@@ -1202,6 +1207,7 @@ Highlights loaded storage and utility block entities with bounded scans
 | `utilities` | `true` | `true/false or on/off` | Highlight hoppers, furnaces, dispensers, droppers, brewing stands and crafters |
 | `labels` | `false` | `true/false or on/off` | Show a short storage type label above highlighted blocks |
 | `tracers` | `false` | `true/false or on/off` | Draw a line from your view to each highlighted container |
+| `throughWalls` | `true` | `true/false or on/off` | Draw boxes and tracers through walls as well, and not only what is in sight |
 | `tracerAlpha` | `150` | `32..255` | Storage tracer alpha channel |
 | `distanceFade` | `true` | `true/false or on/off` | Fade storage markers toward the configured range limit |
 | `alpha` | `220` | `32..255` | Storage overlay alpha channel |
@@ -1245,6 +1251,7 @@ Draws lines toward chosen entity groups, independent of ESP filters
 | `range` | `96` | `8..256` | Maximum tracer distance in blocks |
 | `maximumTargets` | `64` | `8..256` | Maximum tracers drawn; nearest are kept |
 | `origin` | `center` | `center\|bottom\|crosshair` | Where tracers start on screen: at the crosshair, at the bottom edge, or just under the crosshair |
+| `throughWalls` | `true` | `true/false or on/off` | Draw the lines through walls as well, and not only what is in sight |
 | `players` | `true` | `true/false or on/off` | Trace players |
 | `friends` | `true` | `true/false or on/off` | Trace players in the local friend list |
 | `hostiles` | `false` | `true/false or on/off` | Trace hostile mobs |
@@ -1290,6 +1297,7 @@ Shows saved waypoints for the current dimension with optional beams and labels
 | `labels` | `true` | `true/false or on/off` | Show the waypoint name above its marker |
 | `distanceInLabel` | `true` | `true/false or on/off` | Append the horizontal distance to the label |
 | `beams` | `true` | `true/false or on/off` | Draw a vertical beam for waypoints that have one enabled |
+| `throughWalls` | `true` | `true/false or on/off` | Draw markers and beams through walls as well, and not only what is in sight |
 | `beamHeight` | `256` | `16..1024` | Beam height in blocks |
 | `markerSize` | `1` | `0.25..4` | Marker box size in blocks |
 | `deathWaypoint` | `false` | `true/false or on/off` | Save a waypoint where you died |

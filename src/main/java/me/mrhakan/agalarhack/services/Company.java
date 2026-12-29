@@ -8,6 +8,8 @@ import java.util.Set;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import me.mrhakan.agalarhack.module.Module;
+import me.mrhakan.agalarhack.module.movement.Flight;
+import me.mrhakan.agalarhack.module.movement.Pathfinder;
 import me.mrhakan.agalarhack.module.render.Freecam;
 import me.mrhakan.agalarhack.managers.ModuleManager;
 import net.minecraft.client.Minecraft;
@@ -56,7 +58,8 @@ public final class Company {
     private final Consumer<String> tell;
     private final Set<Module> back = new HashSet<>();
     private final Set<String> told = new HashSet<>();
-    private int walked, worked, dives;
+    private int walked, worked, dives, wings;
+    private double speed;
 
     /**
      * @param wanted whether anything may be made to stand back at all
@@ -84,7 +87,12 @@ public final class Company {
         if (dives > 0) dives--;
         List<String> waiting = new ArrayList<>();
         boolean may = here && wanted.getAsBoolean();
-        for (String name : FOR_WALKING.keySet()) stand(name, may && walked > 0, waiting);
+        for (String name : FOR_WALKING.keySet()) stand(name, may && walked > 0 && !(wings > 0 && name.equals("Flight")), waiting);
+        if (modules.getModule("Flight") instanceof Flight flight) {
+            if (wings > 0 && here && mc.player.isAlive()) flight.lend(speed);
+            else flight.giveBack();
+        }
+        if (wings > 0) wings--;
         for (String name : FOR_WORK.keySet()) stand(name, may && worked > 0, waiting);
         stand("Jesus", here && dives > 0, null);
         if (!waiting.isEmpty()) tell.accept("Waiting until that is done: " + String.join(", ", waiting));
@@ -126,6 +134,14 @@ public final class Company {
 
     /** The way goes under water for the next few ticks, where Jesus would not let it. */
     public void dive() { dives = 5; }
+
+    /** Whether Flight may get the player out of something that kills: because they have it on, or because Pathfinder's settings allow it. */
+    public boolean mayFly() {
+        return modules.getModule("Flight") instanceof Flight flight && (flight.isToggled() || modules.getModule("Pathfinder") instanceof Pathfinder pathfinder && pathfinder.mayFly());
+    }
+
+    /** Flies this fast for the next tick or two. To be asked for again for as long as it takes. */
+    public void fly(double speed) { wings = 2; this.speed = speed; }
 
     /** What the Speed module does to somebody who runs. */
     public me.mrhakan.agalarhack.services.nav.Boost boost() {

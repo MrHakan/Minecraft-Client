@@ -52,10 +52,12 @@ A run is meant to be left alone. What used to stop it is now dealt with:
   the cursor is put back into the pack.
 - **While it waits.** In a pause of its own, and after it has said that it needs you, it still fights, eats, heals
   and gets out of lava. In the pause you asked for with `.grind pause` it does not, and as soon as you walk,
-  jump, sneak or hit it lets go of the controls. It goes back to fighting once you have left the keys alone for five
+  jump, sneak, hit or use something it lets go of the controls. It goes back to fighting once you have left the keys alone for five
   seconds and have no screen open; out of lava and away from a creeper about to blow it gets as soon as you let go.
 - **In lava.** It drops everything and makes for the nearest dry spot. When it comes down a narrow shaft from above,
-  it puts a block over its head first, and with nowhere to go it closes the side it runs in from. It never digs away what holds lava back,
+  it puts a block over its head first, and with nowhere to go it closes the side it runs in from. Where
+  that will not do and swimming would take too long it flies out, where Pathfinder's `flight` lets it: by
+  default only in your own worlds, for a server may kick for flying. It never digs away what holds lava back,
   gravel with lava on top of it included, and looks again right before every dig.
 - **In the water.** It dives no further than one breath lasts, comes up when it runs short, leaves ore
   at the bottom of deep water alone, and waits to heal on dry land. Tables, furnaces and chests are used from

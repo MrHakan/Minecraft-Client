@@ -197,12 +197,15 @@ public final class Navigator {
      */
     public boolean go(String owner, Goal goal) {
         if (mc.player == null || mc.level == null || !mc.player.isAlive()) return false;
-        if (active() && owner.equals(this.owner) && goal.equals(this.goal)) return true;
+        boolean on = active() && owner.equals(this.owner);
+        if (on && goal.equals(this.goal)) return true;
         halt();
         blamed.forget();
         times.clear();
         lessons.forget();
-        whim = wishes.get().natural() ? new Whim(chance.nextLong()) : Whim.NONE;
+        // Whoever is after something that moves keeps to their line, or they would swing from side to side with every step it takes.
+        if (!wishes.get().natural()) whim = Whim.NONE;
+        else if (!on || whim == Whim.NONE) whim = new Whim(chance.nextLong());
         gasping = burning = false;
         burnAgain = doubts = 0;
         gaspAgain = 0;
@@ -480,7 +483,7 @@ public final class Navigator {
      */
     boolean reacts() {
         if (mc.player == null || mc.level == null || harm().immortal()) return false;
-        if (mc.player.isInLava() && !harm().fireproof()) { hands.stopDigging(); outOfLava(); return true; }
+        if ((mc.player.isInLava() || flies()) && !harm().fireproof()) { hands.stopDigging(); outOfLava(); return true; }
         Vec3 blast = Threats.blast(mc);
         if (blast != null) { hands.stopDigging(); backAway(blast); return true; }
         return mc.player.onGround() && !mc.player.isInWater() && sidestep();
@@ -572,6 +575,7 @@ public final class Navigator {
         if (mc.player == null || mc.level == null) return;
         LiveTerrain look = look();
         BlockPos start = mc.player.blockPosition(), dry = null;
+        if (flies() && fliesOut(look, start)) return;
         if (shutsOff(look, start.above(2))) return;
         var queue = new java.util.ArrayDeque<BlockPos>(List.of(start));
         var from = new java.util.HashMap<BlockPos, BlockPos>();
@@ -592,6 +596,8 @@ public final class Navigator {
                 queue.add(next);
             }
         }
+        // Swimming up through it takes two seconds for a block. Whoever may fly is out of it before that.
+        if ((dry == null || burning(look, from, start, dry) > 3) && fliesOut(look, start)) return;
         if (dry == null) {
             boolean niche = walls(look, start.above(2));
             if (!niche) PlayerInputOverrides.hold(Key.JUMP);
@@ -607,6 +613,154 @@ public final class Navigator {
         if (next.getY() > start.getY() || !here && !(swims && (dry.getY() < start.getY() || walls(look, next.above(2))))) PlayerInputOverrides.hold(Key.JUMP);
         press(Hands.yaw(next.getX() + 0.5 - mc.player.getX(), next.getZ() + 0.5 - mc.player.getZ()), false);
     }
+
+    /** How many cells of lava are on the way. */
+    private static int burning(LiveTerrain look, Map<BlockPos, BlockPos> from, BlockPos start, BlockPos end) {
+        int cells = 0;
+        for (BlockPos at = end; !at.equals(start); at = from.get(at)) if ((look.at(at.getX(), at.getY(), at.getZ()) & Terrain.LAVA) != 0) cells++;
+        return cells;
+    }
+
+    /** For how many ticks one has been flying out of lava, when that was, the way out, and how long it may take at the most. */
+    private int flies, flewAt, rose;
+    private List<BlockPos> wayOut = List.of();
+    /** The cell of that way one is flying to right now, in a straight line. */
+    private BlockPos flownTo;
+    private static final int LONGEST_FLIGHT = 400, ALL_ROUND = 6000, SEA = 30_000;
+
+    /** Whether the player is on the way out of lava on borrowed wings. Until their feet are on something they are not to be left alone. */
+    public boolean flies() { return flies > 0 && mc.player != null && Math.abs(mc.player.tickCount - flewAt) < 3; }
+
+    /**
+     * One tick of flying out of lava, straight through it and up any shaft, to the nearest place to stand: what is left where it cannot be shut off, swum out of or
+     * walked away from. Only where Flight may be used. False when it may not, when there is no such place, or once the player stands on it.
+     */
+    private boolean fliesOut(LiveTerrain look, BlockPos start) {
+        if (!flies()) { flies = 0; wayOut = List.of(); flownTo = null; }
+        boolean burns = mc.player.isInLava();
+        if (company == null || !company.mayFly() || flies >= LONGEST_FLIGHT || flies > 0 && !burns && (mc.player.onGround() || mc.player.isInWater())) { flies = 0; return false; }
+        int here = wayOut.indexOf(start);
+        // Off the way, which goes round corners a cell at a time, is all right as long as nothing has come between.
+        if (here < 0 && (flownTo == null || flownTo.getY() != start.getY() || !clearFlight(look, flownTo))) {
+            wayOut = airway(look, start, burns);
+            here = 0;
+        }
+        if (wayOut.isEmpty()) { flies = 0; return false; }
+        flies++;
+        flewAt = mc.player.tickCount;
+        BlockPos end = wayOut.getLast();
+        if (here == wayOut.size() - 1 && RouteSearch.stand(look, end.getX(), end.getY(), end.getZ()) < 0) {
+            // Out of the lava, but above it still, or as far as one could see from where one looked last. From here on one looks for land.
+            wayOut = airway(look, start, false);
+            if (wayOut.size() < 2) { flies = 0; return false; }
+            here = 0;
+            end = wayOut.getLast();
+        }
+        boolean there = here == wayOut.size() - 1;
+        if (there) flownTo = end;
+        else if (here >= 0) {
+            // On the level as far ahead as there is nothing in between: from cell to cell one brakes for each of them, and burns all that time.
+            int next = here + 1;
+            flownTo = wayOut.get(next);
+            int rise = Integer.compare(flownTo.getY(), start.getY());
+            while (rise != 0 && next + 1 < wayOut.size() && wayOut.get(next + 1).equals(flownTo.above(rise))) flownTo = wayOut.get(++next);
+            while (flownTo.getY() == start.getY() && ++next < wayOut.size() && wayOut.get(next).getY() == start.getY() && clearFlight(look, wayOut.get(next))) flownTo = wayOut.get(next);
+        }
+        BlockPos next = flownTo;
+        // Up and down one stops almost at once, to the side one glides on. So the keys are let go of as soon as what speed there is will do.
+        Vec3 motion = mc.player.getDeltaMovement();
+        // One press is more than a third of a block, so there is no keeping to a height more exactly than that. Never below it: there is lava.
+        double over = mc.player.getY() + motion.y * 1.5 - next.getY();
+        // Over firm ground there is nothing to be exact about: down until the feet are on it.
+        if (there || over > 0.45) PlayerInputOverrides.hold(Key.SNEAK);
+        // Pressed twice in seven ticks, that key ends the flight.
+        else if (over < 0.05 && (mc.player.input.keyPresses.jump() || Math.abs(mc.player.tickCount - rose) > 8)) {
+            if (!mc.player.input.keyPresses.jump()) rose = mc.player.tickCount;
+            PlayerInputOverrides.hold(Key.JUMP);
+        }
+        // Round a corner of a shaft only once the feet are above its edge.
+        BlockPos to = mc.player.getY() >= next.getY() - 0.05 && mc.player.getY() <= next.getY() + 0.7 ? next : start;
+        double east = to.getX() + 0.5 - mc.player.getX() - motion.x * 9, south = to.getZ() + 0.5 - mc.player.getZ() - motion.z * 9;
+        if (Math.hypot(east, south) > 0.12) press(Hands.yaw(east, south), false);
+        company.fly(Math.abs(over) > 1.5 ? 0.1 : 0.05);
+        return true;
+    }
+
+    /** Whether the player gets to a cell at their own height in a straight line, with nothing in the way and no lava to touch. */
+    private boolean clearFlight(LiveTerrain look, BlockPos to) {
+        double x = mc.player.getX(), z = mc.player.getZ(), east = to.getX() + 0.5 - x, south = to.getZ() + 0.5 - z;
+        int parts = (int) Math.ceil(Math.hypot(east, south) * 2);
+        for (int part = 1; part <= parts; part++) {
+            double atX = x + east * part / parts, atZ = z + south * part / parts;
+            for (int corner = 0; corner < 4; corner++) {
+                BlockPos cell = BlockPos.containing(atX + ((corner & 1) == 0 ? -0.35 : 0.35), to.getY(), atZ + ((corner & 2) == 0 ? -0.35 : 0.35));
+                if (!flown(look, cell) || ((look.at(cell.getX(), cell.getY(), cell.getZ()) | look.at(cell.getX(), cell.getY() + 1, cell.getZ())) & Terrain.LAVA) != 0) return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Cell by cell to the nearest place to stand, through air and lava alike. In the middle of a sea of it there is none for as far as one can look in all
+     * directions. Then up into the air first, and from there along the surface, which is flat and so can be looked over much further.
+     *
+     * @return beginning with where the player is, or empty when there is no way at all
+     */
+    private static List<BlockPos> airway(LiveTerrain look, BlockPos start, boolean burns) {
+        var queue = new java.util.ArrayDeque<BlockPos>(List.of(start));
+        var from = new HashMap<BlockPos, BlockPos>();
+        from.put(start, start);
+        BlockPos end = null, air = null;
+        while (end == null && !queue.isEmpty() && from.size() < ALL_ROUND) {
+            BlockPos at = queue.poll();
+            boolean lava = ((look.at(at.getX(), at.getY(), at.getZ()) | look.at(at.getX(), at.getY() + 1, at.getZ())) & Terrain.LAVA) != 0;
+            if (!lava && RouteSearch.stand(look, at.getX(), at.getY(), at.getZ()) >= 0) end = at;
+            else {
+                // With a block of air under the feet, or every wave of it burns again.
+                if (!lava && air == null && (look.at(at.getX(), at.getY() - 1, at.getZ()) & Terrain.LAVA) == 0) air = at;
+                for (net.minecraft.core.Direction side : net.minecraft.core.Direction.values()) if (flown(look, at.relative(side)) && from.putIfAbsent(at.relative(side), at) == null) queue.add(at.relative(side));
+            }
+        }
+        if (end == null && burns && air != null) {
+            // Well above it. To the server whoever flies like this is falling faster and faster, and it burns them for all that they would have fallen through.
+            for (int up = 0; up < 4; up++) {
+                BlockPos higher = air.above();
+                if (!flown(look, higher) || ((look.at(higher.getX(), higher.getY(), higher.getZ()) | look.at(higher.getX(), higher.getY() + 1, higher.getZ())) & Terrain.LAVA) != 0) break;
+                from.putIfAbsent(higher, air);
+                air = higher;
+            }
+            end = air;
+        }
+        if (end == null && !burns) {
+            from.clear();
+            queue.clear();
+            from.put(start, start);
+            queue.add(start);
+            BlockPos furthest = start;
+            while (end == null && !queue.isEmpty() && from.size() < SEA) {
+                BlockPos at = furthest = queue.poll();
+                for (int down = 0; down <= 9 && end == null; down++) {
+                    BlockPos below = at.below(down);
+                    if (((look.at(below.getX(), below.getY(), below.getZ())) & Terrain.LAVA) != 0 || !flown(look, below)) break;
+                    if (down > 0) from.putIfAbsent(below, below.above());
+                    if (RouteSearch.stand(look, below.getX(), below.getY(), below.getZ()) >= 0) end = below;
+                }
+                for (net.minecraft.core.Direction side : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+                    BlockPos next = at.relative(side);
+                    if (flown(look, next) && ((look.at(next.getX(), next.getY(), next.getZ()) | look.at(next.getX(), next.getY() + 1, next.getZ())) & Terrain.LAVA) == 0 && from.putIfAbsent(next, at) == null) queue.add(next);
+                }
+            }
+            // No land as far as one can see. Then as far as that, and look again: to come down here is death.
+            if (end == null && !furthest.equals(start)) end = furthest;
+        }
+        if (end == null) return List.of();
+        var way = new java.util.ArrayDeque<BlockPos>(List.of(end));
+        while (!way.getFirst().equals(start)) way.addFirst(from.get(way.getFirst()));
+        return List.copyOf(way);
+    }
+
+    /** Whether somebody who flies fits into a cell, be it air or lava. */
+    private static boolean flown(LiveTerrain look, BlockPos at) { return (look.at(at.getX(), at.getY(), at.getZ()) & Terrain.UNKNOWN) == 0 && !walls(look, at) && !walls(look, at.above()); }
 
     /**
      * What comes down a shaft on one's head stops with a block over it. Swimming up it one would burn for as long as the shaft
@@ -681,6 +835,9 @@ public final class Navigator {
 
     private void halt() {
         if (active()) hands.letGo();
+        flies = 0;
+        wayOut = List.of();
+        flownTo = null;
         run = List.of();
         stride = null;
         search = ahead = null;

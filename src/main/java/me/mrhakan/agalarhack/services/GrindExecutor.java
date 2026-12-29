@@ -259,11 +259,14 @@ public final class GrindExecutor {
 
     /** Stops where it is until {@link #resume}. Unlike a pause of its own, this one is never tried again by itself. */
     public boolean hold() {
-        if (!runner.running()) return false;
+        // Waiting by itself it still defends the player, and may go on at any moment. That can be stopped as well.
+        if (!runner.running() && (held || runner.state() != TaskRunner.State.NEEDS_MOVEMENT)) return false;
         pause("Paused by you; .grind resume goes on.");
         held = true;
         return true;
     }
+
+    boolean held() { return held; }
 
     /** Whether this pause will be tried again without the player doing anything. */
     public boolean retries() {
@@ -393,7 +396,7 @@ public final class GrindExecutor {
     /** Whether the player walks, jumps, sneaks or hits, by the keys themselves: modules hold some of them down as well. */
     private boolean atTheKeys() {
         var keys = client.options;
-        return client.gui.screen() == null && java.util.stream.Stream.of(keys.keyUp, keys.keyDown, keys.keyLeft, keys.keyRight, keys.keyJump, keys.keyShift, keys.keyAttack)
+        return client.gui.screen() == null && java.util.stream.Stream.of(keys.keyUp, keys.keyDown, keys.keyLeft, keys.keyRight, keys.keyJump, keys.keyShift, keys.keyAttack, keys.keyUse)
                 .anyMatch(InputStateService::physicallyDown);
     }
 
@@ -466,6 +469,7 @@ public final class GrindExecutor {
 
     /** Starts whatever was running again from what is carried now. For after a death. */
     void planAgain() {
+        String asked = survival && provisionalBase ? runner.blockedReason() : null;
         ownerPlayer = client.player;
         ownerLevel = client.level;
         guard.reset();
@@ -475,6 +479,8 @@ public final class GrindExecutor {
             survivalTasks.cancel();
             survivalTasks = survivalTasks.afresh(survivalBase);
             runner.start(survivalTasks.tasks());
+            // It had asked where to build, and a death is no answer.
+            if (asked != null) pause(asked);
         } else if (runTarget != null) {
             String target = runTarget;
             int wanted = runWanted;
@@ -506,7 +512,7 @@ public final class GrindExecutor {
     /** What is left of the plan says it. Left out, the last piece for a pickaxe went into climbing out of the hole it came from, time and again. */
     private int stoneForRun() {
         try {
-            return GrindExecutionPlan.needs(GrindBook.COBBLESTONE, GrindExecutionPlan.plan(runTarget, runWanted, items.planningInventory(runTarget), stations.craftingTablePos != null, stations.furnacePos != null));
+            return GrindExecutionPlan.needs(GrindBook.COBBLESTONE, GrindExecutionPlan.plan(runTarget, runWanted, items.planningInventory(runTarget), stations.near(Station.TABLE), stations.near(Station.FURNACE)));
         } catch (RuntimeException unplannable) {
             return GrindStoragePolicy.reservesFor(runTarget, runWanted).getOrDefault(GrindBook.COBBLESTONE, 0);
         }
