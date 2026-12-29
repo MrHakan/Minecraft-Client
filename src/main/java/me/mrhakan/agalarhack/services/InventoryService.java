@@ -15,10 +15,13 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.core.Holder;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.tags.EntityTypeTags;
+import net.minecraft.world.effect.MobEffectCategory;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.item.consume_effects.ApplyStatusEffectsConsumeEffect;
+import net.minecraft.world.item.consume_effects.TeleportRandomlyConsumeEffect;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.phys.BlockHitResult;
@@ -185,15 +188,23 @@ public final class InventoryService {
      * on against the best one must rank them identically, and a second copy of the rule is how
      * {@code findBestArmor} and {@code ItemScoring} drifted apart.
      *
-     * @return the nutrition, or -1 for an empty slot, a non-food, or a golden apple while those are
-     *     disallowed - at the baseline {@code findFood} selects above, so a refusal never wins
+     * @return the nutrition, or -1 for an empty slot, a non-food, food that does harm, or a golden apple
+     *     while those are disallowed - at the baseline {@code findFood} selects above, so a refusal never wins
      */
     public double foodScore(int slot, boolean allowGolden) {
         if (mc.player == null || slot < 0 || slot >= 36) return -1;
         ItemStack stack = mc.player.getInventory().getItem(slot);
         if (stack.isEmpty() || (!allowGolden && (stack.is(Items.GOLDEN_APPLE) || stack.is(Items.ENCHANTED_GOLDEN_APPLE)))) return -1;
         var food = stack.get(DataComponents.FOOD);
-        return food == null ? -1 : food.nutrition();
+        return food == null || harmful(stack) ? -1 : food.nutrition();
+    }
+
+    /** Food that makes hungry, poisons or carries off whoever eats it, and stews, of which nobody knows what they do. */
+    private static boolean harmful(ItemStack stack) {
+        if (stack.has(DataComponents.SUSPICIOUS_STEW_EFFECTS)) return true;
+        var eaten = stack.get(DataComponents.CONSUMABLE);
+        return eaten != null && eaten.onConsumeEffects().stream().anyMatch(effect -> effect instanceof TeleportRandomlyConsumeEffect
+                || effect instanceof ApplyStatusEffectsConsumeEffect applied && applied.effects().stream().anyMatch(one -> one.getEffect().value().getCategory() == MobEffectCategory.HARMFUL));
     }
     public int findBestTool(BlockState state, int minimumDurability) {
         if (mc.player == null) return -1;
@@ -214,7 +225,11 @@ public final class InventoryService {
         if (mc.player == null || slot < 0 || slot >= 9) return -1;
         ItemStack stack = mc.player.getInventory().getItem(slot);
         if (stack.isEmpty() || (stack.isDamageableItem() && stack.getMaxDamage() - stack.getDamageValue() <= minimumDurability)) return -1;
-        return stack.getDestroySpeed(state) + (stack.isCorrectToolForDrops(state) ? 1000 : 0);
+        double speed = stack.getDestroySpeed(state);
+        // As the game has it, Efficiency only makes a tool faster at what it is for.
+        int efficiency = speed > 1 ? enchantment(stack, Enchantments.EFFICIENCY) : 0;
+        if (efficiency > 0) speed += efficiency * efficiency + 1;
+        return speed + (stack.isCorrectToolForDrops(state) ? 1000 : 0);
     }
     public boolean owns(String owner) { return leases.owns(owner); }
     /** Inventory-menu click sequences for armour/offhand automation. */

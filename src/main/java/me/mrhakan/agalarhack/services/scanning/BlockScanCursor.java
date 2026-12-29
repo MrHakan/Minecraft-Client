@@ -15,6 +15,10 @@ public final class BlockScanCursor {
         minimumY = Math.subtractExact(centerY, vertical); maximumY = Math.addExact(centerY, vertical);
         minimumZ = Math.subtractExact(centerZ, horizontal); maximumZ = Math.addExact(centerZ, horizontal);
         chunks = ChunkScanOrder.around(centerX, centerZ, horizontal);
+        restart();
+    }
+    /** Begins again with the nearest chunk of the same box. */
+    public void restart() {
         chunkIndex = 0; cycle = 0;
         startChunk();
     }

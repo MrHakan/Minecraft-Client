@@ -34,7 +34,7 @@ public final class GamemodeAlerts extends Module {
     public void selfSettings() {
         addBooleanSetting("self", true, "Notify when your own listed game mode changes");
         addBooleanSetting("others", true, "Notify when another listed player's game mode changes");
-        settings.addSetting("modes", DEFAULT_MODES);
+        settings.addStringSetting("modes", DEFAULT_MODES, "The game modes to tell of a change to, separated by commas");
         addBooleanSetting("notifyUnknown", false, "Also report modes outside the configured list");
     }
 

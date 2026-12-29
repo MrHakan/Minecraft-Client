@@ -289,9 +289,8 @@ public class AgalarHackClient implements ClientModInitializer {
                 }));
         EVENTS.subscribe(ClientEvents.ChatReceived.class, "chat-modules", 0, event -> {
             var mentions = moduleManager.getModule("ChatMentions");
-            if (mentions instanceof me.mrhakan.agalarhack.module.misc.ChatMentions chat && chat.isToggled()
-                    && !event.gameMessage()) {
-                moduleGuard.run(chat, () -> chat.onChatMessage(event.message()));
+            if (mentions instanceof me.mrhakan.agalarhack.module.misc.ChatMentions chat && chat.isToggled()) {
+                moduleGuard.run(chat, () -> chat.onChatMessage(event.message(), event.gameMessage()));
             }
             var accept = moduleManager.getModule("AutoAccept");
             if (accept instanceof me.mrhakan.agalarhack.module.misc.AutoAccept auto && auto.isToggled()) {
@@ -318,6 +317,9 @@ public class AgalarHackClient implements ClientModInitializer {
         ClientSendMessageEvents.ALLOW_CHAT.register(message -> !CommandManager.handleChat(message));
 
         EVENTS.subscribe(ClientEvents.Disconnected.class, "disconnect", 0, event -> {
+        ClientSendMessageEvents.CHAT.register(message -> {
+            if (moduleManager.getModule("ChatMentions") instanceof me.mrhakan.agalarhack.module.misc.ChatMentions mentions) mentions.said(message);
+        });
             me.mrhakan.agalarhack.services.PlayerInputOverrides.clear();
             moduleManager.onDisconnect();
             PROFILES.onDisconnect();

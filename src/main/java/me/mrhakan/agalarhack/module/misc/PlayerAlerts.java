@@ -62,14 +62,14 @@ public final class PlayerAlerts extends Module {
         if (!(event.entity() instanceof Player player)
                 || event.level() != mc.level
                 || mc.player == null
-                || player == mc.player
-                || !getBooleanSetting("enter", true)) {
+                || player == mc.player) {
             return;
         }
 
         String name = player.getName().getString();
+        // Taken note of in any case: only whoever has come can be told of when they leave.
         if (!tracker.accept(player.getUUID(), System.nanoTime() / 1_000_000L,
-                Math.round(getNumberSetting("cooldownMs", 1500)))) {
+                Math.round(getNumberSetting("cooldownMs", 1500))) || !getBooleanSetting("enter", true)) {
             return;
         }
         if (!allowed(name)) {

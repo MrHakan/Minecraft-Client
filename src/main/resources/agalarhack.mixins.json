@@ -13,9 +13,12 @@
     "CameraMixin",
     "ChatComponentMixin",
     "ClientPacketListenerMixin",
+    "ClimbMixin",
     "ConnectionMixin",
     "DetachedCameraMixin",
     "DetachedMouseMixin",
+    "EntityRendererMixin",
+    "FramerateLimitTrackerAccessor",
     "GameRendererMixin",
     "GuiGraphicsMixin",
     "GuiMixin",
@@ -31,6 +34,7 @@
     "PostPassAccessor",
     "ScreenMixin",
     "SectionCompilerMixin",
+    "SprintMixin",
     "StringWidgetMixin"
   ],
   "injectors": {

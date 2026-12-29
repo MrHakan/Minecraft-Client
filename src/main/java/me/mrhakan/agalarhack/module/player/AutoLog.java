@@ -14,7 +14,7 @@ import net.minecraft.world.item.Items;
  * switched off too, for the opposite reason: it would put you straight back in.
  */
 public final class AutoLog extends Module {
-    public AutoLog() { super("AutoLog", Category.PLAYER, "Leaves the server when you are about to die"); }
+    public AutoLog() { super("AutoLog", Category.PLAYER, "Leaves the server when you are about to die, and then switches itself and AutoReconnect off"); }
 
     @Override public void selfSettings() {
         addNumberSetting("health", 6, 1, 19, "Leave at or below this many health points; 2 is one heart");

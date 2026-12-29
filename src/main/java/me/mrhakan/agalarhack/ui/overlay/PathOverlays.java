@@ -251,6 +251,7 @@ final class PathOverlays {
         for (int index = 1; index < points.size(); index++) {
             var from = points.get(index - 1);
             var to = points.get(index);
+            if (to.apart()) continue;
             // Spread along the cycle by position in the trail: without the offset every segment is
             // the same colour at the same moment and the rainbow reads as a flashing line.
             int rgb = moduleRgb(module, module.getNumberSetting("red", 120.0), module.getNumberSetting("green", 220.0),

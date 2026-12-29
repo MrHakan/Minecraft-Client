@@ -77,13 +77,15 @@ public final class CrystalAura extends Module {
         if (targets.isEmpty() || getBooleanSetting("pauseOnUse", true) && mc.player.isUsingItem()) { idle(); return; }
         AgalarHackClient.TARGET_TRACKER.set(targets.getFirst());
         setDisplayName("CrystalAura [" + targets.getFirst().getName().getString() + "]");
-        if (getBooleanSetting("break", true) && breakAgain <= 0) breakBest(targets);
+        // The view is one thing and can only be turned to one place: asked for the next crystal's as well, it would never get to this one.
+        if (getBooleanSetting("break", true) && breakAgain <= 0 && !breakBest(targets)) return;
         if (getBooleanSetting("place", true) && placeAgain <= 0) placeBest(targets);
     }
 
     // ---------------------------------------------------------------- breaking
 
-    private void breakBest(List<LivingEntity> targets) {
+    /** Hits the crystal that does most. False while the view is still on its way there. */
+    private boolean breakBest(List<LivingEntity> targets) {
         double range = getNumberSetting("breakRange", 4.5), walls = getNumberSetting("wallsRange", 3);
         Vec3 eye = mc.player.getEyePosition();
         EndCrystal best = null;
@@ -95,10 +97,12 @@ public final class CrystalAura extends Module {
             double score = detonator.score(targets, crystal.position(), Set.of());
             if (score > bestScore) { bestScore = score; best = crystal; }
         }
-        if (best == null || !fighter.facing(best.getBoundingBox().getCenter())) return;
+        if (best == null) return true;
+        if (!fighter.facing(best.getBoundingBox().getCenter())) return false;
         MeleeSwing.attack(mc, best);
         hit.put(best.getId(), tick);
         breakAgain = (int) Math.round(getNumberSetting("breakDelay", 1));
+        return true;
     }
 
     // ---------------------------------------------------------------- placing

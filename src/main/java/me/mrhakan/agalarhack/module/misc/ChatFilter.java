@@ -24,7 +24,7 @@ public class ChatFilter extends Module {
 
     @Override
     public void selfSettings() {
-        settings.addSetting("hide", "");
+        settings.addStringSetting("hide", "", "Words and phrases to hide lines for, separated by commas");
         addBooleanSetting("gameMessages", false, "Also filter system and game messages, not just player chat");
         addBooleanSetting("hideRepeats", false, "Hide a line that repeats one of the last few");
         addNumberSetting("repeatWindow", 4, 1,

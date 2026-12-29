@@ -25,7 +25,7 @@ public class ItemESP extends Module {
         addNumberSetting("range", 64.0, 8.0, 192.0, "Maximum render distance in blocks");
         addNumberSetting("maximumItems", 128, 8, 512, "Maximum rendered drops; nearest are kept when more are observed");
         addChoiceSetting("filterMode", "off", "Whether the id list hides or restricts drops", "off", "whitelist", "blacklist");
-        settings.addSetting("filterItems", "");
+        settings.addStringSetting("filterItems", "", "The items for filterMode, by their ids and separated by commas");
         addBooleanSetting("boxes", true, "Draw a box around each drop");
         addBooleanSetting("throughWalls", true, "Draw the boxes through walls as well, and not only what is in sight");
         addBooleanSetting("labels", true, "Show the item name above each drop");

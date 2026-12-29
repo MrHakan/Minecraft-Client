@@ -16,7 +16,8 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
  * Reads the movement keys from the keyboard itself while a container covers the screen.
  *
  * <p>Minecraft releases every key when a screen opens. A screen with a text field in focus is left
- * alone, since those keys are being typed.
+ * alone, since those keys are being typed. The one of the recipe book is inside of something that has the focus, so the
+ * screen is asked as well.
  */
 public final class InventoryMove extends Module {
     public InventoryMove() { super("InventoryMove", Category.MOVEMENT, "Keep walking while a chest or your inventory is open"); }
@@ -30,7 +31,7 @@ public final class InventoryMove extends Module {
     @Override public void onUpdate() {
         var screen = mc.gui.screen();
         boolean allowed = screen instanceof AbstractContainerScreen<?> || screen instanceof ClientScreen && getBooleanSetting("clientMenus", true);
-        if (mc.player == null || !allowed || screen.getFocused() instanceof EditBox || KeyCapture.active()) return;
+        if (mc.player == null || !allowed || screen.getFocused() instanceof EditBox || screen.isInputCaptured() || KeyCapture.active()) return;
         hold(mc.options.keyUp, PlayerInputOverrides.Key.FORWARD);
         hold(mc.options.keyDown, PlayerInputOverrides.Key.BACKWARD);
         hold(mc.options.keyLeft, PlayerInputOverrides.Key.LEFT);

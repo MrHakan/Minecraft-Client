@@ -41,10 +41,10 @@ public class AutoAccept extends Module {
     @Override
     public void selfSettings() {
         // Empty by default: enabling the module alone must not answer anything.
-        settings.addSetting("phrases", "");
-        settings.addSetting("reply", "");
+        settings.addStringSetting("phrases", "", "Text that has to be in the line, all of it when there is more than one, separated by commas. Empty answers nothing");
+        settings.addStringSetting("reply", "", "The command to answer with, beginning with a slash. {name} is whoever asked");
         addBooleanSetting("friendsOnly", true, "Also answer your friends, on top of the allowed names below; off answers only the allowed names");
-        settings.addSetting("allowedNames", "");
+        settings.addStringSetting("allowedNames", "", "Players to answer whether they are friends or not, separated by commas");
         addNumberSetting("cooldownSeconds", 5.0, 1.0, 120.0, "Minimum time between replies");
         addBooleanSetting("notify", true, "Say when a request was answered");
     }

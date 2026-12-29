@@ -24,9 +24,10 @@ public class SessionTimer extends Module implements HudInfoProvider {
         addBooleanSetting("showSeconds", false, "Show seconds in addition to hours and minutes");
     }
 
-    @Override public void onEnable() { reset(); }
-    @Override public void onWorldChanged(boolean worldReady) { if (worldReady) reset(); }
-    @Override public void onDisconnect() { reset(); }
+    @Override public void onEnable() { reset(); if (mc.level == null) startedNanos = 0L; }
+    /** It is one session from joining to leaving, whoever dies in between and wherever they go. */
+    @Override public void onWorldChanged(boolean worldReady) { if (startedNanos == 0L) reset(); }
+    @Override public void onDisconnect() { startedNanos = 0L; }
 
     @Override public List<HudLine> getHudLines() {
         if (mc.player == null || mc.level == null) {

@@ -1,5 +1,6 @@
 package me.mrhakan.agalarhack.module.movement;
 
+import me.mrhakan.agalarhack.AgalarHackClient;
 import me.mrhakan.agalarhack.module.Category;
 import me.mrhakan.agalarhack.module.Module;
 
@@ -12,7 +13,7 @@ public class Flight extends Module {
 	private boolean lent;
 
 	public Flight() {
-		super("Flight", Category.MOVEMENT, "Provides client-side creative-style flight while preserving prior abilities");
+		super("Flight", Category.MOVEMENT, "Provides client-side creative-style flight while preserving prior abilities. A server that does not allow flying kicks you after about four seconds in the air");
 	}
 
 	@Override
@@ -84,10 +85,20 @@ public class Flight extends Module {
 			return;
 		}
 		restoreCaptured();
-		previousMayfly = mc.player.getAbilities().mayfly;
-		previousFlying = mc.player.getAbilities().flying;
-		previousFlyingSpeed = mc.player.getAbilities().getFlyingSpeed();
 		capturedPlayer = mc.player;
+		remember();
+	}
+
+	private void remember() {
+		previousMayfly = capturedPlayer.getAbilities().mayfly;
+		previousFlying = capturedPlayer.getAbilities().flying;
+		previousFlyingSpeed = capturedPlayer.getAbilities().getFlyingSpeed();
+	}
+
+	/** The server has just said what the player may do, as it does with every new game mode. That is what is given back from now on. */
+	public static void told() {
+		if (AgalarHackClient.moduleManager != null && AgalarHackClient.moduleManager.getModule("Flight") instanceof Flight flight
+				&& flight.capturedPlayer != null && flight.capturedPlayer == flight.mc.player) flight.remember();
 	}
 
 	private void restoreCaptured() {

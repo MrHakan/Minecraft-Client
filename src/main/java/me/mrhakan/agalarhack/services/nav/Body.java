@@ -33,7 +33,9 @@ final class Body {
     }
 
     /** What kind of a body it is: its speed without running, and what else potions and boots may change. */
-    record Build(double speed, double sneaking, double jump, double gravity, double step, double height, Boost boost) {
+    record Build(double speed, double sneaking, double jump, double gravity, double step, double ledge, double height, Boost boost) {
+        /** Without the Step module one sneaks down as far as one steps up. */
+        Build(double speed, double sneaking, double jump, double gravity, double step, double height, Boost boost) { this(speed, sneaking, jump, gravity, step, step, height, boost); }
         Build(double speed, double sneaking, double jump, double gravity, double step, double height) { this(speed, sneaking, jump, gravity, step, height, Boost.NONE); }
         static final Build PLAIN = new Build(0.1F, 0.3, 0.42F, 0.08, 0.6F, 1.8F);
     }
@@ -184,10 +186,10 @@ final class Body {
 
     private void move(boolean careful) {
         double dx = vx, dy = vy, dz = vz;
-        if (careful && dy <= 0 && (grounded || fallen < build.step() && !free(0, fallen - build.step(), 0))) {
-            for (; dx != 0 && free(dx, -build.step(), 0); ) dx = shorter(dx);
-            for (; dz != 0 && free(0, -build.step(), dz); ) dz = shorter(dz);
-            for (; dx != 0 && dz != 0 && free(dx, -build.step(), dz); ) { dx = shorter(dx); dz = shorter(dz); }
+        if (careful && dy <= 0 && (grounded || fallen < build.ledge() && !free(0, fallen - build.ledge(), 0))) {
+            for (; dx != 0 && free(dx, -build.ledge(), 0); ) dx = shorter(dx);
+            for (; dz != 0 && free(0, -build.ledge(), dz); ) dz = shorter(dz);
+            for (; dx != 0 && dz != 0 && free(dx, -build.ledge(), dz); ) { dx = shorter(dx); dz = shorter(dz); }
         }
         List<Box> solids = around(Math.min(dx, 0), Math.min(dy, 0) - 1e-5, Math.min(dz, 0), Math.max(dx, 0), Math.max(dy, 0) + build.step(), Math.max(dz, 0));
         double[] went = slide(solids, 0, dx, dy, dz);
