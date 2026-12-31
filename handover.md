@@ -8,6 +8,7 @@ On top of 2.8.01, which the next section describes:
 - **`PortalTask` and `ENCHANT` have a `LevelTask` of their own** now. `PlaceTask` clears its one cell and gives that up after three tries, which is not enough where something hides that cell.
 - **`GrindExecutor.steps`**: what the navigator puts down on AutoGrind's journeys. `Buildings.mayGo` lets that go although it is cobbled. `Navigator.placed` takes any number of listeners now, the builder being one.
 - **`GrindTravel.stepOutOf`**, and not `moveNear`, for whoever stands in the way of a block: near it they are already.
+- `AutoGrindLifeGameTest.reset` empties the place twice. After a scene in which the player dies its monsters are gone with their chunk at first, and back once the player is: a husk hit the next scene's player now and then.
 - Scenes that build something begin and end with `grind.reset()`, or the next one in the same place finds protected cells.
 - **The same seed is not the same world.** The game grows trees a little differently every time: the spruce by the start of `NetherCampaignGameTest` is a block taller in one world of five. A test in generated country may not depend on a single tree.
 - **Trees in tests** need leaves with their `DISTANCE` set, or `RANDOM_TICK_SPEED` 0. With the default of 7 they wither at the first random tick, and `HouseRules` takes a trunk without a leaf on top for somebody's post.

@@ -1650,9 +1650,7 @@ public class AutoGrindLifeGameTest implements FabricClientGameTest {
         context.runOnClient(client -> { grind.stop(); client.gui.setScreen(null); });
         onServer(player -> {
             ServerLevel level = player.level();
-            List<Entity> present = new ArrayList<>();
-            level.getAllEntities().forEach(present::add);
-            for (Entity entity : present) if (!(entity instanceof ServerPlayer)) entity.discard();
+            empty(level);
             for (BlockPos pos : BlockPos.betweenClosed(base.offset(-10, 0, -10), base.offset(16, 9, 16))) if (!level.getBlockState(pos).isAir()) put(pos, Blocks.AIR);
             for (BlockPos pos : BlockPos.betweenClosed(base.offset(-10, -3, -10), base.offset(16, -1, 16))) put(pos, pos.getY() == base.getY() - 1 ? Blocks.GRASS_BLOCK : Blocks.DIRT);
             player.setGameMode(GameType.SURVIVAL);
@@ -1667,6 +1665,22 @@ public class AutoGrindLifeGameTest implements FabricClientGameTest {
         });
         world.getConnection().waitForClientboundPackets();
         context.waitTicks(6);
+        // Whoever died came back somewhere else, and a monster that was here had gone with its chunk by then. It is back a moment after the player is, and hits them in the next scene.
+        for (int tick = 0; tick < 200 && !world.getServer().computeOnServer(server -> settled()); tick++) context.waitTick();
+        onServer(player -> empty(player.level()));
+        context.waitTicks(2);
+    }
+
+    /** Whether everything that lives round here is there. */
+    private boolean settled() {
+        for (int x = -16; x <= 16; x += 16) for (int z = -16; z <= 16; z += 16) if (!level().areEntitiesLoaded(net.minecraft.world.level.ChunkPos.containing(base.offset(x, 0, z)).pack())) return false;
+        return true;
+    }
+
+    private static void empty(ServerLevel level) {
+        List<Entity> present = new ArrayList<>();
+        level.getAllEntities().forEach(present::add);
+        for (Entity entity : present) if (!(entity instanceof ServerPlayer)) entity.discard();
     }
 
     private void onServer(java.util.function.Consumer<ServerPlayer> action) { world.getServer().runOnServer(server -> action.accept(serverPlayer())); }
