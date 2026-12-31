@@ -601,8 +601,9 @@ public final class Navigator {
                 queue.add(next);
             }
         }
-        // Swimming up through it takes two seconds for a block. Whoever may fly is out of it before that.
-        if ((dry == null || burning(look, from, start, dry) > 3) && fliesOut(look, start)) return;
+        // Swimming takes two seconds for a block upwards and more than one to the side, and all that time it runs after whoever is in it. So nobody
+        // swims who has any of it between them and dry ground, as long as there is something better: flying, or an edge of their own to climb.
+        if ((dry == null || burning(look, from, start, dry) > 0) && (fliesOut(look, start) || dry != null && stepsOut(look, start))) return;
         if (dry == null) {
             boolean niche = walls(look, start.above(2));
             if (!niche) PlayerInputOverrides.hold(Key.JUMP);
@@ -619,7 +620,32 @@ public final class Navigator {
         press(Hands.yaw(next.getX() + 0.5 - mc.player.getX(), next.getZ() + 0.5 - mc.player.getZ()), false);
     }
 
-    /** How many cells of lava are on the way. */
+    /**
+     * One tick of putting a block into the lava beside the player, on the side they are nearest to. Up an edge one climbs out of it in a few ticks,
+     * and the next look finds that edge to be the nearest dry place there is.
+     */
+    private boolean stepsOut(LiveTerrain look, BlockPos start) {
+        if (Math.abs(mc.player.tickCount - steppedAt) > 20) stepping = 0;
+        if (tools.spareBlocks() == 0 || stepping > LONGEST_CLIMB) return false;
+        double east = mc.player.getX() - start.getX() - 0.5, south = mc.player.getZ() - start.getZ() - 0.5;
+        var sides = new ArrayList<net.minecraft.core.Direction>();
+        for (net.minecraft.core.Direction side : net.minecraft.core.Direction.Plane.HORIZONTAL) sides.add(side);
+        sides.sort(java.util.Comparator.comparingDouble(side -> -(side.getStepX() * east + side.getStepZ() * south)));
+        for (net.minecraft.core.Direction side : sides) {
+            BlockPos edge = start.relative(side);
+            boolean room = Terrain.open(look.at(edge.getX(), edge.getY() + 1, edge.getZ())) && Terrain.open(look.at(edge.getX(), edge.getY() + 2, edge.getZ()));
+            if (!room || (look.at(edge.getX(), edge.getY(), edge.getZ()) & Terrain.LAVA) == 0 || mc.player.getBoundingBox().intersects(new AABB(edge))) continue;
+            if (hands.place(edge) == Hands.Place.CANNOT_SEE) continue;
+            stepping++;
+            steppedAt = mc.player.tickCount;
+            return true;
+        }
+        return false;
+    }
+    private int stepping, steppedAt;
+    private static final int LONGEST_CLIMB = 15;
+
+    /** How many cells of lava are on the way, besides the one the player is in. */
     private static int burning(LiveTerrain look, Map<BlockPos, BlockPos> from, BlockPos start, BlockPos end) {
         int cells = 0;
         for (BlockPos at = end; !at.equals(start); at = from.get(at)) if ((look.at(at.getX(), at.getY(), at.getZ()) & Terrain.LAVA) != 0) cells++;
