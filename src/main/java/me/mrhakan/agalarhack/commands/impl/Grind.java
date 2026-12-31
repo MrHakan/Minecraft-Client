@@ -150,6 +150,7 @@ public class Grind extends Command {
                     + "AutoGrind is already active; use .grind status to see its current step or pause reason.");
             case NO_WORLD -> MessageManager.sendMessagePrefix(ChatFormatting.RED
                     + "You need to be in a world to run AutoGrind.");
+            case ELSEWHERE -> MessageManager.sendMessagePrefix(ChatFormatting.RED + executor.problem());
             case INVALID -> MessageManager.sendMessagePrefix(ChatFormatting.RED
                     + "That AutoGrind request is not valid.");
         }

@@ -51,6 +51,9 @@ final class GrindGuard {
     /** Until when not to rest, for how long nothing has healed that should have, and whether that is how it is in this world. */
     private int noRest, unhealed;
     private boolean neverHeals;
+    /** On the way out of sight of a monster, and until when there is no such way. */
+    private boolean fleeing;
+    private int cornered;
     private float lastHealth = 20;
     private int sinceLava = 1000;
     private String doing;
@@ -74,8 +77,8 @@ final class GrindGuard {
     void reset() {
         if (fighting || resting) g.travel.cancelMovement();
         fighting = resting = false;
-        rested = climbs = onTheGround = standoff = ashore = afloat = noShore = noRest = unhealed = 0;
-        swimming = neverHeals = false;
+        rested = climbs = onTheGround = standoff = ashore = afloat = noShore = noRest = unhealed = cornered = 0;
+        swimming = neverHeals = fleeing = false;
         letBe.clear();
         perch = null;
         hurtAgo = sinceLava = 1000;
@@ -295,10 +298,7 @@ final class GrindGuard {
         return StreamSupport.stream(g.client.level.entitiesForRendering().spliterator(), false)
                 .filter(entity -> entity instanceof Enemy && entity instanceof LivingEntity living && living.isAlive())
                 .map(LivingEntity.class::cast)
-                .filter(mob -> !letBe.containsKey(mob.getId()) || player.distanceTo(mob) <= REACH)
-                .filter(mob -> !(mob instanceof NeutralMob) || mob instanceof Mob angry && angry.isAggressive())
-                // Piglins mind their own business until somebody hits one, and then all of them come.
-                .filter(mob -> !(mob instanceof Piglin piglin) || piglin.isAggressive() || hurtAgo < 60)
+                .filter(this::concerns)
                 .filter(mob -> {
                     double far = player.distanceTo(mob);
                     // Right below one's own feet it is out of sight, and no less there for that.
@@ -308,11 +308,21 @@ final class GrindGuard {
                 .min(Comparator.comparingDouble(player::distanceToSqr)).orElse(null);
     }
 
+    /** Leaves out what cannot get here, and what is after nobody. */
+    private boolean concerns(LivingEntity mob) {
+        if (letBe.containsKey(mob.getId()) && g.client.player.distanceTo(mob) > REACH) return false;
+        // Piglins mind their own business until somebody hits one, and then all of them come.
+        if (mob instanceof Piglin piglin) return piglin.isAggressive() || hurtAgo < 60;
+        return !(mob instanceof NeutralMob) || mob instanceof Mob angry && angry.isAggressive();
+    }
+
+    /** The nearest one in sight. One behind a wall is no reason to go hungry. */
     private LivingEntity nearestEnemy() {
         var player = g.client.player;
         return StreamSupport.stream(g.client.level.entitiesForRendering().spliterator(), false)
                 .filter(entity -> entity instanceof Enemy && entity instanceof LivingEntity living && living.isAlive() && player.distanceTo(entity) < SAFE)
-                .map(LivingEntity.class::cast).min(Comparator.comparingDouble(player::distanceToSqr)).orElse(null);
+                .map(LivingEntity.class::cast).filter(this::concerns).filter(player::hasLineOfSight)
+                .min(Comparator.comparingDouble(player::distanceToSqr)).orElse(null);
     }
 
     /** Whether waiting does any good: it takes a full stomach, or something to fill it with. In a peaceful world it does so by itself. */
@@ -327,7 +337,7 @@ final class GrindGuard {
     boolean safeToHunt() {
         var level = g.client.level;
         LivingEntity enemy = nearestEnemy();
-        return !level.isDarkOutside() && (enemy == null || !g.client.player.hasLineOfSight(enemy));
+        return !level.isDarkOutside() && enemy == null;
     }
 
     /** Whether a monster stands so near to it that whoever goes there has both to deal with. */
@@ -355,16 +365,19 @@ final class GrindGuard {
         }
         if (rested == 1) { g.travel.cancelAutomation(); g.stations.closeOwnedStationMenu(); }
         LivingEntity enemy = nearestEnemy();
-        if (player.isOnFire() || enemy != null) {
+        if ((player.isOnFire() || enemy != null) && clock >= cornered) {
             doing = "getting away to recover";
             Vec3 from = enemy == null ? player.position() : enemy.position();
             Vec3 way = player.position().subtract(from);
             double length = Math.hypot(way.x, way.z);
             BlockPos to = length < 0.1 ? player.blockPosition().offset(24, 0, 0)
                     : BlockPos.containing(player.getX() + way.x / length * 24, player.getY(), player.getZ() + way.z / length * 24);
-            if (!g.navigator.active()) g.navigator.go(GrindExecutor.OWNER, Goal.column(to.getX(), to.getZ()));
+            // Nowhere to go, as in a room with one looking in through the bars. Then it is better to eat than to look for a way out for ever.
+            if (fleeing && !g.navigator.active() && g.navigator.state() == me.mrhakan.agalarhack.services.nav.Navigator.State.FAILED) { cornered = clock + 200; fleeing = false; }
+            else if (!g.navigator.active()) fleeing = g.navigator.go(GrindExecutor.OWNER, Goal.column(to.getX(), to.getZ()));
             return true;
         }
+        fleeing = false;
         if (player.isInWater()) {
             doing = "getting out of the water to recover";
             PlayerInputOverrides.hold(PlayerInputOverrides.Key.JUMP);

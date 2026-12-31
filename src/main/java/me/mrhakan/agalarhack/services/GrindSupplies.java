@@ -45,11 +45,14 @@ final class GrindSupplies {
     private static boolean gatherable(String item, int tier) { return ORDER.contains(item) && GrindExecutionPlan.toolTierFor(item) <= tier; }
 
     /** The items a run of goals asks for, buildings counted as what they are built of. */
-    static Map<String, Integer> asked(List<SurvivalProgression.Goal> goals) {
+    static Map<String, Integer> asked(List<SurvivalProgression.Goal> goals) { return asked(goals, house -> SurvivalBlueprint.materials(house.count() > 1)); }
+
+    /** @param lacking what a house still has to be built of */
+    static Map<String, Integer> asked(List<SurvivalProgression.Goal> goals, java.util.function.Function<SurvivalProgression.Goal, Map<String, Integer>> lacking) {
         Map<String, Integer> asked = new LinkedHashMap<>();
         for (SurvivalProgression.Goal goal : goals) {
             if (goal.kind() == SurvivalProgression.Kind.ITEM) asked.merge(goal.item(), goal.count(), Integer::sum);
-            if (goal.kind() == SurvivalProgression.Kind.HOUSE) SurvivalBlueprint.materials(goal.count() > 1).forEach((item, count) -> {
+            if (goal.kind() == SurvivalProgression.Kind.HOUSE) lacking.apply(goal).forEach((item, count) -> {
                 // Which wood the door is of is settled when it is made, by what there is.
                 if (item.endsWith("_door")) asked.merge(GrindBook.PLANKS, 8, Integer::sum);
                 else asked.merge(item, count, Integer::sum);

@@ -161,11 +161,55 @@ public final class SurvivalTasksGameTest implements FabricClientGameTest {
                 return enchants != null && !enchants.isEmpty() && c.player.experienceLevel == 27;
             })) throw new AssertionError("Level-30 enchanting did not return enchanted gear and consume three levels");
             context.runOnClient(c -> g.stop());
+            coalForTheLevels(context, world, g, table);
             storedSuppliesAreTakenBack(context, world, g, base, chest);
             buildPlotSearch(context, world, g, base.offset(0, 0, 96));
             org.slf4j.LoggerFactory.getLogger("agalarhack-gametest").info("Survival placement, storage, equipment, template duplication, enchanting, storage withdrawal and build plot search passed");
         }
     }
+    /** Two points short of level 30, with more coal than anybody needs and a chest at home that takes no more. It goes on, digs as much as it takes, and throws the rest away. */
+    private static void coalForTheLevels(ClientGameTestContext context, TestSingleplayerContext world, GrindExecutor g, BlockPos table) {
+        List<BlockPos> ore = new java.util.ArrayList<>();
+        for (int x = 4; x <= 7; x++) for (int y = 0; y <= 1; y++) for (int z = -2; z <= -1; z++) ore.add(table.offset(x, y, z));
+        BlockPos chest = table.offset(1, 1, -5);
+        // The last clicks of what went before are still on their way, and would mix its sword with the one of this.
+        context.waitTicks(20);
+        world.getServer().runOnServer(server -> {
+            ServerPlayer p = world.getConnection().getServerPlayer();
+            for (BlockPos pos : ore) p.level().setBlockAndUpdate(pos, Blocks.COAL_ORE.defaultBlockState());
+            p.level().setBlockAndUpdate(chest.below(), Blocks.STONE.defaultBlockState());
+            p.level().setBlockAndUpdate(chest, Blocks.CHEST.defaultBlockState());
+            var full = (net.minecraft.world.level.block.entity.ChestBlockEntity) p.level().getBlockEntity(chest);
+            for (int slot = 0; slot < 27; slot++) full.setItem(slot, new ItemStack(Items.DIRT, 64));
+            p.setExperienceLevels(29);
+            p.setExperiencePoints(p.getXpNeededForNextLevel() - 2);
+        });
+        inventory(world, p -> {
+            p.getInventory().setItem(0, new ItemStack(Items.NETHERITE_SWORD));
+            p.getInventory().setItem(1, new ItemStack(Items.IRON_PICKAXE));
+            p.getInventory().setItem(2, new ItemStack(Items.LAPIS_LAZULI, 3));
+            p.getInventory().setItem(3, new ItemStack(Items.COAL, 64));
+            p.getInventory().setItem(4, new ItemStack(Items.COAL, 64));
+        });
+        context.waitTicks(20);
+        int begins = context.computeOnClient(c -> c.player.experienceLevel);
+        boolean plain = context.computeOnClient(c -> g.inventory.findInventory(stack -> stack.is(Items.NETHERITE_SWORD) && !stack.isEnchanted()) >= 0 && g.inventory.findInventory(ItemStack::isEnchanted) < 0);
+        if (begins != 29 || !plain) throw new AssertionError("Level " + begins + (plain ? "" : " and no plain sword") + " to begin with proves nothing");
+        context.runOnClient(c -> g.autoTravel(true));
+        run(context, new SurvivalTasks.EnchantTask(g, table), 3000);
+        int coal = context.computeOnClient(c -> g.items.count("coal"));
+        long dug = world.getServer().computeOnServer(server -> ore.stream().filter(pos -> !world.getConnection().getServerPlayer().level().getBlockState(pos).is(Blocks.COAL_ORE)).count());
+        boolean enchanted = context.computeOnClient(c -> g.inventory.findInventory(stack -> stack.is(Items.NETHERITE_SWORD) && stack.isEnchanted()) >= 0);
+        if (!enchanted || dug == 0) throw new AssertionError("Enchanting ended " + (enchanted ? "with" : "without") + " an enchanted sword, " + coal + " coal in the pack, " + dug + " ore dug and level " + context.computeOnClient(c -> c.player.experienceLevel));
+        world.getServer().runOnServer(server -> {
+            var level = world.getConnection().getServerPlayer().level();
+            for (BlockPos pos : ore) level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
+            for (BlockPos pos : List.of(chest, chest.below())) level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
+            level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(table).inflate(16)).forEach(net.minecraft.world.entity.Entity::discard);
+        });
+        context.runOnClient(c -> { g.stop(); g.autoTravel(false); });
+    }
+
     /**
      * D2: a campaign goal takes back what AutoGrind itself stored instead of gathering it. The test
      * area is a stone floor with no ore, so without the withdrawal an iron pickaxe would pause for
@@ -219,8 +263,8 @@ public final class SurvivalTasksGameTest implements FabricClientGameTest {
      * D3: on rough ground the campaign finds a level plot nearby instead of building where it
      * stands. The arena is level stone with a two-high pillar on every third column, so no house
      * footprint fits anywhere in reach, until a clean patch is opened a few blocks east. Pillars of
-     * planks are somebody's, and with nothing else around it says so and waits; pillars of
-     * cobblestone may be dug away, so there it starts at once.
+     * planks or cobblestone are somebody's, and with nothing else around it says so and waits; pillars of
+     * stone may be dug away, so there it starts at once.
      */
     private static void buildPlotSearch(ClientGameTestContext context, TestSingleplayerContext world, GrindExecutor g, BlockPos start) {
         int reach = GrindPlot.SEARCH_RADIUS + 12;
@@ -237,15 +281,20 @@ public final class SurvivalTasksGameTest implements FabricClientGameTest {
         });
         world.getConnection().waitForChunksRender();
         context.waitTicks(40);
-        context.runOnClient(c -> {
-            g.reset();
-            if (g.startSurvival(SurvivalProgression.Tier.IRON) != GrindExecutor.StartResult.STARTED)
-                throw new AssertionError("The campaign did not start on rough ground");
-            if (g.state() != TaskRunner.State.NEEDS_MOVEMENT || g.blockedReason() == null || !g.blockedReason().startsWith("No clear, level spot"))
-                throw new AssertionError("Ground built on everywhere should pause with a clear reason; state=" + g.state() + " reason=" + g.blockedReason());
-            g.stop();
-        });
-        pillars(world, start, reach, Blocks.COBBLESTONE);
+        // Cobblestone in the open is somebody's as well.
+        for (var block : List.of(Blocks.OAK_PLANKS, Blocks.COBBLESTONE)) {
+            pillars(world, start, reach, block);
+            context.waitTicks(20);
+            context.runOnClient(c -> {
+                g.reset();
+                if (g.startSurvival(SurvivalProgression.Tier.IRON) != GrindExecutor.StartResult.STARTED)
+                    throw new AssertionError("The campaign did not start on rough ground");
+                if (g.state() != TaskRunner.State.NEEDS_MOVEMENT || g.blockedReason() == null || !g.blockedReason().startsWith("No clear, level spot"))
+                    throw new AssertionError("Ground built on everywhere should pause with a clear reason; state=" + g.state() + " reason=" + g.blockedReason());
+                g.stop();
+            });
+        }
+        pillars(world, start, reach, Blocks.STONE);
         context.waitTicks(20);
         context.runOnClient(c -> {
             if (g.startSurvival(SurvivalProgression.Tier.IRON) != GrindExecutor.StartResult.STARTED || g.state() != TaskRunner.State.RUNNING)

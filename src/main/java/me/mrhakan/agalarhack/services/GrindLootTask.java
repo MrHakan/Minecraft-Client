@@ -8,7 +8,6 @@ import me.mrhakan.agalarhack.services.nav.SearchPattern;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
@@ -53,7 +52,8 @@ final class GrindLootTask implements TaskRunner.Task {
 
     @Override public boolean tick() {
         blocked = null;
-        if (g.client.level.dimension() != Level.NETHER) { blocked = "Enter the Nether to look for a bastion, then .grind resume."; return true; }
+        var elsewhere = g.whereFor(item);
+        if (elsewhere != null) { if (!g.sendTo(elsewhere)) blocked = g.noneHere(item); return true; }
         if (g.inventory.transfers().busy()) return true;
         if (chest == null) chest = nextChest();
         if (chest != null) { rummage(); return true; }

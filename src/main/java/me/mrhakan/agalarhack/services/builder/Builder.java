@@ -13,6 +13,7 @@ import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import me.mrhakan.agalarhack.managers.MessageManager;
 import me.mrhakan.agalarhack.managers.UtilityActionManager;
+import me.mrhakan.agalarhack.services.Buildings;
 import me.mrhakan.agalarhack.services.ChestRun;
 import me.mrhakan.agalarhack.services.InventoryService;
 import me.mrhakan.agalarhack.services.InventoryTransfers;
@@ -83,6 +84,10 @@ public final class Builder {
     private String doing;
     private boolean down;
     private final Set<Item> unavailable = new HashSet<>();
+    /** What there was no room for in the pack, not even for one, while it waits for some. */
+    private Item cramped;
+    /** How many blocks had been put down when the pack was full the last time. */
+    private int placedWhenFull;
     /** What the navigator put down on the way, beside the site. */
     private final Set<BlockPos> scaffold = new HashSet<>();
     /** Spare blocks put up to build against, and the cell each is for. */
@@ -94,7 +99,8 @@ public final class Builder {
         chests = new ChestRun(navigator, rotations, actions, OWNER, PRIORITY);
         Predicate<BlockPos> ours = pos -> running() && site.built(mc.level, pos);
         navigator.keep(ours);
-        harvester.leave(pos -> running() && site.contains(pos));
+        Buildings buildings = new Buildings(pos -> running() && (site.contains(pos) || scaffold.contains(pos)));
+        harvester.leave(pos -> running() && (site.contains(pos) || digging != null && harvester.owns(OWNER) && buildings.holds(pos)));
         navigator.placed(pos -> { if (running() && navigator.owns(OWNER) && !site.contains(pos)) scaffold.add(pos.immutable()); });
     }
 
@@ -123,6 +129,8 @@ public final class Builder {
         rounds = placed = placedBefore = pause = 0;
         todo.clear(); later.clear(); tries.clear(); unavailable.clear(); scaffold.clear(); props.clear(); picking = null; leftLying.clear(); chests.forget(); tidied = 0;
         began = mc.player.blockPosition();
+        cramped = null;
+        placedWhenFull = -1;
         down = false;
         aim = heading = null;
         digging = null;
@@ -243,6 +251,11 @@ public final class Builder {
 
     private boolean creative() { return mc.player.getAbilities().instabuild; }
     private int slot(Item item) { return inventory.findInventory(stack -> stack.is(item)); }
+    /** Whether any more of this goes into the pack. */
+    private boolean room(Item item) {
+        var pack = mc.player.getInventory();
+        return pack.getFreeSlot() >= 0 || pack.getSlotWithRemainingSpace(new ItemStack(item)) >= 0;
+    }
     private int carried(Item item) { return mc.player.getInventory().countItem(item); }
 
     private void building() {
@@ -442,6 +455,13 @@ public final class Builder {
 
     private void waiting() {
         if (clock % 20 != 0) return;
+        if (cramped != null) {
+            if (!room(cramped)) return;
+            cramped = null;
+            placedWhenFull = -1;
+            phase = Phase.BUILDING;
+            return;
+        }
         for (Item item : unavailable) if (slot(item) >= 0) {
             unavailable.clear();
             rounds = tidied = 0;
@@ -491,8 +511,8 @@ public final class Builder {
 
     /** The blocks an item can be had from by digging, without any skill at it. */
     private static Predicate<BlockState> source(Item item) {
-        if (item == Items.COBBLESTONE) return state -> state.is(Blocks.STONE) || state.is(Blocks.COBBLESTONE);
-        if (item == Items.COBBLED_DEEPSLATE) return state -> state.is(Blocks.DEEPSLATE) || state.is(Blocks.COBBLED_DEEPSLATE);
+        if (item == Items.COBBLESTONE) return state -> state.is(Blocks.STONE);
+        if (item == Items.COBBLED_DEEPSLATE) return state -> state.is(Blocks.DEEPSLATE);
         if (item == Items.DIRT || item == Items.GRASS_BLOCK) return state -> state.is(Blocks.DIRT) || state.is(Blocks.GRASS_BLOCK);
         Block block = Block.byItem(item);
         return DUG_UP.contains(block) || block.defaultBlockState().is(net.minecraft.tags.BlockTags.OVERWORLD_NATURAL_LOGS) ? state -> state.is(block) : null;
@@ -547,12 +567,26 @@ public final class Builder {
     private static Item gives(Item item) { return item == Items.GRASS_BLOCK ? Items.DIRT : item; }
 
     private void digUp() {
-        boolean enough = carried(gives(digging)) >= chests.wants().getOrDefault(digging, 0);
-        if (harvester.owns(OWNER) && !enough && mc.player.blockPosition().closerThan(from, GATHER_RANGE)) return;
+        Item gives = gives(digging);
+        boolean enough = carried(gives) >= chests.wants().getOrDefault(digging, 0);
+        if (harvester.owns(OWNER) && !enough && room(gives) && mc.player.blockPosition().closerThan(from, GATHER_RANGE)) return;
         harvester.cancel(OWNER);
+        if (!enough && !room(gives)) {
+            // Digging on, all of it would stay where it falls. Building with what is there makes room, unless it takes just this to go on.
+            digging = null;
+            heading = null;
+            phase = Phase.BUILDING;
+            if (placed > placedWhenFull) { placedWhenFull = placed; return; }
+            cramped = gives;
+            waitingFor = "room in the pack for " + new ItemStack(gives).getHoverName().getString();
+            letGo();
+            phase = Phase.WAITING;
+            say(ChatFormatting.YELLOW, "The pack is full. Building waits for " + waitingFor + " and goes on by itself.");
+            return;
+        }
         // Something is better than nothing, but not worth setting out for again.
         if (!enough) unavailable.add(digging);
-        else if (gives(digging) != digging) chests.wants().remove(digging);
+        else if (gives != digging) chests.wants().remove(digging);
         digging = null;
     }
 }

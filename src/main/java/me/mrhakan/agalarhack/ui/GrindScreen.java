@@ -125,6 +125,7 @@ public final class GrindScreen extends WindowScreen {
             case ALREADY_SATISFIED -> say("You have that already", true);
             case BUSY -> say("It is still busy with something else", false);
             case NO_WORLD -> say("Join a world first", false);
+            case ELSEWHERE -> say(grind.problem(), false);
             case INVALID -> say(chosen.tier() != null ? "A campaign starts in the Overworld" : "It does not know how to get that", false);
         }
         refresh();
