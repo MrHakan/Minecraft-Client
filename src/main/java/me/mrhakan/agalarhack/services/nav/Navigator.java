@@ -582,6 +582,9 @@ public final class Navigator {
         BlockPos start = mc.player.blockPosition(), dry = null;
         if (flies() && fliesOut(look, start)) return;
         if (shutsOff(look, start.above(2))) return;
+        // Swimming takes two seconds for a block upwards and more than one to the side, and all that time the lava runs after whoever is in it. Up an
+        // edge one is out of it in a few ticks. So that comes first, then flying, then an edge of one's own, and swimming only when nothing else is left.
+        if (climbsOut(look, start) || fliesOut(look, start) || stepsOut(look, start)) return;
         var queue = new java.util.ArrayDeque<BlockPos>(List.of(start));
         var from = new java.util.HashMap<BlockPos, BlockPos>();
         from.put(start, start);
@@ -601,9 +604,6 @@ public final class Navigator {
                 queue.add(next);
             }
         }
-        // Swimming takes two seconds for a block upwards and more than one to the side, and all that time it runs after whoever is in it. So nobody
-        // swims who has any of it between them and dry ground, as long as there is something better: flying, or an edge of their own to climb.
-        if ((dry == null || burning(look, from, start, dry) > 0) && (fliesOut(look, start) || dry != null && stepsOut(look, start))) return;
         if (dry == null) {
             boolean niche = walls(look, start.above(2));
             if (!niche) PlayerInputOverrides.hold(Key.JUMP);
@@ -620,22 +620,38 @@ public final class Navigator {
         press(Hands.yaw(next.getX() + 0.5 - mc.player.getX(), next.getZ() + 0.5 - mc.player.getZ()), false);
     }
 
-    /**
-     * One tick of putting a block into the lava beside the player, on the side they are nearest to. Up an edge one climbs out of it in a few ticks,
-     * and the next look finds that edge to be the nearest dry place there is.
-     */
+    /** One tick of climbing onto a block beside the player that is dry on top. False when there is none next to them. */
+    private boolean climbsOut(LiveTerrain look, BlockPos start) {
+        if (!Terrain.open(look.at(start.getX(), start.getY() + 2, start.getZ()))) return false;
+        net.minecraft.core.Direction best = null;
+        double nearest = 0.35;
+        for (net.minecraft.core.Direction side : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+            BlockPos on = start.relative(side).above();
+            double gap = 0.2 - side.getStepX() * (mc.player.getX() - start.getX() - 0.5) - side.getStepZ() * (mc.player.getZ() - start.getZ() - 0.5);
+            if (gap >= nearest || !walls(look, on.below()) || RouteSearch.stand(look, on.getX(), on.getY(), on.getZ()) < 0 || !Terrain.open(look.at(on.getX(), on.getY() + 1, on.getZ()))) continue;
+            nearest = gap;
+            best = side;
+        }
+        if (best == null) return false;
+        PlayerInputOverrides.hold(Key.JUMP);
+        press(Hands.yaw(best.getStepX(), best.getStepZ()), false);
+        return true;
+    }
+
+    /** One tick of putting a block beside the player, on the side they are nearest to, for {@link #climbsOut} to go up. */
     private boolean stepsOut(LiveTerrain look, BlockPos start) {
         if (Math.abs(mc.player.tickCount - steppedAt) > 20) stepping = 0;
         if (tools.spareBlocks() == 0 || stepping > LONGEST_CLIMB) return false;
         double east = mc.player.getX() - start.getX() - 0.5, south = mc.player.getZ() - start.getZ() - 0.5;
         var sides = new ArrayList<net.minecraft.core.Direction>();
         for (net.minecraft.core.Direction side : net.minecraft.core.Direction.Plane.HORIZONTAL) sides.add(side);
-        sides.sort(java.util.Comparator.comparingDouble(side -> -(side.getStepX() * east + side.getStepZ() * south)));
+        // As near as possible, and not behind them: it takes a second to get as far as a block, and a third of one to turn round.
+        sides.sort(java.util.Comparator.comparingDouble(side -> Math.abs(hands.turn(Hands.yaw(side.getStepX(), side.getStepZ()))) / 25 - 25 * (side.getStepX() * east + side.getStepZ() * south)));
         for (net.minecraft.core.Direction side : sides) {
             BlockPos edge = start.relative(side);
-            boolean room = Terrain.open(look.at(edge.getX(), edge.getY() + 1, edge.getZ())) && Terrain.open(look.at(edge.getX(), edge.getY() + 2, edge.getZ()));
-            if (!room || (look.at(edge.getX(), edge.getY(), edge.getZ()) & Terrain.LAVA) == 0 || mc.player.getBoundingBox().intersects(new AABB(edge))) continue;
-            if (hands.place(edge) == Hands.Place.CANNOT_SEE) continue;
+            boolean room = !walls(look, edge) && Terrain.open(look.at(edge.getX(), edge.getY() + 1, edge.getZ())) && Terrain.open(look.at(edge.getX(), edge.getY() + 2, edge.getZ()));
+            if (!room || mc.player.getBoundingBox().intersects(new AABB(edge))) continue;
+            if (hands.placeAtOnce(edge) == Hands.Place.CANNOT_SEE) continue;
             stepping++;
             steppedAt = mc.player.tickCount;
             return true;
@@ -644,13 +660,6 @@ public final class Navigator {
     }
     private int stepping, steppedAt;
     private static final int LONGEST_CLIMB = 15;
-
-    /** How many cells of lava are on the way, besides the one the player is in. */
-    private static int burning(LiveTerrain look, Map<BlockPos, BlockPos> from, BlockPos start, BlockPos end) {
-        int cells = 0;
-        for (BlockPos at = end; !at.equals(start); at = from.get(at)) if ((look.at(at.getX(), at.getY(), at.getZ()) & Terrain.LAVA) != 0) cells++;
-        return cells;
-    }
 
     /** For how many ticks one has been flying out of lava, when that was, the way out, and how long it may take at the most. */
     private int flies, flewAt, rose;
@@ -802,7 +811,7 @@ public final class Navigator {
         for (net.minecraft.core.Direction side : net.minecraft.core.Direction.Plane.HORIZONTAL) shaft = shaft && walls(look, over.relative(side));
         if (!shaft) { shutting = 0; return false; }
         // A second and a half is as long as anybody can afford to try.
-        return shutting < 30 && hands.place(over) != Hands.Place.CANNOT_SEE && ++shutting > 0;
+        return shutting < 30 && hands.placeAtOnce(over) != Hands.Place.CANNOT_SEE && ++shutting > 0;
     }
     private int shutting;
 

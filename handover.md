@@ -1,6 +1,6 @@
 # Agalar Hack — AI agent handover
 
-## CURRENT STATE — 2.8.01 (2026-12-27)
+## CURRENT STATE — 2.8.01 (2026-12-31)
 
 On top of 2.8.00, which the next section describes:
 
@@ -22,6 +22,47 @@ On top of 2.8.00, which the next section describes:
 - **Level ground beside a drop** is not run by `Stride` (`Navigator.abyss`): one fall in sixty walks over the beam of `ForesightGameTest`, none in sixty before. One pass of that course says nothing; loop it when anything about runs, hops or whims changes.
 - **There is no stepping aside in the air.** `sidestep` only works with the feet on the ground, so whoever is shot at does not hop (`Navigator.hops`). Before that a run that began with a hop met the arrow in the air, 2 times out of 8.
 - **`Whim`**: how far apart two journeys are, and what that costs, is measured with `-Dagalarhack.likeness=twice` on `LikenessGameTest`: four rounds against each other, 13 minutes. Two rounds, or the ticks of one leg, say nothing; three times that led to a wrong conclusion. The table is in the plan. On the level `Navigator.stretch` hands over to `Stride` only for whoever has whims; with **natural** off `onward` does it as before. Such a run hops wherever it may, which is why the mood for it is rarer there (`LIVELY_ON_ITS_LINE`): look at SPEED_CHANGE as well as HOP_SHARE after changing either. The less greedy the search the more the toll does, and the more cells it looks at; `RECKONED` is that balance. Prices that differ a little from cell to cell also make a greedy search find finished cells cheaper again and again: `RouteSearch.AGAIN` stops that. Without it a dead end took three times the cells and a third longer (`LessonsTest.whimsCostNothingInABay`).
+
+### The HUD (2.8.01)
+
+- **Who is where on the HUD** is worked out anew in every frame. `GameHud.taken` lists what is not the client's (chat, effects, bosses, hotbar with offhand and attack indicator, the middle of the screen, and what the theme's HUD said to `HudDrawing.occupy` while it drew itself). `HudRoom` finds the places: `HUD_LAYOUT.place` for a widget (null: no room, do not draw it), `placeAnyway` for one that is worth more than what it covers, `placeList` for a list, which comes back shorter. `giveWay`, `offsetY`, `HudParts.lowerLeft` and `HudParts.bossesDown` are gone. All of that counts only for a widget at its default place (`moved`).
+- A new widget that is to make room gets a line in `HudRoom.ORDER` (the older right first) and calls `place`. A theme part in a corner calls `occupy` where it draws, in pixels of the screen. Nothing else has to know.
+- `HudParts.chatUp` lifts the chat over what a theme has higher than the game its hearts (REDACTED's strips, FALLOUT's readings, CYBERPUNK's level in a window below 580). The game's own chat runs over its armour bar, so nobody had noticed.
+- Notices come right after the name in `ORDER`: whoever is in their way moves for the four seconds. Changing the corner of the notices in the module's settings counts as having moved them by hand, as before.
+- The scoreboard on the right is not in `taken` (only the map of CYBERPUNK 2077 looks at it, as before): the list of modules and the radar can still lie on it.
+- `HudRoom` works in the HUD's scale, themes in pixels of the screen: `HUD_LAYOUT.logical` and `onScreen` go from one to the other.
+- The HUD hangs behind `PLAYER_LIST`. Fabric's `addLast` is behind the subtitles, which the game draws after screens, toasts and the debug overlay, and also while the HUD is hidden.
+- `HudView` (game tests) draws the HUD once more into a list and says what lies on what, with the texts in it. `InterfaceTourGameTest.crowd` asks it at every window size in every theme: in a fight, with chat, with notices, in creative, at two HUD scales. `-Dagalarhack.tour.screens=hud` leaves out the menus while working on it, `-Dagalarhack.tour=ELDEN_RING` all other themes.
+- `SkinWorldGameTest` has a view `blind` (`-Dagalarhack.views=blind`): somebody blind must see black in every theme. In the shaders `Place.w` is 1 under water and for the blind. The same test asks for the grass of a swamp, `SkinGameTest` whether a world that was left is forgotten.
+
+### AutoGrind, `.farm`, `.build` (2.8.01)
+
+- **What is left of a campaign** is `SurvivalProgression.left(goals, progress)`, pure and tested. It goes from the end of the list to the beginning: a pile of material is only wanted as long as a later goal still takes it. A new goal that is there for the sake of a later one needs a line in `item(...)`, or it counts as done for good once it was reached. `SurvivalTasks.tasks()` keeps a `Needless` in the place of a goal with nothing left, so indexes, the progress shown and `furthest` stay as they were.
+- `GrindExecutor.reached` remembers the goals done at this base, for as long as the base itself (`reset()` forgets both). A building that can be seen is looked at, block by block; one that cannot, as from the Nether, is taken from there.
+- **Dimensions**: `GrindBook.whereFor` says where a raw thing is to be had. In a campaign a task that is in the wrong one calls `GrindExecutor.sendTo`, and `SurvivalTasks.maintain` takes the player through the portal while the task waits; `ItemGoalTask` plans anew on the other side, where there are other chests and tables. Whatever is done at the base is wrapped in `atHome`.
+- **Lighting a portal** is `LightTask`. `DimensionTask` looks whether the portal is lit when it gets near, and finds the frame on the other side with the game's own `PortalShape`.
+- **`GrindPatience`** counts tries by the reason with its numbers taken out, and starts anew when a count like 3/8 in the name of the task has changed. So a task that gets on ought to show it in its name that way, and a reason ought not to differ in words from place to place.
+- **`HouseRules`** (pure, `HouseRulesTest`) tells houses from trees and rock, `Buildings` asks it about the world. AutoGrind and `.build` both go by it, through `Harvester.leave`; `.mine` does not, for whoever says `.mine oak_log` has said what they want. Logs in a test need leaves that have grown (`tree(...)` in `AutoGrindLifeGameTest` and `BuilderGameTest`), or they are somebody's post.
+- `Buildings.mayGo` is what may be dug out of a building plot. Cobblestone counts as somebody's there when nothing natural lies on top of it. `BlockTraits` was left as it is.
+- `GrindStoragePolicy.worthWalking`: for how many blocks something in a far chest is worth going back.
+
+### Modules, files, commands (2.8.01)
+
+- **Files**: write with `SafeFile.write` (beside, forced, moved), or a `BoundedJsonFile`, which does. Encode to bytes first: Gson writing into a `Writer` throws `JsonIOException`, no `IOException`, on a full disk (tried on a full tmpfs). `BoundedJsonFile.loadOrPutAside` for stores that begin anew; plain `load` for those that stop saving.
+- **`ConfigMerge`**: the main config gets only what is different from the last write, laid over the file as it is. Nothing removes a module from the file any more. `SettingsManager.updateSettings` never throws.
+- **`FileNotices.tell`**, not a notification, for anything about files: notifications are not drawn outside a world and are gone after 4 s.
+- **Profiles**: `ProfileManager.kept` is the profile in use because of a binding. Its changes are saved on leaving, before another is loaded. Whoever changes settings in a way that is not to stay calls `letGo()` (`.panic` does). `PROFILES.onDisconnect` runs before the modules'.
+- **Scanners**: `KeptResults` keeps what was found when the box moves. A block update restarts a sweep only when the first one is through.
+- **World changes**: `ClientEvents.WorldChanged` comes on deaths too. State that belongs to the server is tied to `mc.getConnection()`, which is another object after a proxy has handed the player on.
+- **Edges**: `Player.maybeBackOffFromEdge` goes by `maxUpStep`. `Step.ledge` puts that right, and `Body.Build` has `ledge` beside `step` so that the navigator thinks the same.
+- **Sprint/FastClimb** need `SprintMixin` and `ClimbMixin`: the game undoes both in the next tick. Neither acts while somebody walks the player.
+- **`@Redirect` is out**: use `@WrapOperation` / `@ModifyExpressionValue` (MixinExtras comes with the loader).
+- `FramerateLimitTracker.latestInputTime` is when a key or the mouse was last touched.
+- `CommandManager.isCommand`: only a word after the dot makes a command.
+- New scenes: `NewModulesGameTest` with `-Dagalarhack.modules=mended,typed`; `ProfileBindingGameTest`, `ClientScreensGameTest`.
+
+## Not tried
+- C12: the kick itself (rule read in the game's code). C9, D13: on a real server; D13 was tried with a bound dimension and by leaving a world. D14: with two real games; tried by writing into the file from outside. D15: beside another mod. C3: on a network of servers.
 
 ## 2.8.00 (2026-12-27)
 

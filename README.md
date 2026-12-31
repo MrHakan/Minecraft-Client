@@ -150,7 +150,7 @@ HUD layout is persisted in `config/agalarhack-hud.json`.
 
 ## Profiles and per-server configs
 
-Profiles store complete module state/settings/keybinds, Global Target Policy and HUD layout. They support save/load/delete, per-server binding, duplicate/rename and clipboard JSON import/export. Partial loads can select module/category settings, HUD, targets or the independent keybind slice; imported maps are sanitized before storage. Rename migrates server and dimension bindings.
+Profiles store complete module state/settings/keybinds, Global Target Policy and HUD layout. One that is bound to a server or a dimension also keeps what you change while you are there. They support save/load/delete, per-server binding, duplicate/rename and clipboard JSON import/export. Partial loads can select module/category settings, HUD, targets or the independent keybind slice; imported maps are sanitized before storage. Rename migrates server and dimension bindings.
 
 ## Commands
 

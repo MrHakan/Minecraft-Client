@@ -34,7 +34,7 @@ import org.slf4j.LoggerFactory;
  * What AutoGrind does when something happens to it: attacked, hurt, killed, out of room, a hill where the
  * house goes, a screen opened over it. In every one of these it used to stop and wait for the player.
  */
-public final class AutoGrindLifeGameTest implements FabricClientGameTest {
+public class AutoGrindLifeGameTest implements FabricClientGameTest {
     private static final Logger LOGGER = LoggerFactory.getLogger("agalarhack-gametest");
 
     private ClientGameTestContext context;
@@ -43,6 +43,84 @@ public final class AutoGrindLifeGameTest implements FabricClientGameTest {
     private GrindExecutor grind;
     private final Map<String, String> failures = new LinkedHashMap<>();
     private final List<String> passed = new ArrayList<>();
+
+    /** Which half of the scenes. All of them take longer than a group of tests may; the other half is {@link AutoGrindWorkGameTest}. */
+    void scenes() { trouble(); }
+
+    private void trouble() {
+        check("fights off what attacks it and goes on", this::fights);
+        check("runs down an archer that keeps its distance", this::archer);
+        check("fights from above what is stronger", this::brute);
+        check("does not wait for what cannot get to it", this::standoff);
+        check("gets out of lava that ran in", this::lava);
+        check("finds the way out of a pool of lava between walls", this::pool);
+        check("gets out from under lava that falls into a shaft", () -> shaft(true));
+        check("closes a shaft with no way out over its head", () -> shaft(false));
+        check("stops until it has healed", this::heals);
+        check("flies out of a shaft with lava in it and nothing to stop it with", () -> wings("own_worlds", false));
+        check("flies out steadily with a fast Flight of the player's own", () -> wings("never", true));
+        check("flies out of a sea of lava with no land near by", this::sea);
+        check("does not fly out where that is not allowed", () -> wings("never", false));
+        check("eats in peace with a monster behind the wall", this::behindAWall);
+        check("knows what there is to eat", this::everyFood);
+        check("goes for food when it is too badly hurt to heal", this::huntsWhenHurt);
+        check("goes on no hunt by night when it is badly hurt", this::nightHunt);
+        check("goes on no hunt past a monster when it is badly hurt", this::watchedHunt);
+        check("works on when it is badly hurt and there is nothing to eat", this::nothingToEat);
+        check("works on where nobody heals by themselves", this::nothingHeals);
+        check("fights back while it waits to try again", this::foughtInAPause);
+        check("fights back after it has asked for the player", this::foughtWhenGivenUp);
+        check("keeps out of it when told to while it waits by itself", this::heldWhileWaiting);
+        check("gets out of lava while it waits", this::lavaInAPause);
+        check("gets out of lava as soon as the player lets go of the keys", this::lavaAfterTheKeys);
+        check("does not fight with a screen of the player open", this::foughtBehindAScreen);
+        check("leaves the player's own pause and the player's own keys alone", this::handsOff);
+        check("gets up again and fetches what it dropped", this::revives);
+        check("throws away what a campaign has no use for", this::throwsAway);
+        check("makes what it needs with a full pack", this::fullPack);
+    }
+
+    final void work() {
+        check("says that the pack is full before it digs, and goes on once there is room", this::noRoom);
+        check("puts what it digs on top of more of the same in a full pack", this::roomOnAStack);
+        check("says so when what it digs does not go into the pack", this::otherWood);
+        check("uses another furnace when there is something of the player's in one", this::furnaceInUse);
+        check("makes a furnace when there is something of the player's in the only one", this::onlyFurnaceInUse);
+        check("leaves a furnace alone that it only finds beside the crafting table", this::furnaceOnTheWay);
+        check("makes a new table rather than walking far back to one", this::farTable);
+        check("puts down the new table it made and does not walk back to the old one", this::secondTable);
+        check("goes back to a table close by rather than making another", this::tableCloseBy);
+        check("eats in front of a furnace without opening it", this::eatsAtTheFurnace);
+        check("puts a table down without standing in its way", this::atTheEdge);
+        check("puts back what was left on the cursor", this::strandedCursor);
+        check("gets out of the water to heal", this::drowning);
+        check("puts what it makes on top of more of the same", this::stacks);
+        check("clears the plot and nothing somebody built", this::clears);
+        check("builds where grass grows", this::buildsInGrass);
+        check("takes no roof for a building plot", this::underARoof);
+        check("takes no paved yard for a building plot", this::pavedYard);
+        check("keeps its plot once it has built on it", this::keepsItsPlot);
+        check("takes no cobbled yard for a building plot", this::cobbledYard);
+        check("takes its logs from the tree and not from the house", this::logsFromTheTree);
+        check("puts the table down where a fight has led it", this::tableAfterAFight);
+        check("gathers nothing for a house that stands", this::standingHouse);
+        check("takes ore that is at hand", this::takesOre);
+        check("digs no more than it needs", this::digsEnough);
+        check("makes a new table and furnace when both go in the middle of smelting", this::stationsGone);
+        check("goes on by itself when a screen closes", this::triesAgain);
+        check("goes on by itself after a campaign that found nowhere to build", this::afterNoPlot);
+        check("copies a template where there is no room for a table", this::noRoomForATable);
+        check("works on behind the chat", this::behindTheChat);
+        check("makes things behind the menu and leaves it open", this::behindTheMenu);
+        check("fights and eats behind the menu", this::dangerBehindTheMenu);
+        check("works on in a window nobody looks at", this::anotherWindow);
+        check("leaves the pack alone while the player is in it", this::besideTheInventory);
+        check("waits while the game itself is paused", this::pausedGame);
+        check("gets ashore before it opens a furnace", this::furnaceFromTheWater);
+        check("gets out of water it falls into at a furnace", this::fallsInAtTheFurnace);
+            // The last one, because it ends in another dimension if it goes wrong.
+        check("goes home through a portal that has gone out when its plan breaks in the Nether", this::homeFromTheNether);
+    }
 
     private interface Check { String run(); }
 
@@ -60,75 +138,7 @@ public final class AutoGrindLifeGameTest implements FabricClientGameTest {
                 server.getGameRules().set(GameRules.RANDOM_TICK_SPEED, 0, server);
             });
             base = context.computeOnClient(client -> client.player.blockPosition()).offset(12, 0, 12);
-            check("fights off what attacks it and goes on", this::fights);
-            check("runs down an archer that keeps its distance", this::archer);
-            check("fights from above what is stronger", this::brute);
-            check("does not wait for what cannot get to it", this::standoff);
-            check("gets out of lava that ran in", this::lava);
-            check("finds the way out of a pool of lava between walls", this::pool);
-            check("gets out from under lava that falls into a shaft", () -> shaft(true));
-            check("closes a shaft with no way out over its head", () -> shaft(false));
-            check("stops until it has healed", this::heals);
-            check("flies out of a shaft with lava in it and nothing to stop it with", () -> wings("own_worlds", false));
-            check("flies out steadily with a fast Flight of the player's own", () -> wings("never", true));
-            check("flies out of a sea of lava with no land near by", this::sea);
-            check("does not fly out where that is not allowed", () -> wings("never", false));
-            check("eats in peace with a monster behind the wall", this::behindAWall);
-            check("knows what there is to eat", this::everyFood);
-            check("goes for food when it is too badly hurt to heal", this::huntsWhenHurt);
-            check("goes on no hunt by night when it is badly hurt", this::nightHunt);
-            check("goes on no hunt past a monster when it is badly hurt", this::watchedHunt);
-            check("works on when it is badly hurt and there is nothing to eat", this::nothingToEat);
-            check("works on where nobody heals by themselves", this::nothingHeals);
-            check("fights back while it waits to try again", this::foughtInAPause);
-            check("fights back after it has asked for the player", this::foughtWhenGivenUp);
-            check("keeps out of it when told to while it waits by itself", this::heldWhileWaiting);
-            check("gets out of lava while it waits", this::lavaInAPause);
-            check("gets out of lava as soon as the player lets go of the keys", this::lavaAfterTheKeys);
-            check("does not fight with a screen of the player open", this::foughtBehindAScreen);
-            check("leaves the player's own pause and the player's own keys alone", this::handsOff);
-            check("gets up again and fetches what it dropped", this::revives);
-            check("throws away what a campaign has no use for", this::throwsAway);
-            check("makes what it needs with a full pack", this::fullPack);
-            check("says that the pack is full before it digs, and goes on once there is room", this::noRoom);
-            check("puts what it digs on top of more of the same in a full pack", this::roomOnAStack);
-            check("says so when what it digs does not go into the pack", this::otherWood);
-            check("uses another furnace when there is something of the player's in one", this::furnaceInUse);
-            check("makes a furnace when there is something of the player's in the only one", this::onlyFurnaceInUse);
-            check("leaves a furnace alone that it only finds beside the crafting table", this::furnaceOnTheWay);
-            check("makes a new table rather than walking far back to one", this::farTable);
-            check("puts down the new table it made and does not walk back to the old one", this::secondTable);
-            check("goes back to a table close by rather than making another", this::tableCloseBy);
-            check("eats in front of a furnace without opening it", this::eatsAtTheFurnace);
-            check("puts a table down without standing in its way", this::atTheEdge);
-            check("puts back what was left on the cursor", this::strandedCursor);
-            check("gets out of the water to heal", this::drowning);
-            check("puts what it makes on top of more of the same", this::stacks);
-            check("clears the plot and nothing somebody built", this::clears);
-            check("builds where grass grows", this::buildsInGrass);
-            check("takes no roof for a building plot", this::underARoof);
-            check("takes no paved yard for a building plot", this::pavedYard);
-            check("keeps its plot once it has built on it", this::keepsItsPlot);
-            check("takes no cobbled yard for a building plot", this::cobbledYard);
-            check("takes its logs from the tree and not from the house", this::logsFromTheTree);
-            check("puts the table down where a fight has led it", this::tableAfterAFight);
-            check("gathers nothing for a house that stands", this::standingHouse);
-            check("takes ore that is at hand", this::takesOre);
-            check("digs no more than it needs", this::digsEnough);
-            check("makes a new table and furnace when both go in the middle of smelting", this::stationsGone);
-            check("goes on by itself when a screen closes", this::triesAgain);
-            check("goes on by itself after a campaign that found nowhere to build", this::afterNoPlot);
-            check("copies a template where there is no room for a table", this::noRoomForATable);
-            check("works on behind the chat", this::behindTheChat);
-            check("makes things behind the menu and leaves it open", this::behindTheMenu);
-            check("fights and eats behind the menu", this::dangerBehindTheMenu);
-            check("works on in a window nobody looks at", this::anotherWindow);
-            check("leaves the pack alone while the player is in it", this::besideTheInventory);
-            check("waits while the game itself is paused", this::pausedGame);
-            check("gets ashore before it opens a furnace", this::furnaceFromTheWater);
-            check("gets out of water it falls into at a furnace", this::fallsInAtTheFurnace);
-            // The last one, because it ends in another dimension if it goes wrong.
-            check("goes home through a portal that has gone out when its plan breaks in the Nether", this::homeFromTheNether);
+            scenes();
         } finally {
             context.runOnClient(client -> { if (grind != null) grind.stop(); });
         }
@@ -260,7 +270,8 @@ public final class AutoGrindLifeGameTest implements FabricClientGameTest {
         while (ticks++ < 100 && context.computeOnClient(client -> client.player.isInLava())) context.waitTick();
         float health = context.computeOnClient(client -> client.player.getHealth());
         LOGGER.info("    out of the lava after {} ticks with {} health", ticks, health);
-        if (ticks >= 100) return "was still standing in it after five seconds";
+        // Up an edge or on wings it takes thirty at the most. Whoever swims for fifty burns to death afterwards.
+        if (ticks >= 45) return "was in it for " + ticks + " ticks";
         onServer(player -> { for (BlockPos pos : BlockPos.betweenClosed(player.blockPosition().offset(-8, -2, -8), player.blockPosition().offset(8, 3, 8))) if (level().getFluidState(pos).is(net.minecraft.tags.FluidTags.LAVA)) put(pos, Blocks.AIR); });
         boolean[] died = new boolean[1];
         String end = finish(3000, () -> { died[0] |= grind.revival.active(); return true; });

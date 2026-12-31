@@ -47,6 +47,7 @@ invisible to it:
 | `BuilderGameTest` | Builds from files written by the test: a furnished house turned round and out of a chest, a tower with its scaffolding gone afterwards, a floor of what has to be dug first, a house next door that nothing may be taken out of, and waiting for what is missing or for room in the pack. The server says whether every block is the right way round. `-Dagalarhack.builds=house` runs one. |
 | `TravelCampaignGameTest` | AutoGrind travelling: 384 blocks out, gathering there, a worn-out pickaxe, home through a door, hunting beyond sight. |
 | `AutoGrindLifeGameTest` | What AutoGrind does when something happens to it: attacked, hurt, killed, out of room, a hill or grass on the plot, no room for a table, its furnace and table blown up, a chat, menu or inventory open in front of it, another window in front of the game, a furnace it can only just reach from the water, a log house beside the tree, a plan that breaks in the Nether with the portal out. `-Dagalarhack.life=lava+above` runs those with that in their name. |
+| `AutoGrindWorkGameTest` | The other half of the scenes of `AutoGrindLifeGameTest`: full packs and chests, tables and furnaces, building plots, houses, menus. |
 | `WildCampaignGameTest` | AutoGrind bare-handed in a generated world, with its nights and monsters, and nobody touching anything until it is done. |
 | `NetherCampaignGameTest` | AutoGrind after diamond: builds a portal, goes through, digs ancient debris, finds a bastion and the template in it, comes home and smiths a netherite pickaxe. |
 | `InventoryRecoveryGameTest` | Interrupts a real AutoArmor pickup with its settings screen and module disable; checks deferred recovery, both cursors and server-side item conservation. |
@@ -204,7 +205,7 @@ nothing here exercises the network paths a busy multiplayer server produces.
 export JAVA_HOME=/path/to/jdk-25
 ./tools/smoke-client.sh            # game tests + mixin verification, as CI runs it
 ./gradlew runClientGameTest        # just the game tests
-SMOKE_GROUP=travel ./tools/smoke-client.sh   # one group of them: client, modules, travel, grind, life or world
+SMOKE_GROUP=travel ./tools/smoke-client.sh   # one group of them: client, modules, travel, grind, life, work or world
 ```
 
 Headless machines need `xvfb`, EGL (`libegl1 libegl-mesa0`) and Mesa's software rasteriser; `tools/smoke-client.sh` sets the

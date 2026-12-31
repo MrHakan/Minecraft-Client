@@ -84,7 +84,7 @@ final class Hands {
         double flat = Math.hypot(way.x, way.z);
         // Straight down has no direction to face, so the one faced already is kept.
         float yaw = flat < 0.05 ? mc.player.getYRot() : yaw(way.x, way.z);
-        look(yaw, (float) -Math.toDegrees(Math.atan2(way.y, flat)), slack, Gaze.Pace.BRISK);
+        look(yaw, (float) -Math.toDegrees(Math.atan2(way.y, flat)), slack, pace);
     }
 
     double reach() { return mc.player.blockInteractionRange(); }
@@ -227,6 +227,14 @@ final class Hands {
     private int beside;
     private BlockPos besideWhat;
     private static final int LONG_ENOUGH = 5;
+
+    private Gaze.Pace pace = Gaze.Pace.BRISK;
+
+    /** The same for whoever is burning, and does not take their time to look there. */
+    Place placeAtOnce(BlockPos cell) {
+        pace = Gaze.Pace.URGENT;
+        try { return place(cell); } finally { pace = Gaze.Pace.BRISK; }
+    }
 
     /** One tick of putting a spare block in a cell. */
     Place place(BlockPos cell) {
