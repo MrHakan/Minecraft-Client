@@ -3,12 +3,15 @@ package me.mrhakan.agalarhack.managers;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.reflect.TypeToken;
 import me.mrhakan.agalarhack.config.BoundedJsonFile;
+import me.mrhakan.agalarhack.ui.Box;
+import me.mrhakan.agalarhack.ui.hud.HudRoom;
 
 import net.fabricmc.loader.api.FabricLoader;
 
@@ -256,44 +259,85 @@ public class HudLayoutManager {
         return me.mrhakan.agalarhack.services.HudScale.logical(screenHeight, scale);
     }
 
-    public int resolveX(String id, int physicalWidth, int contentWidth) {
-        int screenWidth = logicalWidth(physicalWidth);
-        WidgetState state = get(id);
-        int x = switch (state.anchor) {
-            case TOP_RIGHT, BOTTOM_RIGHT -> screenWidth - contentWidth - state.offsetX;
-            default -> state.offsetX;
-        };
-        return Math.max(0, Math.min(Math.max(0, screenWidth - contentWidth), x));
+    /** The same for a rectangle on the screen, outwards where it does not come out even. */
+    public Box logical(Box screen) {
+        int x = (int) Math.floor(screen.x() / scale), y = (int) Math.floor(screen.y() / scale);
+        return new Box(x, y, (int) Math.ceil(screen.right() / scale) - x, (int) Math.ceil(screen.bottom() / scale) - y);
     }
 
-    /** Where a widget goes for as long as nobody has put it somewhere: told the offset it has, answers the one it needs. */
-    private final Map<String, java.util.function.IntUnaryOperator> givingWay = new java.util.HashMap<>();
+    /** And back, for whatever is drawn beside a widget and not in the HUD's scale. */
+    public Box onScreen(Box logical) {
+        int x = (int) Math.floor(logical.x() * scale), y = (int) Math.floor(logical.y() * scale);
+        return new Box(x, y, (int) Math.ceil(logical.right() * scale) - x, (int) Math.ceil(logical.bottom() * scale) - y);
+    }
 
-    /**
-     * Lets a widget make room for another while it is where it was put to begin with. Once a player has moved it, it
-     * stays exactly there.
-     */
-    public void giveWay(String id, java.util.function.IntUnaryOperator offsetY) { givingWay.put(id, offsetY); }
-
-    /** How far a widget is from the top or the bottom, whichever it is held by, after it has made room. */
-    public int offsetY(String id) { return offsetY(id, get(id)); }
-
-    private int offsetY(String id, WidgetState state) {
-        var other = givingWay.get(id);
-        WidgetState declared = defaults.get(id);
-        if (other == null || declared == null || state.anchor != declared.anchor || state.offsetX != declared.offsetX || state.offsetY != declared.offsetY) return state.offsetY;
-        return Math.max(0, other.applyAsInt(state.offsetY));
+    public int resolveX(String id, int physicalWidth, int contentWidth) {
+        Box at = moved(id) ? null : room.last(id);
+        int x = at == null ? usualX(get(id), logicalWidth(physicalWidth), contentWidth) : right(get(id)) ? at.right() - contentWidth : at.x();
+        return within(x, logicalWidth(physicalWidth), contentWidth);
     }
 
     public int resolveY(String id, int physicalHeight, int contentHeight) {
-        int screenHeight = logicalHeight(physicalHeight);
-        WidgetState state = get(id);
-        int offsetY = offsetY(id, state);
-        int y = switch (state.anchor) {
-            case BOTTOM_LEFT, BOTTOM_RIGHT -> screenHeight - contentHeight - offsetY;
-            default -> offsetY;
-        };
-        return Math.max(0, Math.min(Math.max(0, screenHeight - contentHeight), y));
+        Box at = moved(id) ? null : room.last(id);
+        int y = at == null ? usualY(get(id), logicalHeight(physicalHeight), contentHeight) : bottom(get(id)) ? at.bottom() - contentHeight : at.y();
+        return within(y, logicalHeight(physicalHeight), contentHeight);
+    }
+
+    private static boolean right(WidgetState state) { return state.anchor == Anchor.TOP_RIGHT || state.anchor == Anchor.BOTTOM_RIGHT; }
+    private static boolean bottom(WidgetState state) { return state.anchor == Anchor.BOTTOM_LEFT || state.anchor == Anchor.BOTTOM_RIGHT; }
+    private static int usualX(WidgetState state, int screen, int content) { return within(right(state) ? screen - content - state.offsetX : state.offsetX, screen, content); }
+    private static int usualY(WidgetState state, int screen, int content) { return within(bottom(state) ? screen - content - state.offsetY : state.offsetY, screen, content); }
+    private static int within(int at, int screen, int content) { return Math.max(0, Math.min(Math.max(0, screen - content), at)); }
+
+    // ------------------------------------------------------------------------------- making room
+
+    /** Where the widgets that make room for others are in this frame. Those that do not only have a usual place. */
+    private final HudRoom room = new HudRoom();
+
+    /** Before the widgets of a frame are drawn. @param game what is on the screen besides them, in its pixels */
+    public void begin(List<Box> game, int screenWidth, int screenHeight) {
+        room.begin(game.stream().map(this::logical).toList(), logicalWidth(screenWidth), logicalHeight(screenHeight));
+    }
+
+    /** Where one of them was drawn last, or null when it had nothing to show or no room. */
+    public Box drawnAt(String id) { return room.last(id); }
+
+    /** Whether somebody has put a widget somewhere. Then it stays there, whatever else is in that place. */
+    public boolean moved(String id) {
+        WidgetState state = get(id), declared = defaults.get(id);
+        return declared == null || state.anchor != declared.anchor || state.offsetX != declared.offsetX || state.offsetY != declared.offsetY;
+    }
+
+    /** Where a widget is with nothing in its way. */
+    public Box usual(String id, int screenWidth, int screenHeight, int width, int height) {
+        return new Box(usualX(get(id), logicalWidth(screenWidth), width), usualY(get(id), logicalHeight(screenHeight), height), width, height);
+    }
+
+    /** Where it is drawn in this frame: there, or as near as there is room for it. Null when there is none. */
+    public Box place(String id, int screenWidth, int screenHeight, int width, int height) {
+        Box usual = usual(id, screenWidth, screenHeight, width, height);
+        return moved(id) ? room.put(id, usual) : room.nearest(id, usual);
+    }
+
+    /** The same for one that is worth more than what it would cover. */
+    public Box placeAnyway(String id, int screenWidth, int screenHeight, int width, int height) {
+        Box at = place(id, screenWidth, screenHeight, width, height);
+        return at != null ? at : room.put(id, usual(id, screenWidth, screenHeight, width, height));
+    }
+
+    /** The same for a list, which comes back shorter by whole rows where there is less room. @param head its height without rows */
+    public Box placeList(String id, int screenWidth, int screenHeight, int width, int head, int row, int rows) {
+        Box usual = usual(id, screenWidth, screenHeight, width, head + rows * row);
+        return moved(id) ? room.put(id, usual) : room.column(id, usual, head, row, bottom(get(id)));
+    }
+
+    /** Leaves one where it usually is if none of its pieces covers anything there. Null, and nothing done, if one does. */
+    public Box placePieces(String id, Box usual, List<Box> pieces) { return moved(id) || room.clear(id, pieces) ? room.put(id, usual) : null; }
+
+    /** The same for something of a theme's that keeps clear of the widgets, given and answered in pixels of the screen. */
+    public Box placeOnScreen(String id, Box usual) {
+        Box at = room.nearest(id, logical(usual));
+        return at == null ? null : scale == 1 ? at : onScreen(at);
     }
 
     private void resetDefaults() {

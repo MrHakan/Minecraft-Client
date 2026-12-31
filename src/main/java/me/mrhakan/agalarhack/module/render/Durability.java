@@ -4,15 +4,13 @@ import java.util.ArrayList;
 import java.util.List;
 import me.mrhakan.agalarhack.module.Category;
 import me.mrhakan.agalarhack.module.Module;
+import me.mrhakan.agalarhack.ui.ClientUiTheme;
 import me.mrhakan.agalarhack.ui.hud.HudInfoProvider;
 import me.mrhakan.agalarhack.ui.hud.HudLine;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
 
 public class Durability extends Module implements HudInfoProvider {
-    private static final int NORMAL_COLOR = 0xFFF0F0F0;
-    private static final int WARNING_COLOR = 0xFFFFAA00;
-    private static final int CRITICAL_COLOR = 0xFFFF5555;
     private static final EquipmentSlot[] ARMOR_SLOTS = {
             EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET
     };
@@ -98,8 +96,8 @@ public class Durability extends Module implements HudInfoProvider {
             text.append('(').append(percent).append("%)");
         }
         if (!showExact && !showPercent) text.append(remaining).append(" left");
-        int color = percent <= criticalPercent ? CRITICAL_COLOR
-                : percent <= warningPercent ? WARNING_COLOR : NORMAL_COLOR;
+        int color = percent <= criticalPercent ? ClientUiTheme.DANGER
+                : percent <= warningPercent ? ClientUiTheme.WARNING : ClientUiTheme.TEXT;
         hudLines.add(new HudLine(text.toString(), color));
     }
     private static Candidate candidate(ItemStack stack, String slot) {

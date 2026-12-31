@@ -98,6 +98,7 @@ class MixinTargetsTest {
             new Target("net.minecraft.client.renderer.ProjectionMatrixBuffer", "getBuffer", "org.joml.Matrix4f"),
             new Target("net.minecraft.client.color.block.BlockColors", "createDefault"),
             new Target("net.minecraft.world.level.biome.Biome", "getBaseGrassColor"),
+            new Target("net.minecraft.world.level.biome.Biome", "getGrassColor", "double", "double"),
             new Target("net.minecraft.world.level.biome.Biome", "getFoliageColor"),
             new Target("net.minecraft.world.level.biome.Biome", "getWaterColor"),
             new Target("net.minecraft.network.Connection", "channelRead0",
@@ -128,6 +129,9 @@ class MixinTargetsTest {
             new Field("com.mojang.blaze3d.platform.FramerateLimitTracker", "latestInputTime", long.class),
             new Field("net.minecraft.client.renderer.PostChain", "passes", List.class),
             new Field("net.minecraft.client.renderer.PostPass", "customUniforms", java.util.Map.class),
+            new Field("net.minecraft.client.gui.components.ChatComponent", "trimmedMessages", List.class),
+            new Field("net.minecraft.client.gui.components.ChatComponent", "chatScrollbarPos", int.class),
+            new Field("net.minecraft.client.gui.components.BossHealthOverlay", "events", java.util.Map.class),
             new Field("net.minecraft.client.gui.Hud", "toolHighlightTimer", int.class),
             new Field("net.minecraft.client.gui.Hud", "lastToolHighlight", net.minecraft.world.item.ItemStack.class));
 

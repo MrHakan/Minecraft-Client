@@ -56,24 +56,19 @@ final class FalloutHud extends HudDrawing {
 
     // --------------------------------------------------------------------------------------- places
 
-    private static boolean roomy(GuiGraphicsExtractor g) { return middle(g) - HALF - OFFHAND - EDGE >= WIDE; }
+    private static boolean roomy(GuiGraphicsExtractor g) { return roomy(g.guiWidth()); }
+    private static boolean roomy(int width) { return width / 2 - HALF - OFFHAND - EDGE >= WIDE; }
     private static int left(GuiGraphicsExtractor g) { return roomy(g) ? EDGE : middle(g) - HALF; }
     private static int right(GuiGraphicsExtractor g) { return roomy(g) ? g.guiWidth() - EDGE : middle(g) + HALF; }
-    /** Where the words over the cells are. */
-    /** The health with the compass under it. */
-    @Override public int lowerLeft() { return mortal() ? 56 : 0; }
+    /** Over the hotbar the readings are where the chat of the game ends, and beside it they come close. */
+    @Override public int chatUp(int width) { return !mortal() ? 0 : roomy(width) ? 4 : 24; }
 
+    /** Where the words over the cells are. */
     private static int top(GuiGraphicsExtractor g) { return g.guiHeight() - (roomy(g) ? 38 : 50); }
 
     private static Font font() { return Minecraft.getInstance().font; }
     private static boolean rides(Player player) { return player.getVehicle() instanceof LivingEntity mount && mount.showVehicleHealth(); }
     private static int cells(double now, double most) { return most <= 0 ? 0 : Math.clamp((int) Math.ceil(now / most * CELLS), 0, CELLS); }
-
-    /** Whether the game shows health at all, and with it everything else that is put on the glass. */
-    private static boolean mortal() {
-        var mode = Minecraft.getInstance().gameMode;
-        return mode != null && mode.canHurtPlayer() && player() != null;
-    }
 
     /** Between 0 and 1 and back, about twice a second, or always 1 for whoever wants nothing to move. */
     private static double beacon() { return GameDress.moves() ? 0.5 + 0.5 * Math.cos(now() % 520 / 520.0 * 2 * Math.PI) : 1; }
@@ -147,7 +142,10 @@ final class FalloutHud extends HudDrawing {
         if (player == null || !rides(player)) return;
         LivingEntity ridden = (LivingEntity) player.getVehicle();
         int left = Mth.ceil(ridden.getHealth()), most = Mth.ceil(ridden.getMaxHealth());
-        if (!mortal()) FalloutStyle.shade(g, right(g) - WIDE, top(g), WIDE, 18, GROUND);
+        if (!mortal()) {
+            FalloutStyle.shade(g, right(g) - WIDE, top(g), WIDE, 18, GROUND);
+            occupy(right(g) - WIDE, top(g), WIDE, 18);
+        }
         // The game does not say how hungry a rider is, so the place for that is free.
         reading(g, RIDE, mount.of(left, most, 0), cells(left, most), HIDE, HudFigures.low(left, most) ? FalloutStyle.AMBER : FalloutStyle.PALE);
     }
@@ -157,6 +155,8 @@ final class FalloutHud extends HudDrawing {
     public void armor(GuiGraphicsExtractor g) {
         FalloutStyle.shade(g, left(g), top(g), WIDE, roomy(g) ? 33 : 18, GROUND);
         FalloutStyle.shade(g, right(g) - WIDE, top(g), WIDE, roomy(g) ? 30 : 18, GROUND);
+        // With some air over what says how one is.
+        for (int x : new int[] { left(g), right(g) - WIDE }) occupy(x, top(g) - 15, WIDE, 48);
         Player player = player();
         int points = player == null ? 0 : player.getArmorValue();
         if (points <= 0) return;
@@ -181,6 +181,7 @@ final class FalloutHud extends HudDrawing {
         if (ticks >= most && !player.isEyeInFluid(FluidTags.WATER)) return;
         int left = HudFigures.air(ticks, most), right = right(g), y = top(g) - 14;
         FalloutStyle.shade(g, right - WIDE, y, WIDE, 9, GROUND);
+        occupy(right - WIDE, y, WIDE, 9);
         g.text(font(), AIR, right - WIDE, y, left <= 3 ? FalloutStyle.AMBER : FalloutStyle.PALE, true);
         FalloutStyle.cells(g, right - 10 * FalloutStyle.CELL, y, 10, left, left, HIGH, left <= 3 ? FalloutStyle.AMBER : FROST, true);
     }
@@ -252,6 +253,7 @@ final class FalloutHud extends HudDrawing {
         float yaw = client.getCameraEntity().getViewYRot(g.deltaTracker().getGameTimeDeltaPartialTick(true));
         int middle = left(g) + WIDE / 2, y = top(g) + 20;
         if (!mortal()) FalloutStyle.shade(g, left(g), y, WIDE, 13, GROUND);
+        occupy(left(g), y - 2, WIDE, 15);
         FalloutStyle.draw(g, Piece.RULE_BOTH, middle - WIDE / 2, y, WIDE, 2, FalloutStyle.DIM);
         for (int tick = 0; tick < 24; tick++) {
             double away = Mth.wrapDegrees(tick * 15 - yaw), share = away / 90;

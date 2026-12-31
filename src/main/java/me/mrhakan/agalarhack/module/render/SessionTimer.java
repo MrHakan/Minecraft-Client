@@ -4,17 +4,19 @@ import java.util.ArrayList;
 import java.util.List;
 import me.mrhakan.agalarhack.module.Category;
 import me.mrhakan.agalarhack.module.Module;
+import me.mrhakan.agalarhack.ui.ClientUiTheme;
 import me.mrhakan.agalarhack.ui.hud.HudInfoProvider;
 import me.mrhakan.agalarhack.ui.hud.HudLine;
 
 /** Lightweight HUD clock for the current play session. */
 public class SessionTimer extends Module implements HudInfoProvider {
-    private static final int TEXT_COLOR = 0xFFF0F0F0;
     private final List<HudLine> hudLines = new ArrayList<>(1);
     private final StringBuilder text = new StringBuilder(24);
     private long startedNanos;
     private long cachedBucket = Long.MIN_VALUE;
     private boolean cachedShowSeconds;
+    /** The line is kept for a minute, and the theme can change within one. */
+    private int cachedColor;
 
     public SessionTimer() {
         super("SessionTimer", Category.RENDER, "Shows how long the current play session has been running");
@@ -39,9 +41,10 @@ public class SessionTimer extends Module implements HudInfoProvider {
         boolean showSeconds = getBooleanSetting("showSeconds", false);
         // Minute-only mode does not need to rebuild identical HUD text sixty times per minute.
         long bucket = showSeconds ? seconds : seconds / 60L;
-        if (bucket == cachedBucket && showSeconds == cachedShowSeconds && !hudLines.isEmpty()) return hudLines;
+        if (bucket == cachedBucket && showSeconds == cachedShowSeconds && cachedColor == ClientUiTheme.TEXT && !hudLines.isEmpty()) return hudLines;
         cachedBucket = bucket;
         cachedShowSeconds = showSeconds;
+        cachedColor = ClientUiTheme.TEXT;
         rebuildText(seconds, showSeconds);
         return hudLines;
     }
@@ -56,7 +59,7 @@ public class SessionTimer extends Module implements HudInfoProvider {
         text.append(':'); appendTwoDigits(text, minutes);
         if (showSeconds) { text.append(':'); appendTwoDigits(text, secs); }
         hudLines.clear();
-        hudLines.add(new HudLine(text.toString(), TEXT_COLOR));
+        hudLines.add(new HudLine(text.toString(), cachedColor));
     }
 
     private static void appendTwoDigits(StringBuilder out, long value) {

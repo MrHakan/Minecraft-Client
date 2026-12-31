@@ -9,7 +9,7 @@ layout(std140) uniform Scene {
     vec4 SunAt;     // where on the screen the sun is, how strongly it shines through there, and the width of the screen by its height
     vec4 Air;       // the colour of the fog, and how much it rains
     vec4 Reach;     // where the edge of the loaded world begins to go under in fog, and where it is gone
-    vec4 Place;     // 1 where there is a sky, how much of it reaches the camera, seconds, 1 with the eyes under water
+    vec4 Place;     // 1 where there is a sky, how much of it reaches the camera, seconds, 1 with the eyes under water or blinded
 };
 
 vec3 to_world(vec2 at, float depth) {

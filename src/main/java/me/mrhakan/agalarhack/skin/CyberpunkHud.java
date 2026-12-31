@@ -1,6 +1,5 @@
 package me.mrhakan.agalarhack.skin;
 
-import me.mrhakan.agalarhack.AgalarHackClient;
 import me.mrhakan.agalarhack.ui.ClientUiTheme;
 import me.mrhakan.agalarhack.ui.CyberpunkStyle;
 import me.mrhakan.agalarhack.ui.CyberpunkStyle.Piece;
@@ -25,7 +24,7 @@ import net.minecraft.world.item.ProjectileWeaponItem;
  */
 final class CyberpunkHud extends HudDrawing {
     static final CyberpunkHud INSTANCE = new CyberpunkHud();
-    private static final int LEFT = 6, BADGE = 24, START = LEFT + BADGE + 4, LONG = 98, HALF = 91, SLOTS = 22;
+    private static final int LEFT = 6, BADGE = 24, START = LEFT + BADGE + 4, LONG = 98, HALF = 91, SLOTS = 22, NARROW = 580;
     /** How far below the first row each of the rows is, and how high they are. */
     private static final int[] ROWS = { 0, 11, 19, 27, 35 };
     private static final int FIRST = 10, OTHER = 7;
@@ -69,13 +68,7 @@ final class CyberpunkHud extends HudDrawing {
 
     // ---------------------------------------------------------------------------------------- bars
 
-    /** Under the client's own name, where that is in the same corner. */
-    private static int top(GuiGraphicsExtractor g) {
-        var name = AgalarHackClient.HUD_LAYOUT.get("branding");
-        if (name == null || !name.visible) return 6;
-        int x = AgalarHackClient.HUD_LAYOUT.resolveX("branding", g.guiWidth(), 100), y = AgalarHackClient.HUD_LAYOUT.resolveY("branding", g.guiHeight(), 12);
-        return x < 150 && y < 30 ? y + 17 : 6;
-    }
+    private static int top(GuiGraphicsExtractor g) { return underName(g, 6); }
 
     /** A number behind a bar, on the dark ground that the bar lies on too. */
     private static void reading(GuiGraphicsExtractor g, int x, int y, int height, String text, int colour, float size) {
@@ -91,6 +84,7 @@ final class CyberpunkHud extends HudDrawing {
     /** What a row lies on, dark enough for thin lines to be seen in front of a bright sky. */
     private static void ground(GuiGraphicsExtractor g, int y, int width, int height) {
         CyberpunkStyle.draw(g, Piece.GROOVE, START - 3, y, width, height, ClientUiTheme.withAlpha(CyberpunkStyle.NIGHT, 0xB4));
+        occupy(START - 3, y, width, height);
     }
 
     static int length(double most) { return (int) Math.clamp(58 + most * 2, 68, 150); }
@@ -140,6 +134,7 @@ final class CyberpunkHud extends HudDrawing {
     private void badge(GuiGraphicsExtractor g, int y) {
         CyberpunkStyle.draw(g, Piece.BADGE, LEFT, y, BADGE, BADGE, 0xDC0F1E2A);
         CyberpunkStyle.draw(g, Piece.BADGE_EDGE, LEFT, y, BADGE, BADGE, CyberpunkStyle.CYAN);
+        occupy(LEFT, y, BADGE, BADGE);
         String text = level.of(player().experienceLevel, 1000, 0);
         float size = text.length() > 2 ? 0.8f : 1;
         reading(g, LEFT + (BADGE - wide(text, size) + 1) / 2, y - 1, BADGE, text, CyberpunkStyle.CYAN, size);
@@ -202,13 +197,19 @@ final class CyberpunkHud extends HudDrawing {
 
     // --------------------------------------------------------------------------------------- lower
 
-    /** Beside the bar that fills up to the next one. */
+    @Override public int chatUp(int width) { return mortal() && width < NARROW ? 4 : 0; }
+
+    /** Beside the bar that fills up to the next one, or over the end of it where the client's lines need the room beside it. */
     @Override
     public void level(GuiGraphicsExtractor g) {
         Player player = Minecraft.getInstance().player;
         if (player == null) return;
         String word = Language.getInstance().getOrDefault("agalarhack.cyberpunk.level", "LEVEL"), number = level.of(player.experienceLevel, 1000, 0);
         int first = wide(word, 0.72f), width = first + wide(number, 1) + 12, x = middle(g) - HALF - width - 3, y = g.guiHeight() - 33;
+        if (g.guiWidth() < NARROW) {
+            x = middle(g) - HALF;
+            y -= 9;
+        } else occupy(x, y, width, 11);
         CyberpunkStyle.draw(g, Piece.PLATE, x, y, width, 11, ClientUiTheme.withAlpha(CyberpunkStyle.NIGHT, 0xB4));
         reading(g, x + 4, y + 1, 11, word, CyberpunkStyle.RED, 0.72f);
         reading(g, x + first + 7, y, 11, number, CyberpunkStyle.CYAN, 1);
@@ -293,6 +294,7 @@ final class CyberpunkHud extends HudDrawing {
         int first = wide(big, 1.7f), second = wide(small, 1), width = first + second + 48, x = g.guiWidth() - width - 6, y = g.guiHeight() - 30;
         if (x < middle(g) + HALF + 6 + (player.getOffhandItem().isEmpty() ? 0 : 30)) return;
         CyberpunkStyle.draw(g, Piece.PLATE, x, y, width, 24, ClientUiTheme.withAlpha(CyberpunkStyle.NIGHT, 0x9C));
+        occupy(x, y, width, 24);
         g.fill(x, y, x + 2, y + 24, rare(held));
         CyberpunkStyle.draw(g, Piece.TRIANGLE, x + 5, y + 8, 6, 8, CyberpunkStyle.RED);
         reading(g, x + 14, y, 24, big, held.isDamageableItem() && ready * 10 <= all ? CyberpunkStyle.YELLOW : CyberpunkStyle.CYAN, 1.7f);
