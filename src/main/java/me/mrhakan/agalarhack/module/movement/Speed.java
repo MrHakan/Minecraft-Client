@@ -2,6 +2,7 @@ package me.mrhakan.agalarhack.module.movement;
 
 import me.mrhakan.agalarhack.module.Category;
 import me.mrhakan.agalarhack.module.Module;
+import me.mrhakan.agalarhack.services.nav.Boost;
 import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.Vec3;
 
@@ -36,24 +37,16 @@ public class Speed extends Module {
 			return;
 		}
 
-		double multiplier = getNumberSetting("multiplier", 1.2);
-		double maxSpeed = getNumberSetting("maxSpeed", 0.65);
+		// The cap bounds the boost; it must never brake. Its range goes down to 0.1 blocks per tick -
+		// below a vanilla sprint at roughly 0.28 - so a low setting used to leave the player slower
+		// with the module on than with it off, which is a strange thing for something called Speed to do.
 		Vec3 velocity = mc.player.getDeltaMovement();
-		double x = velocity.x * multiplier;
-		double z = velocity.z * multiplier;
-		double horizontal = Math.hypot(x, z);
-		// The cap bounds the boost; it must never brake. It applies to the whole horizontal speed,
-		// and its range goes down to 0.1 blocks per tick - below a vanilla sprint at roughly 0.28 -
-		// so a low setting used to leave the player slower with the module on than with it off,
-		// which is a strange thing for something called Speed to do. Never returning less than the
-		// player already had makes the low end of the range harmless instead of a trap.
-		double unboosted = Math.hypot(velocity.x, velocity.z);
-		double target = Math.max(Math.min(horizontal, maxSpeed), unboosted);
-		if (horizontal > 0.0 && target < horizontal) {
-			double scale = target / horizontal;
-			x *= scale;
-			z *= scale;
-		}
-		mc.player.setDeltaMovement(x, velocity.y, z);
+		double times = boost().at(Math.hypot(velocity.x, velocity.z));
+		mc.player.setDeltaMovement(velocity.x * times, velocity.y, velocity.z * times);
+	}
+
+	/** What it does to the speed of somebody it applies to. The navigator thinks ahead with it. */
+	public Boost boost() {
+		return new Boost(getNumberSetting("multiplier", 1.2), getNumberSetting("maxSpeed", 0.65), getBooleanSetting("whileSneaking", false));
 	}
 }

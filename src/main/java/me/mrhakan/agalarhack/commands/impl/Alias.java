@@ -26,8 +26,7 @@ public class Alias extends Command {
                     return;
                 }
                 if (aliases.define(args[2], expansion)) {
-                    ok("Alias " + args[2].toLowerCase(java.util.Locale.ROOT) + " -> " + expansion);
-                    CommandManager.saveAliases();
+                    said(CommandManager.saveAliases(), "Alias " + args[2].toLowerCase(java.util.Locale.ROOT) + " -> " + expansion);
                 } else {
                     error("That alias name or command cannot be used.");
                 }
@@ -35,8 +34,7 @@ public class Alias extends Command {
             case "remove", "delete", "del" -> {
                 if (args.length != 3) { sendUsage(); return; }
                 if (aliases.remove(args[2])) {
-                    ok("Removed alias " + args[2]);
-                    CommandManager.saveAliases();
+                    said(CommandManager.saveAliases(), "Removed alias " + args[2]);
                 } else {
                     error("No alias named " + args[2]);
                 }
@@ -52,6 +50,10 @@ public class Alias extends Command {
         }
     }
 
+    private static void said(boolean saved, String message) {
+        if (saved) ok(message);
+        else error(message + ". This could not be saved and is only so until you close the game; the log says why.");
+    }
     private static void ok(String message) { MessageManager.sendMessagePrefix(ChatFormatting.GREEN + message); }
     private static void error(String message) { MessageManager.sendMessagePrefix(ChatFormatting.RED + message); }
 }

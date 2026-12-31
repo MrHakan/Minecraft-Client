@@ -63,8 +63,19 @@ final class GrindGatherTask implements TaskRunner.Task {
                     + "). AutoGrind cannot infer unseen loot; collect them, then .grind resume.";
             return true;
         }
-        if (resource.equals("ancient_debris") && g.client.level.dimension() != net.minecraft.world.level.Level.NETHER) {
-            movementReason = "Enter the Nether to gather ancient debris, then .grind resume.";
+        var elsewhere = g.whereFor(resource);
+        if (elsewhere != null) {
+            if (g.sendTo(elsewhere)) return true;
+            // Whoever goes there ends the run, so there is nothing to wait for.
+            failureReason = g.noneHere(resource);
+            return false;
+        }
+        // Digging on, it would all be left lying there.
+        movementReason = g.packFull(resource);
+        if (movementReason == null && g.harvester.owns(GrindExecutor.OWNER)) movementReason = g.packFull(g.harvester.left());
+        if (movementReason != null) {
+            g.travel.cancelGathering();
+            stopBreaking();
             return true;
         }
         // Whether gravel gives flint is up to chance; the flint carried is what says when to stop.

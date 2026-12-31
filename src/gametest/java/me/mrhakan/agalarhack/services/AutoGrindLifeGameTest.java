@@ -34,7 +34,7 @@ import org.slf4j.LoggerFactory;
  * What AutoGrind does when something happens to it: attacked, hurt, killed, out of room, a hill where the
  * house goes, a screen opened over it. In every one of these it used to stop and wait for the player.
  */
-public final class AutoGrindLifeGameTest implements FabricClientGameTest {
+public class AutoGrindLifeGameTest implements FabricClientGameTest {
     private static final Logger LOGGER = LoggerFactory.getLogger("agalarhack-gametest");
 
     private ClientGameTestContext context;
@@ -43,6 +43,84 @@ public final class AutoGrindLifeGameTest implements FabricClientGameTest {
     private GrindExecutor grind;
     private final Map<String, String> failures = new LinkedHashMap<>();
     private final List<String> passed = new ArrayList<>();
+
+    /** Which half of the scenes. All of them take longer than a group of tests may; the other half is {@link AutoGrindWorkGameTest}. */
+    void scenes() { trouble(); }
+
+    private void trouble() {
+        check("fights off what attacks it and goes on", this::fights);
+        check("runs down an archer that keeps its distance", this::archer);
+        check("fights from above what is stronger", this::brute);
+        check("does not wait for what cannot get to it", this::standoff);
+        check("gets out of lava that ran in", this::lava);
+        check("finds the way out of a pool of lava between walls", this::pool);
+        check("gets out from under lava that falls into a shaft", () -> shaft(true));
+        check("closes a shaft with no way out over its head", () -> shaft(false));
+        check("stops until it has healed", this::heals);
+        check("flies out of a shaft with lava in it and nothing to stop it with", () -> wings("own_worlds", false));
+        check("flies out steadily with a fast Flight of the player's own", () -> wings("never", true));
+        check("flies out of a sea of lava with no land near by", this::sea);
+        check("does not fly out where that is not allowed", () -> wings("never", false));
+        check("eats in peace with a monster behind the wall", this::behindAWall);
+        check("knows what there is to eat", this::everyFood);
+        check("goes for food when it is too badly hurt to heal", this::huntsWhenHurt);
+        check("goes on no hunt by night when it is badly hurt", this::nightHunt);
+        check("goes on no hunt past a monster when it is badly hurt", this::watchedHunt);
+        check("works on when it is badly hurt and there is nothing to eat", this::nothingToEat);
+        check("works on where nobody heals by themselves", this::nothingHeals);
+        check("fights back while it waits to try again", this::foughtInAPause);
+        check("fights back after it has asked for the player", this::foughtWhenGivenUp);
+        check("keeps out of it when told to while it waits by itself", this::heldWhileWaiting);
+        check("gets out of lava while it waits", this::lavaInAPause);
+        check("gets out of lava as soon as the player lets go of the keys", this::lavaAfterTheKeys);
+        check("does not fight with a screen of the player open", this::foughtBehindAScreen);
+        check("leaves the player's own pause and the player's own keys alone", this::handsOff);
+        check("gets up again and fetches what it dropped", this::revives);
+        check("throws away what a campaign has no use for", this::throwsAway);
+        check("makes what it needs with a full pack", this::fullPack);
+    }
+
+    final void work() {
+        check("says that the pack is full before it digs, and goes on once there is room", this::noRoom);
+        check("puts what it digs on top of more of the same in a full pack", this::roomOnAStack);
+        check("says so when what it digs does not go into the pack", this::otherWood);
+        check("uses another furnace when there is something of the player's in one", this::furnaceInUse);
+        check("makes a furnace when there is something of the player's in the only one", this::onlyFurnaceInUse);
+        check("leaves a furnace alone that it only finds beside the crafting table", this::furnaceOnTheWay);
+        check("makes a new table rather than walking far back to one", this::farTable);
+        check("puts down the new table it made and does not walk back to the old one", this::secondTable);
+        check("goes back to a table close by rather than making another", this::tableCloseBy);
+        check("eats in front of a furnace without opening it", this::eatsAtTheFurnace);
+        check("puts a table down without standing in its way", this::atTheEdge);
+        check("puts back what was left on the cursor", this::strandedCursor);
+        check("gets out of the water to heal", this::drowning);
+        check("puts what it makes on top of more of the same", this::stacks);
+        check("clears the plot and nothing somebody built", this::clears);
+        check("builds where grass grows", this::buildsInGrass);
+        check("takes no roof for a building plot", this::underARoof);
+        check("takes no paved yard for a building plot", this::pavedYard);
+        check("keeps its plot once it has built on it", this::keepsItsPlot);
+        check("takes no cobbled yard for a building plot", this::cobbledYard);
+        check("takes its logs from the tree and not from the house", this::logsFromTheTree);
+        check("puts the table down where a fight has led it", this::tableAfterAFight);
+        check("gathers nothing for a house that stands", this::standingHouse);
+        check("takes ore that is at hand", this::takesOre);
+        check("digs no more than it needs", this::digsEnough);
+        check("makes a new table and furnace when both go in the middle of smelting", this::stationsGone);
+        check("goes on by itself when a screen closes", this::triesAgain);
+        check("goes on by itself after a campaign that found nowhere to build", this::afterNoPlot);
+        check("copies a template where there is no room for a table", this::noRoomForATable);
+        check("works on behind the chat", this::behindTheChat);
+        check("makes things behind the menu and leaves it open", this::behindTheMenu);
+        check("fights and eats behind the menu", this::dangerBehindTheMenu);
+        check("works on in a window nobody looks at", this::anotherWindow);
+        check("leaves the pack alone while the player is in it", this::besideTheInventory);
+        check("waits while the game itself is paused", this::pausedGame);
+        check("gets ashore before it opens a furnace", this::furnaceFromTheWater);
+        check("gets out of water it falls into at a furnace", this::fallsInAtTheFurnace);
+            // The last one, because it ends in another dimension if it goes wrong.
+        check("goes home through a portal that has gone out when its plan breaks in the Nether", this::homeFromTheNether);
+    }
 
     private interface Check { String run(); }
 
@@ -60,36 +138,7 @@ public final class AutoGrindLifeGameTest implements FabricClientGameTest {
                 server.getGameRules().set(GameRules.RANDOM_TICK_SPEED, 0, server);
             });
             base = context.computeOnClient(client -> client.player.blockPosition()).offset(12, 0, 12);
-            check("fights off what attacks it and goes on", this::fights);
-            check("runs down an archer that keeps its distance", this::archer);
-            check("fights from above what is stronger", this::brute);
-            check("does not wait for what cannot get to it", this::standoff);
-            check("gets out of lava that ran in", this::lava);
-            check("finds the way out of a pool of lava between walls", this::pool);
-            check("stops until it has healed", this::heals);
-            check("gets up again and fetches what it dropped", this::revives);
-            check("throws away what a campaign has no use for", this::throwsAway);
-            check("makes what it needs with a full pack", this::fullPack);
-            check("makes a new table rather than walking far back to one", this::farTable);
-            check("eats in front of a furnace without opening it", this::eatsAtTheFurnace);
-            check("puts a table down without standing in its way", this::atTheEdge);
-            check("puts back what was left on the cursor", this::strandedCursor);
-            check("gets out of the water to heal", this::drowning);
-            check("puts what it makes on top of more of the same", this::stacks);
-            check("clears the plot and nothing somebody built", this::clears);
-            check("builds where grass grows", this::buildsInGrass);
-            check("takes ore that is at hand", this::takesOre);
-            check("makes a new table and furnace when both go in the middle of smelting", this::stationsGone);
-            check("goes on by itself when a screen closes", this::triesAgain);
-            check("copies a template where there is no room for a table", this::noRoomForATable);
-            check("works on behind the chat", this::behindTheChat);
-            check("makes things behind the menu and leaves it open", this::behindTheMenu);
-            check("fights and eats behind the menu", this::dangerBehindTheMenu);
-            check("works on in a window nobody looks at", this::anotherWindow);
-            check("leaves the pack alone while the player is in it", this::besideTheInventory);
-            check("waits while the game itself is paused", this::pausedGame);
-            check("gets ashore before it opens a furnace", this::furnaceFromTheWater);
-            check("gets out of water it falls into at a furnace", this::fallsInAtTheFurnace);
+            scenes();
         } finally {
             context.runOnClient(client -> { if (grind != null) grind.stop(); });
         }
@@ -221,7 +270,8 @@ public final class AutoGrindLifeGameTest implements FabricClientGameTest {
         while (ticks++ < 100 && context.computeOnClient(client -> client.player.isInLava())) context.waitTick();
         float health = context.computeOnClient(client -> client.player.getHealth());
         LOGGER.info("    out of the lava after {} ticks with {} health", ticks, health);
-        if (ticks >= 100) return "was still standing in it after five seconds";
+        // Up an edge or on wings it takes thirty at the most. Whoever swims for fifty burns to death afterwards.
+        if (ticks >= 45) return "was in it for " + ticks + " ticks";
         onServer(player -> { for (BlockPos pos : BlockPos.betweenClosed(player.blockPosition().offset(-8, -2, -8), player.blockPosition().offset(8, 3, 8))) if (level().getFluidState(pos).is(net.minecraft.tags.FluidTags.LAVA)) put(pos, Blocks.AIR); });
         boolean[] died = new boolean[1];
         String end = finish(3000, () -> { died[0] |= grind.revival.active(); return true; });
@@ -251,6 +301,131 @@ public final class AutoGrindLifeGameTest implements FabricClientGameTest {
         return ticks >= 200 || health <= 0 ? "never got out" : null;
     }
 
+    /**
+     * At the bottom of a shaft one wide that was dug down for something, with lava coming down it from far above. Beside the
+     * player there is a pocket two high, or nothing but rock.
+     */
+    private String shaft(boolean pocket) {
+        BlockPos down = base.offset(8, 0, 8);
+        onServer(player -> {
+            for (BlockPos pos : BlockPos.betweenClosed(down.offset(-4, -1, -4), down.offset(4, 9, 4))) put(pos, Blocks.STONE);
+            for (int y = 0; y <= 8; y++) put(down.above(y), Blocks.AIR);
+            if (pocket) for (int y = 0; y <= 1; y++) put(down.offset(0, y, 1), Blocks.AIR);
+            player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
+            player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
+            player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new ItemStack(Items.IRON_LEGGINGS));
+            player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(Items.IRON_BOOTS));
+            player.teleportTo(down.getX() + 0.5, down.getY(), down.getZ() + 0.5);
+        });
+        give(new ItemStack(Items.STONE_PICKAXE), new ItemStack(Items.COOKED_BEEF, 16), new ItemStack(Items.COBBLESTONE, 20));
+        context.waitTicks(10);
+        run("cobblestone", 28);
+        context.waitTicks(3);
+        onServer(player -> {
+            var falling = Blocks.LAVA.defaultBlockState().setValue(net.minecraft.world.level.block.LiquidBlock.LEVEL, 8);
+            put(down.above(8), Blocks.LAVA);
+            for (int y = 1; y < 8; y++) level().setBlock(down.above(y), falling, Block.UPDATE_ALL);
+        });
+        context.waitFor(client -> client.player.isInLava(), 60);
+        StringBuilder trail = new StringBuilder();
+        int burnt = 0, last = 0;
+        double highest = 0;
+        // Out of it is out of it for good, not for as long as it takes to run after the player.
+        for (int tick = 0; tick < 600 && tick - last < 200; tick++) {
+            boolean in = context.computeOnClient(client -> client.player.isInLava());
+            if (in) { burnt++; last = tick; }
+            highest = Math.max(highest, context.computeOnClient(client -> client.player.getY()) - down.getY());
+            String now = context.computeOnClient(client -> client.player.position().subtract(down.getX(), down.getY(), down.getZ())
+                    + (in ? " in it, " : " out of it, ") + client.player.getHealth() + " health, " + (grind.running() ? grind.currentTask() : grind.blockedReason()));
+            if (tick % 20 == 0) trail.append("\n      ").append(tick).append(": ").append(now);
+            if (context.computeOnClient(client -> client.player.isDeadOrDying())) break;
+            context.waitTick();
+        }
+        float health = context.computeOnClient(client -> client.player.getHealth());
+        LOGGER.info("    {} ticks in the lava, the last of them {}, up to {} blocks up, {} health left{}", burnt, last, highest, health, trail);
+        return health <= 0 ? "burned to death" : last > 200 ? "was still getting into it after " + last + " ticks" : null;
+    }
+
+    /**
+     * At the bottom of a shaft that is open above, with lava running in from the side halfway up and not one block in the pack. There is no
+     * swimming up that: lava lets go of nobody faster than half a block a second, and above where it runs in there is nothing to climb.
+     */
+    private String wings(String where, boolean own) {
+        var flight = me.mrhakan.agalarhack.AgalarHackClient.moduleManager.getModule("Flight");
+        var pathfinder = me.mrhakan.agalarhack.AgalarHackClient.moduleManager.getModule("Pathfinder");
+        BlockPos down = base.offset(8, 0, 8);
+        onServer(player -> {
+            for (BlockPos pos : BlockPos.betweenClosed(down.offset(-4, -1, -4), down.offset(4, 8, 4))) put(pos, Blocks.STONE);
+            for (int y = 0; y <= 8; y++) put(down.above(y), Blocks.AIR);
+            player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
+            player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new ItemStack(Items.IRON_LEGGINGS));
+            player.teleportTo(down.getX() + 0.5, down.getY(), down.getZ() + 0.5);
+        });
+        give(new ItemStack(Items.STONE_PICKAXE));
+        context.waitTicks(10);
+        context.runOnClient(client -> pathfinder.settings.setSetting("flight", where));
+        run("cobblestone", 6);
+        context.runOnClient(client -> grind.pause("a trial pause"));
+        onServer(player -> put(down.offset(1, 4, 0), Blocks.LAVA));
+        // Switched on by the player themselves it may be used whatever the setting says, and at a speed that nobody can steer in a shaft.
+        if (own) context.runOnClient(client -> { flight.settings.setSetting("speed", 0.5); flight.setToggled(true); });
+        context.waitFor(client -> client.player.isInLava(), 200);
+        boolean flew = false;
+        int burnt = 0, tick = 0, landed = -1;
+        double highest = 0;
+        StringBuilder trail = new StringBuilder();
+        for (; tick < 160 && !context.computeOnClient(client -> client.player.isDeadOrDying()); tick++) {
+            String now = context.computeOnClient(client -> client.player.position().subtract(down.getX(), down.getY(), down.getZ())
+                    + (client.player.isInLava() ? " in it, " : ", ") + client.player.getHealth() + " health, " + grind.currentTask());
+            if (tick % 5 == 0) trail.append("\n      ").append(tick).append(": ").append(now);
+            flew |= context.computeOnClient(client -> client.player.getAbilities().flying);
+            if (context.computeOnClient(client -> client.player.isInLava())) burnt++;
+            highest = Math.max(highest, context.computeOnClient(client -> client.player.getY()) - down.getY());
+            if (context.computeOnClient(client -> client.player.onGround() && client.player.getY() > down.getY() + 8.5)) { landed = tick; break; }
+            context.waitTick();
+        }
+        if (own) context.runOnClient(client -> { flight.setToggled(false); flight.settings.setSetting("speed", 0.1); });
+        context.waitTicks(3);
+        boolean dead = context.computeOnClient(client -> client.player.isDeadOrDying()), up = context.computeOnClient(client -> client.player.onGround() && client.player.getY() > down.getY() + 8.5);
+        boolean left = context.computeOnClient(client -> client.player.getAbilities().flying || client.player.getAbilities().mayfly);
+        context.runOnClient(client -> pathfinder.settings.setSetting("flight", "own_worlds"));
+        LOGGER.info("    {}: {} ticks in the lava, on the ground after {}, up to {} blocks up, {} health left, {}{}", where, burnt, landed, highest, context.computeOnClient(client -> client.player.getHealth()), flew ? "flew" : "did not fly", trail);
+        if (where.equals("never") && !own) return flew ? "flew all the same" : null;
+        return dead ? "burned to death" : !up ? "did not get to the top" : burnt > 30 || landed > 80 ? "took " + landed + " ticks, " + burnt + " of them in the lava" : left ? "was still able to fly afterwards" : null;
+    }
+
+    /** In the middle of a sea of it, further from any shore than one can look in all directions: up first, and over it to the land. */
+    private String sea() {
+        BlockPos middle = base.offset(0, -1, 60);
+        onServer(player -> {
+            for (BlockPos pos : BlockPos.betweenClosed(middle.offset(-24, -2, -24), middle.offset(24, 0, 24))) put(pos, pos.getY() < middle.getY() - 1 ? Blocks.STONE : Blocks.LAVA);
+            player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
+            player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new ItemStack(Items.IRON_LEGGINGS));
+            player.teleportTo(middle.getX() + 0.5, middle.getY() + 3, middle.getZ() + 0.5);
+        });
+        context.waitTicks(2);
+        run("cobblestone", 6);
+        context.waitFor(client -> client.player.isInLava(), 100);
+        StringBuilder trail = new StringBuilder();
+        int burnt = 0, landed = -1;
+        for (int tick = 0; tick < 500 && landed < 0 && !context.computeOnClient(client -> client.player.isDeadOrDying()); tick++) {
+            boolean in = context.computeOnClient(client -> client.player.isInLava());
+            if (in) burnt++;
+            String now = context.computeOnClient(client -> client.player.position().subtract(middle.getX(), middle.getY(), middle.getZ())
+                    + (in ? " in it, " : ", ") + client.player.getHealth() + " health, " + grind.currentTask());
+            if (tick % 20 == 0) trail.append("\n      ").append(tick).append(": ").append(now);
+            if (!in && tick > 5 && context.computeOnClient(client -> client.player.onGround())) landed = tick;
+            context.waitTick();
+        }
+        double far = context.computeOnClient(client -> Math.max(Math.abs(client.player.getX() - middle.getX() - 0.5), Math.abs(client.player.getZ() - middle.getZ() - 0.5)));
+        LOGGER.info("    {} ticks in the lava, ashore after {}, {} blocks from the middle, {} health left{}", burnt, landed, far, context.computeOnClient(client -> client.player.getHealth()), trail);
+        onServer(player -> {
+            for (BlockPos pos : BlockPos.betweenClosed(middle.offset(-24, -2, -24), middle.offset(24, 0, 24))) level().setBlock(pos, Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS);
+        });
+        float health = context.computeOnClient(client -> client.player.getHealth());
+        return landed < 0 ? "did not get ashore" : health < 8 ? "was burnt on the way, down to " + health + " health" : far < 22 ? "came down " + far + " blocks from the middle" : null;
+    }
+
     private String heals() {
         stone(6);
         give(new ItemStack(Items.STONE_PICKAXE), new ItemStack(Items.COOKED_BEEF, 16));
@@ -264,6 +439,267 @@ public final class AutoGrindLifeGameTest implements FabricClientGameTest {
         String end = finish(2400, () -> true);
         float health = context.computeOnClient(client -> client.player.getHealth());
         return end != null ? end : health < GrindGuard.HEALED ? "went back to work with " + health + " health" : before > 0 ? "dug while it was recovering" : null;
+    }
+
+    /** Near enough to be heard and with a wall between. It is no reason to go hungry, nor to run from. */
+    private String behindAWall() {
+        stone(6);
+        give(new ItemStack(Items.STONE_PICKAXE), new ItemStack(Items.GOLDEN_CARROT, 16));
+        onServer(player -> {
+            for (int x = -7; x <= -3; x++) for (int z = -2; z <= 2; z++) for (int y = 0; y <= 3; y++)
+                put(base.offset(x, y, z), x == -7 || x == -3 || Math.abs(z) == 2 || y == 3 ? Blocks.STONE_BRICKS : Blocks.AIR);
+            Mob husk = EntityTypes.HUSK.spawn(player.level(), base.offset(-5, 0, 0), EntitySpawnReason.COMMAND);
+            husk.setBaby(false);
+            husk.stopRiding();
+            husk.setPersistenceRequired();
+        });
+        starve(4, 12);
+        run("cobblestone", 4);
+        for (int tick = 0; tick < 200 && count(Items.GOLDEN_CARROT) > 14; tick++) context.waitTick();
+        String doing = context.computeOnClient(client -> grind.currentTask() + ", " + Math.round(client.player.position().distanceTo(net.minecraft.world.phys.Vec3.atBottomCenterOf(base))) + " blocks away");
+        return count(Items.GOLDEN_CARROT) > 14 ? "had eaten " + (16 - count(Items.GOLDEN_CARROT)) + " carrots after ten seconds, " + doing : alive(EntityTypes.HUSK) < 1 ? "the husk was gone, which proves nothing" : null;
+    }
+
+    /** Every food of the game is one it eats or one it has a reason to leave alone, so that a new one is not forgotten. */
+    private String everyFood() {
+        java.util.Set<String> left = java.util.Set.of("beef", "porkchop", "mutton", "chicken", "rabbit", "cod", "salmon", "potato", "rotten_flesh", "spider_eye", "poisonous_potato",
+                "pufferfish", "suspicious_stew", "chorus_fruit", "golden_apple", "enchanted_golden_apple", "pufferfish_bucket", "salmon_bucket", "cod_bucket", "tropical_fish_bucket");
+        List<String> forgotten = new ArrayList<>(), unknown = new ArrayList<>();
+        for (net.minecraft.world.item.Item item : net.minecraft.core.registries.BuiltInRegistries.ITEM) {
+            String name = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(item).getPath();
+            boolean food = context.computeOnClient(client -> new ItemStack(item).has(net.minecraft.core.component.DataComponents.FOOD));
+            if (food && !SurvivalTasks.safeFood(name) && !left.contains(name)) forgotten.add(name);
+            if (!food && SurvivalTasks.safeFood(name)) unknown.add(name);
+        }
+        return !forgotten.isEmpty() ? "does not know " + forgotten : !unknown.isEmpty() ? "would eat " + unknown : null;
+    }
+
+    /** Three health points, too hungry to heal and nothing to eat. Standing still it would stay like that for good. */
+    private String huntsWhenHurt() {
+        stone(6);
+        // No tree grows here for a table to make another furnace at, should the hunt lead too far away from this one.
+        give(new ItemStack(Items.STONE_PICKAXE), new ItemStack(Items.COAL, 4), new ItemStack(Items.FURNACE));
+        onServer(player -> {
+            put(base.offset(-2, 0, 0), Blocks.FURNACE);
+            for (int i = 0; i < 4; i++) EntityTypes.COW.spawn(player.level(), base.offset(-4, 0, -3 + 2 * i), EntitySpawnReason.COMMAND).setPersistenceRequired();
+        });
+        starve(3, 10);
+        run("cobblestone", 4);
+        StringBuilder trail = new StringBuilder();
+        String[] last = { "" };
+        String end = finish(4800, () -> {
+            var client = net.minecraft.client.Minecraft.getInstance();
+            String now = (grind.running() ? grind.currentTask() : grind.blockedReason()) + (client.player.containerMenu == client.player.inventoryMenu ? "" : grind.stations.ownsMenu() ? ", its own menu open" : ", a menu open");
+            if (!now.equals(last[0])) trail.append("\n      ").append(client.player.tickCount).append(": ").append(last[0] = now).append(", food ").append(client.player.getFoodData().getFoodLevel());
+            return true;
+        });
+        float health = context.computeOnClient(client -> client.player.getHealth());
+        return end != null ? end + trail : health < GrindGuard.HEALED ? "finished with " + health + " health and " + alive(EntityTypes.COW) + " of 4 cows left" + trail : null;
+    }
+
+    private String nightHunt() {
+        world.getServer().runCommand("time set 18000");
+        try {
+            return staysAtWork(() -> { });
+        } finally {
+            world.getServer().runCommand("time set 1000");
+        }
+    }
+
+    /** It stands there and does nothing, so that it is the hunt alone that is looked at. */
+    private String watchedHunt() {
+        return staysAtWork(() -> onServer(player -> {
+            Mob husk = EntityTypes.HUSK.spawn(player.level(), base.offset(-9, 0, 0), EntitySpawnReason.COMMAND);
+            husk.setBaby(false);
+            husk.stopRiding();
+            husk.setNoAi(true);
+            husk.setPersistenceRequired();
+        }));
+    }
+
+    private String staysAtWork(Runnable danger) {
+        stone(6);
+        give(new ItemStack(Items.STONE_PICKAXE));
+        onServer(player -> { for (int i = 0; i < 2; i++) EntityTypes.COW.spawn(player.level(), base.offset(-7, 0, -2 + 4 * i), EntitySpawnReason.COMMAND).setPersistenceRequired(); });
+        danger.run();
+        starve(3, 10);
+        run("cobblestone", 4);
+        String end = finish(1200, () -> true);
+        return end != null ? end : alive(EntityTypes.COW) < 2 ? "went hunting all the same" : null;
+    }
+
+    /** The same without an animal for as far as it looks. Then it has to say so, and do what it was asked for. */
+    private String nothingToEat() {
+        stone(6);
+        give(new ItemStack(Items.STONE_PICKAXE));
+        starve(3, 10);
+        run("cobblestone", 4);
+        return finish(9000, () -> true);
+    }
+
+    /** With enough to eat and a rule of the world against healing. */
+    private String nothingHeals() {
+        stone(6);
+        give(new ItemStack(Items.STONE_PICKAXE), new ItemStack(Items.COOKED_BEEF, 16));
+        onServer(player -> player.level().getGameRules().set(GameRules.NATURAL_HEALTH_REGENERATION, false, player.level().getServer()));
+        try {
+            starve(3, 10);
+            run("cobblestone", 4);
+            return finish(1600, () -> true);
+        } finally {
+            onServer(player -> player.level().getGameRules().set(GameRules.NATURAL_HEALTH_REGENERATION, true, player.level().getServer()));
+        }
+    }
+
+    private void starve(float health, int food) {
+        onServer(player -> { player.setHealth(health); player.getFoodData().setFoodLevel(food); player.getFoodData().setSaturation(0); });
+        context.waitFor(client -> client.player.getHealth() <= health && client.player.getFoodData().getFoodLevel() <= food, 60);
+    }
+
+    private void husk() {
+        onServer(player -> {
+            Mob husk = EntityTypes.HUSK.spawn(player.level(), base.offset(0, 0, -2), EntitySpawnReason.COMMAND);
+            husk.setBaby(false);
+            husk.stopRiding();
+            husk.setPersistenceRequired();
+            husk.setTarget(player);
+        });
+        for (int tick = 0; tick < 60 && context.computeOnClient(client -> !hasEnemy(client)); tick++) context.waitTick();
+    }
+
+    private static boolean hasEnemy(net.minecraft.client.Minecraft client) {
+        for (Entity entity : client.level.entitiesForRendering()) if (entity instanceof net.minecraft.world.entity.monster.Enemy) return true;
+        return false;
+    }
+
+    private String foughtInAPause() {
+        stone(6);
+        give(new ItemStack(Items.STONE_PICKAXE), new ItemStack(Items.STONE_SWORD));
+        run("cobblestone", 6);
+        husk();
+        context.runOnClient(client -> grind.pause("a trial pause"));
+        // Less than it waits before it goes on by itself.
+        for (int tick = 0; tick < 150 && alive(EntityTypes.HUSK) > 0; tick++) context.waitTick();
+        return attacked();
+    }
+
+    private String foughtWhenGivenUp() {
+        stone(6);
+        give(new ItemStack(Items.STONE_PICKAXE), new ItemStack(Items.STONE_SWORD));
+        run("cobblestone", 6);
+        // The same trouble every time, only somewhere else.
+        for (int tick = 0; tick < 2000; tick++) {
+            String reason = "a trial pause at " + tick + " 64 " + -tick;
+            if (!context.computeOnClient(client -> { if (grind.running()) grind.pause(reason); return grind.retries(); })) break;
+            context.waitTick();
+        }
+        if (context.computeOnClient(client -> grind.retries() || grind.running())) return "never gave up, which proves nothing";
+        husk();
+        for (int tick = 0; tick < 300 && alive(EntityTypes.HUSK) > 0; tick++) context.waitTick();
+        String end = attacked();
+        // And then it leaves the controls alone again.
+        context.waitTicks(20);
+        return end != null ? end : context.computeOnClient(client -> grind.navigator.active() || grind.guard.doing() != null) ? "went on holding the controls" : null;
+    }
+
+    /** Neither fights nor gets up again: whoever says "pause" has taken over, also when it was not doing anything just then. */
+    private String heldWhileWaiting() {
+        stone(6);
+        give(new ItemStack(Items.STONE_PICKAXE), new ItemStack(Items.STONE_SWORD));
+        run("cobblestone", 6);
+        context.waitTicks(5);
+        boolean held = context.computeOnClient(client -> { grind.pause("a trial pause"); return grind.hold(); });
+        if (!held) return "said that there was nothing to pause";
+        husk();
+        for (int tick = 0; tick < 60; tick++) {
+            if (context.computeOnClient(client -> grind.guard.doing() != null || grind.running() || grind.navigator.active())) return "went on all the same";
+            context.waitTick();
+        }
+        onServer(player -> player.kill(player.level()));
+        context.waitFor(client -> client.player.isDeadOrDying(), 60);
+        context.waitTicks(60);
+        return context.computeOnClient(client -> !client.player.isDeadOrDying()) ? "got up again by itself" : null;
+    }
+
+    private String attacked() {
+        float health = context.computeOnClient(client -> client.player.getHealth());
+        int left = alive(EntityTypes.HUSK);
+        LOGGER.info("    {} health left, {} husks", health, left);
+        return died() ? "let it hit until it was dead" : left > 0 ? "let it hit, down to " + health + " health" : null;
+    }
+
+    private boolean died() { return context.computeOnClient(client -> client.player.isDeadOrDying() || grind.revival.deaths() > 0); }
+
+    private String lavaInAPause() {
+        stone(6);
+        give(new ItemStack(Items.STONE_PICKAXE));
+        run("cobblestone", 6);
+        context.waitTicks(5);
+        context.runOnClient(client -> grind.pause("a trial pause"));
+        onServer(player -> { BlockPos at = player.blockPosition(); put(at, Blocks.LAVA); });
+        context.waitFor(client -> client.player.isInLava(), 60);
+        int ticks = 0;
+        while (ticks++ < 100 && context.computeOnClient(client -> client.player.isInLava())) context.waitTick();
+        return died() ? "burned to death in it" : ticks >= 100 ? "stood in it for five seconds, with " + context.computeOnClient(client -> client.player.getHealth()) + " health left" : null;
+    }
+
+    private String lavaAfterTheKeys() {
+        stone(6);
+        give(new ItemStack(Items.STONE_PICKAXE));
+        run("cobblestone", 6);
+        context.waitTicks(5);
+        context.getInput().holdKey(options -> options.keyShift);
+        context.runOnClient(client -> grind.pause("a trial pause"));
+        context.waitTicks(5);
+        context.getInput().releaseKey(options -> options.keyShift);
+        onServer(player -> put(player.blockPosition(), Blocks.LAVA));
+        context.waitFor(client -> client.player.isInLava(), 60);
+        int ticks = 0;
+        while (ticks++ < 60 && context.computeOnClient(client -> client.player.isInLava())) context.waitTick();
+        return died() ? "burned to death in it" : ticks >= 60 ? "was still in it after three seconds" : null;
+    }
+
+    private String foughtBehindAScreen() {
+        stone(6);
+        give(new ItemStack(Items.STONE_PICKAXE), new ItemStack(Items.STONE_SWORD));
+        run("cobblestone", 6);
+        context.waitTicks(5);
+        context.runOnClient(client -> grind.pause("a trial pause"));
+        open(client -> new ChatScreen("", false));
+        husk();
+        boolean fought = false;
+        for (int tick = 0; tick < 80; tick++) { context.waitTick(); fought |= context.computeOnClient(client -> grind.guard.doing() != null); }
+        context.runOnClient(client -> client.gui.setScreen(null));
+        return fought ? "took the controls while the player was writing" : null;
+    }
+
+    /** {@code .grind pause} is the player's, and so is the way they walk while it waits for something. */
+    private String handsOff() {
+        stone(6);
+        give(new ItemStack(Items.STONE_PICKAXE), new ItemStack(Items.STONE_SWORD));
+        run("cobblestone", 6);
+        context.waitTicks(5);
+        context.runOnClient(client -> grind.hold());
+        husk();
+        for (int tick = 0; tick < 60; tick++) {
+            context.waitTick();
+            if (context.computeOnClient(client -> grind.guard.doing() != null || grind.navigator.active())) return "took the controls in the player's own pause";
+        }
+        onServer(player -> player.setHealth(20));
+        context.runOnClient(client -> grind.resume());
+        context.waitTick();
+        context.getInput().holdKey(options -> options.keyShift);
+        try {
+            context.runOnClient(client -> grind.pause("a trial pause"));
+            context.waitTicks(3);
+            for (int tick = 0; tick < 60; tick++) {
+                context.waitTick();
+                if (context.computeOnClient(client -> grind.guard.doing() != null || grind.navigator.active())) return "took the controls away from a player who was using them";
+            }
+        } finally {
+            context.getInput().releaseKey(options -> options.keyShift);
+        }
+        return null;
     }
 
     private String revives() {
@@ -397,6 +833,75 @@ public final class AutoGrindLifeGameTest implements FabricClientGameTest {
     }
 
     /** Every hotbar slot taken and one slot free: what is made has to be fetched out of the pack to be used. */
+    /** A table was put down for the pickaxe, and the stone was found eighteen blocks on. With wood in the pack nobody goes back for the table, least of all with a new one in hand. */
+    private String secondTable() { return nextGoal(18, 4, 1); }
+
+    /** Five blocks away, or without the wood for another, the old one will do. */
+    private String tableCloseBy() {
+        String near = nextGoal(5, 4, 0);
+        reset();
+        String poor = nextGoal(18, 1, 0);
+        reset();
+        // One far back that it remembers, and somebody else's two steps away.
+        onServer(player -> player.level().setBlockAndUpdate(base.offset(3, 0, 0), Blocks.CRAFTING_TABLE.defaultBlockState()));
+        String other = nextGoal(18, 4, 1);
+        if (other != null) return "with another beside it: " + other;
+        return near != null ? "five blocks away: " + near : poor != null ? "without wood: " + poor : null;
+    }
+
+    /** The second goal of a campaign, with the table of the first so many blocks away. It should end with so many new ones put down, and never with one made and carried about. */
+    private String nextGoal(int away, int logs, int made) {
+        BlockPos old = base.offset(-away, 0, 0);
+        onServer(player -> {
+            player.level().setBlockAndUpdate(old, Blocks.CRAFTING_TABLE.defaultBlockState());
+            player.addItem(new ItemStack(Items.OAK_LOG, logs));
+            player.addItem(new ItemStack(Items.COBBLESTONE, 8));
+        });
+        context.waitFor(client -> client.level.getBlockState(old).is(Blocks.CRAFTING_TABLE), 60);
+        TaskRunner runner = new TaskRunner();
+        context.runOnClient(client -> {
+            grind.autoTravel(true);
+            grind.stations.stationPosition(GrindExecutor.Station.TABLE, old);
+            runner.start(List.of(new SurvivalTasks.ItemGoalTask(grind, "stone_pickaxe", 1, false)));
+        });
+        double furthest = 0;
+        for (int tick = 0; tick < 1200 && runner.running(); tick++) {
+            context.runOnClient(client -> runner.tick());
+            context.waitTick();
+            furthest = Math.max(furthest, context.computeOnClient(client -> Math.sqrt(client.player.distanceToSqr(net.minecraft.world.phys.Vec3.atBottomCenterOf(base)))));
+        }
+        int carried = count(Items.CRAFTING_TABLE), picks = count(Items.STONE_PICKAXE);
+        int put = world.getServer().computeOnServer(server -> {
+            int tables = 0;
+            for (BlockPos pos : BlockPos.betweenClosed(base.offset(-24, -2, -8), base.offset(8, 3, 8))) if (!pos.equals(old) && level().getBlockState(pos).is(Blocks.CRAFTING_TABLE)) tables++;
+            return tables;
+        });
+        String happened = put + " new tables put down, " + carried + " carried about, " + Math.round(furthest) + " blocks walked, " + picks + " pickaxes, " + runner.state() + " " + runner.blockedReason() + " / " + runner.failure();
+        LOGGER.info("    the old table {} away with {} logs: {}", away, logs, happened);
+        onServer(player -> { for (BlockPos pos : BlockPos.betweenClosed(base.offset(-24, -2, -8), base.offset(8, 3, 8))) if (level().getBlockState(pos).is(Blocks.CRAFTING_TABLE)) level().setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState()); });
+        return picks == 1 && put == made && carried == 0 && (made == 0 || furthest < 8) ? null : happened;
+    }
+
+    /** Stone wherever it looks, and six pieces to get. What lies about counts, or it goes on for as long as there is a block in reach. */
+    private String digsEnough() {
+        StringBuilder all = new StringBuilder();
+        int most = 0;
+        for (int time = 0; time < 4; time++) {
+            reset();
+            onServer(player -> { for (BlockPos pos : BlockPos.betweenClosed(base.offset(-3, -3, -3), base.offset(3, -1, 3))) put(pos, Blocks.STONE); });
+            give(new ItemStack(Items.STONE_PICKAXE));
+            int[] ticks = new int[1];
+            run("cobblestone", 6);
+            String end = finish(1200, () -> { ticks[0]++; return true; });
+            if (end != null) return end;
+            int dug = context.computeOnClient(client -> ClientServices.require(Harvester.class).dug());
+            most = Math.max(most, dug);
+            all.append(' ').append(dug).append(" in ").append(ticks[0]).append(" ticks,");
+        }
+        LOGGER.info("    for six pieces it dug{}", all);
+        return most <= 9 ? null : "for six pieces it dug" + all;
+    }
+
     private String fullPack() {
         onServer(player -> {
             var inventory = player.getInventory();
@@ -412,13 +917,106 @@ public final class AutoGrindLifeGameTest implements FabricClientGameTest {
         return end != null ? end : count(Items.STONE_PICKAXE) == 1 ? null : "said it was done without a pickaxe";
     }
 
+    /** Thirty-five stacks of what has nothing to do with it. */
+    private void crammed(ItemStack last) {
+        var things = List.of(Items.STONE_BRICKS, Items.GLASS, Items.QUARTZ_BLOCK, Items.BOOKSHELF, Items.GOLD_BLOCK);
+        onServer(player -> {
+            var inventory = player.getInventory();
+            inventory.setItem(0, new ItemStack(Items.STONE_PICKAXE));
+            for (int slot = 1; slot < 36; slot++) inventory.setItem(slot, new ItemStack(things.get(slot % things.size()), 64));
+            if (!last.isEmpty()) inventory.setItem(35, last);
+            player.inventoryMenu.broadcastChanges();
+        });
+        context.waitTicks(3);
+    }
+
+    private String noRoom() {
+        stone(6);
+        crammed(ItemStack.EMPTY);
+        run("cobblestone", 6);
+        for (int tick = 0; tick < 1200 && context.computeOnClient(client -> grind.running()); tick++) context.waitTick();
+        String reason = context.computeOnClient(client -> grind.blockedReason());
+        int dug = missingStone();
+        if (reason == null || !reason.contains("full")) return "dug " + dug + " blocks and said " + reason;
+        if (dug > 0) return "dug " + dug + " blocks before it noticed";
+        // Longer than it goes on trying anything else for.
+        context.waitTicks(1200);
+        if (context.computeOnClient(client -> grind.running()) || missingStone() > 0) return "went back to work with the pack still full";
+        onServer(player -> { player.getInventory().setItem(20, ItemStack.EMPTY); player.inventoryMenu.broadcastChanges(); });
+        String end = finish(1600, () -> true);
+        int kept = world.getServer().computeOnServer(server -> { int n = 0; for (int slot = 0; slot < 36; slot++) if (serverPlayer().getInventory().getItem(slot).getCount() == 64) n++; return n; });
+        return end != null ? end : kept != 34 ? "has only " + kept + " of the player's 34 stacks left" : null;
+    }
+
+    /** Of the bank that {@link #stone} puts up. */
+    private int missingStone() {
+        return world.getServer().computeOnServer(server -> {
+            int gone = 0;
+            for (int x = 0; x < 6; x++) for (int y = 0; y < 2; y++) for (int z = 3; z < 6; z++) if (!level().getBlockState(base.offset(x, y, z)).is(Blocks.STONE)) gone++;
+            return gone;
+        });
+    }
+
+    private String roomOnAStack() {
+        stone(6);
+        crammed(new ItemStack(Items.COBBLESTONE, 58));
+        run("cobblestone", 62);
+        String end = finish(1600, () -> true);
+        return end != null ? end : count(Items.COBBLESTONE) >= 62 ? null : "said it was done with " + count(Items.COBBLESTONE);
+    }
+
+    /** Room for oak and none for birch, and birch is all that grows here. */
+    private String otherWood() {
+        onServer(player -> { for (int x = 0; x < 3; x++) tree(base.offset(2 * x, 0, 4), Blocks.BIRCH_LOG, Blocks.BIRCH_LEAVES, 6); });
+        crammed(new ItemStack(Items.OAK_LOG, 32));
+        run("log", 48);
+        for (int tick = 0; tick < 1200 && context.computeOnClient(client -> grind.running()); tick++) context.waitTick();
+        String reason = context.computeOnClient(client -> grind.blockedReason());
+        if (reason == null || !reason.contains("full")) return "went on for 1200 ticks and said " + reason;
+        onServer(player -> { player.getInventory().setItem(20, ItemStack.EMPTY); player.inventoryMenu.broadcastChanges(); });
+        String end = finish(2400, () -> true);
+        return end != null ? end : count(Items.OAK_LOG) == 32 && count(Items.BIRCH_LOG) >= 16 ? null : "has " + count(Items.OAK_LOG) + " oak and " + count(Items.BIRCH_LOG) + " birch";
+    }
+
+    private String furnaceInUse() {
+        onServer(player -> put(base.offset(-3, 0, 0), Blocks.FURNACE));
+        return smeltsBeside();
+    }
+
+    private String onlyFurnaceInUse() { return smeltsBeside(); }
+
+    /** Too far off to be planned with, and in reach once the player stands at the table to make one of their own. */
+    private String furnaceOnTheWay() {
+        onServer(player -> put(base.offset(5, 0, 0), Blocks.CRAFTING_TABLE));
+        return smeltsBeside(base.offset(7, 0, 0), new ItemStack(Items.STONE_PICKAXE), new ItemStack(Items.RAW_IRON, 16), new ItemStack(Items.COAL, 8), new ItemStack(Items.COBBLESTONE, 8));
+    }
+
+    private String smeltsBeside() {
+        return smeltsBeside(base.offset(2, 0, 0), new ItemStack(Items.STONE_PICKAXE), new ItemStack(Items.RAW_IRON, 16), new ItemStack(Items.COAL, 8), new ItemStack(Items.COBBLESTONE, 32), new ItemStack(Items.CRAFTING_TABLE));
+    }
+
+    /** With the player's dinner still in the nearest furnace. It has to be there afterwards. */
+    private String smeltsBeside(BlockPos theirs, ItemStack... carried) {
+        give(carried);
+        onServer(player -> {
+            put(theirs, Blocks.FURNACE);
+            ((net.minecraft.world.level.block.entity.FurnaceBlockEntity) level().getBlockEntity(theirs)).setItem(2, new ItemStack(Items.COOKED_BEEF, 5));
+        });
+        context.waitFor(client -> client.level.getBlockState(theirs).is(Blocks.FURNACE), 60);
+        run("iron_ingot", 1);
+        String end = finish(3000, () -> true);
+        ItemStack left = world.getServer().computeOnServer(server -> ((net.minecraft.world.level.block.entity.FurnaceBlockEntity) level().getBlockEntity(theirs)).getItem(2).copy());
+        return end != null ? end : !left.is(Items.COOKED_BEEF) || left.getCount() != 5 ? "left " + left + " in the player's furnace" : null;
+    }
+
     private String clears() {
         BlockPos plot = base.offset(3, 0, 3);
         give(new ItemStack(Items.IRON_SHOVEL), new ItemStack(Items.IRON_AXE));
         onServer(player -> {
             for (int x = -1; x <= 5; x++) for (int z = -1; z <= 5; z++) for (int y = 0; y <= (x + z) / 4; y++) put(plot.offset(x, y, z), Blocks.DIRT);
-            for (int y = 0; y < 5; y++) put(plot.offset(1, y, 1), Blocks.OAK_LOG);
+            tree(plot.offset(1, 0, 1), Blocks.OAK_LOG, Blocks.OAK_LEAVES, 5);
             put(plot.offset(4, 0, 0), Blocks.OAK_PLANKS);
+            for (int z = 2; z <= 4; z++) for (int y = 0; y < 4; y++) put(plot.offset(5, y, z), Blocks.COBBLESTONE);
         });
         context.waitTicks(10);
         var volume = SurvivalBlueprint.clearance(false);
@@ -430,8 +1028,9 @@ public final class AutoGrindLifeGameTest implements FabricClientGameTest {
             int left = 0;
             for (var cell : volume) {
                 BlockPos pos = plot.offset(cell.x(), cell.y(), cell.z());
-                if (!level().getBlockState(pos).canBeReplaced() && !level().getBlockState(pos).is(Blocks.OAK_PLANKS)) left++;
+                if (!level().getBlockState(pos).canBeReplaced() && !level().getBlockState(pos).is(Blocks.OAK_PLANKS) && !level().getBlockState(pos).is(Blocks.COBBLESTONE)) left++;
             }
+            for (int z = 2; z <= 4; z++) for (int y = 0; y < 4; y++) if (!level().getBlockState(plot.offset(5, y, z)).is(Blocks.COBBLESTONE)) return "cut a hole into somebody's wall";
             if (!level().getBlockState(plot.offset(4, 0, 0)).is(Blocks.OAK_PLANKS)) return "dug up a block somebody had placed";
             return left == 0 ? null : left + " blocks still in the way, " + runner.state() + " " + reason;
         });
@@ -449,6 +1048,166 @@ public final class AutoGrindLifeGameTest implements FabricClientGameTest {
         for (int tick = 0; tick < 2400 && runner.running(); tick++) { context.runOnClient(client -> runner.tick()); context.waitTick(); }
         long laid = world.getServer().computeOnServer(server -> floor.stream().filter(block -> level().getBlockState(plot.offset(block.x(), block.y(), block.z())).is(Blocks.COBBLESTONE)).count());
         return laid == floor.size() ? null : laid + " of " + floor.size() + " blocks, " + runner.state() + " " + runner.blockedReason();
+    }
+
+    /** Stone standing about on all sides, so that nothing on the ground is level, and one large flat roof over the player. */
+    private String underARoof() {
+        onServer(player -> {
+            rubble();
+            for (int x = -4; x <= 12; x++) for (int z = -4; z <= 12; z++) put(base.offset(x, 2, z), Blocks.OAK_PLANKS);
+        });
+        return plot(where -> where.getY() > base.getY() + 1 && within(where, -4, 12) ? "chose the top of the roof" : null);
+    }
+
+    /** Level, clear, and somebody's. */
+    private String pavedYard() { return yard(Blocks.STONE_BRICKS, Blocks.STONE_BRICKS); }
+
+    /** Cobblestone is made by water and lava as well, but not in the middle of a meadow. */
+    private String cobbledYard() { return yard(Blocks.COBBLESTONE, Blocks.DIRT_PATH); }
+
+    private String yard(Block one, Block other) {
+        onServer(player -> {
+            rubble();
+            for (int x = -4; x <= 12; x++) for (int z = -4; z <= 12; z++) {
+                put(base.offset(x, -1, z), z % 5 == 0 ? other : one);
+                for (int y = 0; y <= 1; y++) put(base.offset(x, y, z), Blocks.AIR);
+            }
+        });
+        return plot(where -> {
+            for (var column : SurvivalBlueprint.footprint(SurvivalProgression.Tier.IRON)) if (within(where.offset(column.x(), 0, column.z()), -4, 12)) return "chose the paved yard";
+            return null;
+        });
+    }
+
+    private boolean within(BlockPos pos, int from, int to) {
+        return pos.getX() - base.getX() >= from && pos.getX() - base.getX() <= to && pos.getZ() - base.getZ() >= from && pos.getZ() - base.getZ() <= to;
+    }
+
+    private void rubble() {
+        for (int x = -10; x <= 16; x++) for (int z = -10; z <= 16; z++) for (int y = 0; y <= 1; y++)
+            if ((Math.abs(x) > 1 || Math.abs(z) > 1) && (y == 0 ? Math.floorMod(x + 2 * z, 3) != 0 : Math.floorMod(x + 2 * z, 3) == 1)) put(base.offset(x, y, z), Blocks.STONE);
+    }
+
+    private String plot(java.util.function.Function<BlockPos, String> wrong) {
+        context.waitTicks(10);
+        String[] chosen = context.computeOnClient(client -> {
+            grind.reset();
+            grind.startSurvival(SurvivalProgression.Tier.IRON);
+            String[] said = { grind.baseCoordinates(), String.valueOf(grind.blockedReason()) };
+            return said;
+        });
+        try {
+            LOGGER.info("    the player at {}, the plot at {}, {}", base.toShortString(), chosen[0], chosen[1]);
+            // Nowhere to build is an answer too, but it is one for the player to give.
+            if (chosen[1].startsWith("No clear")) {
+                context.waitTicks(400);
+                return context.computeOnClient(client -> grind.running()) ? "found no plot, and began to build here all the same" : null;
+            }
+            String[] at = chosen[0].split(" ");
+            return wrong.apply(new BlockPos(Integer.parseInt(at[0]), Integer.parseInt(at[1]), Integer.parseInt(at[2])));
+        } finally {
+            context.runOnClient(client -> grind.reset());
+        }
+    }
+
+    /** The planks of its own house are no reason to look for another plot when it is started once more. */
+    private String keepsItsPlot() {
+        String first = context.computeOnClient(client -> { grind.reset(); grind.startSurvival(SurvivalProgression.Tier.IRON); return grind.baseCoordinates(); });
+        String[] at = first.split(" ");
+        BlockPos plot = new BlockPos(Integer.parseInt(at[0]), Integer.parseInt(at[1]), Integer.parseInt(at[2]));
+        context.runOnClient(client -> grind.stop());
+        onServer(player -> { for (var block : SurvivalBlueprint.house(false)) if (block.item().equals("planks") || block.item().equals("cobblestone"))
+            put(plot.offset(block.x(), block.y(), block.z()), block.item().equals("planks") ? Blocks.OAK_PLANKS : Blocks.COBBLESTONE); });
+        context.waitTicks(5);
+        String second = context.computeOnClient(client -> { grind.startSurvival(SurvivalProgression.Tier.IRON); String now = grind.baseCoordinates() + (grind.running() ? "" : ", paused: " + grind.blockedReason()); grind.reset(); return now; });
+        return second.equals(first) ? null : "built at " + first + " and then went to " + second;
+    }
+
+    /** With the gear on and the house up, all that is left of a campaign is to put away what is over. Begun once more there is not even that. */
+    private String standingHouse() {
+        String corner = context.computeOnClient(client -> { grind.reset(); grind.startSurvival(SurvivalProgression.Tier.IRON); String at = grind.baseCoordinates(); grind.stop(); return at; });
+        String[] at = corner.split(" ");
+        BlockPos plot = new BlockPos(Integer.parseInt(at[0]), Integer.parseInt(at[1]), Integer.parseInt(at[2]));
+        Map<String, Block> blocks = Map.of("cobblestone", Blocks.COBBLESTONE, "planks", Blocks.OAK_PLANKS, "torch", Blocks.TORCH, "chest", Blocks.CHEST, "crafting_table", Blocks.CRAFTING_TABLE, "furnace", Blocks.FURNACE, "oak_door", Blocks.OAK_DOOR);
+        onServer(player -> {
+            for (var block : SurvivalBlueprint.house(false)) {
+                BlockPos pos = plot.offset(block.x(), block.y(), block.z());
+                put(pos, blocks.get(block.item()));
+                if (block.item().equals("oak_door")) level().setBlock(pos.above(), Blocks.OAK_DOOR.defaultBlockState().setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.DOUBLE_BLOCK_HALF,
+                        net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+            }
+        });
+        give(new ItemStack(Items.IRON_PICKAXE), new ItemStack(Items.IRON_AXE), new ItemStack(Items.IRON_SHOVEL), new ItemStack(Items.IRON_SWORD), new ItemStack(Items.IRON_HELMET), new ItemStack(Items.IRON_CHESTPLATE),
+                new ItemStack(Items.IRON_LEGGINGS), new ItemStack(Items.IRON_BOOTS), new ItemStack(Items.SHIELD), new ItemStack(Items.BUCKET), new ItemStack(Items.TORCH, 32), new ItemStack(Items.BREAD, 8), new ItemStack(Items.WHEAT_SEEDS, 20));
+        context.waitTicks(5);
+        try {
+            for (int time = 1; time <= 2; time++) {
+                context.runOnClient(client -> grind.startSurvival(SurvivalProgression.Tier.IRON));
+                String[] gathered = new String[1];
+                String end = finish(time == 1 ? 900 : 20, () -> { if (String.valueOf(grind.currentTask()).contains("gather")) gathered[0] = grind.currentTask(); return true; });
+                if (gathered[0] != null) return "went to " + gathered[0];
+                if (end != null) return "the " + (time == 1 ? "first" : "second") + " time: " + end;
+            }
+            return null;
+        } finally {
+            context.runOnClient(client -> grind.reset());
+        }
+    }
+
+    /** A log house right beside the player, one post of it without a wall on either side, and the tree in its garden with its leaves on the roof. */
+    private String logsFromTheTree() {
+        BlockPos house = base.offset(2, 0, -3), garden = base.offset(8, 0, 6);
+        Map<BlockPos, Block> before = new LinkedHashMap<>();
+        for (int x = 0; x <= 5; x++) for (int y = 0; y <= 4; y++) for (int z = 0; z <= 4; z++) {
+            boolean corner = (x == 0 || x == 5) && (z == 0 || z == 4), wall = x == 0 || x == 5 || z == 0 || z == 4;
+            Block block = corner && y < 4 || y == 3 && (z == 0 || z == 4) ? Blocks.OAK_LOG : y == 4 || wall && x != 0 ? Blocks.OAK_PLANKS : null;
+            if (block != null) before.put(house.offset(x, y, z), block);
+        }
+        onServer(player -> {
+            before.forEach(this::put);
+            tree(garden, Blocks.OAK_LOG, Blocks.OAK_LEAVES, 6);
+            // Its leaves reach as far as the post at the corner.
+            for (int x = 6; x <= 7; x++) for (int z = 2; z <= 6; z++) for (int y = 3; y <= 5; y++) if (level().getBlockState(base.offset(x, y, z)).isAir()) put(base.offset(x, y, z), Blocks.OAK_LEAVES);
+        });
+        give(new ItemStack(Items.STONE_AXE));
+        context.waitTicks(5);
+        run("log", 5);
+        String end = finish(1500, () -> true);
+        int gone = world.getServer().computeOnServer(server -> (int) before.entrySet().stream().filter(block -> !level().getBlockState(block.getKey()).is(block.getValue())).count());
+        return gone > 0 ? "took " + gone + " blocks out of the house" : end;
+    }
+
+    /** As the game grows them. */
+    private void tree(BlockPos at, Block log, Block leaves, int tall) {
+        for (int up = tall - 3; up <= tall; up++) {
+            int wide = up < tall - 1 ? 2 : 1;
+            for (int x = -wide; x <= wide; x++) for (int z = -wide; z <= wide; z++)
+                if (Math.abs(x) + Math.abs(z) < 2 * wide && level().getBlockState(at.offset(x, up, z)).isAir()) put(at.offset(x, up, z), leaves);
+        }
+        for (int up = 0; up < tall; up++) put(at.above(up), log);
+    }
+
+    /** Where to put it had been settled, and then something came along. By the time that is dealt with, the player is somewhere else. */
+    private String tableAfterAFight() {
+        give(new ItemStack(Items.OAK_PLANKS, 5), new ItemStack(Items.STICK, 2), new ItemStack(Items.CRAFTING_TABLE));
+        run("wooden_pickaxe", 1);
+        boolean settled = false;
+        for (int tick = 0; tick < 200 && !settled; tick++) {
+            settled = context.computeOnClient(client -> {
+                try {
+                    var runner = GrindExecutor.class.getDeclaredField("runner");
+                    var plan = TaskRunner.class.getDeclaredField("plan");
+                    var place = GrindPlaceStationTask.class.getDeclaredField("pendingPlace");
+                    for (var field : new java.lang.reflect.Field[] { runner, plan, place }) field.setAccessible(true);
+                    var at = (TaskRunner) runner.get(grind);
+                    return at.completed() < at.total() && ((List<?>) plan.get(at)).get(at.completed()) instanceof GrindPlaceStationTask task && place.get(task) != null;
+                } catch (ReflectiveOperationException gone) { throw new AssertionError(gone); }
+            });
+            if (!settled) context.waitTick();
+        }
+        if (!settled) return "never got as far as choosing a place, which proves nothing";
+        onServer(player -> player.teleportTo(base.getX() + 0.5, base.getY(), base.getZ() + 9.5));
+        return finish(400, () -> true);
     }
 
     private String takesOre() {
@@ -517,6 +1276,28 @@ public final class AutoGrindLifeGameTest implements FabricClientGameTest {
         context.waitTicks(30);
         context.runOnClient(client -> client.player.closeContainer());
         return finish(1500, () -> true);
+    }
+
+    /** That the campaign waits for the player to say where is nothing to do with a run that is started after it. */
+    private String afterNoPlot() {
+        stone(6);
+        give(new ItemStack(Items.STONE_PICKAXE));
+        java.util.function.Function<Boolean, Boolean> noPlot = set -> context.computeOnClient(client -> {
+            try {
+                var field = GrindExecutor.class.getDeclaredField("provisionalBase");
+                field.setAccessible(true);
+                if (set != null) field.setBoolean(grind, set);
+                return field.getBoolean(grind);
+            } catch (ReflectiveOperationException failure) { throw new AssertionError(failure); }
+        });
+        noPlot.apply(true);
+        run("cobblestone", 6);
+        context.waitTicks(5);
+        context.runOnClient(client -> grind.pause("a pause of its own"));
+        String end = finish(1500, () -> true);
+        boolean still = noPlot.apply(null);
+        noPlot.apply(false);
+        return end != null ? end : still ? null : "took the going on of a run for a yes to building in the bad place";
     }
 
     private String behindTheChat() {
@@ -668,6 +1449,62 @@ public final class AutoGrindLifeGameTest implements FabricClientGameTest {
         LOGGER.info("    never less than {} of 300 air, {} ticks at the furnace in the water", least[0], wet[0]);
         return end != null ? end + ", with " + least[0] + " air left at the least" : least[0] < 150 ? "nearly drowned, with " + least[0] + " air left"
                 : wet[0] > 40 ? "stood in the water at an open furnace for " + wet[0] + " ticks" : null;
+    }
+
+    /**
+     * Its tools are lost on the other side of the portal, and a ghast has put that out. All there is over there is netherrack, so it lights
+     * the portal, goes home for wood and stone, and does not begin with the first goal where it stands.
+     */
+    private String homeFromTheNether() {
+        java.util.function.Function<net.minecraft.client.Minecraft, Boolean> there = client -> client.level != null && client.player != null && client.level.dimension() == net.minecraft.world.level.Level.NETHER;
+        var goals = List.of(new SurvivalProgression.Goal(SurvivalProgression.Kind.ITEM, "stone_pickaxe", 1), new SurvivalProgression.Goal(SurvivalProgression.Kind.PORTAL, "Nether portal", 1),
+                new SurvivalProgression.Goal(SurvivalProgression.Kind.NETHER, "enter Nether", 1), new SurvivalProgression.Goal(SurvivalProgression.Kind.ITEM, "ancient_debris", 8));
+        give(new ItemStack(Items.DIAMOND_PICKAXE), new ItemStack(Items.FLINT_AND_STEEL), new ItemStack(Items.COOKED_BEEF, 16));
+        String at = context.computeOnClient(client -> { grind.reset(); grind.startSurvival(SurvivalProgression.Tier.MAX, goals); String corner = grind.baseCoordinates(); grind.stop(); return corner; });
+        String[] corner = at.split(" ");
+        BlockPos frame = new BlockPos(Integer.parseInt(corner[0]), Integer.parseInt(corner[1]), Integer.parseInt(corner[2])).offset(SurvivalBlueprint.PORTAL_X, 0, 0);
+        onServer(player -> { for (var block : SurvivalBlueprint.portal()) put(frame.offset(block.x(), block.y(), block.z()), Blocks.OBSIDIAN); });
+        context.waitTicks(5);
+        try {
+            context.runOnClient(client -> grind.startSurvival(SurvivalProgression.Tier.MAX, goals));
+            for (int tick = 0; tick < 1500 && !context.computeOnClient(there::apply); tick++) context.waitTick();
+            if (!context.computeOnClient(there::apply)) return "never got into the Nether, which proves nothing: " + context.computeOnClient(client -> grind.currentTask() + " / " + grind.blockedReason());
+            for (int tick = 0; tick < 200 && !context.computeOnClient(client -> String.valueOf(grind.currentTask()).contains("ancient_debris")); tick++) context.waitTick();
+            int gone = world.getServer().computeOnServer(server -> {
+                ServerPlayer player = serverPlayer();
+                player.getInventory().clearContent();
+                player.addItem(new ItemStack(Items.FLINT_AND_STEEL));
+                player.addItem(new ItemStack(Items.COOKED_BEEF, 16));
+                player.inventoryMenu.broadcastChanges();
+                int blocks = 0;
+                for (BlockPos pos : BlockPos.betweenClosed(player.blockPosition().offset(-12, -6, -12), player.blockPosition().offset(12, 6, 12)))
+                    if (level().getBlockState(pos).is(Blocks.NETHER_PORTAL)) { level().setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState()); blocks++; }
+                return blocks;
+            });
+            if (gone == 0) return "found no portal to put out, which proves nothing";
+            context.waitTicks(5);
+            context.runOnClient(client -> grind.planAgain());
+            StringBuilder trail = new StringBuilder();
+            String last = "";
+            int tick = 0;
+            for (; tick < 1500 && context.computeOnClient(there::apply); tick++) {
+                String now = context.computeOnClient(client -> grind.running() ? String.valueOf(grind.currentTask()) : grind.state() + " " + grind.blockedReason());
+                if (!now.equals(last)) trail.append("\n      ").append(tick).append(": ").append(last = now);
+                context.waitTick();
+            }
+            if (context.computeOnClient(there::apply)) return "was still in the Nether after " + tick + " ticks" + trail;
+            context.waitTicks(20);
+            LOGGER.info("    home after {} ticks{}", tick, trail);
+            String now = context.computeOnClient(client -> grind.running() ? grind.currentTask() : grind.state() + " " + grind.blockedReason() + " " + grind.failure());
+            if (!now.contains("stone_pickaxe")) return "went home for a pickaxe and then did this: " + now;
+            var elsewhere = context.computeOnClient(client -> { grind.stop(); return grind.start("ancient_debris", 1); });
+            return elsewhere == GrindExecutor.StartResult.ELSEWHERE ? null : "went looking for debris in the Overworld: " + elsewhere;
+        } finally {
+            context.runOnClient(client -> grind.reset());
+            onServer(player -> { if (player.level().dimension() != net.minecraft.world.level.Level.OVERWORLD)
+                player.teleportTo(player.level().getServer().overworld(), base.getX() + 0.5, base.getY(), base.getZ() + 0.5, java.util.Set.of(), 0, 0, true); });
+            context.waitFor(client -> client.level != null && client.player != null && client.level.dimension() == net.minecraft.world.level.Level.OVERWORLD, 400);
+        }
     }
 
     private void open(java.util.function.Function<net.minecraft.client.Minecraft, Screen> screen) {

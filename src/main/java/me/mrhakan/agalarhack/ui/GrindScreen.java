@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.stream.Collectors;
+import me.mrhakan.agalarhack.AgalarHackClient;
 import me.mrhakan.agalarhack.services.ClientServices;
 import me.mrhakan.agalarhack.services.CraftingPlan;
 import me.mrhakan.agalarhack.services.GrindBook;
@@ -43,7 +44,7 @@ public final class GrindScreen extends WindowScreen {
 
     @Override protected int bannerHeight() { return busy() ? 34 : 26; }
     @Override protected String hint() {
-        return busy() ? "It goes on with this closed. A player with a screen open cannot dig" : "A click picks something and says what it takes, a double click starts it";
+        return busy() ? "It goes on behind this, and with it closed" : "A click picks something and says what it takes, a double click starts it";
     }
 
     @Override
@@ -91,6 +92,8 @@ public final class GrindScreen extends WindowScreen {
             if (!item.contains(wanted) || wanted.isEmpty() && (item.endsWith("_door") || item.endsWith("_planks"))) continue;
             choice(new Choice(item, GrindBook.title(item), takes(item, have), null));
         }
+        action(UiButton.plain("What it may do", () -> minecraft.gui.setScreen(new ClickGuiScreen(AgalarHackClient.moduleManager.getModule("Pathfinder"))))
+                .tooltip("Pathfinder's settings: digging, bridging, flying and what else it may do on its way"));
         action(UiButton.primary(chosen.tier() == null && count > 1 ? "Get " + count + " " + chosen.title().toLowerCase(Locale.ROOT) : "Start " + chosen.title().toLowerCase(Locale.ROOT), this::start));
     }
 
@@ -122,6 +125,7 @@ public final class GrindScreen extends WindowScreen {
             case ALREADY_SATISFIED -> say("You have that already", true);
             case BUSY -> say("It is still busy with something else", false);
             case NO_WORLD -> say("Join a world first", false);
+            case ELSEWHERE -> say(grind.problem(), false);
             case INVALID -> say(chosen.tier() != null ? "A campaign starts in the Overworld" : "It does not know how to get that", false);
         }
         refresh();

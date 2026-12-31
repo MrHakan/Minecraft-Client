@@ -21,6 +21,12 @@ public abstract class BiomeMixin {
     @Inject(method = "getBaseGrassColor", at = @At("RETURN"), cancellable = true)
     private void agalarhack$grass(CallbackInfoReturnable<Integer> info) { if (WorldTint.on() && specialEffects.grassColorOverride().isPresent()) info.setReturnValue(WorldTint.grass(info.getReturnValueI())); }
 
+    /** The grass of a swamp has two greens of its own, whatever the biome says. */
+    @Inject(method = "getGrassColor", at = @At("RETURN"), cancellable = true)
+    private void agalarhack$swamp(double x, double z, CallbackInfoReturnable<Integer> info) {
+        if (WorldTint.on() && specialEffects.grassColorModifier() == BiomeSpecialEffects.GrassColorModifier.SWAMP) info.setReturnValue(WorldTint.grass(info.getReturnValueI()));
+    }
+
     @Inject(method = "getFoliageColor", at = @At("RETURN"), cancellable = true)
     private void agalarhack$leaves(CallbackInfoReturnable<Integer> info) { if (WorldTint.on() && specialEffects.foliageColorOverride().isPresent()) info.setReturnValue(WorldTint.leaves(info.getReturnValueI())); }
 

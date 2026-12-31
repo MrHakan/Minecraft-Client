@@ -32,6 +32,7 @@ final class LiveTerrain implements Terrain {
     private final Predicate<BlockPos> keep;
     private final boolean breakBuilt;
     private final int bottom, top;
+    private final double west, east, north, south;
     private final Map<Long, int[]> sections = new HashMap<>();
     private final Map<Long, LevelChunkSection[]> chunks = new HashMap<>();
     private final Remembered<LevelChunkSection[]> remembered;
@@ -60,6 +61,8 @@ final class LiveTerrain implements Terrain {
         this.keep = keep;
         this.breakBuilt = breakBuilt;
         this.blamed = blamed;
+        var border = level.getWorldBorder();
+        west = border.getMinX(); east = border.getMaxX(); north = border.getMinZ(); south = border.getMaxZ();
         bottom = level.getMinY();
         top = level.getMaxY();
         threats = plans ? Threats.around(mc, avoidMobs) : List.of();
@@ -112,6 +115,8 @@ final class LiveTerrain implements Terrain {
     private int read(int x, int y, int z) {
         if (y < bottom) return HURTS;
         if (y > top) return 0;
+        // The border of the world is a wall that nobody has built.
+        if (x < west || x >= east || z < north || z >= south) return FULL | OBSTACLE | KEEP;
         BlockState state = state(x, y, z);
         if (state == null) return UNKNOWN | KEEP;
         int traits = BlockTraits.of(state);

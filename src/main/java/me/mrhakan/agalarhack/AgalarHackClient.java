@@ -167,8 +167,12 @@ public class AgalarHackClient implements ClientModInitializer {
         EVENTS.subscribe(ClientEvents.ClientTick.class, "harvester", 44, event -> harvester.tick());
         EVENTS.subscribe(ClientEvents.ClientTick.class, "navigator", 43, event -> navigator.tick());
         EVENTS.subscribe(ClientEvents.ChunkUnloaded.class, "navigator-passed", 0, event -> navigator.leaves(event.chunk()));
-        EVENTS.subscribe(ClientEvents.WorldChanged.class, "navigator-world", 90, event -> { harvester.stop(); flyer.stop(); navigator.worldChanged(); });
-        EVENTS.subscribe(ClientEvents.Disconnected.class, "navigator-disconnect", 90, event -> { harvester.stop(); flyer.stop(); navigator.worldChanged(); });
+        EVENTS.subscribe(ClientEvents.WorldChanged.class, "navigator-world", 90, event -> {
+            // Whoever is on the way somewhere is told why they are not any more.
+            String why = event.ready() ? "you are in another world now" : "you died";
+            harvester.cutShort(why); flyer.stop(); navigator.worldChanged(why);
+        });
+        EVENTS.subscribe(ClientEvents.Disconnected.class, "navigator-disconnect", 90, event -> { harvester.stop(); flyer.stop(); navigator.worldChanged(null); });
         EVENTS.subscribe(ClientEvents.WorldChanged.class, "autogrind-world", 100, event -> grind.worldChanged());
         EVENTS.subscribe(ClientEvents.Disconnected.class, "autogrind-disconnect", 100, event -> grind.reset());
         var look = services.register(me.mrhakan.agalarhack.services.LookController.class,
@@ -255,6 +259,8 @@ public class AgalarHackClient implements ClientModInitializer {
         EVENTS.subscribe(ClientEvents.ClientTick.class, "scanners", 30, event -> scanners.tick());
         EVENTS.subscribe(ClientEvents.WorldChanged.class, "scanner-world", 100, event -> scanners.reset());
         EVENTS.subscribe(ClientEvents.Disconnected.class, "scanner-disconnect", 100, event -> scanners.reset());
+        me.mrhakan.agalarhack.config.BoundedJsonFile.notices(me.mrhakan.agalarhack.services.FileNotices::tell);
+        EVENTS.subscribe(ClientEvents.ClientTick.class, "file-notices", 0, event -> me.mrhakan.agalarhack.services.FileNotices.tick(event.client()));
         themes.load();
         waypoints.load();
         FRIEND_MANAGER.load();
@@ -289,9 +295,8 @@ public class AgalarHackClient implements ClientModInitializer {
                 }));
         EVENTS.subscribe(ClientEvents.ChatReceived.class, "chat-modules", 0, event -> {
             var mentions = moduleManager.getModule("ChatMentions");
-            if (mentions instanceof me.mrhakan.agalarhack.module.misc.ChatMentions chat && chat.isToggled()
-                    && !event.gameMessage()) {
-                moduleGuard.run(chat, () -> chat.onChatMessage(event.message()));
+            if (mentions instanceof me.mrhakan.agalarhack.module.misc.ChatMentions chat && chat.isToggled()) {
+                moduleGuard.run(chat, () -> chat.onChatMessage(event.message(), event.gameMessage()));
             }
             var accept = moduleManager.getModule("AutoAccept");
             if (accept instanceof me.mrhakan.agalarhack.module.misc.AutoAccept auto && auto.isToggled()) {
@@ -316,11 +321,15 @@ public class AgalarHackClient implements ClientModInitializer {
                 KEY_CATEGORY));
 
         ClientSendMessageEvents.ALLOW_CHAT.register(message -> !CommandManager.handleChat(message));
+        ClientSendMessageEvents.CHAT.register(message -> {
+            if (moduleManager.getModule("ChatMentions") instanceof me.mrhakan.agalarhack.module.misc.ChatMentions mentions) mentions.said(message);
+        });
 
         EVENTS.subscribe(ClientEvents.Disconnected.class, "disconnect", 0, event -> {
             me.mrhakan.agalarhack.services.PlayerInputOverrides.clear();
-            moduleManager.onDisconnect();
+            // First, while everything is as the player had it.
             PROFILES.onDisconnect();
+            moduleManager.onDisconnect();
             TARGET_TRACKER.clear();
         });
 

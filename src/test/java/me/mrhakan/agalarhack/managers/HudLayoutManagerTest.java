@@ -6,7 +6,9 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Map;
+import me.mrhakan.agalarhack.ui.Box;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -115,19 +117,33 @@ class HudLayoutManagerTest {
     void aWidgetGivesWayUntilItIsMoved() {
         var layout = layout();
         layout.registerDefault("radar", new HudLayoutManager.WidgetState(HudLayoutManager.Anchor.TOP_RIGHT, 8, 120, true));
-        int[] list = { 0 };
-        layout.giveWay("radar", usual -> Math.max(usual, list[0] + 6));
-        assertEquals(120, layout.resolveY("radar", 400, 80));
-        list[0] = 190;
-        assertEquals(196, layout.resolveY("radar", 400, 80));
-        assertEquals(196, layout.offsetY("radar"));
-        // Never off the screen, however long the other gets.
-        list[0] = 900;
-        assertEquals(320, layout.resolveY("radar", 400, 80));
+        assertEquals(120, radarBeside(layout, 0));
+        assertEquals(193, radarBeside(layout, 190));
+        assertEquals(193, layout.resolveY("radar", 400, 80), "the editor shows it where it is drawn");
+        // Never off the screen, however long the other gets: beside it, for as long as it is that long.
+        assertEquals(120, radarBeside(layout, 390));
+        assertEquals(300 - 3 - 80, layout.resolveX("radar", 400, 80));
         layout.get("radar").offsetY = 40;
+        assertEquals(40, radarBeside(layout, 190));
         assertEquals(40, layout.resolveY("radar", 400, 80));
         layout.reset("radar");
-        list[0] = 190;
-        assertEquals(196, layout.resolveY("radar", 400, 80));
+        assertEquals(193, radarBeside(layout, 190));
+    }
+
+    /** What the game has comes in pixels of the screen, and the widgets are laid out in units of the HUD's scale. */
+    @Test
+    void makesRoomInTheHudsOwnScale() {
+        var layout = layout();
+        layout.registerDefault("radar", new HudLayoutManager.WidgetState(HudLayoutManager.Anchor.TOP_RIGHT, 8, 120, true));
+        layout.setScale(2);
+        layout.begin(List.of(new Box(600, 0, 200, 300)), 800, 800);
+        assertEquals(153, layout.place("radar", 800, 800, 80, 80).y());
+        assertEquals(new Box(10, 20, 30, 40), layout.logical(layout.onScreen(new Box(10, 20, 30, 40))));
+    }
+
+    /** @return how far down it is with something that high in the same corner */
+    private static int radarBeside(HudLayoutManager layout, int height) {
+        layout.begin(height == 0 ? List.of() : List.of(new Box(300, 0, 100, height)), 400, 400);
+        return layout.place("radar", 400, 400, 80, 80).y();
     }
 }

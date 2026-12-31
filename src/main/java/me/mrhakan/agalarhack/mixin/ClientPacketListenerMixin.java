@@ -2,6 +2,7 @@ package me.mrhakan.agalarhack.mixin;
 
 import me.mrhakan.agalarhack.events.PacketHooks;
 import me.mrhakan.agalarhack.module.combat.Velocity;
+import me.mrhakan.agalarhack.module.movement.Flight;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Unique;
@@ -40,6 +41,10 @@ public abstract class ClientPacketListenerMixin {
 
     @Inject(method = {"handleSetEntityMotion", "handleAddEntityMotion", "handleExplosion"}, at = @At("TAIL"))
     private void agalarhack$afterPush(CallbackInfo info) { Velocity.afterPush(agalarhack$motionBefore); }
+
+    /** What the server lets the player do, with a new game mode above all. Flight gives that back, and not what it was before. */
+    @Inject(method = "handlePlayerAbilities", at = @At("TAIL"))
+    private void agalarhack$abilities(CallbackInfo info) { Flight.told(); }
 
     @Inject(method = "handleBlockUpdate", at = @At("TAIL"))
     private void agalarhack$onBlockUpdate(ClientboundBlockUpdatePacket packet, CallbackInfo info) {

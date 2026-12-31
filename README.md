@@ -83,7 +83,7 @@ What is on is lit, what is off is a quiet word, and the line at the bottom says 
 
 1. Install Fabric Loader for Minecraft 26.4.1.
 2. Put Fabric API and `agalarhack-*.jar` in `.minecraft/mods/`.
-3. Launch the Fabric profile. No other mod is needed. The HUD should report **Agalar Hack 2.7.00**.
+3. Launch the Fabric profile. No other mod is needed. The HUD should report **Agalar Hack** and the number in the name of the file.
 
 ## Versioning
 
@@ -150,7 +150,7 @@ HUD layout is persisted in `config/agalarhack-hud.json`.
 
 ## Profiles and per-server configs
 
-Profiles store complete module state/settings/keybinds, Global Target Policy and HUD layout. They support save/load/delete, per-server binding, duplicate/rename and clipboard JSON import/export. Partial loads can select module/category settings, HUD, targets or the independent keybind slice; imported maps are sanitized before storage. Rename migrates server and dimension bindings.
+Profiles store complete module state/settings/keybinds, Global Target Policy and HUD layout. One that is bound to a server or a dimension also keeps what you change while you are there. They support save/load/delete, per-server binding, duplicate/rename and clipboard JSON import/export. Partial loads can select module/category settings, HUD, targets or the independent keybind slice; imported maps are sanitized before storage. Rename migrates server and dimension bindings.
 
 ## Commands
 
@@ -183,6 +183,12 @@ Profiles store complete module state/settings/keybinds, Global Target Policy and
 | `.farm [radius]` / `.farm stop` | Works the field around you and fills the chests beside it |
 | `.trade [radius]` / `.trade stop` | Calls on every villager around; AutoTrade does the trading |
 | `.kit save|get|swap|show|delete <name>` / `.kit list` | Remembers what you carry and stocks up to it again |
+| `.waypoint add <name> [x y z]` / `.waypoint list` / `remove` / `show` / `hide` / `beam` / `color` / `clear` | Saves places by name and shows them in the world |
+| `.portal [here]` / `.portal <x> <z> [waypoint <name>]` | Works out where the portal on the other side belongs |
+| `.look <yaw> <pitch>` / `.look <x> <y> <z>` / `.look cancel` | Turns your view to a heading or a place |
+| `.macro add <key> chat|command|toggle <what>` / `remove <key>` / `list` | Puts a chat line, a command or a module on a key. A chat line that begins with `/` is a command of the server |
+| `.alias add <name> <command>` / `remove <name>` / `list` | A short name for a longer command |
+| `.addons` | Lists the add-ons that are loaded, and any that could not be |
 | `.gui [window|columns]` | Opens the menu, or changes what it looks like |
 | `.panic` | Stops AutoGrind, building and all travelling where you are, and disables every module |
 

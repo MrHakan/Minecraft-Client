@@ -15,6 +15,7 @@ import java.util.Map;
  * B  bedrock        >  water running east, and < west
  * t  a stalactite
  * m  magma          c  cactus          h  hay            j  slime          b  bed
+ * i  ice
  * </pre>
  */
 final class Sketch implements Terrain {
@@ -80,6 +81,7 @@ final class Sketch implements Terrain {
             case 'h' -> FULL | SOFT;
             case 'j' -> FULL | BOUNCY;
             case 'b' -> 9 | HALVES_FALLS | KEEP;
+            case 'i' -> FULL | MELTS;
             default -> throw new IllegalArgumentException("nothing is drawn as " + block(x, y, z));
         };
     }

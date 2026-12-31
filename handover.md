@@ -1,6 +1,83 @@
 # Agalar Hack — AI agent handover
 
-## CURRENT STATE — 2.8.00 (2026-12-27)
+## CURRENT STATE — 2.8.01 (2026-12-31)
+
+On top of 2.8.00, which the next section describes:
+
+- **Stations**: ask `GrindStations.near`, `atHand` and `known`, never `stationPosition` alone. That remembers the last table wherever it is, and a task that was to put one down took it for its own (`GrindPlaceStationTask.placed`).
+- **Nothing is in reach that is only in reach from the top of a jump.** A task that stops walking because it sees its place calls `GrindTravel.stopHere`, not `cancelMovement`. Otherwise it stops in the air, comes down, sees nothing, and sets off again for ever; 3 of 22 Nether portals ended that way once journeys took ways of their own.
+- `Harvester.dig` goes from one block to the next within a tick, so `tick()` hardly ever sees `target == null` where there is much to dig. Whatever has to be asked between two blocks belongs where a block is finished.
+- **Speed**: `Navigator.takePace` lets a `Body` run and hop on level ground, and the search counts in that (`Rules.run`). Anything new that makes the player faster belongs into `Body.Build`, or runs come down beside where they were thought to.
+- **Lines from the camera**: a line that begins in the camera is seen end on, as nothing. `OverlayDraw.Screen` gives the place that is seen at a point of the screen; it needs the projection with the bobbing in it, which `SceneLight.drawnWith` keeps. Draw them with `OverlayDraw.tracer`: the line shader works out thickness and direction at each end by itself, and at the far end of a line that begins beside the camera there is nothing left to work it out from.
+- **Through walls**: overlays whose module has `throughWalls` on go to the game as gizmos that are always on top (`OnTop`), all others into the depth tested `RenderTypes.linesTranslucent()`. Gizmos have to be handed in before the list is closed, so the bridge listens to BEFORE_GIZMOS, and into the frame's own list, because a game test takes its pictures in the middle of a tick.
+- **When there is no way**: a journey in stretches never finds that out by itself, for whoever digs and builds has always somewhere left to go. `Walled` asks once from the goal's side (a flood through all that a body could be in; it knows only goals that have `places()`), and `Headway` gives up after twenty stretches that got no nearer. The hardest mazes and bays in `LessonsTest` need seven, and the test fails above ten.
+- **Bits of `Terrain`**: all 32 are taken now (30 is `MELTS`, 31 is `LiveTerrain.READ`). `BlockTraits.known` marks what it has not looked at with -1.
+- **Flyer**: `haven` is the last place to land that was seen, looked for every second. Over lava or nothing it turns back while rockets and height still get it there. The game keeps `isFallFlying` true in water, so "in the air" is that and neither `isInWater` nor `onGround`.
+- **Jerks of the view**: `Gaze` leaves the shape of a stroke to chance, and in one of a hundred that was the whole turn in a tick, which is what "never snaps its view" kept failing over now and then, in 2.8.00 too. A tick can be no more than 22 degrees faster than the one before (`SUDDEN`), except when it is urgent.
+- **Before `strides()`**: whatever has to be noticed on the way belongs above that call in `Navigator.follow`, for a run that goes well returns from there. The look-out for monsters stood below it, and once level ground was run by `Stride` too, nobody looked out any more: a zombie got as near as 2.4 blocks instead of 4.8. A course now measures that distance, since being hit is mostly luck.
+- **Flight as a way out**: `Navigator.fliesOut` asks `Company.mayFly` (Pathfinder's `flight`, or Flight switched on) and borrows the module with `Company.fly` tick by tick. It is the last resort in lava: no block to shut it off with, and no way that is swum quickly. Three things about it: the jump key pressed twice within seven ticks ends a flight, so it is held or left alone; one press lifts by more than a third of a block; and the server, which is never told of the flight, lets the player "fall" faster and faster, sends that speed along with every burn (`Velocity.afterPush` drops it while Flight is lent) and burns them for lava that fall would have reached, so a sea of lava is crossed five blocks up.
+- **Keys**: `KeyChord.answers` decides, and not whether the modifiers are exactly the same. Ctrl and Shift are down half of the time for running and sneaking.
+- **AutoWeapon** goes by whether something is there to be fought: monsters, whatever is after somebody, players who are no friends. Everything else needs the attack key. It never changes the slot while an item is being used.
+- **AutoGrind's guard** runs in AutoGrind's own pauses too (`GrindExecutor.guardsPause`), with nobody at the keys for five seconds; out of lava and away from a creeper at once (`GrindGuard.tick(true)`). `room` and `survival && provisionalBase` are the two pauses that are never tried again by themselves.
+- **Level ground beside a drop** is not run by `Stride` (`Navigator.abyss`): one fall in sixty walks over the beam of `ForesightGameTest`, none in sixty before. One pass of that course says nothing; loop it when anything about runs, hops or whims changes.
+- **There is no stepping aside in the air.** `sidestep` only works with the feet on the ground, so whoever is shot at does not hop (`Navigator.hops`). Before that a run that began with a hop met the arrow in the air, 2 times out of 8.
+- **`Whim`**: how far apart two journeys are, and what that costs, is measured with `-Dagalarhack.likeness=twice` on `LikenessGameTest`: four rounds against each other, 13 minutes. Two rounds, or the ticks of one leg, say nothing; three times that led to a wrong conclusion. The table is in the plan. On the level `Navigator.stretch` hands over to `Stride` only for whoever has whims; with **natural** off `onward` does it as before. Such a run hops wherever it may, which is why the mood for it is rarer there (`LIVELY_ON_ITS_LINE`): look at SPEED_CHANGE as well as HOP_SHARE after changing either. The less greedy the search the more the toll does, and the more cells it looks at; `RECKONED` is that balance. Prices that differ a little from cell to cell also make a greedy search find finished cells cheaper again and again: `RouteSearch.AGAIN` stops that. Without it a dead end took three times the cells and a third longer (`LessonsTest.whimsCostNothingInABay`).
+
+### Dead ends and the end of a run (2.8.01)
+
+- `RouteSearch.teach` runs for complete ways as well as for partial ones. A complete way that was interrupted used to leave no `Lessons`, so a search from the mouth of a bay had to fill it again, ran out of cells and
+  chose the far end of it (`LessonsTest.aCompleteWayIsALessonToo`). About 1 journey in 30 with interruptions, and `DeadEndGameTest` with four turns instead of two.
+- `strides()` may move `index` past the last step of an unfinished route. `follow()` has to look at it again before it reads the step.
+- `airway` counts a cell of lava as eight of air. Without that the way out led straight through the pool with the lava running along underneath: 25 to 46 ticks in it, now 5 or 6, and 20 at the most.
+- A run is let go of in mid-air when the body is not where it was thought out to be, in about one crossing of the trap course in four. `onward` then steered for the next step, which may be behind. `comesDown` tries
+  the nine ways to hold the keys and takes the one that lands nearest to where the run was to land, on ground that is not `touchy`.
+- `Stride.stopsClear`: a landing only counts when one can come to a stop from it without a foot on anything `touchy`. `Navigator.keepOff` does the same for every tick on the ground, unless the way itself leads over it.
+  The trap course trod on something in 2 to 3 of 200 walks before that.
+- `Costs.PLUNGE`: from dry feet into deep water until one swims flat out, 14 ticks, read off the trail of `SwimGameTest`.
+- `outOfLava()` may not ask `fliesOut` again in the tick in which it has landed: that began a new flight, and the player stood there "flying" and on fire.
+
+### The HUD (2.8.01)
+
+- **Who is where on the HUD** is worked out anew in every frame. `GameHud.taken` lists what is not the client's (chat, effects, bosses, hotbar with offhand and attack indicator, the middle of the screen, and what the theme's HUD said to `HudDrawing.occupy` while it drew itself). `HudRoom` finds the places: `HUD_LAYOUT.place` for a widget (null: no room, do not draw it), `placeAnyway` for one that is worth more than what it covers, `placeList` for a list, which comes back shorter. `giveWay`, `offsetY`, `HudParts.lowerLeft` and `HudParts.bossesDown` are gone. All of that counts only for a widget at its default place (`moved`).
+- A new widget that is to make room gets a line in `HudRoom.ORDER` (the older right first) and calls `place`. A theme part in a corner calls `occupy` where it draws, in pixels of the screen. Nothing else has to know.
+- `HudParts.chatUp` lifts the chat over what a theme has higher than the game its hearts (REDACTED's strips, FALLOUT's readings, CYBERPUNK's level in a window below 580). The game's own chat runs over its armour bar, so nobody had noticed.
+- Notices come right after the name in `ORDER`: whoever is in their way moves for the four seconds. Changing the corner of the notices in the module's settings counts as having moved them by hand, as before.
+- The scoreboard on the right is not in `taken` (only the map of CYBERPUNK 2077 looks at it, as before): the list of modules and the radar can still lie on it.
+- `HudRoom` works in the HUD's scale, themes in pixels of the screen: `HUD_LAYOUT.logical` and `onScreen` go from one to the other.
+- The HUD hangs behind `PLAYER_LIST`. Fabric's `addLast` is behind the subtitles, which the game draws after screens, toasts and the debug overlay, and also while the HUD is hidden.
+- `HudView` (game tests) draws the HUD once more into a list and says what lies on what, with the texts in it. `InterfaceTourGameTest.crowd` asks it at every window size in every theme: in a fight, with chat, with notices, in creative, at two HUD scales. `-Dagalarhack.tour.screens=hud` leaves out the menus while working on it, `-Dagalarhack.tour=ELDEN_RING` all other themes.
+- `SkinWorldGameTest` has a view `blind` (`-Dagalarhack.views=blind`): somebody blind must see black in every theme. In the shaders `Place.w` is 1 under water and for the blind. The same test asks for the grass of a swamp, `SkinGameTest` whether a world that was left is forgotten.
+
+### AutoGrind, `.farm`, `.build` (2.8.01)
+
+- **What is left of a campaign** is `SurvivalProgression.left(goals, progress)`, pure and tested. It goes from the end of the list to the beginning: a pile of material is only wanted as long as a later goal still takes it. A new goal that is there for the sake of a later one needs a line in `item(...)`, or it counts as done for good once it was reached. `SurvivalTasks.tasks()` keeps a `Needless` in the place of a goal with nothing left, so indexes, the progress shown and `furthest` stay as they were.
+- `GrindExecutor.reached` remembers the goals done at this base, for as long as the base itself (`reset()` forgets both). A building that can be seen is looked at, block by block; one that cannot, as from the Nether, is taken from there.
+- **Dimensions**: `GrindBook.whereFor` says where a raw thing is to be had. In a campaign a task that is in the wrong one calls `GrindExecutor.sendTo`, and `SurvivalTasks.maintain` takes the player through the portal while the task waits; `ItemGoalTask` plans anew on the other side, where there are other chests and tables. Whatever is done at the base is wrapped in `atHome`.
+- **Lighting a portal** is `LightTask`. `DimensionTask` looks whether the portal is lit when it gets near, and finds the frame on the other side with the game's own `PortalShape`.
+- **`GrindPatience`** counts tries by the reason with its numbers taken out, and starts anew when a count like 3/8 in the name of the task has changed. So a task that gets on ought to show it in its name that way, and a reason ought not to differ in words from place to place.
+- **`HouseRules`** (pure, `HouseRulesTest`) tells houses from trees and rock, `Buildings` asks it about the world. AutoGrind and `.build` both go by it, through `Harvester.leave`; `.mine` does not, for whoever says `.mine oak_log` has said what they want. Logs in a test need leaves that have grown (`tree(...)` in `AutoGrindLifeGameTest` and `BuilderGameTest`), or they are somebody's post.
+- `Buildings.mayGo` is what may be dug out of a building plot. Cobblestone counts as somebody's there when nothing natural lies on top of it. `BlockTraits` was left as it is.
+- `GrindStoragePolicy.worthWalking`: for how many blocks something in a far chest is worth going back.
+
+### Modules, files, commands (2.8.01)
+
+- **Files**: write with `SafeFile.write` (beside, forced, moved), or a `BoundedJsonFile`, which does. Encode to bytes first: Gson writing into a `Writer` throws `JsonIOException`, no `IOException`, on a full disk (tried on a full tmpfs). `BoundedJsonFile.loadOrPutAside` for stores that begin anew; plain `load` for those that stop saving.
+- **`ConfigMerge`**: the main config gets only what is different from the last write, laid over the file as it is. Nothing removes a module from the file any more. `SettingsManager.updateSettings` never throws.
+- **`FileNotices.tell`**, not a notification, for anything about files: notifications are not drawn outside a world and are gone after 4 s.
+- **Profiles**: `ProfileManager.kept` is the profile in use because of a binding. Its changes are saved on leaving, before another is loaded. Whoever changes settings in a way that is not to stay calls `letGo()` (`.panic` does). `PROFILES.onDisconnect` runs before the modules'.
+- **Scanners**: `KeptResults` keeps what was found when the box moves. A block update restarts a sweep only when the first one is through.
+- **World changes**: `ClientEvents.WorldChanged` comes on deaths too. State that belongs to the server is tied to `mc.getConnection()`, which is another object after a proxy has handed the player on.
+- **Edges**: `Player.maybeBackOffFromEdge` goes by `maxUpStep`. `Step.ledge` puts that right, and `Body.Build` has `ledge` beside `step` so that the navigator thinks the same.
+- **Sprint/FastClimb** need `SprintMixin` and `ClimbMixin`: the game undoes both in the next tick. Neither acts while somebody walks the player.
+- **`@Redirect` is out**: use `@WrapOperation` / `@ModifyExpressionValue` (MixinExtras comes with the loader).
+- `FramerateLimitTracker.latestInputTime` is when a key or the mouse was last touched.
+- `CommandManager.isCommand`: only a word after the dot makes a command.
+- New scenes: `NewModulesGameTest` with `-Dagalarhack.modules=mended,typed`; `ProfileBindingGameTest`, `ClientScreensGameTest`.
+
+## Not tried
+- C12: the kick itself (rule read in the game's code). C9, D13: on a real server; D13 was tried with a bound dimension and by leaving a world. D14: with two real games; tried by writing into the file from outside. D15: beside another mod. C3: on a network of servers.
+
+## 2.8.00 (2026-12-27)
 
 All of `docs/PATHFINDING_PLAN.md`, on top of 2.7.00, which the next section describes:
 

@@ -38,7 +38,7 @@ final class EntityOverlays {
             if (esp.getBooleanSetting("labels", true)) renderEspLabels(frame.ctx(), frame.mc(), esp, esp.targets(), frame.camera(), frame.culling());
         }
         @Override protected void drawLines(OverlayFrame frame, EntityESP esp, PoseStack.Pose pose, VertexConsumer buffer) {
-            renderEspGeometry(frame.mc(), esp, esp.targets(), frame.camera(), pose, buffer, frame.culling());
+            renderEspGeometry(frame.mc(), esp, esp.targets(), frame, pose, buffer, frame.culling());
         }
     }
 
@@ -72,7 +72,7 @@ final class EntityOverlays {
     static final class TracerOverlay extends WorldOverlay<Tracers> {
         TracerOverlay() { super("Tracers", Tracers.class); }
         @Override protected void drawLines(OverlayFrame frame, Tracers module, PoseStack.Pose pose, VertexConsumer buffer) {
-            renderTracers(module, frame.camera(), pose, buffer);
+            renderTracers(module, frame, pose, buffer);
         }
     }
 
@@ -135,10 +135,12 @@ final class EntityOverlays {
      * Boxes outside the view volume are skipped (see {@link ViewCulling}); tracers never are, because
      * a tracer to a target behind the player is the point of drawing one.
      */
-    static void renderEspGeometry(Minecraft mc, Module esp, List<LivingEntity> targets, Vec3 camera, PoseStack.Pose pose,
+    static void renderEspGeometry(Minecraft mc, Module esp, List<LivingEntity> targets, OverlayFrame frame, PoseStack.Pose pose,
             VertexConsumer buffer, ViewCulling culling) {
         boolean boxes = esp.getBooleanSetting("boxes", true);
-        boolean tracers = esp.getBooleanSetting("tracers", false);
+        boolean tracers = esp.getBooleanSetting("tracers", false), throughWalls = esp.getBooleanSetting("throughWalls", true);
+        Vec3 camera = frame.camera();
+        Screen screen = tracers ? Screen.of(frame) : null;
         EspStyle style = EspStyle.of(esp);
         int boxesDrawn = 0, tracersDrawn = 0;
         for (LivingEntity living : targets) {
@@ -154,7 +156,7 @@ final class EntityOverlays {
             }
             if (tracers) {
                 Vec3 center = living.getBoundingBox().getCenter();
-                line(buffer, pose, 0.0, -0.12, 0.0, center.x - camera.x, center.y - camera.y, center.z - camera.z, color);
+                tracer(buffer, pose, screen, -1, throughWalls, center.subtract(camera), color);
                 tracersDrawn++;
             }
         }
@@ -234,13 +236,15 @@ final class EntityOverlays {
         }
     }
 
-    static void renderTracers(Tracers module,
-            Vec3 camera, PoseStack.Pose pose, VertexConsumer buffer) {
-        // Origins are camera-relative; the ESP tracer's -0.12 sits just under the crosshair.
-        double originY = switch (module.getStringSetting("origin", "center")) {
-            case "bottom" -> -0.8;
-            case "crosshair" -> -0.12;
-            default -> 0.0;
+    static void renderTracers(Tracers module, OverlayFrame frame, PoseStack.Pose pose, VertexConsumer buffer) {
+        Vec3 camera = frame.camera();
+        Screen screen = Screen.of(frame);
+        boolean throughWalls = module.getBooleanSetting("throughWalls", true);
+        double up = switch (module.getStringSetting("origin", "center")) {
+            case "bottom" -> -1;
+            // Far enough below it to leave it free.
+            case "crosshair" -> -0.06;
+            default -> 0;
         };
         int alpha = (int) Math.max(32, Math.min(255, module.getNumberSetting("alpha", 180.0))) << 24;
         var drawn = module.targets();
@@ -250,9 +254,7 @@ final class EntityOverlays {
             var group = Tracers.group(entity);
             if (!module.enabled(group)) continue;
             Vec3 center = entity.getBoundingBox().getCenter();
-            line(buffer, pose, 0.0, originY, 0.0,
-                    center.x - camera.x, center.y - camera.y, center.z - camera.z,
-                    alpha | module.colorFor(group, index / (double) Math.max(1, drawn.size())));
+            tracer(buffer, pose, screen, up, throughWalls, center.subtract(camera), alpha | module.colorFor(group, index / (double) Math.max(1, drawn.size())));
         }
     }
 
@@ -271,7 +273,8 @@ final class EntityOverlays {
             try {
                 stack.translate(entity.getX() - camera.x,
                         entity.getY() + entity.getBbHeight() - camera.y, entity.getZ() - camera.z);
-                ctx.submitNodeCollector().submitNameTag(stack, new Vec3(0.0, 0.5, 0.0), 0,
+                // A line above ESP's label, which would be in the middle of it otherwise.
+                ctx.submitNodeCollector().submitNameTag(stack, new Vec3(0.0, 0.65, 0.0), 0,
                         Component.literal(label).withStyle(Style.EMPTY.withColor(
                                 TextColor.fromRgb(friend ? 0x55FF78 : 0xFFFFFF))),
                         true, LightCoordsUtil.FULL_BRIGHT, ctx.levelState().cameraRenderState);

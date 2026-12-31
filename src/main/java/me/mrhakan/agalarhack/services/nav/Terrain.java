@@ -52,6 +52,8 @@ public interface Terrain {
      */
     int CUSHION = 28;
     int HALVES_FALLS = 1 << CUSHION, SOFT = 2 << CUSHION, BOUNCY = 3 << CUSHION;
+    /** Leaves water behind when it is dug, unless there is nothing under it: plain ice. */
+    int MELTS = 1 << 30;
 
     /** Set on everything a body cannot simply be inside of. */
     int UNSAFE = LAVA | HURTS | UNKNOWN;

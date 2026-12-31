@@ -1,11 +1,14 @@
 package me.mrhakan.agalarhack.module.render;
 
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 import me.mrhakan.agalarhack.module.Category;
 import me.mrhakan.agalarhack.module.Module;
 import me.mrhakan.agalarhack.services.EntityDiscovery;
 import me.mrhakan.agalarhack.services.ScannerService;
 import me.mrhakan.agalarhack.services.scanning.ScanScheduler;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
@@ -19,6 +22,8 @@ import net.minecraft.world.item.ItemStack;
  */
 public class Nametags extends Module {
     private List<LivingEntity> targets = List.of();
+    /** Ids of those whose own name tag is taken away. Asked for every entity in every frame, so there is one lookup and nothing else. */
+    private static Set<Integer> replaced = Set.of();
 
     public Nametags() {
         super("Nametags", Category.RENDER, "Compact single-line nametags with health, armour and held item");
@@ -37,33 +42,39 @@ public class Nametags extends Module {
         addBooleanSetting("heldItem", true, "Show the held item name");
         addBooleanSetting("durability", false, "Show the held item's remaining durability");
         addBooleanSetting("friendMarker", true, "Mark players in the local friend list");
-        addBooleanSetting("hideVanillaTag", false, "Skip entities that already show a vanilla name tag");
+        addBooleanSetting("hideVanillaTag", false, "Take the game's own name tag away from whoever has one of these");
     }
 
     public List<LivingEntity> targets() { return targets; }
 
+    /** Whether the game's own name tag stays away because one of these is there. */
+    public static boolean replaces(Entity entity) { return !replaced.isEmpty() && replaced.contains(entity.getId()); }
+
+    private void tag(List<LivingEntity> found) {
+        targets = found;
+        replaced = getBooleanSetting("hideVanillaTag", false) ? found.stream().map(LivingEntity::getId).collect(Collectors.toSet()) : Set.of();
+    }
+
     @Override
     public void onDisable() {
         service(ScannerService.class).cancel(this);
-        targets = List.of();
+        tag(List.of());
     }
 
     @Override
     public void onUpdate() {
         var player = mc.player;
-        if (player == null) { targets = List.of(); return; }
+        if (player == null) { tag(List.of()); return; }
         boolean players = getBooleanSetting("players", true);
         boolean mobs = getBooleanSetting("mobs", false);
-        boolean skipNamed = getBooleanSetting("hideVanillaTag", false);
         EntityDiscovery.offer(this, service(ScannerService.class), ScanScheduler.Priority.NEAR,
                 mc, (int) getNumberSetting("maximumTags", 64), getNumberSetting("range", 64),
                 entity -> {
                     if (!(entity instanceof LivingEntity living) || living == player || !living.isAlive()) return null;
                     if (!(living instanceof Player ? players : mobs)) return null;
-                    if (skipNamed && living.isCustomNameVisible()) return null;
                     return living;
                 },
-                result -> targets = result);
+                this::tag);
     }
 
     /** Builds the single line shown above an entity. Kept here so the renderer stays layout-only. */

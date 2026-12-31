@@ -48,17 +48,11 @@ final class GrindOpenStationTask implements TaskRunner.Task {
             }
             return true;
         }
-        BlockPos pos = g.stations.stationPosition(station);
-        if (pos == null || !g.client.level.getBlockState(pos).is(station.block) || g.stations.outOfReach.contains(pos)) {
-            pos = g.reach.findNearbyBlock(station.block);
-            g.stations.stationPosition(station, pos);
-        }
-        // One left behind further than this is not worth walking back to with the makings of another in the pack.
-        if (pos != null && g.autoTravel && portablePlacement == null && g.client.player.blockPosition().distManhattan(pos) > FAR && canMakeAnother()) {
-            pos = null;
-            // Forgotten altogether, or the old one would pass for the new one having been put down.
-            g.stations.stationPosition(station, null);
-        }
+        BlockPos pos = g.stations.known(station);
+        // Nobody walks back to one with another in the pack, nor very far with the makings of another.
+        if (pos != null && g.autoTravel && portablePlacement == null && g.stations.steps(pos) > GrindStations.AT_HAND
+                && (g.items.count(station.item) > 0 || g.stations.steps(pos) > GrindStations.FAR && canMakeAnother())) pos = null;
+        g.stations.stationPosition(station, pos);
         if (pos == null) {
             if (g.autoTravel || g.survival) {
                 if (portableSupply == null) portableSupply = new SurvivalTasks.ItemGoalTask(g, station.item, 1, false);
@@ -84,7 +78,7 @@ final class GrindOpenStationTask implements TaskRunner.Task {
                     + " is out of reach or out of sight; switch on .grind travel or move closer.");
             return true;
         }
-        g.travel.cancelMovement();
+        if (!g.travel.stopHere()) return true;
         g.reach.aimAt(pos);
         if (!g.reach.aimedAt(pos)) return true;
         BlockHitResult hit = g.reach.hitTarget(pos);
@@ -120,8 +114,6 @@ final class GrindOpenStationTask implements TaskRunner.Task {
         failureReason = portablePlacement.failureReason();
         return going;
     }
-
-    private static final int FAR = 24;
 
     private boolean canMakeAnother() {
         return g.items.count(station.item) > 0 || (station == GrindExecutor.Station.TABLE

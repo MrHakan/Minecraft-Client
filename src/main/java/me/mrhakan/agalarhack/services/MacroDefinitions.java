@@ -22,7 +22,7 @@ public final class MacroDefinitions {
 
     /** What a macro does when its key fires. */
     public enum Kind {
-        /** Sends the text to chat as the player typed it. */
+        /** Sends the text as if the player had typed it into the chat, so one that begins with a slash is a command for the server. */
         CHAT,
         /** Runs a client command, without the prefix. */
         COMMAND,

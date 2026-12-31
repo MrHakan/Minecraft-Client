@@ -241,6 +241,9 @@ public final class TaskRunner {
         return state == State.RUNNING && index < plan.size() ? plan.get(index).name() : null;
     }
 
+    /** The same, also while it waits. */
+    public String atHand() { return index < plan.size() ? plan.get(index).name() : null; }
+
     /** How many tasks are finished, for a progress line. */
     public int completed() { return Math.min(index, plan.size()); }
 

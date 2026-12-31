@@ -42,11 +42,12 @@ invisible to it:
 | `LikenessGameTest` | Walks rounds over dry generated land, the first two the same way, and holds how it went against how people walk: 14 habits, each with a limit that comes from how far people are from each other. It fails when a habit is further off than that of anybody recorded, or when too many are over their limits at once, apart from the differences it knows and names. See [HUMAN_PLAY.md](HUMAN_PLAY.md#how-like-a-person). |
 | `DeadEndGameTest` | A bay nobody can dig through, longer than one can see, with the goal behind it: whether the navigator comes out of it and goes round instead of going in again. |
 | `PaceGameTest` | Lanes that are not level: steps up and down, hills, a tunnel. How many ticks the navigator may take for each, and what every kind of move takes against its price. `-Dagalarhack.courses=hills` runs one. |
-| `CompanyGameTest` | The navigator and AutoGrind with other modules on: twelve that wait, all at once, over steps, water, a wall and a gap; over water and down to its bottom with Jesus; up a wall two high with Step; with the camera away; and AutoGrind with five more. `-Dagalarhack.company=all` walks every module by itself and only prints. |
+| `CompanyGameTest` | The navigator and AutoGrind with other modules on: twelve that wait, all at once, over steps, water, a wall and a gap; over water and down to its bottom with Jesus; up a wall two high with Step; round a wall with Speed that is dug through without; with the camera away; and AutoGrind with five more. `-Dagalarhack.company=all` walks every module by itself and only prints. |
 | `FlightGameTest` | Flies: against the game's own physics tick by tick, then a thousand blocks of generated country, out from under a roof on an elytra that gives out, and through the Nether. `-Dagalarhack.flights=nether` runs one. |
-| `BuilderGameTest` | Builds from files written by the test: a furnished house turned round and out of a chest, a tower with its scaffolding gone afterwards, a floor of what has to be dug first, and waiting for what is missing. The server says whether every block is the right way round. `-Dagalarhack.builds=house` runs one. |
+| `BuilderGameTest` | Builds from files written by the test: a furnished house turned round and out of a chest, a tower with its scaffolding gone afterwards, a floor of what has to be dug first, a house next door that nothing may be taken out of, and waiting for what is missing or for room in the pack. The server says whether every block is the right way round. `-Dagalarhack.builds=house` runs one. |
 | `TravelCampaignGameTest` | AutoGrind travelling: 384 blocks out, gathering there, a worn-out pickaxe, home through a door, hunting beyond sight. |
-| `AutoGrindLifeGameTest` | What AutoGrind does when something happens to it: attacked, hurt, killed, out of room, a hill or grass on the plot, no room for a table, its furnace and table blown up, a chat, menu or inventory open in front of it, another window in front of the game, a furnace it can only just reach from the water. `-Dagalarhack.life=lava+above` runs those with that in their name. |
+| `AutoGrindLifeGameTest` | What AutoGrind does when something happens to it: attacked, hurt, killed, out of room, a hill or grass on the plot, no room for a table, its furnace and table blown up, a chat, menu or inventory open in front of it, another window in front of the game, a furnace it can only just reach from the water, a log house beside the tree, a plan that breaks in the Nether with the portal out. `-Dagalarhack.life=lava+above` runs those with that in their name. |
+| `AutoGrindWorkGameTest` | The other half of the scenes of `AutoGrindLifeGameTest`: full packs and chests, tables and furnaces, building plots, houses, menus. |
 | `WildCampaignGameTest` | AutoGrind bare-handed in a generated world, with its nights and monsters, and nobody touching anything until it is done. |
 | `NetherCampaignGameTest` | AutoGrind after diamond: builds a portal, goes through, digs ancient debris, finds a bastion and the template in it, comes home and smiths a netherite pickaxe. |
 | `InventoryRecoveryGameTest` | Interrupts a real AutoArmor pickup with its settings screen and module disable; checks deferred recovery, both cursors and server-side item conservation. |
@@ -204,14 +205,14 @@ nothing here exercises the network paths a busy multiplayer server produces.
 export JAVA_HOME=/path/to/jdk-25
 ./tools/smoke-client.sh            # game tests + mixin verification, as CI runs it
 ./gradlew runClientGameTest        # just the game tests
-SMOKE_GROUP=travel ./tools/smoke-client.sh   # one group of them: client, modules, travel or grind
+SMOKE_GROUP=travel ./tools/smoke-client.sh   # one group of them: client, modules, travel, far, grind, life, work or world
 ```
 
 Headless machines need `xvfb`, EGL (`libegl1 libegl-mesa0`) and Mesa's software rasteriser; `tools/smoke-client.sh` sets the
 OpenGL overrides itself, and `SDL_VIDEO_FORCE_EGL=1`, without which no window opens under Xvfb. Minecraft 26.4 falls back to an OpenGL 3.3 core context when there is no Vulkan, so asking llvmpipe for 3.2
 makes window creation fail with a misleading error.
 
-CI runs the four groups of `gameTestGroups` in `build.gradle` side by side, each in its own client, and
+CI runs the groups of `gameTestGroups` in `build.gradle` side by side, each in its own client, and
 publishes only when all of them and the build have passed. A new test has to be added to a group; the
 build says so when it is not. `SwallowedFailureGameTest` ends every group, because it reads the log of
 the run it is in.

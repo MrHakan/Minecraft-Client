@@ -4,6 +4,79 @@ Releases are numbered **2.x.yy**: `x` is the major version and `yy` a two-digit 
 [Versioning](README.md#versioning)). Every version needs a section here before it can be merged; CI
 publishes the section as the GitHub release notes.
 
+## [2.8.01] - 2026-12-31
+
+- **AutoGrind uses the crafting table it makes.** Some way from its first table it used to make a second one, never put it down, carry it about and walk back to the first. Now it puts the new one down where it is.
+  When there is not enough wood for another it goes back to the old one, up to 24 blocks, instead of looking for a tree. The same goes for furnaces.
+- **AutoGrind digs no more than it needs.** With one block after the other in reach it never looked at what was lying there already: half of the time it dug 11 to 22 blocks of stone for six pieces. Now it is six, in 150 ticks on average where it took 240.
+- AutoGrind no longer stops for a place to build at or a chest to open that it only sees from the top of a jump, and the status says how far the Nether portal is.
+- **It knows how fast you are.** With **Speed** on, a potion, or too hungry to run, the pathfinder now plans for that: what a slow player digs through, a fast one walks round. Its runs over steps are thought out for that speed too,
+  and it stops hopping along where running is faster.
+- **It does not hop while it is shot at**, or while a skeleton takes aim. In the air it cannot step out of the way of an arrow.
+- **It no longer takes the very same way twice.** Every journey has a line of its own: round the other side of a tree, a little to the left over a meadow. About one stretch in four now leads somewhere else altogether, and the others
+  are 0.34 to 0.4 blocks apart where they were 0.13. The five people it was measured against are 0.42 to 0.85 apart. It costs 4 to 5% of the speed. **Pathfinder → natural** off goes without.
+
+### Put right
+- **AutoArmor leaves your elytra on.** It used to put a chestplate in its place, in the air as well. It also no longer puts on what is cursed to stay on.
+- **AutoWeapon lets you eat.** It took the food, the potion or the bow out of your hand while you were using it. A cow, a villager or a friend only counts as something to fight once you hit it, so you can feed, shear and trade.
+- **Tracers show with the setting they come with.** Lines from the middle of the screen began in the camera itself and were never to be seen, and the two other starting points looked the same. Now they begin at the crosshair, just under it, or at the bottom edge.
+- **ESP shows through walls.** The boxes of ESP, StorageESP, BlockESP and ItemESP, tracers, waypoints and logout spots were hidden by any wall like everything else, and only the names came through. **throughWalls** in each of them turns it off.
+  Lines are whole now, thicker on large screens, and the settings for how see-through they are do something.
+- **Module keys work while you run with Ctrl or sneak with Shift.** Bound to R, a module now answers to Ctrl+R as well, unless another one is bound to exactly that.
+- **A chat macro that begins with "/" is a command.** `/home` on a key was read out to everybody.
+- **Importing a profile takes nothing but a profile.** A copied theme was taken in too, and emptied the profile of that name. An import no longer takes the place of a profile that is there.
+
+### On the screen
+- **The HUD keeps clear of the game's own.** The list of modules goes below the signs of your effects; info lines, keystrokes, radar and notices keep clear of the chat, the offhand slot, the bars of bosses and whatever a theme has in the corners. In a small window with a lot of chat, lists get shorter and the radar waits.
+  A widget you have moved yourself stays where you put it.
+- **It is not drawn over the debug screen (F3), open chests, the game's notices or the loading screen** any more, and stays hidden after F1.
+- **Themes**: with Blindness or Darkness it is dark in them too. "Reduced motion" also stops the flicker, clouds and lamps in their light. Swamp grass takes their colours. At another HUD scale than 1 everything stays in its place, and in narrow windows the bars of bosses go below your own.
+- Coordinates, durability and session time can be read in the **Light** theme, and so can the numbers in REDACTED's settings. A module that is switched off slides out of the list.
+
+### Modules
+- **AutoGapple** eats one apple where one is enough, ordinary ones first. **AutoEat** leaves rotten flesh, spider eyes, pufferfish, raw chicken, chorus fruit and suspicious stew alone.
+- **AutoTool** counts Efficiency, and **Nuker** takes the best tool and gives back what was held.
+- **BlockESP, HoleESP and SpawnESP** no longer blink while you walk. **SessionTimer, Breadcrumbs and LogoutSpots** go on after a death and in another dimension.
+- **ChestStealer** leaves the menus of servers alone, and leaves a chest open that did not fit into your pack.
+- **Nametags → hideVanillaTag** takes the game's own tag away from whoever has one of ours. **AntiAfk** only acts when nobody touches keys or mouse. **InventoryMove** leaves you standing while you type in the recipe book.
+- **ChatMentions** no longer reports your own messages, and works where chat comes as system messages. **PlayerAlerts** tells of leaving without "enter" being on.
+- **CrystalAura** breaks crystals with rotation on too. **Step** no longer lets you drop off edges with Shift or SafeWalk. **Flight** gives back the flying of the game mode you are in.
+- Sprint's **omni** and FastClimb's **down** do something, and **CombatHistory** lists your last fights on the HUD. **Xray** says that it does nothing beside Sodium. Flight, AntiVoid and AutoLog say what they bring with them, and every text setting is explained.
+
+### Settings and commands
+- **Your files stay whole.** Settings, profiles, friends and targets are written beside the old file and only then put in its place. A broken one is kept as `<name>.broken-<time>`, and you are told at the title screen and in the first chat. A full disk no longer crashes the game or stops keys.
+- **A profile that is bound to a server or dimension keeps what you change there.** It used to be gone the next time. Not after `.panic`. A profile also keeps its description and tags when it is saved again.
+- Settings of an add-on that is missing for once are still there when it is back, and two games from one folder no longer write over each other's.
+- **Names with spaces** work in `.goto`, `.fly`, `.patrol`, `.waypoint` and `.build`: `.goto Death 120 64 -300`. `.set` keeps all of a text, and "..." can be sent as a message.
+- A preset theme leaves light, world and sounds off if you had switched them off. Macros and aliases say so when they could not be saved.
+
+### On the way
+- **It does not go back into a dead end it has got out of.** When something came in between on the way out, a monster or a step that did not work, it now and then forgot all about it and went in once more.
+- **It does not turn back in the air.** When a jump did not go quite as it was thought out, it pulled back to a step it had passed already, and now and then came down on the pressure plate it was jumping over. It steers for the nearest harmless place now, does not land so close to a trap that it cannot stop any more, and brakes when it is not quite on its line past one.
+- **It swims round the rocks in a lake** instead of climbing over each of them: coming into deep water costs most of a second every time, and it did not know that.
+- **A journey no longer ends with "something went wrong"** when the player runs faster than the next stretch is thought out, which happened on slow computers.
+- **It says when there is no way.** To the inside of a closed house, the numbers of a furnace or a place high up in the air, `.goto` built towers and dug about for ever. Now it knows at once when a place is shut in, and gives up when it gets no nearer.
+- **`.fly` does not come down in lava or in the void.** It remembers the last place it could have landed, turns round before the rockets are too few to get back there, and stays inside the border of the world. A pause no longer counts as time in the air.
+- **From the bottom of a mine** it goes up to take off, where it used to dig in any direction. Asked for something else in the air, it comes down first.
+- **What others have built stays whole** also when it breaks at a touch: TNT, slime and honey, scaffolding, repeaters. Bamboo and chorus are no buildings, and are cut.
+- It gets off a horse or out of a boat first, adds up what several falls will hurt, sees lava beside gravel that is about to come down, does not tunnel through ice that turns to water, does not step into cauldrons and hoppers, plans no long jumps with **sprint** off,
+  and says why a journey is over when you die or go through a portal.
+
+### AutoGrind in trouble
+- **Badly hurt and hungry, it gets something to eat.** With three health or less and no food it used to stand still for ever. It hunts now when that is safe, and otherwise says so and goes on with the work. `.grind run` does the same.
+- **It defends itself while it waits.** In a pause of its own, and after it has said that it needs you, it still fights, eats and gets out of lava. Not in the pause you asked for with `.grind pause`, which works while it waits by itself as well, and not while you are at the keys.
+- **It gets out from under lava that falls into a narrow shaft**: a block over its head first, and then the way out, also when that is down or beside it.
+- **Out of lava it climbs or flies.** Swimming takes more than a second for a block, and lava runs after you. It goes up an edge beside it, flies out, or puts a block down and climbs that, in this order. It flies only if it may: **Pathfinder → flight** says whether it may use Flight for that nowhere, in your own worlds (that is how it is set) or on servers too, where one may be kicked for flying. With Flight switched on by yourself it always
+  may. It borrows it for that moment, high enough over a sea of lava not to be burnt, and gives it back on firm ground. **What it may do** in the AutoGrind window leads to these settings.
+- **A campaign goes on from what has been achieved.** After a death, a failure or a new start it no longer begins with its first goal, does not dig up again what has gone into armour, tools or the portal, counts what lies in its chests, and goes home for what only the Overworld has instead of looking for trees in the Nether.
+  It lights its portal again when something has put it out.
+- **Houses stay whole.** Trees are not felled out of them, `.build` takes no stone or logs out of other people's walls, and cobbled yards and walls are neither a building plot nor in the way of one.
+- **It eats** with a monster behind the wall, and golden carrots, stews, pies and other good food as well. After five tries that got nowhere it really does leave it to you.
+- `.grind run` says at once when something is only found in another dimension, and takes blackstone for stone tools and furnaces. `.farm` and `.build` say so and wait when there is no more room.
+- **It does not build on your roof.** A flat roof, a paved yard or a field was as good a building plot to it as a meadow. When there is no good place it waits for you to say so; it used to go on in the bad one after eight seconds.
+- **It leaves a furnace with your things in it alone** and uses another one or makes its own. It used to give up.
+- **`.grind run` says when the pack is full**, before it digs, and goes on by itself once there is room. It used to dig on for nothing.
+
 ## [2.8.00] - 2026-12-27
 
 ### It keeps running

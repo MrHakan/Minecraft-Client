@@ -19,6 +19,9 @@ public abstract class Command {
 
     public abstract void onCommand(String[] args);
 
+    /** Some of the words of a command as one name again. Whoever has called something "Death 120 64 -300" has to be able to say so. */
+    protected static String words(String[] args, int from, int to) { return String.join(" ", java.util.Arrays.copyOfRange(args, from, to)); }
+
     public boolean matches(String label) {
         if (name.equalsIgnoreCase(label)) {
             return true;

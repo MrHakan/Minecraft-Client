@@ -13,6 +13,7 @@
       "me.mrhakan.agalarhack.services.SurvivalTasksGameTest",
       "me.mrhakan.agalarhack.services.TravelCampaignGameTest",
       "me.mrhakan.agalarhack.services.AutoGrindLifeGameTest",
+      "me.mrhakan.agalarhack.services.AutoGrindWorkGameTest",
       "me.mrhakan.agalarhack.services.WildCampaignGameTest",
       "me.mrhakan.agalarhack.services.NetherCampaignGameTest",
       "me.mrhakan.agalarhack.gametest.RemainingSafetyGameTest",

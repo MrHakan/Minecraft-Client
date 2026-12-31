@@ -22,9 +22,13 @@ public final class Patrol extends Command {
         String dimension = me.mrhakan.agalarhack.module.render.Waypoints.currentDimension(Minecraft.getInstance());
         List<Waypoint> stops = new ArrayList<>();
         for (int i = 1; i < args.length; i++) {
-            var found = ClientServices.require(WaypointService.class).find(args[i], dimension);
+            // A name may be more than one word, and the longest that there is one of is meant.
+            int end = args.length;
+            var found = ClientServices.require(WaypointService.class).find(words(args, i, end), dimension);
+            while (found.isEmpty() && --end > i) found = ClientServices.require(WaypointService.class).find(words(args, i, end), dimension);
             if (found.isEmpty()) { MessageManager.sendMessagePrefix(ChatFormatting.RED + "No waypoint called " + ChatFormatting.WHITE + args[i] + ChatFormatting.RED + " in this dimension."); return; }
             stops.add(found.get());
+            i = end - 1;
         }
         errands.patrol(List.copyOf(stops));
         MessageManager.sendMessagePrefix(ChatFormatting.GREEN + "Going round " + stops.size() + " waypoints. " + ChatFormatting.GRAY + ".patrol stop ends it.");

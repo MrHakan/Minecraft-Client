@@ -239,13 +239,29 @@ public final class Errands {
             private final java.util.Set<BlockPos> skip = new java.util.HashSet<>();
             private int rest, wait, taken;
             private boolean storing;
+            /** The chests there are when none of them takes any more and the pack is full as well. */
+            private List<BlockPos> full;
             /** What it is on its way to pick up, where that lay when it set out, and for how long it has been at it. */
             private ItemEntity fetching;
             private BlockPos lay;
             private int chasing, tried;
             private final java.util.Set<Integer> left = new java.util.HashSet<>();
             @Override public boolean tick() {
-                if (storing) { if (!chests.tick()) { storing = false; rest = 0; } return true; }
+                if (storing) {
+                    if (chests.tick()) return true;
+                    storing = false;
+                    rest = 0;
+                    if (!pack()) return true;
+                    if (full == null) say(ChatFormatting.YELLOW, "The pack is full, and nothing more of it goes into the chests here. Farming goes on once there is room in the pack or another chest.");
+                    full = near(24);
+                }
+                if (full != null) {
+                    // Going round them again would change nothing. Whether somebody has emptied one shows only when it is opened, so every few minutes it looks.
+                    if (pack() && ++rest < 6000 && (rest % 20 != 0 || near(24).size() == full.size())) return true;
+                    rest = 0;
+                    if (pack()) { store(); return true; }
+                    full = null;
+                }
                 if (fetching != null) {
                     // Up and down does not count. On water it does that all the time.
                     boolean gone = !fetching.isAlive() || fetching.getBlockX() != lay.getX() || fetching.getBlockZ() != lay.getZ() || Math.abs(fetching.getY() - lay.getY()) > 2;

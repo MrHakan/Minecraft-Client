@@ -38,7 +38,7 @@ public class Set extends Command {
 
         final Object newValue;
         try {
-            newValue = module.settings.parseSettingValue(key, args[3]);
+            newValue = module.settings.parseSettingValue(key, words(args, 3, args.length));
         } catch (IllegalArgumentException e) {
             MessageManager.sendMessagePrefix(ChatFormatting.RED + e.getMessage() + ChatFormatting.GRAY
                     + " Allowed: " + ChatFormatting.WHITE + spec.getConstraintText());

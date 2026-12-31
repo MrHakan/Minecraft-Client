@@ -3,7 +3,6 @@ package me.mrhakan.agalarhack.services;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-import me.mrhakan.agalarhack.services.nav.Navigator;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.tags.BlockTags;
@@ -46,7 +45,7 @@ final class StationSpots {
         for (Direction side : Direction.Plane.HORIZONTAL) {
             BlockPos pos = feet.relative(side);
             var state = g.client.level.getBlockState(pos);
-            if (!state.canBeReplaced() && !g.protectedBlock(pos) && Navigator.isNatural(state)
+            if (!state.canBeReplaced() && !g.protectedBlock(pos) && g.buildings.mayGo(pos)
                     && !g.client.level.getBlockState(pos.below()).getCollisionShape(g.client.level, pos.below()).isEmpty()) return pos;
         }
         return null;

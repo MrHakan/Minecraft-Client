@@ -47,6 +47,7 @@ public final class SceneLight {
 
     /** The projection the world is drawn with, the bobbing of a walk included. */
     public static void drawnWith(Matrix4f matrix) { projection.set(matrix); }
+    public static Matrix4f drawnWith() { return projection; }
 
     /** Before the effects of a frame are drawn. */
     public static void begin(List<PostChain> effects, GameRenderState state) {
@@ -85,7 +86,8 @@ public final class SceneLight {
         before = now;
         // Eyes take a moment to get used to a cave, and so does the mist.
         open += ((mc.level == null ? 1 : mc.level.getBrightness(LightLayer.SKY, camera.blockPos) / 15f) - open) * Math.min(1, passed * 2.5f);
-        dry += ((camera.fogType == FogType.NONE ? 1 : 0) - dry) * Math.min(1, passed * 8);
+        // Neither under water nor blind is there a sky, and nothing of the skin's own may shine through there.
+        dry += ((camera.fogType == FogType.NONE && !camera.entityRenderState.doesMobEffectBlockSky ? 1 : 0) - dry) * Math.min(1, passed * 8);
         boolean above = sky.skybox == DimensionType.Skybox.OVERWORLD;
         Matrix4f toScreen = new Matrix4f(projection).mul(camera.viewRotationMatrix);
         // The game turns the sun about the axis that points north, from the east over the top to the west.
@@ -102,9 +104,12 @@ public final class SceneLight {
                     .putVec4(ahead ? at.x / at.w * 0.5f + 0.5f : 0.5f, ahead ? at.y / at.w * 0.5f + 0.5f : 0.5f, shines, width / height)
                     .putVec4(camera.fogData.color.x(), camera.fogData.color.y(), camera.fogData.color.z(), rain)
                     .putVec4(camera.fogData.renderDistanceStart, camera.fogData.renderDistanceEnd, 0, 0)
-                    .putVec4(above ? 1 : 0, open, now % 3_600_000_000_000L / 1e9f, 1 - dry);
+                    .putVec4(above ? 1 : 0, open, seconds(now, GameDress.moves()), 1 - dry);
         }
     }
+
+    /** What clouds drift by, lamps blink and grain dances by. It stands still for whoever wants nothing to move. */
+    static float seconds(long nanos, boolean moves) { return moves ? nanos % 3_600_000_000_000L / 1e9f : 0; }
 
     private static float smooth(float t) { float x = Math.clamp(t, 0, 1); return x * x * (3 - 2 * x); }
 }

@@ -35,7 +35,7 @@ public class InventoryCleaner extends Module {
 
     @Override
     public void selfSettings() {
-        settings.addSetting("junk", DEFAULT_JUNK);
+        settings.addStringSetting("junk", DEFAULT_JUNK, "What to throw away, by item ids and separated by commas");
         addNumberSetting("delay", 10, 1, 100, "Ticks to wait between drops");
         addBooleanSetting("includeHotbar", false, "Also clean the hotbar; off by default so held items are safe");
         addBooleanSetting("keepEnchanted", true, "Never drop enchanted items, even if listed");

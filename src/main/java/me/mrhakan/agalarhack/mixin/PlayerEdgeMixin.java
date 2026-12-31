@@ -1,6 +1,8 @@
 package me.mrhakan.agalarhack.mixin;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import me.mrhakan.agalarhack.module.movement.SafeWalk;
+import me.mrhakan.agalarhack.module.movement.Step;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.player.Player;
 import org.spongepowered.asm.mixin.Mixin;
@@ -25,5 +27,12 @@ public abstract class PlayerEdgeMixin {
         Minecraft client = Minecraft.getInstance();
         if (client == null || (Object) this != client.player) return;
         if (SafeWalk.shouldHoldEdge() || me.mrhakan.agalarhack.module.world.Scaffold.holdsEdge()) info.setReturnValue(true);
+    }
+
+    /** At an edge the game goes by how high one steps, up and down alike. Step is for going up: off what it climbs one would drop all the same. */
+    @ModifyExpressionValue(method = "maybeBackOffFromEdge", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/player/Player;maxUpStep()F"))
+    private float agalarhack$ledge(float height) {
+        Minecraft client = Minecraft.getInstance();
+        return client != null && (Object) this == client.player ? Step.ledge(height) : height;
     }
 }

@@ -10,13 +10,13 @@ import java.util.Locale;
 
 import me.mrhakan.agalarhack.module.Category;
 import me.mrhakan.agalarhack.module.Module;
+import me.mrhakan.agalarhack.ui.ClientUiTheme;
 import me.mrhakan.agalarhack.ui.hud.HudInfoProvider;
 import me.mrhakan.agalarhack.ui.hud.HudLine;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
 
 public class Coordinates extends Module implements HudInfoProvider {
-    private static final int TEXT_COLOR = 0xFFF0F0F0;
     private final List<HudLine> hudLines = new ArrayList<>(2);
     private final StringBuffer text = new StringBuffer(128);
     private final DecimalFormat[] formats = createFormats();
@@ -75,11 +75,11 @@ public class Coordinates extends Module implements HudInfoProvider {
         boolean showDimension = dimensions && (nether || overworld);
         boolean dimensionLine = showDimension && separateDimension;
         if (showDimension && !dimensionLine) appendDimension(format, x, z, nether);
-        hudLines.add(new HudLine(text.toString(), TEXT_COLOR));
+        hudLines.add(new HudLine(text.toString(), ClientUiTheme.TEXT));
         if (dimensionLine) {
             text.setLength(0);
             appendDimension(format, x, z, nether);
-            hudLines.add(new HudLine(text.toString(), TEXT_COLOR));
+            hudLines.add(new HudLine(text.toString(), ClientUiTheme.TEXT));
         }
         return hudLines;
     }

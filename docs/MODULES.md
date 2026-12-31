@@ -159,11 +159,11 @@ Lets go of the bow as soon as it is drawn far enough, so holding the button keep
 
 ### CombatHistory
 
-Remembers who you recently fought, from what this client observed
+Lists who you recently fought, from what this client observed
 
 | Setting | Default | Values | Description |
 | --- | --- | --- | --- |
-| `entries` | `8` | `1..32` | Maximum remembered targets |
+| `entries` | `8` | `1..32` | How many of them to show, the latest first |
 | `forgetAfter` | `120` | `10..900` | Seconds before an idle target is forgotten |
 | `showTimeSince` | `true` | `true/false or on/off` | Show seconds since the last combat in the module list |
 
@@ -305,10 +305,10 @@ Answers teleport or party requests from listed players with a command you choose
 
 | Setting | Default | Values | Description |
 | --- | --- | --- | --- |
-| `phrases` | — | `text` | — |
-| `reply` | — | `text` | — |
+| `phrases` | — | `text` | Text that has to be in the line, all of it when there is more than one, separated by commas. Empty answers nothing |
+| `reply` | — | `text` | The command to answer with, beginning with a slash. {name} is whoever asked |
 | `friendsOnly` | `true` | `true/false or on/off` | Also answer your friends, on top of the allowed names below; off answers only the allowed names |
-| `allowedNames` | — | `text` | — |
+| `allowedNames` | — | `text` | Players to answer whether they are friends or not, separated by commas |
 | `cooldownSeconds` | `5` | `1..120` | Minimum time between replies |
 | `notify` | `true` | `true/false or on/off` | Say when a request was answered |
 
@@ -351,7 +351,7 @@ Hides chat lines containing phrases you list, and optionally repeated lines; loc
 
 | Setting | Default | Values | Description |
 | --- | --- | --- | --- |
-| `hide` | — | `text` | — |
+| `hide` | — | `text` | Words and phrases to hide lines for, separated by commas |
 | `gameMessages` | `false` | `true/false or on/off` | Also filter system and game messages, not just player chat |
 | `hideRepeats` | `false` | `true/false or on/off` | Hide a line that repeats one of the last few |
 | `repeatWindow` | `4` | `1..32` | How many recent lines a repeat is compared against |
@@ -364,7 +364,7 @@ Notifies when your name, a friend, or a keyword appears in chat
 | --- | --- | --- | --- |
 | `ownName` | `true` | `true/false or on/off` | Notify when your own name is mentioned |
 | `friendNames` | `false` | `true/false or on/off` | Notify when a friend's name is mentioned |
-| `keywords` | — | `text` | — |
+| `keywords` | — | `text` | Other words to be told of, separated by commas |
 | `sound` | `true` | `true/false or on/off` | Play the notification cue for mentions |
 | `soundVolume` | `0.6` | `0.05..1` | Mention cue volume |
 | `cooldown` | `1000` | `0..10000` | Milliseconds between mention notifications |
@@ -377,7 +377,7 @@ Notifies when a visible player's client-reported game mode changes
 | --- | --- | --- | --- |
 | `self` | `true` | `true/false or on/off` | Notify when your own listed game mode changes |
 | `others` | `true` | `true/false or on/off` | Notify when another listed player's game mode changes |
-| `modes` | `survival,creative,adventure,spectator` | `text` | — |
+| `modes` | `survival,creative,adventure,spectator` | `text` | The game modes to tell of a change to, separated by commas |
 | `notifyUnknown` | `false` | `true/false or on/off` | Also report modes outside the configured list |
 
 ### NameProtect
@@ -437,12 +437,12 @@ Jump again in mid-air
 
 ### AntiVoid
 
-Stops you falling out of the world
+Stops you falling out of the world. With hover, a server that does not allow flying kicks you after about four seconds
 
 | Setting | Default | Values | Description |
 | --- | --- | --- | --- |
 | `depth` | `4` | `0..60` | How far below the lowest block to catch the fall |
-| `action` | `hover` | `hover\|rise` | Hang there, or drift back up |
+| `action` | `hover` | `hover\|rise` | Hang there, or drift back up again and again. A server that does not allow flying kicks you after about four seconds of hanging there |
 
 ### AutoSneak
 
@@ -499,7 +499,7 @@ Climbs ladders, vines and scaffolding faster
 
 ### Flight
 
-Provides client-side creative-style flight while preserving prior abilities
+Provides client-side creative-style flight while preserving prior abilities. A server that does not allow flying kicks you after about four seconds in the air
 
 | Setting | Default | Values | Description |
 | --- | --- | --- | --- |
@@ -589,6 +589,7 @@ Draws the way .goto, .mine and AutoGrind are taking, and sets what they may do o
 | `avoidMobs` | `true` | `true/false or on/off` | Keep away from monsters |
 | `fly` | `true` | `true/false or on/off` | Fly far journeys on elytra when you carry one and rockets |
 | `flyFrom` | `250` | `50..2000` | How far a journey has to be to fly it, in blocks |
+| `flight` | `own_worlds` | `never\|own_worlds\|everywhere` | Where it may use Flight for a moment to get out of lava that it can neither shut off nor swim out of quickly. A server may kick for flying. With Flight switched on by yourself it always may |
 | `maxDrop` | `3` | `1..20` | Furthest fall onto solid ground, in blocks; more than 3 hurts, but it never risks its life |
 | `natural` | `true` | `true/false or on/off` | Turn the view and work the way a person does. Off is quicker and looks like a machine |
 | `hop` | `true` | `true/false or on/off` | Jump along while running straight on. Faster, and makes hungry sooner |
@@ -640,7 +641,7 @@ Automatically sprints while respecting vanilla sprint eligibility and player inp
 | --- | --- | --- | --- |
 | `whileUsing` | `false` | `true/false or on/off` | Keep auto-sprint active while using an item |
 | `whileSneaking` | `false` | `true/false or on/off` | Keep auto-sprint active while sneaking |
-| `omni` | `false` | `true/false or on/off` | Allow auto-sprint while moving sideways or backward when vanilla sprint eligibility permits it |
+| `omni` | `false` | `true/false or on/off` | Sprint sideways and backward as well, except in a jump, which would go where you look |
 
 ### Step
 
@@ -658,7 +659,7 @@ Does something small now and then so the server does not kick you for being idle
 
 | Setting | Default | Values | Description |
 | --- | --- | --- | --- |
-| `interval` | `45` | `5..600` | Seconds of no movement before doing something |
+| `interval` | `45` | `5..600` | Seconds without a key, a button or the mouse before doing something |
 | `turn` | `true` | `true/false or on/off` | Look a little to the side |
 | `jump` | `true` | `true/false or on/off` | Jump once |
 | `swing` | `false` | `true/false or on/off` | Swing your hand |
@@ -677,7 +678,7 @@ Equips the best available armour using the shared inventory transfer channel
 
 ### AutoEat
 
-Automatically eats food from the hotbar when hunger is low
+Automatically eats food from the hotbar when hunger is low, except what does harm
 
 | Setting | Default | Values | Description |
 | --- | --- | --- | --- |
@@ -695,13 +696,13 @@ Eats golden apples from the hotbar or offhand when health runs low
 
 | Setting | Default | Values | Description |
 | --- | --- | --- | --- |
-| `health` | `12` | `1..20` | Eat at or below this much health |
+| `health` | `12` | `1..20` | Eat at or below this much health, counting what regeneration is about to give back |
 | `absorption` | `false` | `true/false or on/off` | Also eat whenever no golden hearts are left |
-| `enchanted` | `true` | `true/false or on/off` | Enchanted golden apples too, and first |
+| `enchanted` | `true` | `true/false or on/off` | Enchanted golden apples too, once there are no others |
 
 ### AutoLog
 
-Leaves the server when you are about to die
+Leaves the server when you are about to die, and then switches itself and AutoReconnect off
 
 | Setting | Default | Values | Description |
 | --- | --- | --- | --- |
@@ -770,7 +771,7 @@ Sells and buys what is on your lists as soon as a villager is open; .trade calls
 
 ### AutoWeapon
 
-Picks the strongest hotbar weapon for the current target
+Picks the strongest hotbar weapon for what you fight. Animals and friends only count once you hit them
 
 | Setting | Default | Values | Description |
 | --- | --- | --- | --- |
@@ -783,7 +784,7 @@ Picks the strongest hotbar weapon for the current target
 
 ### ChestStealer
 
-Takes everything out of the chest you open
+Takes everything out of the chest you open, and leaves the menus of servers alone
 
 | Setting | Default | Values | Description |
 | --- | --- | --- | --- |
@@ -824,7 +825,7 @@ Drops only the items you list as junk, protecting enchanted and named gear
 
 | Setting | Default | Values | Description |
 | --- | --- | --- | --- |
-| `junk` | `rotten_flesh, poisonous_potato, spider_eye, wheat_seeds, melon_seeds, pumpkin_seeds, beetroot_seeds` | `text` | — |
+| `junk` | `rotten_flesh, poisonous_potato, spider_eye, wheat_seeds, melon_seeds, pumpkin_seeds, beetroot_seeds` | `text` | What to throw away, by item ids and separated by commas |
 | `delay` | `10` | `1..100` | Ticks to wait between drops |
 | `includeHotbar` | `false` | `true/false or on/off` | Also clean the hotbar; off by default so held items are safe |
 | `keepEnchanted` | `true` | `true/false or on/off` | Never drop enchanted items, even if listed |
@@ -854,11 +855,12 @@ Incrementally highlights selected loaded block categories without frame-time bru
 | `spawners` | `true` | `true/false or on/off` | Highlight normal and trial spawners |
 | `portals` | `false` | `true/false or on/off` | Highlight loaded portal and gateway blocks |
 | `beacons` | `false` | `true/false or on/off` | Highlight beacon blocks |
-| `customBlocks` | — | `text` | — |
+| `customBlocks` | — | `text` | More blocks to mark, by their ids and separated by commas, such as chest, anvil |
 | `preset` | `none` | `none\|ores\|ancient_debris\|spawners\|portals\|beacons\|containers\|redstone\|valuables` | Load a starting block set into customBlocks on the next toggle |
+| `throughWalls` | `true` | `true/false or on/off` | Draw the markers through walls as well, and not only what is in sight |
 | `distanceFade` | `true` | `true/false or on/off` | Fade highlighted blocks toward the horizontal range limit |
 | `perBlockColors` | `true` | `true/false or on/off` | Colour ores, spawners, portals and containers by what they are instead of one flat colour |
-| `blockColors` | — | `text` | — |
+| `blockColors` | — | `text` | Colours of your own for single blocks, such as diamond_ore=00FFFF, separated by commas |
 | `red` | `255` | `0..255` | Block overlay red channel |
 | `green` | `100` | `0..255` | Block overlay green channel |
 | `blue` | `220` | `0..255` | Block overlay blue channel |
@@ -949,6 +951,7 @@ Draws configurable boxes, tracers and labels around valid living entities
 | `mobs` | `true` | `true/false or on/off` | Show non-player living entities when target policy filtering is disabled |
 | `boxes` | `true` | `true/false or on/off` | Draw world-space bounding boxes |
 | `tracers` | `false` | `true/false or on/off` | Draw a line from the camera toward each visible ESP target |
+| `throughWalls` | `true` | `true/false or on/off` | Draw boxes and tracers through walls as well, and not only what is in sight |
 | `labels` | `true` | `true/false or on/off` | Draw the entity name above ESP targets |
 | `showDistance` | `true` | `true/false or on/off` | Include distance in ESP labels |
 | `showHealth` | `false` | `true/false or on/off` | Include current health in ESP labels |
@@ -1023,8 +1026,9 @@ Highlights dropped items with optional name, count and rarity colouring
 | `range` | `64` | `8..192` | Maximum render distance in blocks |
 | `maximumItems` | `128` | `8..512` | Maximum rendered drops; nearest are kept when more are observed |
 | `filterMode` | `off` | `off\|whitelist\|blacklist` | Whether the id list hides or restricts drops |
-| `filterItems` | — | `text` | — |
+| `filterItems` | — | `text` | The items for filterMode, by their ids and separated by commas |
 | `boxes` | `true` | `true/false or on/off` | Draw a box around each drop |
+| `throughWalls` | `true` | `true/false or on/off` | Draw the boxes through walls as well, and not only what is in sight |
 | `labels` | `true` | `true/false or on/off` | Show the item name above each drop |
 | `showCount` | `true` | `true/false or on/off` | Include the stack size in the label |
 | `showDistance` | `false` | `true/false or on/off` | Include the distance in the label |
@@ -1053,6 +1057,7 @@ Marks where players logged out near you
 | --- | --- | --- | --- |
 | `range` | `256` | `16..512` | Draw spots up to this far away |
 | `notify` | `true` | `true/false or on/off` | Say so when somebody logs out |
+| `throughWalls` | `true` | `true/false or on/off` | Draw the boxes through walls as well, and not only what is in sight |
 | `label` | `true` | `true/false or on/off` | Show their name, health and distance |
 | `red` | `242` | `0..255` | Marker red |
 | `green` | `112` | `0..255` | Marker green |
@@ -1099,7 +1104,7 @@ Compact single-line nametags with health, armour and held item
 | `heldItem` | `true` | `true/false or on/off` | Show the held item name |
 | `durability` | `false` | `true/false or on/off` | Show the held item's remaining durability |
 | `friendMarker` | `true` | `true/false or on/off` | Mark players in the local friend list |
-| `hideVanillaTag` | `false` | `true/false or on/off` | Skip entities that already show a vanilla name tag |
+| `hideVanillaTag` | `false` | `true/false or on/off` | Take the game's own name tag away from whoever has one of these |
 
 ### Notifications
 
@@ -1202,6 +1207,7 @@ Highlights loaded storage and utility block entities with bounded scans
 | `utilities` | `true` | `true/false or on/off` | Highlight hoppers, furnaces, dispensers, droppers, brewing stands and crafters |
 | `labels` | `false` | `true/false or on/off` | Show a short storage type label above highlighted blocks |
 | `tracers` | `false` | `true/false or on/off` | Draw a line from your view to each highlighted container |
+| `throughWalls` | `true` | `true/false or on/off` | Draw boxes and tracers through walls as well, and not only what is in sight |
 | `tracerAlpha` | `150` | `32..255` | Storage tracer alpha channel |
 | `distanceFade` | `true` | `true/false or on/off` | Fade storage markers toward the configured range limit |
 | `alpha` | `220` | `32..255` | Storage overlay alpha channel |
@@ -1244,7 +1250,8 @@ Draws lines toward chosen entity groups, independent of ESP filters
 | --- | --- | --- | --- |
 | `range` | `96` | `8..256` | Maximum tracer distance in blocks |
 | `maximumTargets` | `64` | `8..256` | Maximum tracers drawn; nearest are kept |
-| `origin` | `center` | `center\|bottom\|crosshair` | Where tracers start on screen |
+| `origin` | `center` | `center\|bottom\|crosshair` | Where tracers start on screen: at the crosshair, at the bottom edge, or just under the crosshair |
+| `throughWalls` | `true` | `true/false or on/off` | Draw the lines through walls as well, and not only what is in sight |
 | `players` | `true` | `true/false or on/off` | Trace players |
 | `friends` | `true` | `true/false or on/off` | Trace players in the local friend list |
 | `hostiles` | `false` | `true/false or on/off` | Trace hostile mobs |
@@ -1290,6 +1297,7 @@ Shows saved waypoints for the current dimension with optional beams and labels
 | `labels` | `true` | `true/false or on/off` | Show the waypoint name above its marker |
 | `distanceInLabel` | `true` | `true/false or on/off` | Append the horizontal distance to the label |
 | `beams` | `true` | `true/false or on/off` | Draw a vertical beam for waypoints that have one enabled |
+| `throughWalls` | `true` | `true/false or on/off` | Draw markers and beams through walls as well, and not only what is in sight |
 | `beamHeight` | `256` | `16..1024` | Beam height in blocks |
 | `markerSize` | `1` | `0.25..4` | Marker box size in blocks |
 | `deathWaypoint` | `false` | `true/false or on/off` | Save a waypoint where you died |
@@ -1297,14 +1305,14 @@ Shows saved waypoints for the current dimension with optional beams and labels
 
 ### Xray
 
-Draws only ores and other blocks on a list, and nothing in front of them
+Draws only ores and other blocks on a list, and nothing in front of them. Does nothing with Sodium installed
 
 | Setting | Default | Values | Description |
 | --- | --- | --- | --- |
 | `ores` | `true` | `true/false or on/off` | Every ore, ancient debris and raw metal blocks |
 | `storage` | `true` | `true/false or on/off` | Chests, barrels, shulker boxes and spawners |
 | `lava` | `true` | `true/false or on/off` | Lava, so that you see what you dig towards |
-| `blocks` | — | `text` | — |
+| `blocks` | — | `text` | More blocks to draw, by their ids and separated by commas |
 
 ### Zoom
 
@@ -1379,7 +1387,7 @@ Marks chunks nobody has been to, and those somebody has, by whether water and la
 
 ### Nuker
 
-Mines the blocks around you, nearest first
+Mines the blocks around you, nearest first, with the best tool in the hotbar
 
 | Setting | Default | Values | Description |
 | --- | --- | --- | --- |

@@ -34,6 +34,7 @@ public class Waypoints extends Module {
         addBooleanSetting("labels", true, "Show the waypoint name above its marker");
         addBooleanSetting("distanceInLabel", true, "Append the horizontal distance to the label");
         addBooleanSetting("beams", true, "Draw a vertical beam for waypoints that have one enabled");
+        addBooleanSetting("throughWalls", true, "Draw markers and beams through walls as well, and not only what is in sight");
         addNumberSetting("beamHeight", 256, 16, 1024, "Beam height in blocks");
         addNumberSetting("markerSize", 1.0, 0.25, 4.0, "Marker box size in blocks");
         addBooleanSetting("deathWaypoint", false, "Save a waypoint where you died");

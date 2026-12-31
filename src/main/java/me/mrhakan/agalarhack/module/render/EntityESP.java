@@ -44,6 +44,7 @@ public class EntityESP extends Module {
         addBooleanSetting("mobs", true, "Show non-player living entities when target policy filtering is disabled");
         addBooleanSetting("boxes", true, "Draw world-space bounding boxes");
         addBooleanSetting("tracers", false, "Draw a line from the camera toward each visible ESP target");
+        addBooleanSetting("throughWalls", true, "Draw boxes and tracers through walls as well, and not only what is in sight");
         addBooleanSetting("labels", true, "Draw the entity name above ESP targets");
         addBooleanSetting("showDistance", true, "Include distance in ESP labels");
         addBooleanSetting("showHealth", false, "Include current health in ESP labels");

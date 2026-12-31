@@ -44,7 +44,7 @@ final class GrindRevival {
     /** Takes over if the player has just died in the middle of a run. */
     boolean begin() {
         var player = g.client.player;
-        if (active() || player == null || g.client.level == null || player.isAlive() || g.client.level != g.ownerLevel() || !g.runnerActive()) return false;
+        if (active() || player == null || g.client.level == null || player.isAlive() || g.client.level != g.ownerLevel() || !g.runnerActive() || g.held()) return false;
         return again();
     }
 

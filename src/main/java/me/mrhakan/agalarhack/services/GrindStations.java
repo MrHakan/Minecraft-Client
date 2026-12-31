@@ -22,37 +22,39 @@ final class GrindStations {
         this.g = g;
     }
 
-    /** Stations there turned out to be no way to. */
+    /** Stations there turned out to be no way to, and furnaces with somebody's things in them. */
     final java.util.Set<BlockPos> outOfReach = new java.util.HashSet<>();
     boolean ownsMenu() { return ownedStationMenuId >= 0; }
     void ownMenu() { ownedStationMenuId = g.client.player.containerMenu.containerId; }
 
-    /** A bounded, loaded-chunk-only lookup for existing stations close enough to reuse. */
-    BlockPos[] findNearbyStations() {
-        BlockPos table = null, furnace = null;
-        double tableDistance = Double.MAX_VALUE, furnaceDistance = Double.MAX_VALUE;
-        BlockPos origin = g.client.player.blockPosition();
-        Vec3 eye = g.client.player.getEyePosition();
-        for (int dy = -GrindExecutor.SCAN_VERTICAL; dy <= GrindExecutor.SCAN_VERTICAL; dy++) {
-            for (int dx = -GrindExecutor.SCAN_HORIZONTAL; dx <= GrindExecutor.SCAN_HORIZONTAL; dx++) {
-                for (int dz = -GrindExecutor.SCAN_HORIZONTAL; dz <= GrindExecutor.SCAN_HORIZONTAL; dz++) {
-                    int x = origin.getX() + dx, y = origin.getY() + dy, z = origin.getZ() + dz;
-                    LevelChunk chunk = g.scanner.loadedChunk(x >> 4, z >> 4);
-                    if (chunk == null || y < g.client.level.getMinY() || y >= g.client.level.getMaxY()) continue;
-                    BlockPos pos = new BlockPos(x, y, z);
-                    Block block = chunk.getBlockState(pos).getBlock();
-                    double distance = eye.distanceToSqr(Vec3.atCenterOf(pos));
-                    if (block == GrindExecutor.Station.TABLE.block && distance < tableDistance) {
-                        tableDistance = distance;
-                        table = pos.immutable();
-                    } else if (block == GrindExecutor.Station.FURNACE.block && distance < furnaceDistance) {
-                        furnaceDistance = distance;
-                        furnace = pos.immutable();
-                    }
-                }
-            }
-        }
-        return new BlockPos[]{table, furnace};
+    /** So many steps away a station is as good as here, and so many are still worth going back for one. */
+    static final int AT_HAND = 8, FAR = 24;
+
+    /** The one there is right here, or null: the one used last before any other. */
+    BlockPos atHand(GrindExecutor.Station station) {
+        BlockPos last = last(station);
+        return last != null && steps(last) <= AT_HAND ? last : g.reach.findNearbyBlock(station.block);
+    }
+
+    /** The one right here, or else the one used last, wherever that is. */
+    BlockPos known(GrindExecutor.Station station) {
+        BlockPos here = atHand(station);
+        return here != null ? here : last(station);
+    }
+
+    /** The one used last, as long as it stands and there is a way to it. */
+    private BlockPos last(GrindExecutor.Station station) {
+        BlockPos pos = stationPosition(station);
+        return pos != null && g.client.level.getBlockState(pos).is(station.block) && !outOfReach.contains(pos) ? pos : null;
+    }
+
+    int steps(BlockPos pos) { return g.client.player.blockPosition().distManhattan(pos); }
+
+    /** What a plan may count on. */
+    GrindExecutionPlan.Near near(GrindExecutor.Station station) {
+        if (atHand(station) != null) return GrindExecutionPlan.Near.HERE;
+        BlockPos pos = known(station);
+        return pos != null && (g.autoTravel || g.survival) && steps(pos) <= FAR ? GrindExecutionPlan.Near.BACK : GrindExecutionPlan.Near.NONE;
     }
 
     BlockPos stationPosition(GrindExecutor.Station station) {

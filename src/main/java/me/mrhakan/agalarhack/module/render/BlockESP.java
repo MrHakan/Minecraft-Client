@@ -6,6 +6,7 @@ import me.mrhakan.agalarhack.events.EventBus;
 import me.mrhakan.agalarhack.services.ScannerService;
 import me.mrhakan.agalarhack.services.scanning.BlockScanCursor;
 import me.mrhakan.agalarhack.services.scanning.ChunkScanCache;
+import me.mrhakan.agalarhack.services.scanning.KeptResults;
 import me.mrhakan.agalarhack.services.scanning.ScanScheduler;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -23,6 +24,7 @@ public class BlockESP extends Module {
     private int anchorY;
     private int anchorZ;
     private final BlockScanCursor cursor = new BlockScanCursor();
+    private final KeptResults<BlockPos> kept = new KeptResults<>();
     private final BlockPos.MutableBlockPos probe = new BlockPos.MutableBlockPos();
     private List<BlockPos> snapshot = List.of();
     private boolean snapshotDirty;
@@ -53,12 +55,13 @@ public class BlockESP extends Module {
         addBooleanSetting("spawners", true, "Highlight normal and trial spawners");
         addBooleanSetting("portals", false, "Highlight loaded portal and gateway blocks");
         addBooleanSetting("beacons", false, "Highlight beacon blocks");
-        settings.addSetting("customBlocks", "");
+        settings.addStringSetting("customBlocks", "", "More blocks to mark, by their ids and separated by commas, such as chest, anvil");
         addChoiceSetting("preset", "none", "Load a starting block set into customBlocks on the next toggle",
                 "none", "ores", "ancient_debris", "spawners", "portals", "beacons", "containers", "redstone", "valuables");
+        addBooleanSetting("throughWalls", true, "Draw the markers through walls as well, and not only what is in sight");
         addBooleanSetting("distanceFade", true, "Fade highlighted blocks toward the horizontal range limit");
         addBooleanSetting("perBlockColors", true, "Colour ores, spawners, portals and containers by what they are instead of one flat colour");
-        settings.addSetting("blockColors", "");
+        settings.addStringSetting("blockColors", "", "Colours of your own for single blocks, such as diamond_ore=00FFFF, separated by commas");
         addNumberSetting("red", 255.0, 0.0, 255.0, "Block overlay red channel");
         addNumberSetting("green", 100.0, 0.0, 255.0, "Block overlay green channel");
         addNumberSetting("blue", 220.0, 0.0, 255.0, "Block overlay blue channel");
@@ -148,13 +151,16 @@ public class BlockESP extends Module {
             anchorX = mc.player.getBlockX();
             anchorY = mc.player.getBlockY();
             anchorZ = mc.player.getBlockZ();
-            targetSignature = signature;
             anchorSet = true;
             cursor.reset(anchorX, anchorY, anchorZ, horizontal, vertical);
-            matches.clear();
-            // A new box or a changed filter makes every previous result meaningless.
+            // Whatever was looked at in full was that only as far as the old box went.
             scanned.clear();
-            snapshotDirty = true;
+            if (!signature.equals(targetSignature)) {
+                matches.clear();
+                kept.clear();
+                snapshotDirty = true;
+            } else if (kept.follow(matches, this::withinScanBox, pos -> pos.distToCenterSqr(anchorX, anchorY, anchorZ))) snapshotDirty = true;
+            targetSignature = signature;
         }
 
         trimResults();
@@ -205,8 +211,9 @@ public class BlockESP extends Module {
     private void recordMatch(BlockPos pos) {
         if (matches.contains(pos)) return;
         if (matches.size() >= resultLimit()) {
-            scanned.recordOmittedMatch(pos.getX() >> 4, pos.getZ() >> 4);
-            return;
+            BlockPos farther = kept.makeRoom(matches, pos), out = farther == null ? pos : farther;
+            scanned.recordOmittedMatch(out.getX() >> 4, out.getZ() >> 4);
+            if (farther == null) return;
         }
         matches.add(pos.immutable());
         snapshotDirty = true;
@@ -330,6 +337,7 @@ public class BlockESP extends Module {
 
     private void resetScanner() {
         matches.clear();
+        kept.clear();
         scanned.clear();
         anchorSet = false;
         snapshot = List.of();

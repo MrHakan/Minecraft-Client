@@ -43,6 +43,9 @@ class MixinTargetsTest {
                     "net.minecraft.network.protocol.game.ClientboundAddEntityMotionPacket"),
             new Target("net.minecraft.client.multiplayer.ClientPacketListener", "handleExplosion",
                     "net.minecraft.network.protocol.game.ClientboundExplodePacket"),
+            // What the player may do by themselves, for Flight.
+            new Target("net.minecraft.client.multiplayer.ClientPacketListener", "handlePlayerAbilities",
+                    "net.minecraft.network.protocol.game.ClientboundPlayerAbilitiesPacket"),
             new Target("net.minecraft.client.Camera", "calculateFov", "float"),
             new Target("net.minecraft.client.renderer.chunk.SectionCompiler", "compile", "net.minecraft.core.SectionPos",
                     "net.minecraft.client.renderer.chunk.RenderSectionRegion", "com.mojang.blaze3d.vertex.VertexSorting",
@@ -61,7 +64,11 @@ class MixinTargetsTest {
             // Freecam has the camera while somebody walks the body.
             new Target("net.minecraft.client.Minecraft", "pick", "float"),
             new Target("net.minecraft.client.player.LocalPlayer", "isControlledCamera"),
+            new Target("net.minecraft.client.player.LocalPlayer", "shouldStopRunSprinting"),
+            new Target("net.minecraft.world.entity.LivingEntity", "handleOnClimbable", "net.minecraft.world.phys.Vec3"),
             new Target("net.minecraft.client.MouseHandler", "turnPlayer", "double"),
+            new Target("net.minecraft.client.renderer.entity.EntityRenderer", "extractNameTags", "net.minecraft.world.entity.Entity",
+                    "net.minecraft.client.renderer.entity.state.EntityRenderState", "float", "double", "double"),
             // The REDACTED theme on Minecraft's own interface.
             new Target("net.minecraft.server.packs.repository.BuiltInPackSource", "loadPacks", "java.util.function.Consumer"),
             new Target("net.minecraft.client.gui.components.AbstractWidget", "extractRenderState", "net.minecraft.client.gui.GuiGraphicsExtractor"),
@@ -76,6 +83,7 @@ class MixinTargetsTest {
             new Target("net.minecraft.client.gui.screens.Screen", "extractTransparentBackground", "net.minecraft.client.gui.GuiGraphicsExtractor"),
             new Target("net.minecraft.client.gui.screens.Screen", "extractRenderStateWithTooltipAndSubtitles", "net.minecraft.client.gui.GuiGraphicsExtractor"),
             new Target("net.minecraft.world.entity.player.Player", "isStayingOnGroundSurface"),
+            new Target("net.minecraft.world.entity.player.Player", "maybeBackOffFromEdge", "net.minecraft.world.phys.Vec3", "net.minecraft.world.entity.MoverType"),
             // Where the keyboard is turned into the movement record. Modules run a tick earlier, so
             // this is the only point at which a requested key survives to be read.
             new Target("net.minecraft.client.player.KeyboardInput", "tick"),
@@ -90,6 +98,7 @@ class MixinTargetsTest {
             new Target("net.minecraft.client.renderer.ProjectionMatrixBuffer", "getBuffer", "org.joml.Matrix4f"),
             new Target("net.minecraft.client.color.block.BlockColors", "createDefault"),
             new Target("net.minecraft.world.level.biome.Biome", "getBaseGrassColor"),
+            new Target("net.minecraft.world.level.biome.Biome", "getGrassColor", "double", "double"),
             new Target("net.minecraft.world.level.biome.Biome", "getFoliageColor"),
             new Target("net.minecraft.world.level.biome.Biome", "getWaterColor"),
             new Target("net.minecraft.network.Connection", "channelRead0",
@@ -116,8 +125,13 @@ class MixinTargetsTest {
             new Field("net.minecraft.client.multiplayer.MultiPlayerGameMode", "destroyDelay", int.class),
             new Field("net.minecraft.client.Minecraft", "rightClickDelay", int.class),
             new Field("net.minecraft.client.Minecraft", "lastActiveTime", long.class),
+            new Field("net.minecraft.client.Minecraft", "player", net.minecraft.client.player.LocalPlayer.class),
+            new Field("com.mojang.blaze3d.platform.FramerateLimitTracker", "latestInputTime", long.class),
             new Field("net.minecraft.client.renderer.PostChain", "passes", List.class),
             new Field("net.minecraft.client.renderer.PostPass", "customUniforms", java.util.Map.class),
+            new Field("net.minecraft.client.gui.components.ChatComponent", "trimmedMessages", List.class),
+            new Field("net.minecraft.client.gui.components.ChatComponent", "chatScrollbarPos", int.class),
+            new Field("net.minecraft.client.gui.components.BossHealthOverlay", "events", java.util.Map.class),
             new Field("net.minecraft.client.gui.Hud", "toolHighlightTimer", int.class),
             new Field("net.minecraft.client.gui.Hud", "lastToolHighlight", net.minecraft.world.item.ItemStack.class));
 

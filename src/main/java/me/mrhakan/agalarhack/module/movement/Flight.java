@@ -1,5 +1,6 @@
 package me.mrhakan.agalarhack.module.movement;
 
+import me.mrhakan.agalarhack.AgalarHackClient;
 import me.mrhakan.agalarhack.module.Category;
 import me.mrhakan.agalarhack.module.Module;
 
@@ -9,9 +10,10 @@ public class Flight extends Module {
 	private boolean previousMayfly;
 	private boolean previousFlying;
 	private float previousFlyingSpeed;
+	private boolean lent;
 
 	public Flight() {
-		super("Flight", Category.MOVEMENT, "Provides client-side creative-style flight while preserving prior abilities");
+		super("Flight", Category.MOVEMENT, "Provides client-side creative-style flight while preserving prior abilities. A server that does not allow flying kicks you after about four seconds in the air");
 	}
 
 	@Override
@@ -29,6 +31,8 @@ public class Flight extends Module {
 		if (mc.player == null) {
 			return;
 		}
+		// Whoever has borrowed it steers for a speed of their own.
+		if (lent) return;
 		if (capturedPlayer != mc.player) {
 			captureState();
 		}
@@ -39,7 +43,30 @@ public class Flight extends Module {
 
 	@Override
 	public void onDisable() {
+		lent = false;
 		restoreCaptured();
+	}
+
+	/**
+	 * Flies for a tick although it is switched off, for whoever has to get the player out of something that kills. Nothing is switched on or
+	 * saved for it, and {@link #giveBack} leaves the player as they were.
+	 */
+	public void lend(double speed) {
+		if (mc.player == null) return;
+		captureState();
+		lent = true;
+		mc.player.getAbilities().mayfly = true;
+		mc.player.getAbilities().flying = true;
+		mc.player.getAbilities().setFlyingSpeed((float) speed);
+	}
+
+	/** Whether somebody is being carried just now who has not switched it on for that. */
+	public boolean lent() { return lent; }
+
+	public void giveBack() {
+		if (!lent) return;
+		lent = false;
+		if (!acts()) restoreCaptured();
 	}
 
 	/**
@@ -58,10 +85,20 @@ public class Flight extends Module {
 			return;
 		}
 		restoreCaptured();
-		previousMayfly = mc.player.getAbilities().mayfly;
-		previousFlying = mc.player.getAbilities().flying;
-		previousFlyingSpeed = mc.player.getAbilities().getFlyingSpeed();
 		capturedPlayer = mc.player;
+		remember();
+	}
+
+	private void remember() {
+		previousMayfly = capturedPlayer.getAbilities().mayfly;
+		previousFlying = capturedPlayer.getAbilities().flying;
+		previousFlyingSpeed = capturedPlayer.getAbilities().getFlyingSpeed();
+	}
+
+	/** The server has just said what the player may do, as it does with every new game mode. That is what is given back from now on. */
+	public static void told() {
+		if (AgalarHackClient.moduleManager != null && AgalarHackClient.moduleManager.getModule("Flight") instanceof Flight flight
+				&& flight.capturedPlayer != null && flight.capturedPlayer == flight.mc.player) flight.remember();
 	}
 
 	private void restoreCaptured() {

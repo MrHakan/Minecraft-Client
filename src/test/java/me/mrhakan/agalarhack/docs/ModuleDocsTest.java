@@ -77,6 +77,18 @@ class ModuleDocsTest {
         }
     }
 
+    /** The foot of the menu says what a setting is for, and for one that takes any text nothing else does. */
+    @Test
+    void everySettingIsExplained() throws IOException {
+        List<String> bare = new ArrayList<>();
+        for (Module module : allModules()) {
+            for (var spec : module.settings.getSpecs()) {
+                if (!ModuleDocs.SHARED_SETTINGS.contains(spec.getName()) && spec.getDescription().isBlank()) bare.add(module.getName() + " " + spec.getName());
+            }
+        }
+        assertEquals(List.of(), bare);
+    }
+
     @Test
     void sharedSettingsAreNotRepeatedOnEveryModule() throws IOException {
         String page = ModuleDocs.render(allModules());

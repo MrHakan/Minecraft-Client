@@ -29,7 +29,7 @@ public class KeybindManager {
             // A modifier bound by itself does not require its own flag in the chord mask.
             modifiers &= ~me.mrhakan.agalarhack.input.KeyChord.modifierBit(key);
             boolean pressed = chord.mouse() ? input.mouseDown(chord.mouseButton()) : input.keyDown(key);
-            if (!suppressToggles && pressed && !lastPressed.getOrDefault(m, false) && chord.matchesModifiers(modifiers)) {
+            if (!suppressToggles && pressed && !lastPressed.getOrDefault(m, false) && chord.answers(modifiers, bound())) {
                 m.toggle();
             }
 
@@ -38,6 +38,10 @@ public class KeybindManager {
             // unexpected module toggle on the following tick.
             lastPressed.put(m, pressed);
         }
+    }
+
+    private static java.util.List<me.mrhakan.agalarhack.input.KeyChord> bound() {
+        return AgalarHackClient.moduleManager.getModuleList().stream().map(Module::getChord).toList();
     }
 
     /**
@@ -61,7 +65,10 @@ public class KeybindManager {
         try {
             switch (macro.kind()) {
                 case CHAT -> {
-                    if (client.player != null) client.player.connection.sendChat(macro.action());
+                    if (client.player == null) return;
+                    // As the chat box does it. Sent as chat, "/home" is read out to everybody.
+                    if (macro.action().startsWith("/")) client.player.connection.sendCommand(macro.action().substring(1));
+                    else client.player.connection.sendChat(macro.action());
                 }
                 case COMMAND -> CommandManager.handleChat(AgalarHackClient.prefix + macro.action());
                 case TOGGLE -> {

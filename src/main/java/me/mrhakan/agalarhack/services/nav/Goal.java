@@ -1,5 +1,6 @@
 package me.mrhakan.agalarhack.services.nav;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /** Where a route is meant to end: a test for having arrived, and an estimate of what is left. */
@@ -8,6 +9,9 @@ public interface Goal {
 
     /** Ticks still to go, never far above the truth, or the search stops finding the best way. */
     double estimate(int x, int y, int z);
+
+    /** All the cells that will do, where these are few and known, and otherwise none. */
+    default List<int[]> places() { return List.of(); }
 
     /** One exact cell for the feet. */
     static Goal at(int gx, int gy, int gz) { return new At(gx, gy, gz); }
@@ -34,9 +38,17 @@ public interface Goal {
         return goals.size() == 1 ? goals.getFirst() : new Any(List.copyOf(goals));
     }
 
+    private static List<int[]> around(Goal goal, int x, int y, int z, int reach) {
+        List<int[]> places = new ArrayList<>();
+        for (int dx = -reach; dx <= reach; dx++) for (int dy = -reach; dy <= reach; dy++) for (int dz = -reach; dz <= reach; dz++)
+            if (goal.reached(x + dx, y + dy, z + dz)) places.add(new int[] { x + dx, y + dy, z + dz });
+        return places;
+    }
+
     record At(int gx, int gy, int gz) implements Goal {
         public boolean reached(int x, int y, int z) { return x == gx && y == gy && z == gz; }
         public double estimate(int x, int y, int z) { return Costs.between(gx - x, gy - y, gz - z); }
+        @Override public List<int[]> places() { return List.of(new int[] { gx, gy, gz }); }
     }
 
     record Column(int gx, int gz) implements Goal {
@@ -52,6 +64,7 @@ public interface Goal {
         public double estimate(int x, int y, int z) {
             return Math.max(0, Costs.between(gx - x, gy - y, gz - z) - radius * Costs.SPRINT);
         }
+        @Override public List<int[]> places() { return radius > 4 ? List.of() : around(this, gx, gy, gz, radius); }
     }
 
     record Touching(int gx, int gy, int gz) implements Goal {
@@ -64,6 +77,7 @@ public interface Goal {
             int up = gy - y;
             return Math.max(0, Costs.between(gx - x, up > 1 ? up - 1 : Math.min(up, 0), gz - z) - Costs.SPRINT);
         }
+        @Override public List<int[]> places() { return around(this, gx, gy, gz, 3); }
     }
 
     record Any(List<Goal> goals) implements Goal {
@@ -75,6 +89,15 @@ public interface Goal {
             double least = Double.POSITIVE_INFINITY;
             for (Goal goal : goals) least = Math.min(least, goal.estimate(x, y, z));
             return least;
+        }
+        @Override public List<int[]> places() {
+            List<int[]> all = new ArrayList<>();
+            for (Goal goal : goals) {
+                List<int[]> places = goal.places();
+                if (places.isEmpty()) return List.of();
+                all.addAll(places);
+            }
+            return all;
         }
     }
 }

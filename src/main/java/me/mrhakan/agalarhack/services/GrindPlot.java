@@ -10,7 +10,7 @@ import java.util.List;
  *
  * <p>A plot fits when, for every column of {@link SurvivalBlueprint#footprint}, nothing a build
  * could not replace (a block, leaves, a fluid) stands at or above floor level within the scan
- * window, the ground under the floor is solid and at most {@value #MAX_DIP} blocks low, and at least
+ * window, the ground under the floor is solid, nobody's work and at most {@value #MAX_DIP} blocks low, and at least
  * {@value #SUPPORTED_PERCENT}% of the columns have it exactly one below the floor. A dip of a block or
  * two is bridged by the floor's neighbours as it is placed; a hill, a tree, water or a cliff is not.
  *
@@ -39,7 +39,7 @@ final class GrindPlot {
     interface Terrain {
         /** The highest y in the scan window holding something a build could not replace, or {@link #UNKNOWN}. */
         int top(int x, int z);
-        /** Whether that block can be built on: it has a collision shape and is not a fluid. */
+        /** Whether that block can be built on: it is ground, and neither a fluid nor something somebody built. */
         boolean solid(int x, int z);
         /** Whether everything from this height up to the top may be dug away: ground and trees, not a building or a lake. */
         default boolean diggable(int x, int z, int from) { return false; }

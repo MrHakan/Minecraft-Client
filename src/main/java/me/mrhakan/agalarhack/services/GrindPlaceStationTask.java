@@ -25,6 +25,8 @@ final class GrindPlaceStationTask implements TaskRunner.Task {
     private int primedHotbar = -1;
     private boolean aimPrimed;
     private SurvivalTasks.PlaceTask elsewhere;
+    /** Where it went, or was seen to have gone. */
+    private BlockPos placed;
     private final StationSpots spots;
     private String placementDiagnostic = "no interaction issued";
     private String movementReason;
@@ -66,14 +68,17 @@ final class GrindPlaceStationTask implements TaskRunner.Task {
             }
             return going;
         }
-        BlockPos observed = g.stations.stationPosition(station);
+        // One that was left somewhere on the way is not the one that was to be put down here.
+        BlockPos observed = placed != null ? placed : g.stations.atHand(station);
         if (observed != null && g.client.level.getBlockState(observed).is(station.block)) {
             // Vanilla predicts a placement on the client before the integrated/remote server
             // accepts it. Requiring a short stable observation keeps the following open task
             // from advancing into a block that a late server correction has already rejected.
             if (++placementConfirmTicks >= PLACEMENT_CONFIRM_TICKS) {
                 placementConfirmed = true;
-                g.protect(observed);
+                g.stations.stationPosition(station, observed);
+                // One that stood here already may be somebody's, with their things in it.
+                if (observed.equals(placed)) g.protect(observed);
                 g.inventory.release(GrindExecutor.OWNER);
                 g.rotations.release(GrindExecutor.OWNER);
             }
@@ -92,7 +97,7 @@ final class GrindPlaceStationTask implements TaskRunner.Task {
             // after the acknowledgement window before consuming another station item.
             BlockPos nearby = g.reach.findNearbyBlock(station.block);
             if (nearby != null) {
-                g.stations.stationPosition(station, nearby);
+                placed = nearby;
                 placementConfirmTicks = 1;
                 return true;
             }
@@ -101,6 +106,7 @@ final class GrindPlaceStationTask implements TaskRunner.Task {
             placementWaitTicks = 0;
             attempt++;
             pendingPlace = null;
+            placed = null;
             retryWait = 5;
             primedHotbar = -1;
             aimPrimed = false;
@@ -146,8 +152,9 @@ final class GrindPlaceStationTask implements TaskRunner.Task {
         BlockPos place = pendingPlace;
         BlockPos support = place.below();
         if (!g.reach.withinReach(support)) {
-            movementReason = "Move within reach of the surface at " + GrindExecutor.coordinates(support)
-                    + " to place " + station.item + ".";
+            // It was beside the player when it was chosen, and a fight has led them away. Beside them now will do as well.
+            pendingPlace = null;
+            aimPrimed = false;
             return true;
         }
         if (!g.inventory.select(GrindExecutor.OWNER, GrindExecutor.PRIORITY, hotbar, false, true)) {
@@ -187,7 +194,7 @@ final class GrindPlaceStationTask implements TaskRunner.Task {
         ItemStack heldBefore = g.client.player.getItemInHand(InteractionHand.MAIN_HAND).copy();
         var interaction = g.client.gameMode.useItemOn(g.client.player, InteractionHand.MAIN_HAND, hit);
         BlockPos predicted = hit.getBlockPos().relative(hit.getDirection());
-        g.stations.stationPosition(station, predicted);
+        placed = predicted.immutable();
         placementDiagnostic = "result=" + interaction + ", centered-hit, held="
                 + BuiltInRegistries.ITEM.getKey(heldBefore.getItem()) + "x" + heldBefore.getCount()
                 + ", selected=" + hotbar + ", hit=" + GrindExecutor.coordinates(hit.getBlockPos())

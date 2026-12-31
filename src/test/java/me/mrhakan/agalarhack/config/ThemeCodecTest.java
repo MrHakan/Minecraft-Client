@@ -92,4 +92,16 @@ class ThemeCodecTest {
         file.save(theme);
         assertEquals("Saved", file.load().orElseThrow().name);
     }
+
+    @Test void aPresetLeavesOffWhatWasSwitchedOff() {
+        var mine = me.mrhakan.agalarhack.services.ThemeService.named("REDACTED");
+        mine.dressLight = mine.dressSounds = mine.dressWorld = mine.dressGame = false;
+        mine.reducedMotion = true;
+        mine.hudScale = 1.5;
+        var next = me.mrhakan.agalarhack.services.ThemeService.chosen("ELDEN RING", mine);
+        assertEquals(me.mrhakan.agalarhack.services.ThemeService.Style.ELDEN_RING, next.style);
+        assertFalse(next.dressLight || next.dressSounds || next.dressWorld || next.dressGame);
+        assertTrue(next.reducedMotion);
+        assertEquals(1.5, next.hudScale);
+    }
 }

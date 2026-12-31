@@ -24,7 +24,7 @@ import net.minecraft.world.phys.Vec3;
  * the next time AutoGrind opens that chest.
  */
 final class GrindStorage {
-    /** Beyond this a trip back to base costs more than gathering where the player is. */
+    /** Beyond this a trip back to base costs more than gathering where the player is, unless it is for something hard to come by. */
     static final double WITHDRAW_RANGE = 64;
     /** Taking a stack into an empty slot must leave this many free, the inventory-pressure line. */
     static final int KEEP_FREE_SLOTS = 2;
@@ -80,6 +80,16 @@ final class GrindStorage {
         seen.put(chest.immutable(), List.copyOf(stored));
     }
 
+    /** Everything that lies in the campaign's chests, as far as those have been looked into, counted the way {@link GrindItems#carried} counts. */
+    Map<String, Integer> stored() {
+        Map<String, Integer> all = new HashMap<>();
+        for (BlockPos chest : chests) for (GrindWithdrawal.Stored entry : seen.getOrDefault(chest, List.of())) {
+            all.merge(entry.generic(), entry.count(), Integer::sum);
+            if (!entry.exact().equals(entry.generic())) all.merge(entry.exact(), entry.count(), Integer::sum);
+        }
+        return all;
+    }
+
     /** What AutoGrind last saw in a chest, or {@code null} if it has not opened it this session. */
     List<GrindWithdrawal.Stored> seen(BlockPos chest) {
         return seen.get(chest);
@@ -101,14 +111,12 @@ final class GrindStorage {
         Vec3 player = g.client.player.position();
         List<BlockPos> visit = new ArrayList<>();
         for (BlockPos chest : chests) {
-            boolean near = travel
-                    ? player.distanceToSqr(Vec3.atCenterOf(chest)) <= WITHDRAW_RANGE * WITHDRAW_RANGE
-                    : g.reach.withinReach(chest);
-            if (!near) continue;
             List<GrindWithdrawal.Stored> contents = seen.get(chest);
-            if (contents == null || !GrindWithdrawal.plan(item, wanted, carried, contents, GrindBook.recipes()).isEmpty()) {
-                visit.add(chest);
-            }
+            Map<String, Integer> take = contents == null ? Map.of() : GrindWithdrawal.plan(item, wanted, carried, contents, GrindBook.recipes());
+            boolean near = travel
+                    ? Math.sqrt(player.distanceToSqr(Vec3.atCenterOf(chest))) <= WITHDRAW_RANGE + GrindStoragePolicy.worthWalking(take)
+                    : g.reach.withinReach(chest);
+            if (near && (contents == null || !take.isEmpty())) visit.add(chest);
         }
         visit.sort(Comparator.comparingDouble(chest -> player.distanceToSqr(Vec3.atCenterOf(chest))));
         return List.copyOf(visit);

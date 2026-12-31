@@ -71,7 +71,9 @@ public final class NetherCampaignGameTest implements FabricClientGameTest {
             if (started != GrindExecutor.StartResult.STARTED) throw new AssertionError("could not start: " + started);
             String last = "";
             boolean bastion = false, standing = true;
-            BlockPos arrived = null;
+            BlockPos arrived = null, stood = null;
+            String doing = "";
+            int since = 0;
             int tick = 0, paused = 0, burnt = -1000;
             for (; tick < budget; tick++) {
                 context.waitTick();
@@ -96,6 +98,10 @@ public final class NetherCampaignGameTest implements FabricClientGameTest {
                 String now = context.computeOnClient(client -> client.player == null ? "between worlds" : grind.completed() + "/" + grind.total() + " " + (state == TaskRunner.State.NEEDS_MOVEMENT ? "PAUSED " + grind.blockedReason() : grind.currentTask()));
                 if (!now.replaceAll("[0-9]+", "").equals(last.replaceAll("[0-9]+", "")) || tick % 1000 == 999) LOGGER.info("  [{}] {} | {}", tick, now, where(context, grind));
                 last = now;
+                // Half an hour of standing about says no more than three minutes of it.
+                BlockPos at = context.computeOnClient(client -> client.player == null ? null : client.player.blockPosition().immutable());
+                if (at == null || stood == null || !at.closerThan(stood, 3) || !now.equals(doing)) { stood = at; doing = now; since = tick; }
+                if (tick - since > 4000) throw new AssertionError("stood at " + at + " for 4000 ticks: " + now + " | " + where(context, grind));
             }
             TaskRunner.State end = context.computeOnClient(client -> grind.state());
             String why = context.computeOnClient(client -> grind.failure() + " / " + grind.blockedReason());

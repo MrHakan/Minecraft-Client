@@ -71,6 +71,9 @@ public final class Gaze {
     private double toGo;
     /** How far it turned in the last tick, and how much of that at the most the very last one does. */
     private double turned;
+    /** How fast it was in the last tick, and how much faster it can get in one, in degrees. The shapes of strokes are left to chance, and one in a hundred did all but the whole turn at once. */
+    private double speed;
+    private static final double SUDDEN = 22;
     /** Whether this stroke has taken its moment longer already. It gets one. */
     private boolean eased;
     private static final double SLOWING = 0.396;
@@ -82,7 +85,7 @@ public final class Gaze {
     private Gaze(Gaze other) {
         chance = null;
         yawSpeed = other.yawSpeed; pitchSpeed = other.pitchSpeed; yawPush = other.yawPush; pitchPush = other.pitchPush;
-        left = other.left; whole = other.whole; when = other.when; hurry = other.hurry; toGo = other.toGo; turned = other.turned; eased = other.eased; missYaw = other.missYaw; missPitch = other.missPitch;
+        left = other.left; whole = other.whole; when = other.when; hurry = other.hurry; toGo = other.toGo; turned = other.turned; speed = other.speed; eased = other.eased; missYaw = other.missYaw; missPitch = other.missPitch;
         lastYaw = other.lastYaw; lastPitch = other.lastPitch;
     }
 
@@ -92,7 +95,7 @@ public final class Gaze {
     /** Lets go: the next turn starts from standing still. */
     public void rest() {
         left = 0;
-        yawSpeed = pitchSpeed = yawPush = pitchPush = 0;
+        yawSpeed = pitchSpeed = yawPush = pitchPush = speed = 0;
         lastYaw = lastPitch = Float.NaN;
     }
 
@@ -111,7 +114,7 @@ public final class Gaze {
         // How long it takes goes by the way of the hand. Looking up at the sky it has as far to go for half a turn as ever.
         double hand = Math.hypot(toYaw, toPitch);
         if (left == 0) {
-            if (off <= Math.max(want.slack(), 0.05)) { lastYaw = yaw; lastPitch = pitch; return new View(yaw, pitch); }
+            if (off <= Math.max(want.slack(), 0.05)) { lastYaw = yaw; lastPitch = pitch; speed = 0; return new View(yaw, pitch); }
             begin(hand, want);
         } else if (want.pace() == Pace.URGENT) left = Math.min(left, Math.max(2, (int) Math.round(ticks(hand) * Pace.URGENT.share)));
         else {
@@ -143,17 +146,17 @@ public final class Gaze {
             nextYaw = sideways[0]; yawSpeed = sideways[1]; yawPush = sideways[2];
             nextPitch = upright[0]; pitchSpeed = upright[1]; pitchPush = upright[2];
             left--;
-            double far = Math.hypot(nextYaw, nextPitch);
-            if (far > want.pace().most) {
+            double far = Math.hypot(nextYaw, nextPitch), top = want.pace() == Pace.URGENT ? want.pace().most : Math.min(want.pace().most, speed + SUDDEN);
+            if (far > top) {
                 // As fast as it goes, and for as long as it takes.
-                double less = want.pace().most / far;
+                double less = top / far;
                 nextYaw *= less; nextPitch *= less;
                 yawSpeed = nextYaw / now; pitchSpeed = nextPitch / now;
                 yawPush = pitchPush = 0;
-                left = Math.max(left, (int) Math.ceil((way - want.pace().most) * PEAK / want.pace().most));
+                left = Math.max(left, (int) Math.ceil((way - top) * PEAK / want.pace().most));
             }
         }
-        turned = Math.hypot(nextYaw, nextPitch);
+        turned = speed = Math.hypot(nextYaw, nextPitch);
         toGo = Math.hypot(toYaw + missYaw - nextYaw, toPitch + missPitch - nextPitch);
         lastYaw = yaw + (float) nextYaw;
         lastPitch = Math.clamp(pitch + (float) nextPitch, -90, 90);

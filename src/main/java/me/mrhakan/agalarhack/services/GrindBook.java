@@ -32,6 +32,35 @@ public final class GrindBook {
             "cooked_beef", "beef", "cooked_porkchop", "porkchop", "cooked_chicken", "chicken",
             "cooked_mutton", "mutton");
 
+    /**
+     * What is eaten on the way: whatever feeds and does no harm. Raw meat and fish are cooked first, golden apples are kept
+     * for worse days, suspicious stew may be poisoned, and a chorus fruit takes one somewhere else.
+     */
+    private static final Set<String> FOOD = Set.of("bread", "cooked_beef", "cooked_porkchop", "cooked_mutton", "cooked_chicken",
+            "cooked_rabbit", "cooked_cod", "cooked_salmon", "tropical_fish", "baked_potato", "carrot", "golden_carrot", "beetroot", "apple", "melon_slice",
+            "sweet_berries", "glow_berries", "dried_kelp", "honey_bottle", "cookie", "pumpkin_pie", "mushroom_stew", "beetroot_soup", "rabbit_stew");
+
+    static boolean food(String item) { return FOOD.contains(item); }
+
+    /** Where a player may be. In a dimension nobody has heard of there may be anything. */
+    enum Realm { OVERWORLD, NETHER, END, OTHER }
+
+    private static final Set<String> ONLY_IN_THE_NETHER = Set.of("ancient_debris", "netherrack", "netherite_upgrade_smithing_template");
+    /** There as well: the stems of its forests, its gravel, and blackstone for a recipe that takes it. */
+    private static final Set<String> ALSO_IN_THE_NETHER = Set.of(LOG, "flint", COBBLESTONE);
+
+    /**
+     * Which dimension to go to for something, or null when it is to be had here.
+     *
+     * @param home whether there is a way home. Then nobody looks in the Nether for what grows and lies about there
+     */
+    static Realm whereFor(String raw, Realm here, boolean home) {
+        if (here == Realm.OTHER || !isRaw(raw)) return null;
+        if (ONLY_IN_THE_NETHER.contains(raw)) return here == Realm.NETHER ? null : Realm.NETHER;
+        if (here == Realm.OVERWORLD || here == Realm.END && raw.equals("obsidian") || here == Realm.NETHER && !home && ALSO_IN_THE_NETHER.contains(raw)) return null;
+        return Realm.OVERWORLD;
+    }
+
     public static boolean smelted(String item) { return SMELTS.containsKey(item); }
     public static String smeltInput(String item) { return SMELTS.get(item); }
     public static boolean smithing(String item) { return item != null && item.startsWith("netherite_")
@@ -163,7 +192,8 @@ public final class GrindBook {
         if (id.endsWith("_log") || id.endsWith("_wood")
                 || id.endsWith("_stem") || id.endsWith("_hyphae")) return LOG;
         if (id.equals("stick")) return STICK;
-        if (id.equals("cobblestone") || id.equals("cobbled_deepslate")) return COBBLESTONE;
+        // Tools and furnaces are made of any of the three.
+        if (id.equals("cobblestone") || id.equals("cobbled_deepslate") || id.equals("blackstone")) return COBBLESTONE;
         if (id.equals("coal") || id.equals("charcoal")) return COAL;
         return id;
     }

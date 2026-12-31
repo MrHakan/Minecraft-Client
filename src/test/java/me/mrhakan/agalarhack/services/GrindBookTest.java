@@ -28,6 +28,35 @@ class GrindBookTest {
         assertEquals(GrindBook.COAL, GrindBook.generic("minecraft:coal"));
     }
 
+    @Test void toolsAndFurnacesAreMadeOfBlackstoneToo() {
+        assertEquals(GrindBook.COBBLESTONE, GrindBook.generic("minecraft:blackstone"));
+        assertEquals("polished_blackstone", GrindBook.generic("minecraft:polished_blackstone"));
+    }
+
+    @Test void nobodyLooksForDiamondsInTheNether() {
+        for (String raw : List.of("diamond", "raw_iron", "coal", "obsidian", "beef", "wheat", "lapis_lazuli", "raw_gold", "oak_log")) {
+            assertEquals(GrindBook.Realm.OVERWORLD, GrindBook.whereFor(raw, GrindBook.Realm.NETHER, false), raw);
+            assertNull(GrindBook.whereFor(raw, GrindBook.Realm.OVERWORLD, false), raw);
+        }
+        for (String raw : List.of("ancient_debris", "netherrack", "netherite_upgrade_smithing_template")) {
+            assertEquals(GrindBook.Realm.NETHER, GrindBook.whereFor(raw, GrindBook.Realm.OVERWORLD, true), raw);
+            assertNull(GrindBook.whereFor(raw, GrindBook.Realm.NETHER, true), raw);
+        }
+    }
+
+    /** There are stems, gravel and blackstone there. Whoever has a way home is quicker with trees and stone all the same. */
+    @Test void woodAndStoneAreFoundInTheNetherByThoseWhoHaveTo() {
+        for (String raw : List.of(GrindBook.LOG, GrindBook.COBBLESTONE, "flint")) {
+            assertNull(GrindBook.whereFor(raw, GrindBook.Realm.NETHER, false), raw);
+            assertEquals(GrindBook.Realm.OVERWORLD, GrindBook.whereFor(raw, GrindBook.Realm.NETHER, true), raw);
+        }
+    }
+
+    @Test void inAWorldNobodyKnowsThereMayBeAnything() {
+        assertNull(GrindBook.whereFor("diamond", GrindBook.Realm.OTHER, true));
+        assertNull(GrindBook.whereFor("ancient_debris", GrindBook.Realm.OTHER, true));
+    }
+
     @Test void deepslateCobbleStillCountsAsCobblestone() {
         assertEquals(GrindBook.COBBLESTONE, GrindBook.generic("minecraft:cobbled_deepslate"));
     }

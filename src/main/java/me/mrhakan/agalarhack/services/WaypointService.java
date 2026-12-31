@@ -50,7 +50,7 @@ public final class WaypointService {
         } catch (IOException failure) {
             loaded = false;
             LOGGER.warn("Waypoints preserved; saving disabled until a successful reload", failure);
-            notify(NotificationService.Type.WARNING, "Unreadable waypoint file retained");
+            FileNotices.tell("Your waypoints could not be read. The file is left as it is, and no change to them is saved.");
         }
     }
 

@@ -187,4 +187,27 @@ class GazeTest {
         View next = gaze.step(view.yaw() - 60, view.pitch(), want);
         assertTrue(Math.abs(next.yaw() - view.yaw() + 60) < 12, "the speed of a stroke that was broken off is gone");
     }
+
+    /** Whatever shape chance gives a stroke, no hand is still in one tick and at full speed in the next. */
+    @Test void neverGetsGoingWithAJerk() {
+        double worst = 0;
+        for (int seed = 0; seed < 400; seed++) {
+            var chance = new java.util.SplittableRandom(seed);
+            Gaze gaze = new Gaze(seed);
+            float yaw = 0, pitch = 10;
+            double before = 0, mark = 0;
+            for (int tick = 0; tick < 160; tick++) {
+                // Somewhere else every now and then, and never quite still, as it is for whoever walks.
+                if (tick % 20 == 0) mark = yaw + chance.nextDouble(-110, 110);
+                mark += chance.nextDouble(-1.5, 1.5);
+                Gaze.View next = gaze.step(yaw, pitch, new Gaze.Want((float) mark, 14, 5, seed % 2 == 0 ? Gaze.Pace.CALM : Gaze.Pace.BRISK));
+                double turned = Math.hypot(next.yaw() - yaw, next.pitch() - pitch);
+                worst = Math.max(worst, turned - before);
+                before = turned;
+                yaw = next.yaw();
+                pitch = next.pitch();
+            }
+        }
+        org.junit.jupiter.api.Assertions.assertTrue(worst <= 23, "went off with a jerk of " + worst + " degrees");
+    }
 }

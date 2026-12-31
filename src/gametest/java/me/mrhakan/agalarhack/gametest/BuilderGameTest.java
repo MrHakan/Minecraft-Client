@@ -71,6 +71,8 @@ public final class BuilderGameTest implements FabricClientGameTest {
             if (only.isEmpty() || only.contains("house")) attempt("a furnished house, turned round, out of a chest", this::house);
             if (only.isEmpty() || only.contains("tower")) attempt("a tower nobody can reach the top of", this::tower);
             if (only.isEmpty() || only.contains("gather")) attempt("a floor of what has to be dug first", this::gather);
+            if (only.isEmpty() || only.contains("neighbour")) attempt("takes nothing out of the house next door", this::neighbour);
+            if (only.isEmpty() || only.contains("full")) attempt("waits with a full pack rather than digging on", this::full);
             if (only.isEmpty() || only.contains("litter")) attempt("takes what lies about", this::litter);
             if (only.isEmpty() || only.contains("lack")) attempt("waits for what is missing and then goes on", this::lack);
         }
@@ -176,11 +178,61 @@ public final class BuilderGameTest implements FabricClientGameTest {
         write("test-floor", 4, 1, 3, plan);
         onServer(player -> {
             for (BlockPos pos : BlockPos.betweenClosed(base.offset(-6, -1, -8), base.offset(-3, -1, -5))) player.level().setBlockAndUpdate(pos, Blocks.SAND.defaultBlockState());
-            for (int y = 0; y < 5; y++) player.level().setBlockAndUpdate(base.offset(-6, y, 4), Blocks.OAK_LOG.defaultBlockState());
+            tree(player, base.offset(-6, 0, 4));
             player.getInventory().add(new ItemStack(Items.IRON_SHOVEL));
             player.getInventory().add(new ItemStack(Items.IRON_AXE));
         });
         return built("test-floor", plan, 3, new BlockPos(4, 0, 2), Rotation.NONE, 2500);
+    }
+
+    /** As the game grows them, only that nobody waits for it. */
+    private static void tree(ServerPlayer player, BlockPos at) {
+        for (int y = 3; y <= 6; y++) for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++)
+            if (Math.abs(x) + Math.abs(z) < (y < 5 ? 4 : 2)) player.level().setBlock(at.offset(x, y, z), Blocks.OAK_LEAVES.defaultBlockState(), 2 | 16);
+        for (int y = 0; y < 6; y++) player.level().setBlock(at.above(y), Blocks.OAK_LOG.defaultBlockState(), 2 | 16);
+    }
+
+    /** Logs, cobblestone and sandstone right beside the site, all of it somebody's walls. What grew and lay there is further off. */
+    private String neighbour() {
+        Map<BlockPos, BlockState> plan = new LinkedHashMap<>(), house = new LinkedHashMap<>();
+        for (int x = 0; x < 3; x++) for (int z = 0; z < 2; z++) put(plan, x, 0, z, (x == 0 ? Blocks.OAK_LOG : x == 1 ? Blocks.COBBLESTONE : Blocks.SANDSTONE).defaultBlockState());
+        write("test-neighbour", 3, 1, 2, plan);
+        for (int x = 0; x < 5; x++) for (int y = 0; y < 4; y++) for (int z = 0; z < 5; z++) {
+            boolean edge = x == 0 || x == 4 || z == 0 || z == 4, corner = (x == 0 || x == 4) && (z == 0 || z == 4);
+            var block = y == 3 ? Blocks.SMOOTH_SANDSTONE_SLAB : corner ? Blocks.OAK_LOG : !edge || x == 2 && y < 2 ? Blocks.AIR : z == 0 ? Blocks.COBBLESTONE : Blocks.SANDSTONE;
+            if (block != Blocks.AIR) house.put(base.offset(3 + x, y, 6 + z), block.defaultBlockState());
+        }
+        onServer(player -> {
+            house.forEach((pos, state) -> player.level().setBlock(pos, state, 2 | 16));
+            tree(player, base.offset(-8, 0, 4));
+            for (BlockPos pos : BlockPos.betweenClosed(base.offset(-12, 0, -12), base.offset(-5, 2, -8))) player.level().setBlock(pos, (pos.getX() < base.getX() - 8 ? Blocks.STONE : Blocks.SANDSTONE).defaultBlockState(), 2 | 16);
+            player.getInventory().add(new ItemStack(Items.IRON_PICKAXE));
+            player.getInventory().add(new ItemStack(Items.IRON_AXE));
+        });
+        String wrong = built("test-neighbour", plan, 2, new BlockPos(4, 0, 2), Rotation.NONE, 2500);
+        int gone = world.getServer().computeOnServer(server -> (int) house.entrySet().stream().filter(block -> server.getPlayerList().getPlayers().getFirst().level().getBlockState(block.getKey()).getBlock() != block.getValue().getBlock()).count());
+        return gone > 0 ? "took " + gone + " blocks out of the house next door" : wrong;
+    }
+
+    private String full() {
+        Map<BlockPos, BlockState> plan = new LinkedHashMap<>();
+        for (int x = 0; x < 3; x++) put(plan, x, 0, 0, Blocks.COBBLESTONE.defaultBlockState());
+        write("test-full", 3, 1, 1, plan);
+        onServer(player -> {
+            for (BlockPos pos : BlockPos.betweenClosed(base.offset(-8, 0, -6), base.offset(-3, 2, -2))) player.level().setBlock(pos, Blocks.STONE.defaultBlockState(), 2 | 16);
+            for (int slot = 0; slot < 36; slot++) player.getInventory().setItem(slot, slot == 0 ? new ItemStack(Items.IRON_PICKAXE) : new ItemStack(Items.GLASS, 64));
+            player.inventoryMenu.broadcastChanges();
+        });
+        load("test-full", new BlockPos(5, 0, 2), Rotation.NONE);
+        chat("build start");
+        int tick = 0;
+        while (tick++ < 600 && phase() != Builder.Phase.WAITING) context.waitTick();
+        int dug = world.getServer().computeOnServer(server -> { int count = 0; for (BlockPos pos : BlockPos.betweenClosed(base.offset(-8, 0, -6), base.offset(-3, 2, -2))) if (server.getPlayerList().getPlayers().getFirst().level().getBlockState(pos).isAir()) count++; return count; });
+        if (phase() != Builder.Phase.WAITING) return "did not say that the pack was full, and dug " + dug + " blocks, " + detail();
+        if (dug > 1) return "dug " + dug + " blocks before it noticed that the pack was full";
+        onServer(player -> { for (int slot = 20; slot < 24; slot++) player.getInventory().setItem(slot, ItemStack.EMPTY); player.inventoryMenu.broadcastChanges(); });
+        while (tick++ < 1800 && phase() != Builder.Phase.DONE) context.waitTick();
+        return phase() == Builder.Phase.DONE ? compare(plan, 1, new BlockPos(5, 0, 2), Rotation.NONE) : "never went on, " + detail();
     }
 
     /** No chest and nothing carried, and what it takes is on the ground. As when a lantern has come off again. */

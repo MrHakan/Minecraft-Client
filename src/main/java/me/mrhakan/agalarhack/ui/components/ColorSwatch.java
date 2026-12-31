@@ -32,7 +32,7 @@ public final class ColorSwatch extends AbstractButton {
         ClientUiTheme.surface(g, getX(), getY(), chip, getHeight(), 0, hot ? ClientUiTheme.ACCENT : ClientUiTheme.BORDER);
         if (showHex) {
             g.text(Minecraft.getInstance().font, ColorValue.hex(color.getAsInt()).substring(0, 7), getX() + chip + 6,
-                    ClientUiTheme.textY(getY(), getHeight()), hot ? ClientUiTheme.TEXT : ClientUiTheme.MUTED, false);
+                    ClientUiTheme.textY(getY(), getHeight()), hot ? ClientUiTheme.HEADING : ClientUiTheme.ASIDE, false);
         }
     }
 

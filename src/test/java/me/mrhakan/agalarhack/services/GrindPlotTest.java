@@ -20,6 +20,7 @@ class GrindPlotTest {
     private static final class Field implements GrindPlot.Terrain {
         final Map<Long, Integer> tops = new HashMap<>();
         final Set<Long> fluid = new HashSet<>();
+        final Set<Long> built = new HashSet<>();
         int defaultTop = FEET - 1;
         static long key(int x, int z) { return ((long) x << 32) ^ (z & 0xFFFFFFFFL); }
         Field set(int x, int z, int top) { tops.put(key(x, z), top); return this; }
@@ -29,7 +30,7 @@ class GrindPlotTest {
             return this;
         }
         public int top(int x, int z) { return tops.getOrDefault(key(x, z), defaultTop); }
-        public boolean solid(int x, int z) { return !fluid.contains(key(x, z)); }
+        public boolean solid(int x, int z) { return !fluid.contains(key(x, z)) && !built.contains(key(x, z)); }
     }
 
     @Test
@@ -138,6 +139,22 @@ class GrindPlotTest {
     @Test
     void levelGroundNeedsNoDiggingAndStaysWhereItIs() {
         assertEquals(new GrindPlot.Plot(2, FEET, 0), GrindPlot.chooseRough(diggable(new Field()), IRON, 2, FEET, 0));
+    }
+
+    /** A yard is as level as a meadow, and a flat roof as well. Neither is ground, whatever level it is on. */
+    @Test
+    void whatSomebodyBuiltIsNoGround() {
+        Field yard = new Field();
+        for (int x = -3; x <= 9; x++) for (int z = -3; z <= 9; z++) yard.built.add(Field.key(x, z));
+        for (GrindPlot.Plot plot : new GrindPlot.Plot[] { GrindPlot.choose(yard, IRON, 2, FEET, 0), GrindPlot.chooseRough(diggable(yard), IRON, 2, FEET, 0) }) {
+            assertNotNull(plot);
+            for (SurvivalBlueprint.Column column : IRON)
+                assertTrue(yard.solid(plot.x() + column.x(), plot.z() + column.z()), "the chosen plot " + plot + " covers the yard");
+        }
+        Field roof = new Field();
+        for (int x = -40; x <= 40; x++) for (int z = -40; z <= 40; z++) { roof.set(x, z, FEET + 2); roof.built.add(Field.key(x, z)); }
+        assertNull(GrindPlot.choose(roof, IRON, 2, FEET, 0));
+        assertNull(GrindPlot.chooseRough(diggable(roof), IRON, 2, FEET, 0));
     }
 
     @Test

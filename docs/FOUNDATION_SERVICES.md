@@ -69,6 +69,8 @@ against worlds drawn as text.
   takes the run that gets furthest and ends well, also when the view comes round sooner, later or to one side (`Stride.forgives`). Where there is none the navigator goes step by step.
 - `Company` gets the other modules along with whoever walks the player. A module stands back (`Module.standBack`): it stays toggled, its effect is undone, and it is not ticked until the work is done.
   Anything that asks whether a module does its thing just now has to ask `acts()`, not `isToggled()`. What a module lets the player do goes into the plan: `Rules.afloat` for Jesus, `Rules.step` for Step.
+- `Whim` is where a journey would rather go: a smooth field drawn anew for each, the same in the same place for as long as that lasts. The search takes a small toll by it, and `Stride` and `onward` stray by it where there is room.
+- `Rules.run` is what a block takes the player as they are now, from `Body.pace`. `Boost` is what the Speed module does, for the module and for `Body` alike.
 - `MoveTimes` holds what every kind of move takes against what it was priced at.
 - `Threats` is what moves about: how far to keep from each kind of monster and from where it is going, what
   is about to blow up, and whether a projectile is going to hit. `Navigator.reacts` answers that, for the

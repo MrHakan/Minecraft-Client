@@ -9,6 +9,7 @@ import me.mrhakan.agalarhack.module.Category;
 import me.mrhakan.agalarhack.module.Module;
 import me.mrhakan.agalarhack.services.ScannerService;
 import me.mrhakan.agalarhack.services.scanning.BlockScanCursor;
+import me.mrhakan.agalarhack.services.scanning.KeptResults;
 import me.mrhakan.agalarhack.services.scanning.ScanScheduler;
 import me.mrhakan.agalarhack.services.scanning.SpawnLightRules;
 import net.minecraft.core.BlockPos;
@@ -23,6 +24,7 @@ import net.minecraft.world.level.LightLayer;
 public class SpawnESP extends Module {
     private final Map<BlockPos, SpawnLightRules.Spawnable> spots = new LinkedHashMap<>();
     private final BlockScanCursor cursor = new BlockScanCursor();
+    private final KeptResults<BlockPos> kept = new KeptResults<>();
     private final BlockPos.MutableBlockPos probe = new BlockPos.MutableBlockPos();
     private java.util.List<Map.Entry<BlockPos, SpawnLightRules.Spawnable>> snapshot = java.util.List.of();
     private boolean snapshotDirty;
@@ -70,7 +72,8 @@ public class SpawnESP extends Module {
             if (event.level() != mc.level || !anchorSet) return;
             double range = getNumberSetting("horizontalRange", 24) + 16;
             if (Math.abs(event.pos().getX() - anchorX) > range || Math.abs(event.pos().getZ() - anchorZ) > range) return;
-            anchorSet = false;
+            // Not while the first sweep is under way: water that runs or a clock of redstone would keep it from ever getting further.
+            if (cursor.cycle() > 0) cursor.restart();
         });
     }
 
@@ -88,6 +91,7 @@ public class SpawnESP extends Module {
 
     private void reset() {
         spots.clear();
+        kept.clear();
         snapshot = java.util.List.of();
         snapshotDirty = false;
         anchorSet = false;
@@ -107,16 +111,23 @@ public class SpawnESP extends Module {
             anchorX = mc.player.getBlockX();
             anchorY = mc.player.getBlockY();
             anchorZ = mc.player.getBlockZ();
-            signature = next;
             anchorSet = true;
             cursor.reset(anchorX, anchorY, anchorZ, horizontal, vertical);
-            spots.clear();
-            snapshotDirty = true;
+            if (!next.equals(signature)) {
+                spots.clear();
+                kept.clear();
+                snapshotDirty = true;
+            } else if (kept.follow(spots.keySet(), pos -> Math.abs(pos.getX() - anchorX) <= horizontal
+                    && Math.abs(pos.getY() - anchorY) <= vertical && Math.abs(pos.getZ() - anchorZ) <= horizontal,
+                    pos -> pos.distToCenterSqr(anchorX, anchorY, anchorZ))) snapshotDirty = true;
+            signature = next;
         }
         int budget = Math.max(100, Math.min(12000, (int) Math.round(getNumberSetting("scanBudget", 2500))));
         scanCycle = cursor.cycle();
         service(ScannerService.class).offer(this, ScanScheduler.Priority.BACKGROUND, budget, this::scanStep);
     }
+
+    private int limit() { return (int) Math.round(getNumberSetting("maxResults", 512)); }
 
     private ScanScheduler.Result scanStep(ScanScheduler.Budget budget) {
         if (cursor.cycle() != scanCycle) return ScanScheduler.Result.DONE;
@@ -144,7 +155,7 @@ public class SpawnESP extends Module {
                 && (!getBooleanSetting("alwaysOnly", false) || spawnable == SpawnLightRules.Spawnable.ALWAYS);
         if (wanted) {
             // As in HoleESP: the cap blocks new spots, not a fresh classification of a known one.
-            if (spots.containsKey(key) || spots.size() < (int) Math.round(getNumberSetting("maxResults", 512))) {
+            if (spots.containsKey(key) || spots.size() < limit() || kept.makeRoom(spots.keySet(), key) != null) {
                 if (spots.put(key, spawnable) != spawnable) snapshotDirty = true;
             }
         } else if (spots.remove(key) != null) {

@@ -85,7 +85,7 @@ public final class ProfileScreen extends WindowScreen {
             }
             profiles().bindCurrentServer(minecraft, profile);
             return profile + " will load whenever you join this server";
-        })).tooltip("Load a profile whenever you join the server you are on"));
+        })).tooltip("Load a profile whenever you join the server you are on, and keep in it what you change there"));
         action(UiButton.danger("Delete", () -> confirmDelete(profile)));
         action(UiButton.primary("Load", () -> load(profile)));
     }
