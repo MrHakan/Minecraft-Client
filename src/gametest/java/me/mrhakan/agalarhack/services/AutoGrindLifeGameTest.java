@@ -112,6 +112,7 @@ public final class AutoGrindLifeGameTest implements FabricClientGameTest {
             check("takes no cobbled yard for a building plot", this::cobbledYard);
             check("takes its logs from the tree and not from the house", this::logsFromTheTree);
             check("puts the table down where a fight has led it", this::tableAfterAFight);
+            check("gathers nothing for a house that stands", this::standingHouse);
             check("takes ore that is at hand", this::takesOre);
             check("digs no more than it needs", this::digsEnough);
             check("makes a new table and furnace when both go in the middle of smelting", this::stationsGone);
@@ -1109,6 +1110,37 @@ public final class AutoGrindLifeGameTest implements FabricClientGameTest {
         context.waitTicks(5);
         String second = context.computeOnClient(client -> { grind.startSurvival(SurvivalProgression.Tier.IRON); String now = grind.baseCoordinates() + (grind.running() ? "" : ", paused: " + grind.blockedReason()); grind.reset(); return now; });
         return second.equals(first) ? null : "built at " + first + " and then went to " + second;
+    }
+
+    /** With the gear on and the house up, all that is left of a campaign is to put away what is over. Begun once more there is not even that. */
+    private String standingHouse() {
+        String corner = context.computeOnClient(client -> { grind.reset(); grind.startSurvival(SurvivalProgression.Tier.IRON); String at = grind.baseCoordinates(); grind.stop(); return at; });
+        String[] at = corner.split(" ");
+        BlockPos plot = new BlockPos(Integer.parseInt(at[0]), Integer.parseInt(at[1]), Integer.parseInt(at[2]));
+        Map<String, Block> blocks = Map.of("cobblestone", Blocks.COBBLESTONE, "planks", Blocks.OAK_PLANKS, "torch", Blocks.TORCH, "chest", Blocks.CHEST, "crafting_table", Blocks.CRAFTING_TABLE, "furnace", Blocks.FURNACE, "oak_door", Blocks.OAK_DOOR);
+        onServer(player -> {
+            for (var block : SurvivalBlueprint.house(false)) {
+                BlockPos pos = plot.offset(block.x(), block.y(), block.z());
+                put(pos, blocks.get(block.item()));
+                if (block.item().equals("oak_door")) level().setBlock(pos.above(), Blocks.OAK_DOOR.defaultBlockState().setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.DOUBLE_BLOCK_HALF,
+                        net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+            }
+        });
+        give(new ItemStack(Items.IRON_PICKAXE), new ItemStack(Items.IRON_AXE), new ItemStack(Items.IRON_SHOVEL), new ItemStack(Items.IRON_SWORD), new ItemStack(Items.IRON_HELMET), new ItemStack(Items.IRON_CHESTPLATE),
+                new ItemStack(Items.IRON_LEGGINGS), new ItemStack(Items.IRON_BOOTS), new ItemStack(Items.SHIELD), new ItemStack(Items.BUCKET), new ItemStack(Items.TORCH, 32), new ItemStack(Items.BREAD, 8), new ItemStack(Items.WHEAT_SEEDS, 20));
+        context.waitTicks(5);
+        try {
+            for (int time = 1; time <= 2; time++) {
+                context.runOnClient(client -> grind.startSurvival(SurvivalProgression.Tier.IRON));
+                String[] gathered = new String[1];
+                String end = finish(time == 1 ? 900 : 20, () -> { if (String.valueOf(grind.currentTask()).contains("gather")) gathered[0] = grind.currentTask(); return true; });
+                if (gathered[0] != null) return "went to " + gathered[0];
+                if (end != null) return "the " + (time == 1 ? "first" : "second") + " time: " + end;
+            }
+            return null;
+        } finally {
+            context.runOnClient(client -> grind.reset());
+        }
     }
 
     /** A log house right beside the player, one post of it without a wall on either side, and the tree in its garden with its leaves on the roof. */
