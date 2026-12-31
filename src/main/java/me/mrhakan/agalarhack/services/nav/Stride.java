@@ -248,11 +248,32 @@ final class Stride {
         return lowest;
     }
 
+    /** Whether any of somebody's feet is on what gives way or goes off. */
+    static boolean touches(Ground ground, Body body) {
+        int y = (int) Math.floor(body.y + 0.01);
+        for (int corner = 0; corner < 4; corner++)
+            if (ground.touchy((int) Math.floor(body.x + ((corner & 1) == 0 ? -0.3 : 0.3)), y, (int) Math.floor(body.z + ((corner & 2) == 0 ? -0.3 : 0.3)))) return true;
+        return false;
+    }
+
+    /**
+     * Lets go of everything and crouches until standing still. False when that treads on something on the way: from a landing right in front of a trap there is
+     * no other way to go on, however well the landing itself was chosen.
+     */
+    static boolean stopsClear(Ground ground, Body body, double facing) {
+        Body.Keys brake = new Body.Keys((float) facing, 0, 0, false, true, false);
+        for (int i = 0; i < 10 && !body.wet; i++) {
+            body.tick(brake);
+            if (body.grounded && touches(ground, body)) return false;
+            if (body.grounded && body.speed() < 0.01) break;
+        }
+        return true;
+    }
+
     private boolean stands(Body body, double at) {
         // Near an edge what holds one up is not what is under the middle.
         int x = body.footX, y = (int) Math.floor(body.y + 0.01), z = body.footZ;
-        for (int corner = 0; corner < 4; corner++)
-            if (ground.touchy((int) Math.floor(body.x + ((corner & 1) == 0 ? -0.3 : 0.3)), y, (int) Math.floor(body.z + ((corner & 2) == 0 ? -0.3 : 0.3)))) return false;
+        if (touches(ground, body)) return false;
         for (int i = 0; i < far.length; i++) if (steps.get(i).x() == x && steps.get(i).z() == z && Math.abs(steps.get(i).floorY() - body.y) < 0.6) return true;
         return ground.welcome(x, y, z);
     }
@@ -262,8 +283,7 @@ final class Stride {
         Body body = run.body.copy();
         double hurt = body.hurt;
         double floor = body.y;
-        body.coast(new Body.Keys((float) run.facing, 0, 0, false, true, false), 10);
-        return body.hurt == hurt && !body.wet && body.y > floor - 1.3;
+        return stopsClear(ground, body, run.facing) && body.hurt == hurt && !body.wet && body.y > floor - 1.3;
     }
 
     /**
@@ -307,10 +327,9 @@ final class Stride {
         double hurt = body.hurt, lowest = Math.min(body.y, floor(at)) - 1.3;
         for (int i = 0; i < made.size() || !body.grounded && i < 40; i++) {
             facing = act(body, facing, made, i, turn);
-            if (body.hurt > hurt || body.wet || body.y < lowest) return false;
+            if (body.hurt > hurt || body.wet || body.y < lowest || body.grounded && touches(ground, body)) return false;
         }
-        body.coast(new Body.Keys((float) facing, 0, 0, false, true, false), 10);
-        return body.hurt == hurt && !body.wet && body.y >= lowest;
+        return stopsClear(ground, body, facing) && body.hurt == hurt && !body.wet && body.y >= lowest;
     }
 
     /** How far along the way a place is, looked for between two others. */

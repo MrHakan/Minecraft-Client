@@ -142,6 +142,43 @@ class StrideTest {
         for (Stride.Tick tick : new Stride(steps, plate).best(body, -90, true)) assertFalse(tick.grounded() && Math.floor(tick.x() + 0.3) >= 18 && Math.floor(tick.x() - 0.3) <= 18 && Math.abs(tick.z() - 0.5) < 0.8, "trod on it at " + tick);
     }
 
+    /**
+     * Through the one gap in two rows of plates, for a view that does not come round quite as was thought. Coming down right in front of a row at full speed there is no more
+     * stopping and no way round, and that is where a run used to end now and then.
+     */
+    @Test void neverComesDownWhereItCannotStopBeforeATrap() {
+        Sketch world = Sketch.inTheAir().box(-10, 0, -20, 60, 0, 20, '#');
+        List<Route.Step> steps = new java.util.ArrayList<>();
+        for (int i = 0; i <= 34; i++) steps.add(new Route.Step(Route.Move.WALK, i, 1, Math.min(i, 6), 0, 3.6));
+        Stride.Ground traps = new Stride.Ground() {
+            @Override public boolean welcome(int x, int y, int z) { return true; }
+            @Override public boolean touchy(int x, int y, int z) { return (x == 12 || x == 20) && z != 6; }
+        };
+        int late = 0, runs = 400;
+        for (int seed = 0; seed < runs; seed++) {
+            var chance = new java.util.SplittableRandom(seed);
+            Body body = new Body(Body.of(world), Build.PLAIN, Harm.BARE).at(0.5 + chance.nextDouble(), 1, chance.nextDouble()).moving(0.1, -0.0784, 0.1).standing(true, true, 0);
+            Stride stride = new Stride(steps, traps, new Whim(seed * 7919L + 1));
+            float facing = -45;
+            boolean clear = true;
+            for (int ticks = 0; ticks < 200 && clear && body.x < 24; ) {
+                List<Stride.Tick> plan = stride.best(body, facing, true);
+                if (plan.isEmpty()) { clear = Stride.stopsClear(traps, body.copy(), facing); break; }
+                for (int i = 0; i < plan.size() && clear; i++, ticks++) {
+                    Stride.Tick now = plan.get(i);
+                    double[] to = { now.aimX(), now.aimZ() };
+                    double wanted = Math.toDegrees(Math.atan2(-(to[0] - body.x), to[1] - body.z)) - facing;
+                    facing += (float) ((wanted - 360 * Math.round(wanted / 360)) * chance.nextDouble(0.4, 1.4) * Stride.TURN);
+                    body.tick(Stride.keys(body, facing, to, now.jump(), now.ease()));
+                    clear = !body.grounded || !Stride.touches(traps, body);
+                    if (i >= 3 && body.grounded) break;
+                }
+            }
+            if (!clear) late++;
+        }
+        assertEquals(0, late, "times of " + runs);
+    }
+
     @Test void saysSoWhenThereIsNoRunning() {
         // Straight on is a wall that nobody drew into the route.
         Sketch world = lane(20, x -> 0);

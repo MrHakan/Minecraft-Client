@@ -447,12 +447,44 @@ public final class Navigator {
 
     /** Looks at the step being made that way. One that keeps ending badly is not made, and the way goes elsewhere. */
     private void mindTheStep() {
+        keepOff();
         if (foresee(now, planned())) { doubts = 0; return; }
         if (++doubts > LONGEST_DOUBT && mc.player.onGround() && route != null) {
             LOGGER.debug("Not going on from {}: it would end in {}", mc.player.blockPosition().toShortString(), feared);
             doubts = 0;
             retry(route.steps().get(Math.min(index, route.steps().size() - 1)));
         }
+    }
+
+    /**
+     * Whoever runs past a plate or a shrieker and is not quite on their line treads on it, although the line goes past. With such keys it is slower instead, or round to where
+     * the line is. Not where the way itself leads over it, for then there is no other.
+     */
+    private void keepOff() {
+        var asked = PlayerInputOverrides.asked();
+        if (route == null || index >= route.steps().size() || !mc.player.onGround() || mc.player.isInWater() || asked.contains(Key.JUMP)) return;
+        List<Step> steps = route.steps();
+        for (int i = Math.max(0, index - 1); i < Math.min(index + 4, steps.size()); i++) if (footing.touchy(steps.get(i).x(), steps.get(i).y(), steps.get(i).z())) return;
+        Body from = body(now);
+        Body.Keys chosen = keys(asked), best = null;
+        if (Stride.touches(footing, from) || past(from, chosen) != null) return;
+        Vec3 to = middle(steps.get(index));
+        double nearest = Double.MAX_VALUE;
+        for (int forward = -1; forward <= 1; forward++) for (int left = -1; left <= 1; left++) {
+            Body.Keys other = new Body.Keys(chosen.yaw(), forward, left, false, false, false);
+            Body end = past(from, other);
+            double off = end == null ? Double.MAX_VALUE : Math.hypot(end.x - to.x, end.z - to.z);
+            if (off < nearest) { nearest = off; best = other; }
+        }
+        // Too fast for all of them. Then as slowly as it goes.
+        PlayerInputOverrides.insteadHold(held(best == null ? chosen.only(true) : best));
+    }
+
+    /** Where somebody comes to a stop who holds these keys for one more tick, or null when that treads on something. */
+    private Body past(Body from, Body.Keys keys) {
+        Body body = from.copy();
+        body.tick(keys);
+        return body.grounded && Stride.touches(footing, body) || !Stride.stopsClear(footing, body, keys.yaw()) ? null : body;
     }
 
     private static java.util.Set<Key> held(Body.Keys keys) {
@@ -1394,8 +1426,7 @@ public final class Navigator {
     /** Whether somebody may stand there with the whole of their body, and not only with the middle of it. */
     private boolean bears(Body body) {
         int y = (int) Math.floor(body.y + 0.01);
-        for (int corner = 0; corner < 4; corner++) if (footing.touchy((int) Math.floor(body.x + ((corner & 1) == 0 ? -0.3 : 0.3)), y, (int) Math.floor(body.z + ((corner & 2) == 0 ? -0.3 : 0.3)))) return false;
-        return footing.welcome(body.footX, y, body.footZ) && footing.lands(body.footX, y, body.footZ);
+        return !Stride.touches(footing, body) && footing.welcome(body.footX, y, body.footZ) && footing.lands(body.footX, y, body.footZ);
     }
 
     /** What the ground beside the way is like for somebody who runs. */
@@ -1512,7 +1543,7 @@ public final class Navigator {
         Body.Keys run = keys(PlayerInputOverrides.asked());
         body.tick(new Body.Keys(run.yaw(), run.forward(), run.left(), true, false, true));
         for (int i = 0; i < 20 && !body.grounded; i++) body.tick(run);
-        if (!body.grounded || Math.abs(body.y - y) > 0.01 || Math.abs((body.x - x) * dz - (body.z - z) * dx) > 0.35) return false;
+        if (!body.grounded || Stride.touches(footing, body) || Math.abs(body.y - y) > 0.01 || Math.abs((body.x - x) * dz - (body.z - z) * dx) > 0.35) return false;
         return body.coast(run.only(true), 10).hurt == 0 && Math.abs(body.y - y) < 0.01;
     }
 

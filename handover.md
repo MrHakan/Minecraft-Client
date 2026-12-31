@@ -31,6 +31,8 @@ On top of 2.8.00, which the next section describes:
 - `airway` counts a cell of lava as eight of air. Without that the way out led straight through the pool with the lava running along underneath: 25 to 46 ticks in it, now 5 or 6, and 20 at the most.
 - A run is let go of in mid-air when the body is not where it was thought out to be, in about one crossing of the trap course in four. `onward` then steered for the next step, which may be behind. `comesDown` tries
   the nine ways to hold the keys and takes the one that lands nearest to where the run was to land, on ground that is not `touchy`.
+- `Stride.stopsClear`: a landing only counts when one can come to a stop from it without a foot on anything `touchy`. `Navigator.keepOff` does the same for every tick on the ground, unless the way itself leads over it.
+  The trap course trod on something in 2 to 3 of 200 walks before that.
 - `Costs.PLUNGE`: from dry feet into deep water until one swims flat out, 14 ticks, read off the trail of `SwimGameTest`.
 - `outOfLava()` may not ask `fliesOut` again in the tick in which it has landed: that began a new flight, and the player stood there "flying" and on fire.
 
