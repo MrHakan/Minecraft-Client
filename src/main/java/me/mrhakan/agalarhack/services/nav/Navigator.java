@@ -581,6 +581,8 @@ public final class Navigator {
         LiveTerrain look = look();
         BlockPos start = mc.player.blockPosition(), dry = null;
         if (flies() && fliesOut(look, start)) return;
+        // Down again. Asked once more it would take off anew, tick after tick, and stand there on fire for as long as that burns.
+        if (!mc.player.isInLava() && (mc.player.onGround() || mc.player.isInWater())) return;
         if (shutsOff(look, start.above(2))) return;
         // Swimming takes two seconds for a block upwards and more than one to the side, and all that time the lava runs after whoever is in it. Up an
         // edge one is out of it in a few ticks. So that comes first, then flying, then an edge of one's own, and swimming only when nothing else is left.
