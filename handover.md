@@ -1,6 +1,15 @@
 # Agalar Hack — AI agent handover
 
-## CURRENT STATE — 2.8.01 (2026-12-31)
+## CURRENT STATE — 2.8.02 (2027-01-01)
+
+On top of 2.8.01, which the next section describes:
+
+- **Plots in a wood**: `GrindPlot.Terrain.hill` is the ground without the trees on it. `MAX_CUT` holds for that alone, and in `work` a tree counts for no more than a building is high, for `LevelTask` only clears the volume of the building.
+- **The same seed is not the same world.** The game grows trees a little differently every time: the spruce by the start of `NetherCampaignGameTest` is a block taller in one world of five. A test in generated country may not depend on a single tree.
+- **Trees in tests** need leaves with their `DISTANCE` set, or `RANDOM_TICK_SPEED` 0. With the default of 7 they wither at the first random tick, and `HouseRules` takes a trunk without a leaf on top for somebody's post.
+- To try something like that again and again, use a new client or world each time: `Buildings.grown` remembers what was a tree once.
+
+## 2.8.01 (2026-12-31)
 
 On top of 2.8.00, which the next section describes:
 

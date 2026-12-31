@@ -4,6 +4,11 @@ Releases are numbered **2.x.yy**: `x` is the major version and `yy` a two-digit 
 [Versioning](README.md#versioning)). Every version needs a section here before it can be merged; CI
 publishes the section as the GitHub release notes.
 
+## [2.8.02] - 2027-01-01
+
+- **AutoGrind builds in the woods.** One tall tree nearby was enough for it to say that there is no clear, level spot, and to wait for you. How tall a tree is does not matter any more: it only cuts what stands where the building goes, and that has not changed.
+  Hills are still not dug into further than eight blocks, and houses, lakes and cliffs still not at all.
+
 ## [2.8.01] - 2026-12-31
 
 - **AutoGrind uses the crafting table it makes.** Some way from its first table it used to make a second one, never put it down, carry it about and walk back to the first. Now it puts the new one down where it is.
