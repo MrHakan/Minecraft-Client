@@ -65,7 +65,7 @@ public final class Buildings {
         freshen();
         BlockState state = level.getBlockState(pos);
         if (!Navigator.isNatural(state) || kind(state) == What.LOG && holds(pos)) return false;
-        if (!cobbled(state)) return true;
+        if (!cobbled(state) || steps.test(pos)) return true;
         for (BlockPos above = pos.above(); above.getY() < pos.getY() + 32; above = above.above()) {
             BlockState there = level.getBlockState(above);
             if (!cobbled(there) && kind(there) != What.OPEN && kind(there) != What.LEAVES) return kind(there) != What.BUILT;
@@ -77,7 +77,7 @@ public final class Buildings {
     private static final int KEEPS = 100;
 
     private final Minecraft mc = Minecraft.getInstance();
-    private final Predicate<BlockPos> ours;
+    private final Predicate<BlockPos> ours, steps;
     private ClientLevel level;
     private long since;
     private What[] kinds = new What[0];
@@ -88,7 +88,10 @@ public final class Buildings {
     private final Map<Long, long[]> built = new HashMap<>();
 
     /** @param ours what the asker has put up themselves, which says nothing about who else is here */
-    public Buildings(Predicate<BlockPos> ours) { this.ours = ours; }
+    public Buildings(Predicate<BlockPos> ours) { this(ours, pos -> false); }
+
+    /** @param steps what the asker has put down only to get somewhere, and has no more use for */
+    public Buildings(Predicate<BlockPos> ours, Predicate<BlockPos> steps) { this.ours = ours; this.steps = steps; }
 
     /** Whether this block is somebody's, or may be. Only asked about logs, stone and other ground. */
     public boolean holds(BlockPos pos) {

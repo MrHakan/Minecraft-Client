@@ -55,7 +55,7 @@ final class Hands {
         this.tools = tools;
     }
 
-    void placed(java.util.function.Consumer<BlockPos> placed) { this.placed = placed; }
+    void placed(java.util.function.Consumer<BlockPos> placed) { this.placed = this.placed.andThen(placed); }
     void beginTick() { looking = false; }
     /** Whether to work the way a person does, or as quickly as the game allows. */
     void natural(boolean natural) { this.natural = natural; }

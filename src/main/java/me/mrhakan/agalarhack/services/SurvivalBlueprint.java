@@ -60,6 +60,15 @@ public final class SurvivalBlueprint {
         for (int y = 5; y >= 0; y--) for (int x = -1; x <= size; x++) for (int z = -2; z <= size; z++) cells.add(new Placement(x + offset, y, z, ""));
         return List.copyOf(cells);
     }
+    /** The same for the frame of the portal, its opening, and the row in front of and behind it that one gets in and out by. */
+    static List<Placement> portalClearance() { return cells(0, 3, 4, -1, 1); }
+    /** The same for the table and its shelves, with room to stand there, and with the way in. */
+    static List<Placement> enchantingClearance() { return cells(-ENCHANTING_REACH, ENCHANTING_REACH, 2, -ENCHANTING_REACH - 1, ENCHANTING_REACH); }
+    private static List<Placement> cells(int west, int east, int high, int north, int south) {
+        List<Placement> cells = new ArrayList<>();
+        for (int y = high; y >= 0; y--) for (int x = west; x <= east; x++) for (int z = north; z <= south; z++) cells.add(new Placement(x, y, z, ""));
+        return List.copyOf(cells);
+    }
     public static Map<String, Integer> materials(boolean expanded) {
         Map<String, Integer> result = new LinkedHashMap<>();
         for (Placement placement : house(expanded)) result.merge(placement.item(), 1, Integer::sum);

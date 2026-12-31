@@ -8,6 +8,10 @@ publishes the section as the GitHub release notes.
 
 - **AutoGrind builds in the woods.** One tall tree nearby was enough for it to say that there is no clear, level spot, and to wait for you. How tall a tree is does not matter any more: it only cuts what stands where the building goes, and that has not changed.
   Hills are still not dug into further than eight blocks, and houses, lakes and cliffs still not at all.
+- **It clears the whole place before it builds a portal or sets up the enchanting table**, as it does for a house. One block at a time, a tree in the frame of the portal made it stop with "Build plot occupied".
+- **It takes its own cobblestone away again.** A step it had put down to climb on looked like somebody's wall to it when a building was to go there, and it waited for you to clear that. What others have built it still leaves alone.
+- **It steps aside** when it stands with a shoulder in the place where a block is to go, instead of saying that it could not reach it.
+- After `.grind resume` it tries again to clear a block that was in the way, and does not only look whether it is gone.
 
 ## [2.8.01] - 2026-12-31
 

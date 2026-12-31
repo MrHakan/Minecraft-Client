@@ -245,6 +245,18 @@ public final class Navigator {
         return places != null ? places : Goal.touching(block.getX(), block.getY(), block.getZ());
     }
 
+    /** A step or two from a cell that is to be filled, with no part of the body in it any more. Null when there is no such place. */
+    public Goal clearOf(BlockPos cell) {
+        LiveTerrain look = look();
+        List<Goal> places = new ArrayList<>();
+        for (BlockPos feet : BlockPos.betweenClosed(cell.offset(-3, -2, -3), cell.offset(3, 2, 3))) {
+            int x = feet.getX(), y = feet.getY(), z = feet.getZ();
+            if (Math.max(Math.abs(x - cell.getX()), Math.abs(z - cell.getZ())) < 2 || RouteSearch.stand(look, x, y, z) < 0 || !Terrain.open(look.at(x, y + 1, z))) continue;
+            if (((look.at(x, y, z) | look.at(x, y + 1, z)) & (Terrain.WATER | Terrain.LAVA)) == 0) places.add(Goal.at(x, y, z));
+        }
+        return places.isEmpty() ? null : Goal.any(places);
+    }
+
     /** Right beside a trunk, on dry ground and with nothing in between, as somebody stands who is going to fell it. Null when there is no room. */
     Goal beside(BlockPos lowest) {
         LiveTerrain look = look();
