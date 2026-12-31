@@ -77,6 +77,25 @@ class LessonsTest {
         }
     }
 
+    /**
+     * Something comes in between, a monster or a step that did not work, when all of the way out of the bay and round to the goal is known, and it is thought out again
+     * from there. It used to forget the bay for that, and now and then went back in.
+     */
+    @Test void aCompleteWayIsALessonToo() {
+        Terrain bay = bay(90, 160, 60);
+        Goal goal = Goal.column(290, 0);
+        Lessons lessons = new Lessons();
+        RouteSearch out = new RouteSearch(bay, goal, DIG, 223, 1, 0, 0, lessons);
+        assertEquals(Status.FOUND, out.finish());
+        // Still in the bay, on the way to the mouth of it.
+        Route.Step halfway = out.route().steps().stream().filter(step -> step.x() < 98).findFirst().orElseThrow();
+        assertTrue(halfway.x() > 90 && Math.abs(halfway.z()) < 60, halfway.toString());
+        RouteSearch again = new RouteSearch(bay, goal, DIG, halfway.x(), halfway.y(), halfway.z(), 0, lessons);
+        assertEquals(Status.FOUND, again.finish());
+        assertTrue(again.expanded() < out.expanded() / 4, again.expanded() + " cells the second time, " + out.expanded() + " the first");
+        assertTrue(again.route().steps().stream().noneMatch(step -> step.x() > 120 && step.x() < 250 && Math.abs(step.z()) < 60), "went back in");
+    }
+
     /** Having a way of one's own is for open country. In a dead end it must not make for more looking about, or for a longer way out. */
     @Test void whimsCostNothingInABay() {
         for (int[] bay : new int[][] { { 80, 25 }, { 160, 60 } }) {

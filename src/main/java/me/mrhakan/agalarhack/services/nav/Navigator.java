@@ -1147,6 +1147,8 @@ public final class Navigator {
         // Before anything else: a run over level ground keeps to its line, whoever comes towards it.
         if (closerThanPlanned()) { replan(); return; }
         if (strides()) return;
+        // The end of a run is past the last step when what comes after that has not been thought out in time.
+        if (index >= steps.size()) { finish(steps.getLast()); return; }
         Step from = steps.get(index - 1), to = steps.get(index);
         if (lost(from, to)) { retry(null); return; }
         // Planned from memory, and not here again yet. Nobody walks into what has not been sent.

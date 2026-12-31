@@ -23,6 +23,13 @@ On top of 2.8.00, which the next section describes:
 - **There is no stepping aside in the air.** `sidestep` only works with the feet on the ground, so whoever is shot at does not hop (`Navigator.hops`). Before that a run that began with a hop met the arrow in the air, 2 times out of 8.
 - **`Whim`**: how far apart two journeys are, and what that costs, is measured with `-Dagalarhack.likeness=twice` on `LikenessGameTest`: four rounds against each other, 13 minutes. Two rounds, or the ticks of one leg, say nothing; three times that led to a wrong conclusion. The table is in the plan. On the level `Navigator.stretch` hands over to `Stride` only for whoever has whims; with **natural** off `onward` does it as before. Such a run hops wherever it may, which is why the mood for it is rarer there (`LIVELY_ON_ITS_LINE`): look at SPEED_CHANGE as well as HOP_SHARE after changing either. The less greedy the search the more the toll does, and the more cells it looks at; `RECKONED` is that balance. Prices that differ a little from cell to cell also make a greedy search find finished cells cheaper again and again: `RouteSearch.AGAIN` stops that. Without it a dead end took three times the cells and a third longer (`LessonsTest.whimsCostNothingInABay`).
 
+### Dead ends and the end of a run (2.8.01)
+
+- `RouteSearch.teach` runs for complete ways as well as for partial ones. A complete way that was interrupted used to leave no `Lessons`, so a search from the mouth of a bay had to fill it again, ran out of cells and
+  chose the far end of it (`LessonsTest.aCompleteWayIsALessonToo`). About 1 journey in 30 with interruptions, and `DeadEndGameTest` with four turns instead of two.
+- `strides()` may move `index` past the last step of an unfinished route. `follow()` has to look at it again before it reads the step.
+- `outOfLava()` may not ask `fliesOut` again in the tick in which it has landed: that began a new flight, and the player stood there "flying" and on fire.
+
 ### The HUD (2.8.01)
 
 - **Who is where on the HUD** is worked out anew in every frame. `GameHud.taken` lists what is not the client's (chat, effects, bosses, hotbar with offhand and attack indicator, the middle of the screen, and what the theme's HUD said to `HudDrawing.occupy` while it drew itself). `HudRoom` finds the places: `HUD_LAYOUT.place` for a widget (null: no room, do not draw it), `placeAnyway` for one that is worth more than what it covers, `placeList` for a list, which comes back shorter. `giveWay`, `offsetY`, `HudParts.lowerLeft` and `HudParts.bossesDown` are gone. All of that counts only for a widget at its default place (`moved`).

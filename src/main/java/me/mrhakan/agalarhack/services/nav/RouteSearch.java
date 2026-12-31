@@ -187,7 +187,8 @@ public final class RouteSearch {
         }
         Collections.reverse(steps);
         route = new Route(Straight.of(terrain, steps, rules.run()), result == Status.FOUND, spent[node]);
-        if (result == Status.PARTIAL && lessons != null) teach(node);
+        // Also when it is all of the way. Something comes in between, and from halfway out of a dead end it would have to be found out about all over again.
+        if (lessons != null) teach(node, result == Status.FOUND ? 0 : left[node]);
         status = result;
     }
 
@@ -215,8 +216,8 @@ public final class RouteSearch {
     }
 
     /** From everywhere that was looked at the way on is by where this stretch ends, so it is at least as far as from there and the way to it. */
-    private void teach(int end) {
-        double all = spent[end] + left[end];
+    private void teach(int end, double more) {
+        double all = spent[end] + more;
         for (int node = 0; node < count; node++) {
             if (slot[node] != NONE || node == end || all - spent[node] < left[node] + Lessons.WORTH) continue;
             lessons.learn(nx[node], ny[node], nz[node], all - spent[node]);
