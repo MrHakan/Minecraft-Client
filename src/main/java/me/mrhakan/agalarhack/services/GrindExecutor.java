@@ -246,6 +246,16 @@ public final class GrindExecutor {
 
         public int top(int x, int z) { return column(x, z)[0]; }
         public boolean solid(int x, int z) { return column(x, z)[1] != 0; }
+        public int hill(int x, int z) {
+            LevelChunk chunk = scanner.loadedChunk(x >> 4, z >> 4);
+            int y = top(x, z);
+            if (chunk == null || y == GrindPlot.UNKNOWN) return y;
+            for (int least = feetY + GrindPlot.SCAN_BOTTOM; y > least; y--) {
+                BlockState state = chunk.getBlockState(cursor.set(x, y, z));
+                if (!state.is(net.minecraft.tags.BlockTags.LOGS) && !state.is(net.minecraft.tags.BlockTags.LEAVES) && !(state.canBeReplaced() && state.getFluidState().isEmpty())) break;
+            }
+            return y;
+        }
         /** Nor is anything left standing on what somebody built, so the block under the floor counts as well. */
         public boolean diggable(int x, int z, int from) { return from - 1 >= depths.computeIfAbsent(BlockPos.asLong(x, 0, z), key -> depth(x, z)); }
 
@@ -254,7 +264,7 @@ public final class GrindExecutor {
             LevelChunk chunk = scanner.loadedChunk(x >> 4, z >> 4);
             int top = column(x, z)[0], y = top;
             if (chunk == null) return Integer.MAX_VALUE;
-            for (; y >= top - GrindPlot.MAX_CUT; y--) {
+            for (; y >= Math.min(top, hill(x, z)) - GrindPlot.MAX_CUT; y--) {
                 BlockState state = chunk.getBlockState(cursor.set(x, y, z));
                 if (!state.getFluidState().isEmpty() || !state.canBeReplaced() && !buildings.mayGo(cursor.immutable())) break;
             }

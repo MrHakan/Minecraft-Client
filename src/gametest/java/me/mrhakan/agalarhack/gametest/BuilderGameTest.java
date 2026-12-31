@@ -185,10 +185,10 @@ public final class BuilderGameTest implements FabricClientGameTest {
         return built("test-floor", plan, 3, new BlockPos(4, 0, 2), Rotation.NONE, 2500);
     }
 
-    /** As the game grows them, only that nobody waits for it. */
+    /** As the game grows them, only that nobody waits for it. Leaves that do not know how near their trunk is wither at once. */
     private static void tree(ServerPlayer player, BlockPos at) {
         for (int y = 3; y <= 6; y++) for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++)
-            if (Math.abs(x) + Math.abs(z) < (y < 5 ? 4 : 2)) player.level().setBlock(at.offset(x, y, z), Blocks.OAK_LEAVES.defaultBlockState(), 2 | 16);
+            if (Math.abs(x) + Math.abs(z) < (y < 5 ? 4 : 2)) player.level().setBlock(at.offset(x, y, z), Blocks.OAK_LEAVES.defaultBlockState().setValue(BlockStateProperties.DISTANCE, Math.max(1, Math.abs(x) + Math.abs(z))), 2 | 16);
         for (int y = 0; y < 6; y++) player.level().setBlock(at.above(y), Blocks.OAK_LOG.defaultBlockState(), 2 | 16);
     }
 

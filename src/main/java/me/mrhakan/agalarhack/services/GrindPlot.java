@@ -41,6 +41,8 @@ final class GrindPlot {
         int top(int x, int z);
         /** Whether that block can be built on: it is ground, and neither a fluid nor something somebody built. */
         boolean solid(int x, int z);
+        /** The highest y of those that is not part of a tree. */
+        default int hill(int x, int z) { return top(x, z); }
         /** Whether everything from this height up to the top may be dug away: ground and trees, not a building or a lake. */
         default boolean diggable(int x, int z, int from) { return false; }
     }
@@ -69,8 +71,13 @@ final class GrindPlot {
         return null;
     }
 
-    /** Most a column may be cut down or stand below the floor, and the most digging a plot may need, in blocks. */
+    /**
+     * Most a hill may be cut down or a column stand below the floor, and the most digging a plot may need, in blocks. A tree may be as tall as it likes: only what stands
+     * where the building goes is cut out of it. One spruce a block taller than usual was enough to find no plot in a wood.
+     */
     static final int MAX_CUT = 8, MAX_HOLLOW = 3, MAX_WORK = 260;
+    /** Nothing is built higher than this, the block it stands on not counted. */
+    private static final int TALLEST = 5;
 
     /**
      * The plot that needs the least digging, for ground where none is level: the hill inside it gets
@@ -100,10 +107,11 @@ final class GrindPlot {
         int work = 0, supported = 0;
         for (SurvivalBlueprint.Column column : footprint) {
             int cx = x + column.x(), cz = z + column.z(), top = terrain.top(cx, cz);
-            if (top == UNKNOWN || top - floor + 1 > MAX_CUT || floor - 1 - top > MAX_HOLLOW) return -1;
+            if (top == UNKNOWN || top - floor + 1 > MAX_CUT && terrain.hill(cx, cz) - floor + 1 > MAX_CUT || floor - 1 - top > MAX_HOLLOW) return -1;
             if (top >= floor ? !terrain.diggable(cx, cz, floor) : !terrain.solid(cx, cz)) return -1;
             if (top >= floor - 1) supported++;
-            work += top >= floor ? top - floor + 1 : 2 * (floor - 1 - top);
+            int high = top - floor + 1;
+            work += high > TALLEST ? Math.max(TALLEST, terrain.hill(cx, cz) - floor + 1) : high > 0 ? high : -2 * high;
         }
         // A floor has to start from something.
         return supported * 2 < footprint.size() || work > MAX_WORK ? -1 : work;

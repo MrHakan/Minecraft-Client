@@ -157,6 +157,25 @@ class GrindPlotTest {
         assertNull(GrindPlot.chooseRough(diggable(roof), IRON, 2, FEET, 0));
     }
 
+    /** In a wood every plot has a tree on it. How tall that is does not matter: only what stands where the building goes is cut out of it. */
+    @Test
+    void aTallTreeIsNoCliff() {
+        Field wood = new Field();
+        for (int x = -40; x <= 40; x++) for (int z = -40; z <= 40; z++) if (Math.floorMod(x, 4) == 0 && Math.floorMod(z, 4) == 0) wood.set(x, z, FEET + 9);
+        GrindPlot.Terrain trees = new GrindPlot.Terrain() {
+            public int top(int x, int z) { return wood.top(x, z); }
+            public int hill(int x, int z) { return FEET - 1; }
+            public boolean solid(int x, int z) { return true; }
+            public boolean diggable(int x, int z, int from) { return true; }
+        };
+        assertNull(GrindPlot.choose(trees, IRON, 2, FEET, 0));
+        GrindPlot.Plot plot = GrindPlot.chooseRough(trees, IRON, 2, FEET, 0);
+        assertNotNull(plot, "a tree ten high was taken for a cliff");
+        assertEquals(FEET, plot.y());
+        // The same as a hill is one.
+        assertNull(GrindPlot.chooseRough(diggable(wood), IRON, 2, FEET, 0));
+    }
+
     @Test
     void neitherALakeNorACliffIsDugAway() {
         Field lake = new Field();
