@@ -937,6 +937,7 @@ public final class Navigator {
         route = null;
         run = List.of();
         stride = null;
+        landing = null;
         waited = 0;
         state = State.SEARCHING;
     }
@@ -1319,11 +1320,15 @@ public final class Navigator {
     private boolean strides() {
         if (noRun > 0) noRun--;
         Vec3 at = mc.player.position();
+        if (mc.player.onGround() || mc.player.isInWater()) landing = null;
         if (ran < run.size() && ran > 0) {
             Stride.Tick was = run.get(ran - 1);
             boolean there = Math.abs(at.x - was.x()) + Math.abs(at.z - was.z()) < (mc.player.onGround() ? 0.1 : 0.6) && Math.abs(at.y - was.y()) < 0.1 && mc.player.onGround() == was.grounded();
             // Every landing is a place to think again, and so is every few ticks of running.
-            if (!there || was.grounded() && ran > 3) run = List.of();
+            if (!there || was.grounded() && ran > 3) {
+                if (!mc.player.onGround()) landing = run.stream().skip(ran).filter(Stride.Tick::grounded).findFirst().orElse(null);
+                run = List.of();
+            }
         }
         if (stride != null && mc.player.onGround() && runFrom < route.steps().size()) {
             int passed = runFrom + stride.passed(at.x, at.z);
@@ -1333,6 +1338,7 @@ public final class Navigator {
             run = List.of();
             ran = 0;
             stride = null;
+            if (landing != null && comesDown(landing)) return true;
             // Where it does not get on by running, it is done one step at a time.
             if (stepTicks > LONGEST_STEP) noRun = 40;
             if (noRun > 0 || !mc.player.onGround() || !preferences.sprint() || mc.player.isInWater() || mc.player.onClimbable() || mc.player.isShiftKeyDown() || mc.player.getFoodData().getFoodLevel() <= 6 || index >= route.steps().size()) return false;
@@ -1356,6 +1362,40 @@ public final class Navigator {
         face(next.aimX(), next.aimZ(), true);
         for (Key key : held(Stride.keys(body(now), hands.facing(), new double[] { next.aimX(), next.aimZ() }, next.jump(), next.ease()))) PlayerInputOverrides.hold(key);
         return true;
+    }
+
+    /** Where the jump was to come down that did not go as it was thought out, for as long as the player is in the air. */
+    private Stride.Tick landing;
+
+    /**
+     * One tick of steering the rest of such a jump to where it does no harm to come down, as near as possible to where it was meant to. The next step of the way may be behind by
+     * now, and to turn back for it in the air is how one comes down on the very thing one was jumping over. False when there is no such place.
+     */
+    private boolean comesDown(Stride.Tick there) {
+        face(there.aimX(), there.aimZ(), true);
+        Body from = body(now);
+        Body.Keys best = null;
+        double nearest = Double.MAX_VALUE;
+        for (int forward = -1; forward <= 1; forward++) for (int left = -1; left <= 1; left++) {
+            Body.Keys keys = new Body.Keys(hands.facing(), forward, left, false, false, forward > 0 && from.running);
+            Body body = from.copy();
+            for (int tick = 0; tick < 40 && !body.grounded; tick++) body.tick(keys);
+            double off = Math.hypot(body.x - there.x(), body.z - there.z());
+            if (off >= nearest || !body.grounded || body.hurt > from.hurt || body.wet || !bears(body)) continue;
+            nearest = off;
+            best = keys;
+        }
+        if (best == null) return false;
+        stepTicks++;
+        for (Key key : held(best)) PlayerInputOverrides.hold(key);
+        return true;
+    }
+
+    /** Whether somebody may stand there with the whole of their body, and not only with the middle of it. */
+    private boolean bears(Body body) {
+        int y = (int) Math.floor(body.y + 0.01);
+        for (int corner = 0; corner < 4; corner++) if (footing.touchy((int) Math.floor(body.x + ((corner & 1) == 0 ? -0.3 : 0.3)), y, (int) Math.floor(body.z + ((corner & 2) == 0 ? -0.3 : 0.3)))) return false;
+        return footing.welcome(body.footX, y, body.footZ) && footing.lands(body.footX, y, body.footZ);
     }
 
     /** What the ground beside the way is like for somebody who runs. */

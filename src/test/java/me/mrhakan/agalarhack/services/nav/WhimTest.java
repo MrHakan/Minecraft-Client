@@ -97,4 +97,31 @@ class WhimTest {
     private static double gap(List<Route.Step> one, List<Route.Step> other) {
         return one.stream().mapToDouble(step -> other.stream().mapToDouble(there -> Math.hypot(step.x() - there.x(), step.z() - there.z())).min().orElseThrow()).average().orElseThrow();
     }
+
+    /**
+     * A lake with rocks that come up to the top of it. Out of the water and in again costs 14 ticks every time, which went unnoticed, and whoever felt like that side
+     * of the lake went over up to four of them.
+     */
+    @Test void nobodyFeelsLikeClimbingEveryRockInALake() {
+        SplittableRandom random = new SplittableRandom(4);
+        int[][] high = new int[60][25];
+        for (int x = 5; x <= 54; x++) for (int z = 0; z < 25; z++) high[x][z] = random.nextInt(6) == 0 ? random.nextInt(1, 5) : 0;
+        Terrain lake = new Terrain() {
+            @Override public int at(int x, int y, int z) {
+                if (y > 0) return REPLACEABLE;
+                return Math.abs(z) <= 12 && x >= 5 && x <= 54 && y >= -3 + high[x][z + 12] ? WATER : FULL | KEEP;
+            }
+            @Override public double digTicks(int x, int y, int z) { return Costs.INFINITE; }
+        };
+        for (int journey = 0; journey < 60; journey++) {
+            RouteSearch search = new RouteSearch(lake, Goal.at(57, 1, 0), new RouteSearch.Rules(false, 0, 3, true), 0, 1, 0, 0).feeling(new Whim(journey * 7919L + 3));
+            assertEquals(RouteSearch.Status.FOUND, search.finish());
+            java.util.List<Route.Step> steps = search.route().steps();
+            int out = 0;
+            for (int i = 1; i < steps.size(); i++) if (wet(lake, steps.get(i - 1)) && !wet(lake, steps.get(i))) out++;
+            assertTrue(out <= 1, "journey " + journey + " came out of the water " + out + " times");
+        }
+    }
+
+    private static boolean wet(Terrain terrain, Route.Step step) { return (terrain.at(step.x(), step.y(), step.z()) & Terrain.WATER) != 0; }
 }

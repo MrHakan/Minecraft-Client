@@ -278,7 +278,7 @@ public final class RouteSearch {
                 double open = clear(tx, y + 1, tz) + (stand > 3 ? clear(tx, y + 2, tz) : 0);
                 if (water && open > 0) open = open * Costs.AFLOAT + Costs.STOP_SWIMMING;
                 int up = stand - h;
-                if (loose || up <= STEP) offer(water || (feet & WATER) != 0 ? Move.SWIM : Move.WALK, tx, y, tz, stand, pace(tx, y, tz, feet) + upstream(x, y, z, tx, tz) + open + doors, 0);
+                if (loose || up <= STEP) offer(water || (feet & WATER) != 0 ? Move.SWIM : Move.WALK, tx, y, tz, stand, pace(tx, y, tz, feet) + plunge(tx, y, tz) + upstream(x, y, z, tx, tz) + open + doors, 0);
                 else if (up <= JUMP) offer(Move.JUMP, tx, y, tz, stand, pace(tx, y, tz, feet) + jump(up) + open + headroom + doors, 0);
             } else if (h == 0 && !loose && open(feet) && searing(terrain.at(tx, y - 1, tz))) {
                 // Crouching, magma does nothing. It takes four times as long, so there has to be a reason to.
@@ -359,7 +359,7 @@ public final class RouteSearch {
         if (dig == Costs.INFINITE) return;
         int stand = dig > 0 ? floor(terrain.at(tx, y - 2, tz)) ? 0 : NONE : stand(tx, y - 1, tz);
         if (stand != NONE) {
-            offer(Move.DROP, tx, y - 1, tz, stand, pace(tx, y - 1, tz, terrain.at(tx, y - 1, tz) & WATER) + (through + dig == 0 ? Costs.down(1) : Costs.fall(1)) + through + dig, 0);
+            offer(Move.DROP, tx, y - 1, tz, stand, pace(tx, y - 1, tz, terrain.at(tx, y - 1, tz) & WATER) + plunge(tx, y - 1, tz) + (through + dig == 0 ? Costs.down(1) : Costs.fall(1)) + through + dig, 0);
             return;
         }
         if (dig == 0) fall(Move.DROP, x, y, z, h, tx, tz, y - 2, Costs.WALK + through);
@@ -381,7 +381,7 @@ public final class RouteSearch {
                 }
                 // Two blocks are run off like one. From higher up one goes to the edge and looks.
                 boolean runs = how == Move.DROP && cost == Costs.WALK && fallen <= 2 && price == 0 && (cell & (WATER | CLIMB)) == 0;
-                offer(how, tx, ty, tz, stand, runs ? pace(tx, ty, tz, cell) + Costs.down(fallen) : cost + Costs.fall(fallen) + 2 + price, 0, harm);
+                offer(how, tx, ty, tz, stand, runs ? pace(tx, ty, tz, cell) + Costs.down(fallen) : cost + Costs.fall(fallen) + 2 + price + plunge(tx, ty, tz), 0, harm);
                 return;
             }
             if (!open(cell)) return;
@@ -453,12 +453,12 @@ public final class RouteSearch {
             int stand = stand(tx, y, tz);
             if (stand != NONE) {
                 if (stand > 3 && !open(terrain.at(tx, y + 2, tz))) return;
-                if (stand - h <= STEP) offer((feet & WATER) != 0 ? Move.SWIM : Move.WALK, tx, y, tz, stand, pace(tx, y, tz, feet) * Costs.DIAGONAL + upstream(x, y, z, tx, tz) + corners, 0);
+                if (stand - h <= STEP) offer((feet & WATER) != 0 ? Move.SWIM : Move.WALK, tx, y, tz, stand, pace(tx, y, tz, feet) * Costs.DIAGONAL + plunge(tx, y, tz) + upstream(x, y, z, tx, tz) + corners, 0);
                 return;
             }
             if (open(feet)) {
                 int lower = hot ? NONE : stand(tx, y - 1, tz);
-                if (lower != NONE) offer(Move.DROP, tx, y - 1, tz, lower, pace(tx, y - 1, tz, terrain.at(tx, y - 1, tz) & WATER) * Costs.DIAGONAL + Costs.fall(1) + corners, 0);
+                if (lower != NONE) offer(Move.DROP, tx, y - 1, tz, lower, pace(tx, y - 1, tz, terrain.at(tx, y - 1, tz) & WATER) * Costs.DIAGONAL + plunge(tx, y - 1, tz) + Costs.fall(1) + corners, 0);
                 return;
             }
         }
@@ -550,6 +550,12 @@ public final class RouteSearch {
                 | terrain.at(x + 1, y - 1, z) | terrain.at(x - 1, y - 1, z) | terrain.at(x, y - 1, z + 1) | terrain.at(x, y - 1, z - 1);
         if ((around & LAVA) != 0) ticks += Costs.NEAR_LAVA;
         return ticks;
+    }
+
+    /** What it takes to get going in the water that somebody comes into with dry feet. Where they can wade they do, and lose nothing. */
+    private double plunge(int x, int y, int z) {
+        if ((terrain.at(x, y, z) & WATER) == 0 || (terrain.at(x, y - 1, z) & WATER) == 0 || rules.afloat() || (terrain.at(nx[from], ny[from], nz[from]) & WATER) != 0) return 0;
+        return Costs.PLUNGE;
     }
 
     /** Ticks lost to water running the other way, half of them in the cell left and half in the one swum to. */

@@ -29,6 +29,9 @@ On top of 2.8.00, which the next section describes:
   chose the far end of it (`LessonsTest.aCompleteWayIsALessonToo`). About 1 journey in 30 with interruptions, and `DeadEndGameTest` with four turns instead of two.
 - `strides()` may move `index` past the last step of an unfinished route. `follow()` has to look at it again before it reads the step.
 - `airway` counts a cell of lava as eight of air. Without that the way out led straight through the pool with the lava running along underneath: 25 to 46 ticks in it, now 5 or 6, and 20 at the most.
+- A run is let go of in mid-air when the body is not where it was thought out to be, in about one crossing of the trap course in four. `onward` then steered for the next step, which may be behind. `comesDown` tries
+  the nine ways to hold the keys and takes the one that lands nearest to where the run was to land, on ground that is not `touchy`.
+- `Costs.PLUNGE`: from dry feet into deep water until one swims flat out, 14 ticks, read off the trail of `SwimGameTest`.
 - `outOfLava()` may not ask `fliesOut` again in the tick in which it has landed: that began a new flight, and the player stood there "flying" and on fire.
 
 ### The HUD (2.8.01)

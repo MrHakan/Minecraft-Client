@@ -31,6 +31,8 @@ final class Costs {
     static final double UNDERWATER = 14;
     /** Straight up and down in water, with the key for jumping or sneaking held: 0.14 and 0.18 blocks a tick. */
     static final double SWIM_UP = 7.2, SWIM_DOWN = 5.6;
+    /** From running into deep water until one swims flat out: under first, up again and then on. Measured, 14 to 15 ticks behind somebody who swims already. */
+    static final double PLUNGE = 14;
     /** Stopping to dig while swimming, and beginning to swim again. With no ground under one's feet, digging takes five times as long. */
     static final double STOP_SWIMMING = 22, AFLOAT = 5;
     /**

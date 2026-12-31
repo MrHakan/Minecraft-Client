@@ -52,6 +52,8 @@ publishes the section as the GitHub release notes.
 
 ### On the way
 - **It does not go back into a dead end it has got out of.** When something came in between on the way out, a monster or a step that did not work, it now and then forgot all about it and went in once more.
+- **It does not turn back in the air.** When a jump did not go quite as it was thought out, it pulled back to a step it had passed already, and now and then came down on the pressure plate it was jumping over. It steers for the nearest harmless place now.
+- **It swims round the rocks in a lake** instead of climbing over each of them: coming into deep water costs most of a second every time, and it did not know that.
 - **A journey no longer ends with "something went wrong"** when the player runs faster than the next stretch is thought out, which happened on slow computers.
 - **It says when there is no way.** To the inside of a closed house, the numbers of a furnace or a place high up in the air, `.goto` built towers and dug about for ever. Now it knows at once when a place is shut in, and gives up when it gets no nearer.
 - **`.fly` does not come down in lava or in the void.** It remembers the last place it could have landed, turns round before the rockets are too few to get back there, and stays inside the border of the world. A pause no longer counts as time in the air.
