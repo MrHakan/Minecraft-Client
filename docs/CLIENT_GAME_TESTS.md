@@ -205,7 +205,7 @@ nothing here exercises the network paths a busy multiplayer server produces.
 export JAVA_HOME=/path/to/jdk-25
 ./tools/smoke-client.sh            # game tests + mixin verification, as CI runs it
 ./gradlew runClientGameTest        # just the game tests
-SMOKE_GROUP=travel ./tools/smoke-client.sh   # one group of them: client, modules, travel, grind, life, work or world
+SMOKE_GROUP=travel ./tools/smoke-client.sh   # one group of them: client, modules, travel, far, grind, life, work or world
 ```
 
 Headless machines need `xvfb`, EGL (`libegl1 libegl-mesa0`) and Mesa's software rasteriser; `tools/smoke-client.sh` sets the
