@@ -164,5 +164,6 @@ More of them, with their stories, are in `handover.md`.
 | `CHANGELOG.md` | Players | What has changed for them; it becomes the release notes |
 
 - Pictures are in `docs/showcase/`, taken in the running game, each with an alternative text in the README. Never pass a drawing or a mock-up off as a screenshot.
+- The recordings (`.webp`) are single screenshots, one every few ticks, out of a client game test in a scratch copy with a mixin on `Camera.alignWithEntity` that follows the player. The speed written in the corner has to be the true one. Keep each below 4 MB.
 - Take the pictures of the menu and the HUD again when they change: `InterfaceTourGameTest` with `-Dagalarhack.tour.country=true`. They show the version number.
 - When a command, a file in `config/` or a requirement changes, `docs/COMMANDS.md`, `docs/GUIDE.md` and the README change in the same pull request.

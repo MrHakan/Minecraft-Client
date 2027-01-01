@@ -23,6 +23,8 @@ The quickest way in is its screen: **AutoGrind** in the menu, or `.gui` and then
 campaigns and every item it can get, says what each would take on top of what you carry, and shows the
 plan with the step it is on while it works.
 
+![Six steps: wood, stone tools, food, coal, a furnace, and iron from head to foot](showcase/autogrind.jpg)
+
 ![The AutoGrind page of the menu, with the three campaigns and the items it can get](showcase/menu-autogrind.jpg)
 
 | Command | Result |

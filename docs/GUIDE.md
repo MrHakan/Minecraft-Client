@@ -114,6 +114,8 @@ It cannot use boats, minecarts, trapdoors or pistons, and it does not fight.
 
 ### Flying
 
+![A player glides above the clouds towards the evening sun](showcase/flight.jpg)
+
 With an elytra and rockets in your pack, a journey of more than `flyFrom` blocks is flown. The flight is
 worked out beforehand with the game's own flying physics and again every tick on the way, so it turns
 before a mountain rather than at it. It needs open sky within a few steps to take off, carries on to a

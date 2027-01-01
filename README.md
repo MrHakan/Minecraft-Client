@@ -12,7 +12,7 @@
 
 <img src="docs/showcase/themes-hud.jpg" alt="The same cherry grove four times, with the HUD of REDACTED, ELDEN RING, FALLOUT and CYBERPUNK 2077">
 
-<sub>One place, four themes. Every picture on this page was taken in the game.</sub>
+<sub>One place, four themes. Every picture and recording on this page was taken in the game.</sub>
 
 </div>
 
@@ -51,16 +51,24 @@ Type `.goto 1200 -340` into the chat. It climbs, swims, digs, bridges and opens 
 
 With an elytra and rockets in your pack, it flies when it is far.
 
-![A player glides above the clouds towards the evening sun](docs/showcase/flight.jpg)
+![A player takes off from a meadow, glides over the hills and lands on a cherry tree](docs/showcase/flight.webp)
+
+Water does not stop it. And if it falls into lava, it flies out before it burns.
+
+| Across a lake | Out of the lava |
+| --- | --- |
+| ![A player swims across a lake and walks ashore on the far side](docs/showcase/swim.webp) | ![A bridge in the Nether breaks, the player falls into the lava and flies to the nearest rock](docs/showcase/lava.webp) |
+
+<sub>Flying out of lava works in your own worlds. On servers it stays off until you allow it, because they may kick for flying.</sub>
 
 [More about getting around](docs/GUIDE.md#getting-around)
 
 ## It plays the early game for you
 
 Type `.grind survival iron` and take your hands off the keyboard. **AutoGrind** finds wood, food and ore, makes everything up
-to a full set of iron, and builds a house. It can go on to diamond and Netherite.
+to a full set of iron, and builds a house. It can go on to diamond and Netherite. This is how it begins, at four times the speed:
 
-![Six steps: wood, stone tools, food, coal, a furnace, and iron from head to foot](docs/showcase/autogrind.jpg)
+![AutoGrind fells a tree, makes its first tools, digs for stone, hunts and finds coal](docs/showcase/autogrind.webp)
 
 [More about AutoGrind](docs/AUTOGRIND.md)
 
@@ -76,7 +84,7 @@ Put a schematic into the `schematics` folder, type `.build` and its name, and th
 
 Type `.farm`. It harvests, plants again and puts what it gets into the chest beside the field.
 
-![A player at work in a field of carrots, wheat and potatoes](docs/showcase/farm.jpg)
+![A player harvests and replants a whole field, and then opens the chest beside it](docs/showcase/farm.webp)
 
 It also trades with villagers and fills your pack from your chests. [All commands](docs/COMMANDS.md)
 
