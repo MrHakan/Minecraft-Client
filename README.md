@@ -8,6 +8,7 @@
 104 modules, one tidy menu and themes that dress the whole game. For Minecraft 26.4.1.
 
 [![Download](https://img.shields.io/github/v/release/MrHakan/Minecraft-Client?style=for-the-badge&label=Download&logo=github&color=2ea44f)](https://github.com/MrHakan/Minecraft-Client/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/MrHakan/Minecraft-Client/total?style=for-the-badge&logo=github&color=e94b4b)](https://github.com/MrHakan/Minecraft-Client/releases)
 
 <img src="docs/showcase/themes-hud.jpg" alt="The same cherry grove four times, with the HUD of REDACTED, ELDEN RING, FALLOUT and CYBERPUNK 2077">
 
