@@ -113,6 +113,7 @@ public final class GrindExecutor {
         navigator.keep(this::protectedBlock);
         harvester.leave(pos -> protectedBlock(pos) || harvester.owns(OWNER) && somebodys(pos));
         navigator.promised(this::promised);
+        navigator.placed(pos -> { if (navigator.owns(OWNER) && client.level != null) steps.computeIfAbsent(client.level.dimension(), ignored -> new java.util.HashSet<>()).add(pos.immutable()); });
         this.client = client;
         this.inventory = inventory;
         this.scanner = scanner;
@@ -205,7 +206,7 @@ public final class GrindExecutor {
             BlockPos plot = choosePlot(tier, fallback);
             survivalBase = plot != null ? plot : fallback; homeWorld = client.level;
             provisionalBase = plot == null;
-            if (newWorld) storage.clear();
+            if (newWorld) { storage.clear(); steps.clear(); }
             reached.clear();
             if (plot == null) {
                 plotProblem = "No clear, level spot within " + GrindPlot.SEARCH_RADIUS + " blocks for the "
@@ -246,6 +247,16 @@ public final class GrindExecutor {
 
         public int top(int x, int z) { return column(x, z)[0]; }
         public boolean solid(int x, int z) { return column(x, z)[1] != 0; }
+        public int hill(int x, int z) {
+            LevelChunk chunk = scanner.loadedChunk(x >> 4, z >> 4);
+            int y = top(x, z);
+            if (chunk == null || y == GrindPlot.UNKNOWN) return y;
+            for (int least = feetY + GrindPlot.SCAN_BOTTOM; y > least; y--) {
+                BlockState state = chunk.getBlockState(cursor.set(x, y, z));
+                if (!state.is(net.minecraft.tags.BlockTags.LOGS) && !state.is(net.minecraft.tags.BlockTags.LEAVES) && !(state.canBeReplaced() && state.getFluidState().isEmpty())) break;
+            }
+            return y;
+        }
         /** Nor is anything left standing on what somebody built, so the block under the floor counts as well. */
         public boolean diggable(int x, int z, int from) { return from - 1 >= depths.computeIfAbsent(BlockPos.asLong(x, 0, z), key -> depth(x, z)); }
 
@@ -254,7 +265,7 @@ public final class GrindExecutor {
             LevelChunk chunk = scanner.loadedChunk(x >> 4, z >> 4);
             int top = column(x, z)[0], y = top;
             if (chunk == null) return Integer.MAX_VALUE;
-            for (; y >= top - GrindPlot.MAX_CUT; y--) {
+            for (; y >= Math.min(top, hill(x, z)) - GrindPlot.MAX_CUT; y--) {
                 BlockState state = chunk.getBlockState(cursor.set(x, y, z));
                 if (!state.getFluidState().isEmpty() || !state.canBeReplaced() && !buildings.mayGo(cursor.immutable())) break;
             }
@@ -625,7 +636,7 @@ public final class GrindExecutor {
         return wasActive;
     }
 
-    public void reset() { stop(); survivalBase = null; provisionalBase = false; homeWorld = null; reached.clear(); storage.clear(); protectedBlocks.clear(); stations.outOfReach.clear(); }
+    public void reset() { stop(); survivalBase = null; provisionalBase = false; homeWorld = null; reached.clear(); storage.clear(); protectedBlocks.clear(); steps.clear(); stations.outOfReach.clear(); }
     public boolean running() { return runner.running() || revival.active(); }
     boolean runnerActive() { return runner.running() || runner.state() == TaskRunner.State.NEEDS_MOVEMENT; }
     ClientLevel ownerLevel() { return ownerLevel; }
@@ -812,7 +823,10 @@ public final class GrindExecutor {
         BlockState state = client.level.getBlockState(pos);
         return (isSource(GrindBook.LOG, state) || isSource(GrindBook.COBBLESTONE, state)) && buildings.holds(pos);
     }
-    final Buildings buildings = new Buildings(this::protectedBlock);
+    /** What it has put down to climb or walk on. Cobblestone of its own looked like somebody's wall to it afterwards, and where a building was to go it waited for the player to clear that away. */
+    private final Map<net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level>, Set<BlockPos>> steps = new HashMap<>();
+    private boolean ownStep(BlockPos pos) { return client.level != null && steps.getOrDefault(client.level.dimension(), Set.of()).contains(pos); }
+    final Buildings buildings = new Buildings(this::protectedBlock, this::ownStep);
 
     static String coordinates(BlockPos pos) {
         return pos == null ? "unknown" : pos.getX() + " " + pos.getY() + " " + pos.getZ();

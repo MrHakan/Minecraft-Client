@@ -85,7 +85,7 @@ final class SurvivalTasks {
                 case PORTAL -> tasks.add(atHome(new PortalTask(grind, portal())));
                 case NETHER -> tasks.add(new DimensionTask(true));
                 case OVERWORLD -> tasks.add(new DimensionTask(false));
-                case ENCHANT -> { tasks.add(atHome(new EnchantTask(grind, enchanting()))); tasks.add(new EquipTask(grind)); }
+                case ENCHANT -> { if (!grind.reached.contains(goal)) tasks.add(atHome(new LevelTask(grind, enchanting(), SurvivalBlueprint.enchantingClearance()))); tasks.add(atHome(new EnchantTask(grind, enchanting()))); tasks.add(new EquipTask(grind)); }
             }
             if (left.get(index).count() == 0) {
                 needless.set(first, tasks.size());
@@ -575,7 +575,8 @@ final class SurvivalTasks {
             for (var cell : volume) {
                 BlockPos pos = origin.offset(cell.x(), cell.y(), cell.z());
                 var state = g.client.level.getBlockState(pos);
-                if (g.loaded(pos) && !state.canBeReplaced() && !g.protectedBlock(pos) && g.buildings.mayGo(pos)) found.add(pos);
+                // The frame of a portal is as natural as the ground, as far as its kind can tell.
+                if (g.loaded(pos) && !state.canBeReplaced() && !state.is(Blocks.OBSIDIAN) && !state.is(Blocks.NETHER_PORTAL) && !g.protectedBlock(pos) && g.buildings.mayGo(pos)) found.add(pos);
             }
             return found;
         }
@@ -911,10 +912,12 @@ final class SurvivalTasks {
                 return true;
             }
             if (!there.canBeReplaced()) {
+                // Asked to go on, it tries again and does not only look whether it is gone.
+                cleared = 0;
                 blocked = "Build plot occupied at " + GrindExecutor.coordinates(pos) + "; clear it, then .grind resume."; return true;
             }
             if (g.client.player.getBoundingBox().intersects(new net.minecraft.world.phys.AABB(pos))) {
-                if (!g.travel.moveNear(pos)) blocked = g.travel.movementProblem("Step out of placement at " + GrindExecutor.coordinates(pos) + "."); return true;
+                if (!g.travel.stepOutOf(pos)) blocked = g.travel.movementProblem("Step out of placement at " + GrindExecutor.coordinates(pos) + "."); return true;
             }
             BlockHitResult hit = placementHit();
             if (hit == null) { if (!g.travel.moveNear(pos)) blocked = g.travel.movementProblem("Move to a visible solid support beside " + GrindExecutor.coordinates(pos) + "."); return true; }
@@ -1219,14 +1222,16 @@ final class SurvivalTasks {
     }
 
     static final class PortalTask implements TaskRunner.Task {
-        final GrindExecutor g; final BlockPos origin; final BuildTask build; final LightTask light;
+        final GrindExecutor g; final BlockPos origin; final LevelTask level; final BuildTask build; final LightTask light;
         int rounds; String blocked; boolean clearing;
-        PortalTask(GrindExecutor g, BlockPos origin) { this.g = g; this.origin = origin; light = new LightTask(g, origin.offset(1, 0, 0)); build = new BuildTask(g, origin, SurvivalBlueprint.portal(), "Nether portal"); }
-        public String name() { return build.satisfied() ? "light Nether portal" : "build Nether portal " + build.index + "/" + build.blueprint.size(); }
+        PortalTask(GrindExecutor g, BlockPos origin) { this.g = g; this.origin = origin; level = new LevelTask(g, origin, SurvivalBlueprint.portalClearance()); light = new LightTask(g, origin.offset(1, 0, 0)); build = new BuildTask(g, origin, SurvivalBlueprint.portal(), "Nether portal"); }
+        public String name() { return build.satisfied() ? "light Nether portal" : !level.satisfied() ? level.name() : "build Nether portal " + build.index + "/" + build.blueprint.size(); }
         public boolean satisfied() { return g.client.level.getBlockState(origin.offset(1, 1, 0)).is(Blocks.NETHER_PORTAL); }
         public int budgetTicks() { return 60_000; }
         public boolean tick() {
             blocked = null;
+            // All of it first. One block at a time, the lower half of a trunk hides the upper one, and that was given up after three tries.
+            if (!build.satisfied() && !level.satisfied()) { boolean result = level.tick(); blocked = level.blockedReason(); return result; }
             if (!build.satisfied()) { boolean result = build.tick(); blocked = build.blockedReason(); return result; }
             // One leaf in the opening is enough for it never to light.
             List<BlockPos> inside = new ArrayList<>();
@@ -1246,7 +1251,7 @@ final class SurvivalTasks {
             return true;
         }
         public String blockedReason() { return blocked; }
-        public void cancel() { build.cancel(); light.cancel(); }
+        public void cancel() { level.cancel(); build.cancel(); light.cancel(); }
     }
 
     /** Lights a portal whose frame stands, from the block at its bottom. A creeper or a ghast puts one out, and leaves the frame. */

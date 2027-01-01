@@ -44,6 +44,17 @@ final class GrindTravel {
         });
     }
 
+    /**
+     * Out of a cell that something is to be put into. Near it one is already, so {@link #moveNear} does nothing for somebody who stands in the next one with a shoulder in
+     * this one.
+     */
+    boolean stepOutOf(BlockPos cell) {
+        return travel(cell, 0, () -> {
+            Goal clear = g.navigator.clearOf(cell);
+            return clear != null ? clear : g.navigator.within(cell, tries);
+        });
+    }
+
     /** To where a table or a chest can be used from without swimming. False as well when there is no such place. */
     boolean moveToUse(BlockPos station) {
         if (!g.loaded(station)) return moveNear(station);

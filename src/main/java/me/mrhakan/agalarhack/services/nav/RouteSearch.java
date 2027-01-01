@@ -171,11 +171,25 @@ public final class RouteSearch {
         if (heaped == 0) { end(edge ? partial() : NONE, edge ? Status.PARTIAL : Status.UNREACHABLE); return; }
         int node = pop();
         if (goal.reached(nx[node], ny[node], nz[node])) { end(node, Status.FOUND); return; }
-        if (++expanded > MAX_EXPANDED) { enqueue(node); end(lessons == null ? partial() : onward(), Status.PARTIAL); return; }
+        if (++expanded > MAX_EXPANDED && lessons != null && lessons.recall()) { again(); return; }
+        if (expanded > MAX_EXPANDED) { enqueue(node); end(lessons == null ? partial() : onward(), Status.PARTIAL); return; }
         from = node;
         boolean atEdge = expand(nx[node], ny[node], nz[node], rise[node]);
         edge |= atEdge;
         if (atEdge && far(node)) end(node, Status.PARTIAL);
+    }
+
+    /** From the beginning, because there is more known now than there was. */
+    private void again() {
+        double breath = held[0];
+        int x = nx[0], y = ny[0], z = nz[0], h = rise[0];
+        count = heaped = expanded = 0;
+        edge = false;
+        from = NONE;
+        Arrays.fill(table, NONE);
+        Arrays.fill(bestScore, Double.POSITIVE_INFINITY);
+        offer(Move.START, x, y, z, h, 0, 0);
+        held[0] = (float) breath;
     }
 
     private void end(int node, Status result) {
@@ -187,8 +201,10 @@ public final class RouteSearch {
         }
         Collections.reverse(steps);
         route = new Route(Straight.of(terrain, steps, rules.run()), result == Status.FOUND, spent[node]);
-        // Also when it is all of the way. Something comes in between, and from halfway out of a dead end it would have to be found out about all over again.
-        if (lessons != null) teach(node, result == Status.FOUND ? 0 : left[node]);
+        if (lessons != null && result == Status.PARTIAL) teach(lessons, node, left[node]);
+        // All of the way is known. Something may come in between, and from halfway out of a dead end it would have to be found out about all over again. A search in a hurry may
+        // find a way that is longer than it has to be by as much as its greed, and that much is no lesson.
+        if (lessons != null && result == Status.FOUND) teach(lessons.kept(), node, spent[node] / greed - spent[node]);
         status = result;
     }
 
@@ -216,7 +232,7 @@ public final class RouteSearch {
     }
 
     /** From everywhere that was looked at the way on is by where this stretch ends, so it is at least as far as from there and the way to it. */
-    private void teach(int end, double more) {
+    private void teach(Lessons lessons, int end, double more) {
         double all = spent[end] + more;
         for (int node = 0; node < count; node++) {
             if (slot[node] != NONE || node == end || all - spent[node] < left[node] + Lessons.WORTH) continue;

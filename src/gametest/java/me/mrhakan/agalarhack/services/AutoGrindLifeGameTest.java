@@ -97,6 +97,11 @@ public class AutoGrindLifeGameTest implements FabricClientGameTest {
         check("puts what it makes on top of more of the same", this::stacks);
         check("clears the plot and nothing somebody built", this::clears);
         check("builds where grass grows", this::buildsInGrass);
+        check("builds a portal where a tree stands", () -> portalInATree(2, 1));
+        check("builds a portal where a tree stands on its corner", () -> portalInATree(0, 2));
+        check("builds a portal where a tree with a bare foot stands", () -> portalInATree(2, 2));
+        check("steps out of the way of what it builds", this::inItsOwnWay);
+        check("builds where it has climbed on cobblestone of its own", this::ownSteps);
         check("takes no roof for a building plot", this::underARoof);
         check("takes no paved yard for a building plot", this::pavedYard);
         check("keeps its plot once it has built on it", this::keepsItsPlot);
@@ -167,10 +172,11 @@ public class AutoGrindLifeGameTest implements FabricClientGameTest {
         return !fought[0] ? "never noticed it was being attacked" : left > 0 ? "finished with the husk still alive" : null;
     }
 
+    /** With enough to do that it cannot be over before the first arrow hits. Six blocks are dug in seven seconds, and an archer that misses for as long as that is rightly left alone. */
     private String archer() {
-        stone(6);
+        stone(8);
         give(new ItemStack(Items.STONE_PICKAXE), new ItemStack(Items.STONE_SWORD), new ItemStack(Items.COOKED_BEEF, 8));
-        run("cobblestone", 6);
+        run("cobblestone", 24);
         context.waitTicks(10);
         onServer(player -> {
             Mob skeleton = EntityTypes.SKELETON.spawn(player.level(), base.offset(0, 0, -10), EntitySpawnReason.COMMAND);
@@ -1050,6 +1056,65 @@ public class AutoGrindLifeGameTest implements FabricClientGameTest {
         return laid == floor.size() ? null : laid + " of " + floor.size() + " blocks, " + runner.state() + " " + runner.blockedReason();
     }
 
+    /**
+     * The trunk goes up through the frame, thick with leaves. Taken away one block at a time, what is left hides the one that is next, and it used to give that up at the top.
+     *
+     * @param trunk  which block of the frame it stands on, from the west
+     * @param lowest how far up its leaves begin
+     */
+    private String portalInATree(int trunk, int lowest) {
+        BlockPos plot = base.offset(4, 0, 4);
+        context.runOnClient(client -> grind.reset());
+        give(new ItemStack(Items.OBSIDIAN, 14), new ItemStack(Items.FLINT_AND_STEEL), new ItemStack(Items.DIAMOND_AXE), new ItemStack(Items.DIAMOND_PICKAXE), new ItemStack(Items.COBBLESTONE, 32));
+        onServer(player -> {
+            for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) for (int y = 1; y <= 9; y++) if (y >= lowest && Math.abs(x) + Math.abs(z) <= 3) put(plot.offset(trunk + x, y, z), Blocks.SPRUCE_LEAVES);
+            for (int y = 0; y <= 8; y++) put(plot.offset(trunk, y, 0), Blocks.SPRUCE_LOG);
+        });
+        context.waitTicks(10);
+        TaskRunner runner = new TaskRunner();
+        context.runOnClient(client -> { grind.autoTravel(true); runner.start(List.of(new SurvivalTasks.PortalTask(grind, plot))); });
+        for (int tick = 0; tick < 3000 && runner.running(); tick++) { context.runOnClient(client -> runner.tick()); context.waitTick(); }
+        boolean lit = world.getServer().computeOnServer(server -> level().getBlockState(plot.offset(1, 1, 0)).is(Blocks.NETHER_PORTAL));
+        // What it has built it never takes down again, and the next scene is played in the same place.
+        context.runOnClient(client -> grind.reset());
+        // Out again before anybody walks into it.
+        onServer(player -> { for (int x = 0; x <= 3; x++) for (int y = 0; y <= 4; y++) put(plot.offset(x, y, 0), Blocks.AIR); });
+        context.waitTicks(5);
+        return lit ? null : "no portal, " + runner.state() + " " + runner.blockedReason();
+    }
+
+    /** In the next cell, as near to the middle of it as a journey there ends, and still with a shoulder in the one where the block goes. */
+    private String inItsOwnWay() {
+        BlockPos cell = base.offset(5, 0, 0);
+        context.runOnClient(client -> grind.reset());
+        give(new ItemStack(Items.OAK_PLANKS, 8));
+        onServer(player -> player.teleportTo(cell.getX() + 1.27, cell.getY(), cell.getZ() + 0.5));
+        context.waitTicks(5);
+        TaskRunner runner = new TaskRunner();
+        context.runOnClient(client -> { grind.autoTravel(true); runner.start(List.of(new SurvivalTasks.PlaceTask(grind, cell, "planks"))); });
+        for (int tick = 0; tick < 400 && runner.running(); tick++) { context.runOnClient(client -> runner.tick()); context.waitTick(); }
+        return world.getServer().computeOnServer(server -> level().getBlockState(cell).is(Blocks.OAK_PLANKS)) ? null : runner.state() + " " + runner.blockedReason();
+    }
+
+    /** It gets up somewhere on cobblestone, and then one of those blocks is where the building goes. Somebody else's stays where it is: see {@link #clears}. */
+    private String ownSteps() {
+        BlockPos up = base.offset(5, 3, 0);
+        give(new ItemStack(Items.COBBLESTONE, 16), new ItemStack(Items.OAK_PLANKS, 8), new ItemStack(Items.STONE_PICKAXE));
+        context.waitTicks(5);
+        var navigator = context.computeOnClient(client -> ClientServices.require(me.mrhakan.agalarhack.services.nav.Navigator.class));
+        context.runOnClient(client -> navigator.go(GrindExecutor.OWNER, me.mrhakan.agalarhack.services.nav.Goal.at(up.getX(), up.getY(), up.getZ())));
+        for (int tick = 0; tick < 400 && context.computeOnClient(client -> navigator.active()); tick++) context.waitTick();
+        BlockPos step = world.getServer().computeOnServer(server -> {
+            for (BlockPos pos : BlockPos.betweenClosed(base.offset(-2, 1, -4), base.offset(9, 2, 4))) if (level().getBlockState(pos).is(Blocks.COBBLESTONE)) return pos.immutable();
+            return null;
+        });
+        if (step == null) return "did not climb on anything, which proves nothing";
+        TaskRunner runner = new TaskRunner();
+        context.runOnClient(client -> { grind.autoTravel(true); runner.start(List.of(new SurvivalTasks.PlaceTask(grind, step, "planks"))); });
+        for (int tick = 0; tick < 900 && runner.running(); tick++) { context.runOnClient(client -> runner.tick()); context.waitTick(); }
+        return world.getServer().computeOnServer(server -> level().getBlockState(step).is(Blocks.OAK_PLANKS)) ? null : "left " + step.subtract(base).toShortString() + " as it was, " + runner.state() + " " + runner.blockedReason();
+    }
+
     /** Stone standing about on all sides, so that nothing on the ground is level, and one large flat roof over the player. */
     private String underARoof() {
         onServer(player -> {
@@ -1586,9 +1651,7 @@ public class AutoGrindLifeGameTest implements FabricClientGameTest {
         context.runOnClient(client -> { grind.stop(); client.gui.setScreen(null); });
         onServer(player -> {
             ServerLevel level = player.level();
-            List<Entity> present = new ArrayList<>();
-            level.getAllEntities().forEach(present::add);
-            for (Entity entity : present) if (!(entity instanceof ServerPlayer)) entity.discard();
+            empty(level);
             for (BlockPos pos : BlockPos.betweenClosed(base.offset(-10, 0, -10), base.offset(16, 9, 16))) if (!level.getBlockState(pos).isAir()) put(pos, Blocks.AIR);
             for (BlockPos pos : BlockPos.betweenClosed(base.offset(-10, -3, -10), base.offset(16, -1, 16))) put(pos, pos.getY() == base.getY() - 1 ? Blocks.GRASS_BLOCK : Blocks.DIRT);
             player.setGameMode(GameType.SURVIVAL);
@@ -1603,6 +1666,22 @@ public class AutoGrindLifeGameTest implements FabricClientGameTest {
         });
         world.getConnection().waitForClientboundPackets();
         context.waitTicks(6);
+        // Whoever died came back somewhere else, and a monster that was here had gone with its chunk by then. It is back a moment after the player is, and hits them in the next scene.
+        for (int tick = 0; tick < 200 && !world.getServer().computeOnServer(server -> settled()); tick++) context.waitTick();
+        onServer(player -> empty(player.level()));
+        context.waitTicks(2);
+    }
+
+    /** Whether everything that lives round here is there. */
+    private boolean settled() {
+        for (int x = -16; x <= 16; x += 16) for (int z = -16; z <= 16; z += 16) if (!level().areEntitiesLoaded(net.minecraft.world.level.ChunkPos.containing(base.offset(x, 0, z)).pack())) return false;
+        return true;
+    }
+
+    private static void empty(ServerLevel level) {
+        List<Entity> present = new ArrayList<>();
+        level.getAllEntities().forEach(present::add);
+        for (Entity entity : present) if (!(entity instanceof ServerPlayer)) entity.discard();
     }
 
     private void onServer(java.util.function.Consumer<ServerPlayer> action) { world.getServer().runOnServer(server -> action.accept(serverPlayer())); }

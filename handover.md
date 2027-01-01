@@ -1,6 +1,25 @@
 # Agalar Hack — AI agent handover
 
-## CURRENT STATE — 2.8.01 (2026-12-31)
+## CURRENT STATE — 2.8.02 (2027-01-01)
+
+On top of 2.8.01, which the next section describes:
+
+- **Plots in a wood**: `GrindPlot.Terrain.hill` is the ground without the trees on it. `MAX_CUT` holds for that alone, and in `work` a tree counts for no more than a building is high, for `LevelTask` only clears the volume of the building.
+- **`PortalTask` and `ENCHANT` have a `LevelTask` of their own** now. `PlaceTask` clears its one cell and gives that up after three tries, which is not enough where something hides that cell.
+- **`GrindExecutor.steps`**: what the navigator puts down on AutoGrind's journeys. `Buildings.mayGo` lets that go although it is cobbled. `Navigator.placed` takes any number of listeners now, the builder being one.
+- **Lessons from complete ways are kept apart** (`Lessons.kept`) and only reckoned with by a search that has run out of cells (`recall`, `RouteSearch.again`). 2.8.01 used them at once, and as they came. A greedy search finds ways up to
+  1.4 times too long, so learned again with every interruption they grew (65% longer ways through caves when interrupted every few steps); now they are divided by `greed`. And they only say of what has been looked at how far it
+  is: the next search runs into the rock beside the way, out of cells, and takes half a way that ends in a cave below. Journeys home from the bastion of 1,100 to 1,800 ticks took 2,650 to 9,100.
+  Neither shows in `LessonsTest` alone: play `NetherCampaignGameTest` with `-Dagalarhack.nether=bastion` and count the ticks of "return to Overworld".
+- **`awayFromBanks`**: a horizontal collision in water lifts the player by 0.3, which ends swimming. 7 of 42 trips round the canal had one or two of those at the corners, 1 of 26 now.
+- **`GrindTravel.stepOutOf`**, and not `moveNear`, for whoever stands in the way of a block: near it they are already.
+- `AutoGrindLifeGameTest.reset` empties the place twice. After a scene in which the player dies its monsters are gone with their chunk at first, and back once the player is: a husk hit the next scene's player now and then.
+- Scenes that build something begin and end with `grind.reset()`, or the next one in the same place finds protected cells.
+- **The same seed is not the same world.** The game grows trees a little differently every time: the spruce by the start of `NetherCampaignGameTest` is a block taller in one world of five. A test in generated country may not depend on a single tree.
+- **Trees in tests** need leaves with their `DISTANCE` set, or `RANDOM_TICK_SPEED` 0. With the default of 7 they wither at the first random tick, and `HouseRules` takes a trunk without a leaf on top for somebody's post.
+- To try something like that again and again, use a new client or world each time: `Buildings.grown` remembers what was a tree once.
+
+## 2.8.01 (2026-12-31)
 
 On top of 2.8.00, which the next section describes:
 
