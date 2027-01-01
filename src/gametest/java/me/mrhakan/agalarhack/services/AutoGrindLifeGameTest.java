@@ -971,10 +971,12 @@ public class AutoGrindLifeGameTest implements FabricClientGameTest {
         return end != null ? end : count(Items.COBBLESTONE) >= 62 ? null : "said it was done with " + count(Items.COBBLESTONE);
     }
 
-    /** Room for oak and none for birch, and birch is all that grows here. */
+    /** Room for oak and none for birch, and birch is all that grows here. With an axe: by hand the trees alone take 970 to 1,200 ticks, which is all the time there is. */
     private String otherWood() {
         onServer(player -> { for (int x = 0; x < 3; x++) tree(base.offset(2 * x, 0, 4), Blocks.BIRCH_LOG, Blocks.BIRCH_LEAVES, 6); });
         crammed(new ItemStack(Items.OAK_LOG, 32));
+        onServer(player -> { player.getInventory().setItem(1, new ItemStack(Items.STONE_AXE)); player.inventoryMenu.broadcastChanges(); });
+        context.waitTicks(3);
         run("log", 48);
         for (int tick = 0; tick < 1200 && context.computeOnClient(client -> grind.running()); tick++) context.waitTick();
         String reason = context.computeOnClient(client -> grind.blockedReason());
