@@ -172,10 +172,11 @@ public class AutoGrindLifeGameTest implements FabricClientGameTest {
         return !fought[0] ? "never noticed it was being attacked" : left > 0 ? "finished with the husk still alive" : null;
     }
 
+    /** With enough to do that it cannot be over before the first arrow hits. Six blocks are dug in seven seconds, and an archer that misses for as long as that is rightly left alone. */
     private String archer() {
-        stone(6);
+        stone(8);
         give(new ItemStack(Items.STONE_PICKAXE), new ItemStack(Items.STONE_SWORD), new ItemStack(Items.COOKED_BEEF, 8));
-        run("cobblestone", 6);
+        run("cobblestone", 24);
         context.waitTicks(10);
         onServer(player -> {
             Mob skeleton = EntityTypes.SKELETON.spawn(player.level(), base.offset(0, 0, -10), EntitySpawnReason.COMMAND);

@@ -7,8 +7,10 @@ On top of 2.8.01, which the next section describes:
 - **Plots in a wood**: `GrindPlot.Terrain.hill` is the ground without the trees on it. `MAX_CUT` holds for that alone, and in `work` a tree counts for no more than a building is high, for `LevelTask` only clears the volume of the building.
 - **`PortalTask` and `ENCHANT` have a `LevelTask` of their own** now. `PlaceTask` clears its one cell and gives that up after three tries, which is not enough where something hides that cell.
 - **`GrindExecutor.steps`**: what the navigator puts down on AutoGrind's journeys. `Buildings.mayGo` lets that go although it is cobbled. `Navigator.placed` takes any number of listeners now, the builder being one.
-- **Lessons from complete ways are divided by `greed`** (`RouteSearch.end`). What a greedy search finds is up to that much longer than it has to be, and learned as it was it grew with every interruption: 65% longer
-  ways through caves when interrupted every few steps, and three Nether journeys in a row with 2,900 to 9,100 ticks for a way home of 1,100 to 1,800. To be tried with many interruptions, not with a few.
+- **Lessons from complete ways are kept apart** (`Lessons.kept`) and only reckoned with by a search that has run out of cells (`recall`, `RouteSearch.again`). 2.8.01 used them at once, and as they came. A greedy search finds ways up to
+  1.4 times too long, so learned again with every interruption they grew (65% longer ways through caves when interrupted every few steps); now they are divided by `greed`. And they only say of what has been looked at how far it
+  is: the next search runs into the rock beside the way, out of cells, and takes half a way that ends in a cave below. Journeys home from the bastion of 1,100 to 1,800 ticks took 2,650 to 9,100.
+  Neither shows in `LessonsTest` alone: play `NetherCampaignGameTest` with `-Dagalarhack.nether=bastion` and count the ticks of "return to Overworld".
 - **`awayFromBanks`**: a horizontal collision in water lifts the player by 0.3, which ends swimming. 7 of 42 trips round the canal had one or two of those at the corners, 1 of 26 now.
 - **`GrindTravel.stepOutOf`**, and not `moveNear`, for whoever stands in the way of a block: near it they are already.
 - `AutoGrindLifeGameTest.reset` empties the place twice. After a scene in which the player dies its monsters are gone with their chunk at first, and back once the player is: a husk hit the next scene's player now and then.

@@ -15,6 +15,24 @@ final class Lessons {
     /** About 24 MB. A journey that finds out more than that starts afresh, which costs it time and nothing else. */
     private static final int MOST = 1 << 20;
 
+    /**
+     * What a way that was known all the way to the goal has taught. Not reckoned with as long as it goes without: it says only of what has been looked at how far it is, which
+     * sends a search into everything that has not, and through the rock beside the way. A journey through the Nether that was interrupted once went looking for its way in
+     * the caves below. But a search that does not get anywhere is most likely in a dead end, and then it is time to remember that.
+     */
+    private Lessons kept;
+
+    Lessons kept() { return kept == null ? kept = new Lessons() : kept; }
+
+    /** Reckons with what has been kept from now on. False when there is nothing. */
+    boolean recall() {
+        if (kept == null || kept.count == 0) return false;
+        Lessons more = kept;
+        kept = null;
+        for (int i = 0; i < more.keys.length; i++) if (more.keys[i] != 0) learn(more.keys[i], more.ticks[i]);
+        return true;
+    }
+
     private long[] keys = new long[1024];
     private float[] ticks = new float[1024];
     private int count;
@@ -22,10 +40,11 @@ final class Lessons {
     /** Ticks still to go from a cell at the least, or 0 when nothing has been learned about it. */
     double at(int x, int y, int z) { return count == 0 ? 0 : ticks[place(key(x, y, z))]; }
 
-    void learn(int x, int y, int z, double left) {
+    void learn(int x, int y, int z, double left) { learn(key(x, y, z), left); }
+
+    private void learn(long key, double left) {
         if (count >= MOST) forget();
         if (count * 2 >= keys.length) grow();
-        long key = key(x, y, z);
         int at = place(key);
         if (keys[at] == 0) { keys[at] = key; count++; }
         ticks[at] = Math.max(ticks[at], (float) left);
@@ -34,6 +53,7 @@ final class Lessons {
     int count() { return count; }
 
     void forget() {
+        kept = null;
         if (count == 0) return;
         keys = new long[1024];
         ticks = new float[1024];
