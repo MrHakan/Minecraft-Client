@@ -156,7 +156,7 @@ A style can dress the world as well as the interface, and all four game styles d
 - **`ColumnPlan`** stacks the panels nobody has moved. `PANELS` keeps its name in the file; the menu says columns.
 - **HUD**: `Module.showsItself()` keeps widgets out of the list of modules. `HudLayoutManager.giveWay` lets a widget move out of another's way until a player has placed it; a skin that
   has something in the lower left corner says so with `HudParts.lowerLeft()`.
-- The pictures of the menu and the HUD in docs/showcase come from `InterfaceTourGameTest` with `-Dagalarhack.tour.country=true`.
+- The pictures of the menu and the HUD in docs/showcase come from `InterfaceTourGameTest` with `-Dagalarhack.tour.country=true`. Look at them again with every release that changes either: they show the version number.
 - `-PgameTests=` and `SMOKE_GROUP` take names of single tests as well as groups.
 
 ## 2.6.01 (2026-12-27)

@@ -23,6 +23,8 @@ The quickest way in is its screen: **AutoGrind** in the menu, or `.gui` and then
 campaigns and every item it can get, says what each would take on top of what you carry, and shows the
 plan with the step it is on while it works.
 
+![The AutoGrind page of the menu, with the three campaigns and the items it can get](showcase/menu-autogrind.jpg)
+
 | Command | Result |
 | --- | --- |
 | `.grind survival iron` | Bare hands → wood/stone tools → food → iron tools and full armor, shield, bucket, torches → 5×5 starter house and surplus chest. |

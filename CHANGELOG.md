@@ -1,7 +1,7 @@
 # Changelog
 
 Releases are numbered **2.x.yy**: `x` is the major version and `yy` a two-digit minor update (see
-[Versioning](README.md#versioning)). Every version needs a section here before it can be merged; CI
+[Version numbers](docs/GUIDE.md#version-numbers)). Every version needs a section here before it can be merged; CI
 publishes the section as the GitHub release notes.
 
 ## [2.8.02] - 2027-01-01
