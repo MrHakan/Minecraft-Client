@@ -1700,7 +1700,8 @@ public final class Navigator {
         if (!mc.player.isInWater()) return;
         if (!under || y < to.y() + 0.1) PlayerInputOverrides.hold(Key.JUMP);
         // Sneaking slows down whoever swims, and against running water that is backwards. Sinking does it too.
-        else if (y > to.y() + 0.6 && push() == Vec3.ZERO) PlayerInputOverrides.hold(Key.SNEAK);
+        // Nor with something underfoot still: the edge of a shelf holds back whoever ducks on it.
+        else if (y > to.y() + 0.6 && push() == Vec3.ZERO && !mc.player.onGround()) PlayerInputOverrides.hold(Key.SNEAK);
     }
 
     /**
@@ -1807,9 +1808,9 @@ public final class Navigator {
         float yaw = push() == Vec3.ZERO ? Hands.yaw(dx - aside * dz, dz + aside * dx) : heading(dx, dz);
         hands.look(yaw, (float) Math.clamp(-Math.toDegrees(Math.atan2(height - at.y, 1.5)), -40, 40), 4, Math.abs(hands.turn(yaw)) > 40 ? Gaze.Pace.BRISK : Gaze.Pace.CALM);
         if (!mc.player.isSwimming()) {
-            // Down until the eyes are under and it has begun.
+            // Down until the eyes are under and it has begun. On the edge of a shelf under the water it is off it first: whoever ducks there is held back, as on any edge, and stands still.
             press(yaw, true);
-            PlayerInputOverrides.hold(Key.SNEAK);
+            if (!mc.player.onGround()) PlayerInputOverrides.hold(Key.SNEAK);
             return;
         }
         kick(offBanks ? awayFromBanks(yaw) : yaw);
@@ -1993,7 +1994,8 @@ public final class Navigator {
         // It may have run in since the way was planned.
         if (RouteSearch.holdsBack(now, x, y, z, Terrain.LAVA)) { retry(route.steps().get(Math.min(index, route.steps().size() - 1))); return false; }
         BlockPos pos = new BlockPos(x, y, z);
-        if (mc.player.isInWater()) PlayerInputOverrides.hold(Key.JUMP);
+        // To stay up. Where one can stand with the head out it only got in the way: nobody digs at more than a fifth of the speed with no ground under the feet.
+        if (mc.player.isInWater() && deep()) PlayerInputOverrides.hold(Key.JUMP);
         if (hands.dig(pos, now) == Hands.Dig.BLOCKED) {
             // Not from here. A step back to the middle of the last cell is where the plan expected to dig from.
             Step from = route.steps().get(index - 1);

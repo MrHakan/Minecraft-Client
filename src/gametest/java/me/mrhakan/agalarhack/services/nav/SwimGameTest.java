@@ -82,6 +82,10 @@ public final class SwimGameTest implements FabricClientGameTest {
         course("crosses water two deep", 330, () -> basin(5, 54, 2), 57, 1, 0);
         course("crosses a river", 105, () -> basin(6, 13, 4), 18, 1, 0);
         course("wades through water one deep", 330, () -> basin(5, 24, 1), 28, 1, 0);
+        // Whoever ducks at the edge of a shelf to get the eyes under water is held back by it, and stands there.
+        course("steps off a shelf one deep", 240, () -> { basin(5, 34, 5); box(5, -4, -WIDTH, 7, -1, WIDTH, Blocks.STONE); }, 37, 1, 0);
+        course("steps off a shelf one deep aslant", 240, () -> { basin(5, 34, 5); box(5, -4, -WIDTH, 6, -1, WIDTH, Blocks.STONE); }, 37, 1, 7);
+        course("crosses a lake with a shelf in the middle", 230, () -> { basin(5, 34, 5); box(16, -4, -WIDTH, 18, -1, WIDTH, Blocks.STONE); }, 37, 1, 0);
         course("crosses a lake full of kelp and seagrass", 330, () -> {
             basin(5, 54, 5);
             var chance = new java.util.SplittableRandom(3);
@@ -123,6 +127,8 @@ public final class SwimGameTest implements FabricClientGameTest {
         }, 57, 1, 0);
         course("goes under a bridge as low as the water", 330, () -> { basin(5, 54, 5); box(25, 1, -WIDTH, 30, 4, WIDTH, Blocks.BEDROCK); }, 57, 1, 0);
         course("fetches something from the bottom", 220, () -> basin(5, 40, 9), 30, -8, 0);
+        with(modules -> modules.getModule("Pathfinder").settings.setSetting("sprint", false), modules -> modules.getModule("Pathfinder").settings.setSetting("sprint", true),
+                () -> course("fetches something from below a shelf without running", 110, () -> { basin(5, 20, 6); box(5, -5, -WIDTH, 7, -1, WIDTH, Blocks.STONE); }, 9, -5, 0));
         // It holds the key for jumping in water, and beginning to swim takes going down.
         with(modules -> modules.getModule("AutoSwim").setToggled(true, false), modules -> modules.getModule("AutoSwim").setToggled(false, false),
                 () -> course("crosses a lake with AutoSwim on", 330, () -> basin(5, 54, 5), 57, 1, 0));

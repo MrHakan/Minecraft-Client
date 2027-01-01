@@ -4,6 +4,15 @@ Releases are numbered **2.x.yy**: `x` is the major version and `yy` a two-digit 
 [Version numbers](docs/GUIDE.md#version-numbers)). Every version needs a section here before it can be merged; CI
 publishes the section as the GitHub release notes.
 
+## [2.8.03] - 2027-01-01
+
+- **It no longer stands still where the water gets deep.** To begin swimming one has to duck under, and on the edge of a shelf under the water the game holds back whoever ducks. It stood there for two to five seconds before it thought of another way.
+  Now it steps off first. The same went for going down to the bottom from there: 245 ticks, and 74 now.
+- **AutoGrind uses the table it has just put down.** At the bottom of a shaft it puts table and furnace into the wall, and there only their lower half is to be seen. It went by the middle, took them for out of sight, left them there and went to
+  make others. Now whatever can be seen of a block will do.
+- **It stands still while it digs in shallow water.** It kept jumping to stay afloat with the water up to its knees, and without ground under the feet one digs at a fifth of the speed. Out of a shaft with water running in it takes 280 to 350 ticks
+  where it took 950 to 1,200.
+
 ## [2.8.02] - 2027-01-01
 
 - **AutoGrind builds in the woods.** One tall tree nearby was enough for it to say that there is no clear, level spot, and to wait for you. How tall a tree is does not matter any more: it only cuts what stands where the building goes, and that has not changed.

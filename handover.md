@@ -1,6 +1,17 @@
 # Agalar Hack — AI agent handover
 
-## CURRENT STATE — 2.8.02 (2027-01-01)
+## CURRENT STATE — 2.8.03 (2027-01-01)
+
+Three things that came to light when `.goto` and AutoGrind were filmed for the README, on top of 2.8.02:
+
+- **Never hold `SNEAK` on the ground in water** (`ply`, `swim`). `Player.maybeBackOffFromEdge` knows nothing of water, so whoever ducks on an edge below it stays there until `Navigator` gives the step up. The courses with a shelf in `SwimGameTest`
+  have it; all the others began with a bank, from where one jumps in.
+- **In sight is what shows any point of itself** (`GrindReach.pointOn`, out of `Navigator.visible`). From one block away the middle of a block in a niche one high is hidden by 0.06, depending on where in the cell one stands. That was why a table was
+  left standing "now and then". `hitTarget`, `aimAt` and `aimedAt` go by the same point.
+- **`Navigator.clear` only keeps afloat where it is `deep()`**. In water one deep it jumped while digging, at a fifth of the speed.
+- **Film it.** A camera that follows the player shows at once what no test had asked for. How is in README-forAI.md, under documentation style.
+
+## 2.8.02 (2027-01-01)
 
 On top of 2.8.01, which the next section describes:
 
