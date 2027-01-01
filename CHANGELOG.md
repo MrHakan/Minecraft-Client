@@ -11,6 +11,9 @@ publishes the section as the GitHub release notes.
 - **It clears the whole place before it builds a portal or sets up the enchanting table**, as it does for a house. One block at a time, a tree in the frame of the portal made it stop with "Build plot occupied".
 - **It takes its own cobblestone away again.** A step it had put down to climb on looked like somebody's wall to it when a building was to go there, and it waited for you to clear that. What others have built it still leaves alone.
 - **It steps aside** when it stands with a shoulder in the place where a block is to go, instead of saying that it could not reach it.
+- **No more wandering about next to the goal.** Since 2.8.01 a journey that was interrupted often, as in the Nether, learned a little too much every time: that what is near the goal is far away. The way back to the portal could take
+  five times as long as it has to.
+- **It does not brush the far bank when it swims round a corner.** The game lifts a swimmer out of the water there, and beginning to swim again takes most of a second.
 - After `.grind resume` it tries again to clear a block that was in the way, and does not only look whether it is gone.
 
 ## [2.8.01] - 2026-12-31

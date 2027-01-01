@@ -96,6 +96,46 @@ class LessonsTest {
         assertTrue(again.route().steps().stream().noneMatch(step -> step.x() > 120 && step.x() < 250 && Math.abs(step.z()) < 60), "went back in");
     }
 
+    /**
+     * Through rough country with something coming in between every few steps, as it does in the Nether. A hurried search finds a way that is a little longer than it has to be, and
+     * taken for the truth that much was learned again every time, until the ground next to the goal looked further away than anywhere else. Through caves that made it two thirds longer.
+     */
+    @Test void learningTheSameWayAgainMakesItNoLonger() {
+        double with = 0, without = 0;
+        for (int seed = 1; seed <= 4; seed++) {
+            Terrain country = rough(seed);
+            for (boolean learns : new boolean[] { true, false }) {
+                var chance = new java.util.SplittableRandom(seed);
+                Lessons lessons = learns ? new Lessons() : null;
+                int x = 5, y = 1, z = 30;
+                double ticks = 0;
+                for (boolean there = false; !there; ) {
+                    RouteSearch search = new RouteSearch(country, Goal.at(75, 1, 30), RouteSearch.Rules.WALK_ONLY, x, y, z, 0, lessons);
+                    assertEquals(Status.FOUND, search.finish());
+                    java.util.List<Route.Step> steps = search.route().steps();
+                    int stop = Math.min(steps.size() - 1, chance.nextInt(1, 5));
+                    for (int i = 1; i <= stop; i++) ticks += steps.get(i).cost();
+                    there = stop == steps.size() - 1;
+                    x = steps.get(stop).x(); y = steps.get(stop).y(); z = steps.get(stop).z();
+                    assertTrue(ticks < 20_000, "never got there");
+                }
+                if (learns) with += ticks; else without += ticks;
+            }
+        }
+        assertTrue(with < without * 1.01, with + " ticks with what was learned, " + without + " without");
+    }
+
+    /** A plain full of boulders, thick enough for no straight way to be there, and for many that are nearly as good as each other. */
+    private static Terrain rough(long seed) {
+        var chance = new java.util.SplittableRandom(seed);
+        boolean[][] rock = new boolean[81][61];
+        for (int x = 0; x <= 80; x++) for (int z = 0; z <= 60; z++) rock[x][z] = x == 0 || z == 0 || x == 80 || z == 60 || chance.nextInt(100) < 30 && Math.hypot(x - 5, z - 30) > 2 && Math.hypot(x - 75, z - 30) > 2;
+        return new Terrain() {
+            @Override public int at(int x, int y, int z) { return y <= 0 || y <= 3 && (x < 0 || z < 0 || x > 80 || z > 60 || rock[x][z]) ? FULL | KEEP : REPLACEABLE; }
+            @Override public double digTicks(int x, int y, int z) { return Costs.INFINITE; }
+        };
+    }
+
     /** Having a way of one's own is for open country. In a dead end it must not make for more looking about, or for a longer way out. */
     @Test void whimsCostNothingInABay() {
         for (int[] bay : new int[][] { { 80, 25 }, { 160, 60 } }) {

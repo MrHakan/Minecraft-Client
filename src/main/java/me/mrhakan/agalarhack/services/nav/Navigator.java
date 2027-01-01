@@ -1717,9 +1717,11 @@ public final class Navigator {
         cutsAcross = aim != null;
         // Straight up or down there is nothing to lie down for.
         if (aim == null && to.x() == from.x() && to.z() == from.z()) return false;
+        offBanks = true;
         if (aim != null) ply(aim.x() + 0.5, level(aim), aim.z() + 0.5);
         else if (!shoulders(from, to)) ply(to.x() + 0.5, level(to), to.z() + 0.5);
         else if (swims) trim(level(to));
+        offBanks = false;
         return true;
     }
 
@@ -1810,9 +1812,26 @@ public final class Navigator {
             PlayerInputOverrides.hold(Key.SNEAK);
             return;
         }
-        kick(yaw);
+        kick(offBanks ? awayFromBanks(yaw) : yaw);
         trim(height);
     }
+    private boolean offBanks;
+
+    /**
+     * The same way, but for a bank the swimmer is about to touch. To help whoever wants to get out there the game lifts them up against it, and out of the water that is the end of the
+     * swimming: to begin again costs 14 ticks. It took no more than brushing the far side of a corner.
+     */
+    private float awayFromBanks(float yaw) {
+        Vec3 at = mc.player.position(), motion = mc.player.getDeltaMovement();
+        double east = -Math.sin(Math.toRadians(yaw)), south = Math.cos(Math.toRadians(yaw));
+        int y = Mth.floor(at.y + 0.01), x = Mth.floor(at.x), z = Mth.floor(at.z);
+        int beyond = Mth.floor(at.x + Math.signum(motion.x) * 0.3 + motion.x * SOON), past = Mth.floor(at.z + Math.signum(motion.z) * 0.3 + motion.z * SOON);
+        if (beyond != x && !Terrain.open(now.at(beyond, y, z))) east -= Math.signum(motion.x) * 0.8;
+        if (past != z && !Terrain.open(now.at(x, y, past))) south -= Math.signum(motion.z) * 0.8;
+        return Math.hypot(east, south) < 0.1 ? yaw : Hands.yaw(east, south);
+    }
+    /** In so many ticks a swimmer gets rid of what speed there is to the side. */
+    private static final int SOON = 4;
 
     /** Presses the keys for a direction. Without the one for forward, a swimmer stops swimming, unless the one for sneaking is down. */
     private void kick(float yaw) {

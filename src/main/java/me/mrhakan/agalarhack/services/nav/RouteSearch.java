@@ -187,8 +187,10 @@ public final class RouteSearch {
         }
         Collections.reverse(steps);
         route = new Route(Straight.of(terrain, steps, rules.run()), result == Status.FOUND, spent[node]);
-        // Also when it is all of the way. Something comes in between, and from halfway out of a dead end it would have to be found out about all over again.
-        if (lessons != null) teach(node, result == Status.FOUND ? 0 : left[node]);
+        // Also when it is all of the way. Something comes in between, and from halfway out of a dead end it would have to be found out about all over again. A search in a
+        // hurry may find a way that is longer than it has to be by as much as its greed, and that much is no lesson: learned again with every interruption it made what
+        // is next to the goal look further and further away, and the player went round about it.
+        if (lessons != null) teach(node, result == Status.FOUND ? spent[node] / greed - spent[node] : left[node]);
         status = result;
     }
 
