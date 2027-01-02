@@ -797,7 +797,10 @@ public class AutoGrindLifeGameTest implements FabricClientGameTest {
         give(new ItemStack(Items.WOODEN_PICKAXE), new ItemStack(Items.CRAFTING_TABLE), new ItemStack(Items.STICK, 2), new ItemStack(Items.COBBLESTONE, 10), new ItemStack(Items.DIRT, 5));
         context.waitTicks(40);
         run("stone_pickaxe", 1);
-        return finish(wet ? 600 : 250, () -> true);
+        String end = finish(wet ? 600 : 250, () -> true);
+        // It would go on protecting its table, and whatever the next scene puts in the same place.
+        context.runOnClient(client -> grind.reset());
+        return end;
     }
 
     private String atTheEdge() {
