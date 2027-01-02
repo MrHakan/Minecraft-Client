@@ -47,9 +47,20 @@ final class GrindReach {
         return g.client.player.getEyePosition().distanceToSqr(Vec3.atCenterOf(pos)) <= GrindExecutor.MAX_REACH * GrindExecutor.MAX_REACH;
     }
 
+    /**
+     * Where to look at a block: its middle, or if that is hidden whatever else of it can be seen. A table in the wall of a shaft, one block away, has its middle
+     * behind the edge of the wall by a hair. Going by that alone it was out of sight, and AutoGrind left the table it had just put there and made another.
+     */
+    private Vec3 pointOn(BlockPos pos) {
+        Vec3 seen = g.navigator.visible(pos);
+        return seen != null ? seen : Vec3.atCenterOf(pos);
+    }
+
+    /** What the player would touch of a block, or null when nothing of it is to be seen. */
     BlockHitResult hitTarget(BlockPos pos) {
-        Vec3 from = g.client.player.getEyePosition();
-        Vec3 to = Vec3.atCenterOf(pos);
+        Vec3 from = g.client.player.getEyePosition(), point = pointOn(pos);
+        // A little further, or a point on the surface is lost to rounding.
+        Vec3 to = point.add(point.subtract(from).normalize().scale(0.05));
         var hit = g.client.level.clip(new ClipContext(from, to, ClipContext.Block.OUTLINE,
                 ClipContext.Fluid.NONE, g.client.player));
         return hit instanceof BlockHitResult blockHit && blockHit.getBlockPos().equals(pos) ? blockHit : null;
@@ -66,7 +77,7 @@ final class GrindReach {
     }
 
     void aimAt(BlockPos pos) {
-        aimAt(Vec3.atCenterOf(pos));
+        aimAt(pointOn(pos));
     }
 
     void aimAt(Vec3 target) { aimAt(target, Gaze.Pace.CALM); }
@@ -87,7 +98,7 @@ final class GrindReach {
     }
 
     boolean aimedAt(BlockPos pos) {
-        return aimedAt(Vec3.atCenterOf(pos));
+        return aimedAt(pointOn(pos));
     }
 
     boolean aimedAt(Vec3 target) {

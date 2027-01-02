@@ -92,6 +92,8 @@ public class AutoGrindLifeGameTest implements FabricClientGameTest {
         check("goes back to a table close by rather than making another", this::tableCloseBy);
         check("eats in front of a furnace without opening it", this::eatsAtTheFurnace);
         check("puts a table down without standing in its way", this::atTheEdge);
+        check("uses the table it has put into the wall of a shaft", () -> shaftTable(false));
+        check("makes its table with water running into the shaft", () -> shaftTable(true));
         check("puts back what was left on the cursor", this::strandedCursor);
         check("gets out of the water to heal", this::drowning);
         check("puts what it makes on top of more of the same", this::stacks);
@@ -776,6 +778,31 @@ public class AutoGrindLifeGameTest implements FabricClientGameTest {
     }
 
     /** At the edge of a block the player takes up some of the next one as well, and nothing can be put there. */
+    /**
+     * At the bottom of a shaft one wide, as after digging for stone. From there no more than the lower half of a table in the wall is to be seen. Counted as out of sight,
+     * it was left there, and another was made somewhere else: 2,400 ticks and not done, where it takes 85. With water to the knees it used to jump all the while it dug
+     * its way out, and dig at a fifth of the speed for that: 950 to 1,200, and 280 to 350 on its feet.
+     */
+    private String shaftTable(boolean wet) {
+        BlockPos down = base.offset(8, 0, 8);
+        onServer(player -> {
+            for (BlockPos pos : BlockPos.betweenClosed(down.offset(-5, -1, -5), down.offset(5, 6, 5))) put(pos, Blocks.STONE);
+            for (int y = 0; y <= 6; y++) put(down.above(y), Blocks.AIR);
+            if (wet) {
+                for (int x = 2; x <= 4; x++) put(down.offset(x, 0, 0), Blocks.WATER);
+                level().setBlockAndUpdate(down.east(), Blocks.WATER.defaultBlockState());
+            }
+            player.teleportTo(down.getX() + 0.5, down.getY(), down.getZ() + 0.5);
+        });
+        give(new ItemStack(Items.WOODEN_PICKAXE), new ItemStack(Items.CRAFTING_TABLE), new ItemStack(Items.STICK, 2), new ItemStack(Items.COBBLESTONE, 10), new ItemStack(Items.DIRT, 5));
+        context.waitTicks(40);
+        run("stone_pickaxe", 1);
+        String end = finish(wet ? 600 : 250, () -> true);
+        // It would go on protecting its table, and whatever the next scene puts in the same place.
+        context.runOnClient(client -> grind.reset());
+        return end;
+    }
+
     private String atTheEdge() {
         // North is tried first, so that is the side to lean out of.
         onServer(player -> { player.teleportTo(base.getX() + 0.5, base.getY(), base.getZ() + 0.1); player.addItem(new ItemStack(Items.OAK_PLANKS, 5)); player.addItem(new ItemStack(Items.STICK, 2)); player.addItem(new ItemStack(Items.CRAFTING_TABLE)); });
